@@ -5,10 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import '../../desktop/settings_application.dart';
 import '../shade/quick_settings_tiles.dart';
 
 class MobileDataTile extends ConsumerStatefulWidget {
-  const MobileDataTile({super.key});
+  const MobileDataTile({super.key, this.active = true});
+
+  /// True while the tile is shown in an active shade page. When false, the
+  /// tile avoids subscribing to live modem state.
+  final bool active;
+
   @override
   ConsumerState<MobileDataTile> createState() => _MobileDataTileState();
 }
@@ -19,6 +25,9 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.active) {
+      return const SizedBox.shrink();
+    }
     final state =
         ref.watch(mobileNetworkProvider).value ?? const MobileNetworkSnapshot();
     final l10n = context.l10n;
@@ -26,6 +35,8 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
         ? l10n.mobileChangeFailed
         : state.modemPath == null
         ? l10n.mobileUnavailable
+        : !state.radioPowered
+        ? l10n.commonOff
         : state.locked
         ? l10n.simLocked
         : !state.enabled
@@ -39,10 +50,11 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       icon: Icons.network_cell_rounded,
       title: l10n.mobileData,
       subtitle: subtitle,
-      active: state.enabled,
+      active: state.enabled && state.radioPowered,
       enabled: state.canToggle && !_busy,
       busy: _busy,
       wide: true,
+      onLongPress: () => ConnectionSettingsPage.mobile.open(ref),
       onTap: () async {
         setState(() {
           _busy = true;

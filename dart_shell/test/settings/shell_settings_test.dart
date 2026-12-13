@@ -47,7 +47,9 @@ void main() {
         focusedWindowBorderEnabled: false,
         focusedWindowOpacity: 0.96,
         unfocusedWindowOpacity: 0.72,
+        windowTransparencyAccepted: true,
         cursorSize: 44,
+        homeLabelSize: 16,
         cursorThemeId: 'imported-theme-sha256',
         allowClientCursorSurfaces: false,
       ),
@@ -80,6 +82,7 @@ void main() {
       lockScreen: ShellLockScreenSettings(
         dimAmount: 0.42,
         blurRadius: 14,
+        clockStyle: LockClockStyle.editorial,
         clockScale: 1.15,
         showSystemStatus: false,
       ),
@@ -169,6 +172,7 @@ void main() {
         'interfaceCornerRadiusScale': -3,
         'panelOpacity': 0.01,
         'cursorSize': 400,
+        'homeLabelSize': 400,
         'cursorThemeId': '\u0000invalid',
         'allowClientCursorSurfaces': 'sometimes',
       },
@@ -201,6 +205,7 @@ void main() {
     );
     expect(settings.appearance.panelOpacity, ShellOpacity.minimumPanel);
     expect(settings.appearance.cursorSize, shellCursorMaximumSize);
+    expect(settings.appearance.homeLabelSize, 18);
     expect(settings.appearance.cursorThemeId, 'bibata_modern_ice');
     expect(settings.appearance.allowClientCursorSurfaces, isTrue);
     expect(settings.layout.windowLayout, DesktopWindowLayout.stacking);
@@ -256,7 +261,12 @@ void main() {
         'lockPreview': 'hidden',
         'wakeScreen': true,
       },
-      'sound': <String, dynamic>{'keyboardVibration': false},
+      'sound': <String, dynamic>{
+        'keyboardVibration': false,
+        'swipeVibration': true,
+        'vibration': false,
+        'vibrationStrength': 9,
+      },
     });
 
     expect(settings.lockScreen.fingerprintUnlock, isFalse);
@@ -268,6 +278,9 @@ void main() {
     expect(settings.notifications.lockPreview, NotificationPreviewMode.hidden);
     expect(settings.notifications.wakeScreen, isTrue);
     expect(settings.sound.keyboardVibration, isFalse);
+    expect(settings.sound.swipeVibration, isTrue);
+    expect(settings.sound.vibration, isFalse);
+    expect(settings.sound.vibrationStrength, vibrationStrengthMaximum);
     expect(ShellSettings.fromJson(settings.toJson()), settings);
   });
 

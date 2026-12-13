@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../input/input_layout.dart';
+import '../models/audio.dart';
 import '../models/denial_cursor_state.dart';
 import '../models/denial_drag_icon.dart';
 import '../models/denial_pet.dart';
@@ -26,9 +27,15 @@ import 'bridge/configuration_client.dart';
 import 'bridge/context.dart';
 import 'bridge/displays_client.dart';
 import 'bridge/events_client.dart';
+import 'bridge/flashlight_client.dart';
 import 'bridge/input_client.dart';
 import 'bridge/input_deck_client.dart';
+import 'bridge/shell_drop_client.dart';
+import 'bridge/input_method_panel_client.dart';
+import 'bridge/weather_client.dart';
 export 'bridge/input_deck_client.dart' show InputDeckSnapshot;
+export 'bridge/weather_client.dart'
+    show ShellWeatherCondition, ShellWeatherSnapshot;
 import 'bridge/platform_transport.dart';
 import 'bridge/session_client.dart';
 import 'bridge/settings_document_client.dart';
@@ -67,7 +74,11 @@ class DenialBridge {
     _displays = BridgeDisplaysClient(_context);
     _input = BridgeInputClient(_context);
     _inputDeck = BridgeInputDeckClient(_context);
+    _weather = BridgeWeatherClient();
+    _inputMethodPanel = BridgeInputMethodPanelClient(_context);
+    shellDrops = BridgeShellDropClient(_context);
     _brightness = BridgeBrightnessClient(_context);
+    _flashlight = BridgeFlashlightClient(_context);
     _audio = BridgeAudioClient(_context);
     _session = BridgeSessionClient(_context);
     _userVerification = BridgeUserVerificationClient(_context);
@@ -81,13 +92,18 @@ class DenialBridge {
 
     platform.bind({
       'denial/input_deck_state': _inputDeck.handleState,
+      'denial/weather_state': _weather.handleState,
+      BridgeInputMethodPanelClient.stateChannel: _inputMethodPanel.handleState,
+      'denial/shell_drop_events': shellDrops.handleEvent,
       wire.denialWireToFlutterChannel: _events.handleMessage,
       'denial/call_volume_state': _audio.handleCallVolume,
       'denial/audio_state': _audio.handleState,
       'denial/audio_streams_state': _audio.handleStreams,
       'denial/audio_devices_state': _audio.handleDevices,
+      'denial/audio_inputs_state': _audio.handleInputs,
       'denial/brightness_state': _brightness.handleBrightnessState,
       'denial/software_dimming_state': _brightness.handleSoftwareDimmingState,
+      'denial/flashlight_state': _flashlight.handleFlashlightState,
       denialUiDevelopmentStateChannel: _session.handleDevelopmentState,
       BridgeSessionClient.ambientDisplayChannel: _session.handleAmbientDisplay,
       BridgeSessionClient.displayPowerChannel: _session.handleDisplayPower,
@@ -103,7 +119,11 @@ class DenialBridge {
   late final BridgeDisplaysClient _displays;
   late final BridgeInputClient _input;
   late final BridgeInputDeckClient _inputDeck;
+  late final BridgeWeatherClient _weather;
+  late final BridgeInputMethodPanelClient _inputMethodPanel;
+  late final BridgeShellDropClient shellDrops;
   late final BridgeBrightnessClient _brightness;
+  late final BridgeFlashlightClient _flashlight;
   late final BridgeAudioClient _audio;
   late final BridgeSessionClient _session;
   late final BridgeUserVerificationClient _userVerification;
@@ -120,8 +140,27 @@ class DenialBridge {
 
   Stream<DenialShellActionEvent> get shellActions => _events.shellActions;
 
+  ShellWeatherSnapshot get currentWeather => _weather.current;
+  Stream<ShellWeatherSnapshot> get weatherStates => _weather.states;
+
+  /// fcitx5's candidates while it composes in the focused editor.
+  DenialInputMethodPanel get currentInputMethodPanel =>
+      _inputMethodPanel.current;
+  Stream<DenialInputMethodPanel> get inputMethodPanels =>
+      _inputMethodPanel.panels;
+  void selectInputMethodCandidate(int index) => _inputMethodPanel.select(index);
+  void switchInputMethod(String name) => _inputMethodPanel.switchTo(name);
+  void turnInputMethodPage({required bool forward}) =>
+      _inputMethodPanel.turnPage(forward: forward);
+
   Stream<({int generation, String id, int? monitorId})> get pluginActions =>
       _events.pluginActions;
+
+  void publishSettingsPages(String pagesJson) =>
+      _events.publishSettingsPages(pagesJson);
+
+  void publishWindowRules(String rulesJson) =>
+      _events.publishWindowRules(rulesJson);
 
   void publishPluginActions(
     int generation,
@@ -151,6 +190,17 @@ class DenialBridge {
   Stream<DenialSoftwareDimmingState> get softwareDimmingStates =>
       _brightness.softwareDimmingStates;
 
+  Stream<DenialFlashlightState> get flashlightStates =>
+      _flashlight.flashlightStates;
+
+  Future<DenialFlashlightState?> readFlashlight() =>
+      _flashlight.readFlashlight();
+
+  bool setFlashlight({required bool on, double? level}) =>
+      _flashlight.setFlashlight(on: on, level: level);
+
+  bool toggleFlashlight() => _flashlight.toggleFlashlight();
+
   Stream<DesktopNotificationEvent> get notificationEvents =>
       _events.notificationEvents;
 
@@ -169,6 +219,9 @@ class DenialBridge {
 
   Stream<DenialShortcutConfiguration> get shortcutConfigurations =>
       _configuration.shortcutConfigurations;
+
+  DenialTextInputState? get currentTextInputState =>
+      _events.currentTextInputState;
 
   Stream<DenialTextInputState> get textInputStates => _events.textInputStates;
 
@@ -510,6 +563,21 @@ class DenialBridge {
     manualCapital: manualCapital,
   );
 
+  /// Asks for the words a swipe across the letters may mean, like
+  /// [requestTextPrediction]; see [DenialWireCodec.encodeSwipePredictionRequest]
+  /// for the path's units.
+  void requestSwipePrediction({
+    required int serial,
+    required List<double> x,
+    required List<double> y,
+    required List<int> milliseconds,
+  }) => _input.requestSwipePrediction(
+    serial: serial,
+    x: x,
+    y: y,
+    milliseconds: milliseconds,
+  );
+
   void dismissKeyboardPanel(int activationSerial) =>
       _input.dismissKeyboardPanel(activationSerial);
 
@@ -612,6 +680,10 @@ class DenialBridge {
   bool get sessionEndingActive => _session.sessionEndingActive;
 
   void ambientDisplayReady() => _session.ambientDisplayReady();
+
+  /// The always-on picture changed: deniald lights a dark output for one
+  /// frame now instead of at the next minute.
+  void ambientDisplayRedraw() => _session.ambientDisplayRedraw();
 
   /// Sheets clients ask for to prove the user, and what became of them.
   Stream<DenialUserVerificationEvent> get userVerifications =>
@@ -729,6 +801,12 @@ class DenialBridge {
 
   void sendHapticTap() => _session.sendHapticTap();
 
+  /// [code]: 1 click, 2 tick, 3 heavy click, 5 texture tick.
+  void sendHaptic(int code) => _session.sendHaptic(code);
+
+  /// Percent of the calibrated feel, up to 200; zero turns vibration off.
+  void sendHapticStrength(int percent) => _session.sendHapticStrength(percent);
+
   Future<double?> readAudioLevel() => _audio.readAudioLevel();
 
   void setCallVolume(int step) => _audio.setCallVolume(step);
@@ -745,16 +823,34 @@ class DenialBridge {
 
   void setAudioDevice(String name) => _audio.setAudioDevice(name);
 
+  void setAudioMuted(AudioMuteTarget target, bool muted, {int streamId = 0}) =>
+      _audio.setMuted(target, muted, streamId: streamId);
+
+  void setAudioStreamDevice(int streamId, String name) =>
+      _audio.setStreamDevice(streamId, name);
+
+  Stream<AudioInputState> get audioInputs => _audio.inputs;
+
+  void requestAudioInputs() => _audio.requestInputs();
+
+  void setAudioInputDevice(String name) => _audio.setInputDevice(name);
+
+  void setAudioInputLevel(int percent) => _audio.setInputLevel(percent);
+
   void dispose() {
     if (_context.platform.isDisposed) return;
     releaseInputDeck();
     _inputDeck.dispose();
+    _weather.dispose();
+    _inputMethodPanel.dispose();
+    shellDrops.dispose();
     _context.platform.dispose();
     _settingsDocument.dispose();
     _configuration.dispose();
     _windows.dispose();
     _displays.dispose();
     _brightness.dispose();
+    _flashlight.dispose();
     _audio.dispose();
     _session.dispose();
     _events.dispose();

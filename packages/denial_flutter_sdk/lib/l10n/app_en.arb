@@ -1925,6 +1925,22 @@
   "@quickSettingsKeyboard": {
     "description": "English UI text for quickSettingsKeyboard."
   },
+  "quickSettingsMoreSettings": "More settings",
+  "@quickSettingsMoreSettings": {
+    "description": "Button opening the full Settings page from a quick tile."
+  },
+  "quickSettingsSavedDevices": "Saved Bluetooth devices",
+  "@quickSettingsSavedDevices": {
+    "description": "Section heading in a quick tile connection dialog."
+  },
+  "quickSettingsNearbyDevices": "Nearby devices",
+  "@quickSettingsNearbyDevices": {
+    "description": "Section heading in a quick tile connection dialog."
+  },
+  "quickSettingsSavedNetworks": "Saved networks",
+  "@quickSettingsSavedNetworks": {
+    "description": "Section heading in a quick tile connection dialog."
+  },
   "quickSettingsNormal": "Normal",
   "@quickSettingsNormal": {
     "description": "English UI text for quickSettingsNormal."
@@ -6789,6 +6805,10 @@
   "@inputDeckRightClick": {
     "description": "Touch display keyboard and touchpad mode."
   },
+  "lockPinAfterRestart": "PIN required after restart",
+  "@lockPinAfterRestart": {
+    "description": "Hint under the lock screen PIN entry: fingerprint unlock waits for the first PIN or password after Denial starts."
+  },
   "lockEnterPin": "Enter PIN",
   "@lockEnterPin": {
     "description": "Title above the lock screen PIN entry."
@@ -7137,5 +7157,21 @@
   "triggerPointsHint": "Drag L and R to where each shoulder trigger should touch. Hold one to clear it.",
   "@triggerPointsHint": {"description": "Hint at the top of the shoulder trigger editor, shown over the app."},
   "triggerPointsReset": "Clear both",
-  "@triggerPointsReset": {"description": "Shoulder trigger editor button that removes both touch spots for this app."}
+  "@triggerPointsReset": {"description": "Shoulder trigger editor button that removes both touch spots for this app."},
+  "weatherConditionClear": "Clear",
+  "@weatherConditionClear": {"description": "Weather condition label for clear sky."},
+  "weatherConditionPartlyCloudy": "Partly cloudy",
+  "@weatherConditionPartlyCloudy": {"description": "Weather condition label for partly cloudy sky."},
+  "weatherConditionCloudy": "Cloudy",
+  "@weatherConditionCloudy": {"description": "Weather condition label for overcast sky."},
+  "weatherConditionFog": "Fog",
+  "@weatherConditionFog": {"description": "Weather condition label for fog."},
+  "weatherConditionDrizzle": "Drizzle",
+  "@weatherConditionDrizzle": {"description": "Weather condition label for drizzle."},
+  "weatherConditionRain": "Rain",
+  "@weatherConditionRain": {"description": "Weather condition label for rain."},
+  "weatherConditionSnow": "Snow",
+  "@weatherConditionSnow": {"description": "Weather condition label for snow."},
+  "weatherConditionStorm": "Storm",
+  "@weatherConditionStorm": {"description": "Weather condition label for thunderstorm."}
 }

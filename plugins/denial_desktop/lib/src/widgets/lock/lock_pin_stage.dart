@@ -105,7 +105,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
     if (!_acceptsInput(state) || _digits.length >= state.pinLength) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _digits.add(0x30 + digit);
       _filled = _digits.length;
@@ -124,7 +124,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
     if (_submitted || _digits.isEmpty || _shake.isAnimating) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _digits.last = 0;
       _digits.removeLast();
@@ -136,7 +136,7 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
     if (_submitted || _digits.isEmpty || _shake.isAnimating) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _scrub();
       _filled = 0;
@@ -242,6 +242,8 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
             authentication.statusMessage ?? l10n.lockAuthenticationUnavailable,
             ShellMediaColors.lightForegroundSecondary,
           )
+        : authentication.fingerprintAfterTyped
+        ? (l10n.lockPinAfterRestart, ShellMediaColors.lightForegroundSecondary)
         : (null, ShellMediaColors.lightForegroundSecondary);
 
     return _PinStageFrame(
@@ -371,7 +373,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
     if (!_acceptsInput(_sim) || _digits.length >= _maxLength) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _digits.add(0x30 + digit);
       _filled = _digits.length;
@@ -383,7 +385,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
     if (_busy || _digits.isEmpty || _shake.isAnimating) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _digits.last = 0;
       _digits.removeLast();
@@ -395,7 +397,7 @@ class _MobileSimPinStageState extends ConsumerState<_MobileSimPinStage>
     if (_busy || _digits.isEmpty || _shake.isAnimating) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _scrub();
       _filled = 0;
@@ -523,8 +525,8 @@ void _rejectPin({
   required AnimationController shake,
   required VoidCallback settle,
 }) {
-  haptics.pulse();
-  Future<void>.delayed(const Duration(milliseconds: 110), haptics.pulse);
+  haptics.heavyClick();
+  Future<void>.delayed(const Duration(milliseconds: 110), haptics.heavyClick);
   if (MediaQuery.disableAnimationsOf(context)) {
     settle();
   } else {
@@ -1196,18 +1198,21 @@ class _PinPad extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        _grid(
-          (slot) => SizedBox.square(
-            dimension: keySize,
-            child: _slots[slot] == null
-                ? null
-                : ShellBackdropBlur(
-                    borderRadius: radius,
-                    opacity: reveal,
-                    separateChild: true,
-                    clipUnfiltered: false,
-                    child: const SizedBox.expand(),
-                  ),
+        BackdropGroup(
+          child: _grid(
+            (slot) => SizedBox.square(
+              dimension: keySize,
+              child: _slots[slot] == null
+                  ? null
+                  : ShellBackdropBlur(
+                      grouped: true,
+                      borderRadius: radius,
+                      opacity: reveal,
+                      separateChild: true,
+                      clipUnfiltered: false,
+                      child: const SizedBox.expand(),
+                    ),
+            ),
           ),
         ),
         FadeSnapshot(opacity: reveal, child: keys),

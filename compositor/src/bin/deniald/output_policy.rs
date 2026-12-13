@@ -35,7 +35,6 @@ pub(super) fn covers_internal_panels(name: &str) -> bool {
 /// connector went away, and a monitor the user turned off may drop its
 /// connector while it sleeps. The panel then waits, as the monitor does,
 /// until the monitor wakes or its removal is final.
-#[cfg(feature = "flutter")]
 pub(super) fn panel_waits_for_monitor_removal(
     name: &str,
     phone_screen_with_monitor: bool,
@@ -47,7 +46,6 @@ pub(super) fn panel_waits_for_monitor_removal(
 /// Whether a session that started with the mobile shell has built-in panels
 /// connected and none of them among the `lit` outputs. Its built-in panels
 /// are then dark by this policy, though the machine is still a phone.
-#[cfg(feature = "flutter")]
 pub(super) fn phone_panel_unlit<'a>(
     mobile_profile: bool,
     connected_panels: &[String],
@@ -111,7 +109,6 @@ pub(super) enum OutputPolicy {
     Covered,
 }
 
-#[cfg(feature = "flutter")]
 impl OutputPolicy {
     /// Whether this policy, rather than the connector and the saved
     /// preferences, decides if `output` is lit.
@@ -134,7 +131,6 @@ pub(super) struct OutputSelection {
 
 impl OutputSelection {
     /// The connected built-in panels, lit or not, in name order.
-    #[cfg(feature = "flutter")]
     pub(super) fn connected_panels(&self) -> Vec<String> {
         let mut panels = self
             .lit
@@ -223,7 +219,6 @@ pub(super) fn select_outputs<'a>(
 /// The comparison repeats because one change can end a fallback or a
 /// clamshell. A panel that the closed lid or a monitor covers stays unlit
 /// whatever its preference.
-#[cfg(feature = "flutter")]
 pub(super) fn reconcile_disabled_outputs(
     connected: &[&str],
     disabled: &BTreeSet<String>,
@@ -409,7 +404,6 @@ mod tests {
         assert_eq!(external_disabled.lit, names(&["eDP-1"]));
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn only_the_fallback_and_covered_panels_are_decided_by_policy() {
         let docked = select_outputs(["DP-1", "eDP-1"], &names(&[]), LID_CLOSED);
@@ -423,7 +417,6 @@ mod tests {
         assert!(!preferred.policy.overrides("DSI-1"));
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn settings_changes_during_a_fallback_keep_the_saved_preference() {
         let saved = names(&["DSI-1"]);
@@ -431,7 +424,6 @@ mod tests {
         assert_eq!(reconciled, saved);
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn settings_changes_in_clamshell_mode_keep_the_panel_enabled() {
         let reconciled =
@@ -441,7 +433,6 @@ mod tests {
         assert!(reconciled.is_empty());
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn enabling_another_display_during_a_fallback_keeps_the_fallback_lit() {
         let reconciled = reconcile_disabled_outputs(
@@ -453,7 +444,6 @@ mod tests {
         assert!(reconciled.is_empty());
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn explicit_toggles_become_saved_preferences() {
         let reconciled =
@@ -567,7 +557,6 @@ mod tests {
         assert_eq!(selection.policy, OutputPolicy::Preferred);
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn panels_a_monitor_covers_are_decided_by_policy() {
         let docked = select_outputs(["DP-1", "DSI-1"], &names(&[]), MONITOR_ONLY);
@@ -575,7 +564,6 @@ mod tests {
         assert!(!docked.policy.overrides("DP-1"));
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn settings_changes_while_a_monitor_covers_the_panel_keep_the_panel_enabled() {
         // Settings shows the covered panel as off; saving that must not
@@ -594,7 +582,6 @@ mod tests {
         assert_eq!(reconciled, names(&["DP-1"]));
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn a_saved_disabled_panel_survives_settings_changes_while_a_monitor_covers_it() {
         let saved = names(&["DSI-1"]);
@@ -615,7 +602,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "flutter")]
     #[test]
     fn only_a_dark_panel_beside_a_monitor_waits_for_the_monitor_to_leave() {
         assert!(panel_waits_for_monitor_removal("DSI-1", false, false));

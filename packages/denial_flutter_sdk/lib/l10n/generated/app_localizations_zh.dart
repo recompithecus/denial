@@ -1313,6 +1313,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickSettingsKeyboard => '键盘';
 
   @override
+  String get quickSettingsMoreSettings => '更多设置';
+
+  @override
+  String get quickSettingsSavedDevices => '已保存的蓝牙设备';
+
+  @override
+  String get quickSettingsNearbyDevices => '附近的设备';
+
+  @override
+  String get quickSettingsSavedNetworks => '已保存的网络';
+
+  @override
   String get quickSettingsNormal => '正常';
 
   @override
@@ -4851,6 +4863,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inputDeckRightClick => '右键单击';
 
   @override
+  String get lockPinAfterRestart => '重启后需输入 PIN 码';
+
+  @override
   String get lockEnterPin => '输入 PIN 码';
 
   @override
@@ -5266,4 +5281,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get triggerPointsReset => '全部清除';
+
+  @override
+  String get weatherConditionClear => '晴';
+
+  @override
+  String get weatherConditionPartlyCloudy => '多云';
+
+  @override
+  String get weatherConditionCloudy => '阴';
+
+  @override
+  String get weatherConditionFog => '雾';
+
+  @override
+  String get weatherConditionDrizzle => '毛毛雨';
+
+  @override
+  String get weatherConditionRain => '雨';
+
+  @override
+  String get weatherConditionSnow => '雪';
+
+  @override
+  String get weatherConditionStorm => '雷暴';
 }

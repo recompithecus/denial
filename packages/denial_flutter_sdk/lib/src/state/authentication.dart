@@ -5,6 +5,7 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/output_configuration.dart';
 import '../platform/authentication_protocol.dart';
 import '../services/authentication_service.dart';
 import 'notifier_lifecycle.dart';
@@ -60,6 +61,7 @@ class AuthenticationState {
     this.fingerprintAvailable = false,
     this.fingerprintScanning = false,
     this.fingerprintWanted = false,
+    this.fingerprintAfterTyped = false,
     this.fingerprintSensor,
   });
 
@@ -80,6 +82,7 @@ class AuthenticationState {
       fingerprintAvailable = false,
       fingerprintScanning = false,
       fingerprintWanted = false,
+      fingerprintAfterTyped = false,
       fingerprintSensor = null;
 
   final bool synchronized;
@@ -114,8 +117,13 @@ class AuthenticationState {
   /// fingerprint, so the shell marks the sensor.
   final bool fingerprintWanted;
 
-  /// Under-display sensor, as fractions of the panel in its native
-  /// orientation. Null for readers that sit outside the screen.
+  /// Fingerprint unlock is on but waits for the first PIN or password since
+  /// Denial started, so the lock screen asks for the PIN.
+  final bool fingerprintAfterTyped;
+
+  /// Under-display sensor, as fractions of its output as the shell lays it
+  /// out now: it follows the screen's rotation, so a mark drawn there stays
+  /// on the sensor. Null for readers that sit outside the screen.
   final Rect? fingerprintSensor;
 
   bool get rateLimited => cooldown > Duration.zero;
@@ -141,6 +149,7 @@ class AuthenticationState {
     bool? fingerprintAvailable,
     bool? fingerprintScanning,
     bool? fingerprintWanted,
+    bool? fingerprintAfterTyped,
     Rect? fingerprintSensor,
     bool clearFingerprintSensor = false,
   }) {
@@ -165,6 +174,8 @@ class AuthenticationState {
       fingerprintAvailable: fingerprintAvailable ?? this.fingerprintAvailable,
       fingerprintScanning: fingerprintScanning ?? this.fingerprintScanning,
       fingerprintWanted: fingerprintWanted ?? this.fingerprintWanted,
+      fingerprintAfterTyped:
+          fingerprintAfterTyped ?? this.fingerprintAfterTyped,
       fingerprintSensor: clearFingerprintSensor
           ? null
           : (fingerprintSensor ?? this.fingerprintSensor),
@@ -267,6 +278,7 @@ class AuthenticationController extends Notifier<AuthenticationState>
         fingerprintAvailable: fingerprint?.ready ?? false,
         fingerprintScanning: fingerprint?.scanning ?? false,
         fingerprintWanted: fingerprint?.wanted ?? false,
+        fingerprintAfterTyped: _credentialAfterTyped(packet.payload),
         fingerprintSensor: fingerprint?.sensor,
         clearFingerprintSensor: fingerprint?.sensor == null,
       );
@@ -331,6 +343,16 @@ class AuthenticationController extends Notifier<AuthenticationState>
     _scheduleCooldownSync(cooldown);
   }
 
+  /// Whether deniald says fingerprints wait for a typed unlock.
+  static bool _credentialAfterTyped(String payload) {
+    if (payload.isEmpty) return false;
+    try {
+      return (jsonDecode(payload) as Map)['fingerprint_after_typed'] == true;
+    } on Object {
+      return false;
+    }
+  }
+
   /// Null without a reader; deniald sends an empty payload then. A payload
   /// without `ready` comes from a deniald that reported only armed readers.
   static ({Rect? sensor, bool ready, bool scanning, bool wanted})?
@@ -366,8 +388,14 @@ class AuthenticationController extends Notifier<AuthenticationState>
           rect.top >= 0 &&
           rect.right <= 1 &&
           rect.bottom <= 1;
+      // deniald sends the panel's native fractions and the output's
+      // current transform; older ones send no transform.
+      final transform = switch (sensor['transform']) {
+        final String wire => DenialOutputTransform.fromWire(wire),
+        _ => DenialOutputTransform.normal,
+      };
       return (
-        sensor: valid ? rect : null,
+        sensor: valid ? transform.nativeRectToLogical(rect) : null,
         ready: ready,
         scanning: scanning,
         wanted: wanted,

@@ -1,5 +1,20 @@
 part of 'lock_screen_layer.dart';
 
+/// Whether a client's user-verification sheet is showing over the shell.
+final userVerificationVisibleProvider =
+    NotifierProvider<UserVerificationVisible, bool>(
+      UserVerificationVisible.new,
+    );
+
+class UserVerificationVisible extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setVisible(bool visible) {
+    if (state != visible) state = visible;
+  }
+}
+
 /// The sheet a client opens to ask for the screen lock, such as an Android
 /// app through Droidloom: the PIN keypad of the lock screen, or the account
 /// password, over everything but the keyboard.
@@ -102,6 +117,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
           _filled = 0;
           _retryAt = null;
         });
+        ref.read(userVerificationVisibleProvider.notifier).setVisible(true);
         _reveal.forward();
       case DenialUserVerificationRejected(:final id, :final retry)
           when id == _request?.id && _open:
@@ -131,7 +147,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
       });
     }
     if (_usePassword) {
-      ref.read(hapticsServiceProvider).pulse();
+      ref.read(hapticsServiceProvider).heavyClick();
       return;
     }
     _rejectPin(
@@ -153,7 +169,10 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
       _busy = false;
     });
     _reveal.reverse().whenCompleteOrCancel(() {
-      if (mounted && !_open) setState(() => _request = null);
+      if (mounted && !_open) {
+        setState(() => _request = null);
+        ref.read(userVerificationVisibleProvider.notifier).setVisible(false);
+      }
     });
   }
 
@@ -175,7 +194,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
         _digits.length >= request.pinLength) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _digits.add(0x30 + digit);
       _filled = _digits.length;
@@ -189,7 +208,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
 
   void _delete() {
     if (!_acceptsInput || _digits.isEmpty) return;
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _digits.last = 0;
       _digits.removeLast();
@@ -199,7 +218,7 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
 
   void _clear() {
     if (!_acceptsInput || _digits.isEmpty) return;
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
     setState(() {
       _scrub();
       _filled = 0;
@@ -404,8 +423,8 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
   }
 }
 
-/// The folded sheet: the way to the PIN or password, under the ring the
-/// shell draws on the fingerprint sensor.
+/// The folded sheet: the way to the PIN or password, beside the mark the
+/// shell draws for the fingerprint sensor.
 class _UserVerificationFingerprintLink extends ConsumerWidget {
   const _UserVerificationFingerprintLink({
     required this.reveal,
@@ -414,6 +433,9 @@ class _UserVerificationFingerprintLink extends ConsumerWidget {
     required this.label,
     required this.onPressed,
   });
+
+  static const double _gap = 20.0;
+  static const double _linkClearance = 48.0;
 
   final Animation<double> reveal;
   final FocusNode focusNode;
@@ -433,14 +455,27 @@ class _UserVerificationFingerprintLink extends ConsumerWidget {
         onKeyEvent: onKeyEvent,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final center = fingerprintMarkCenter(sensor, constraints.biggest);
+            final size = constraints.biggest;
+            final center = fingerprintMarkCenter(sensor, size);
+            final reach = fingerprintMarkReach(sensor);
+            final belowTop = center.dy + reach + _gap;
+            final placeBelow = belowTop + _linkClearance <= size.height;
             return Stack(
               children: [
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: center.dy + fingerprintMarkReach + 20,
-                  child: Center(
+                  top: placeBelow ? belowTop : null,
+                  bottom: placeBelow
+                      ? null
+                      : math.max(0.0, size.height - (center.dy - reach - _gap)),
+                  // Under the mark (or above it when the sensor sits near the
+                  // bottom edge), kept aligned with it once the screen turns.
+                  child: Align(
+                    alignment: Alignment(
+                      size.width > 0 ? center.dx / size.width * 2 - 1 : 0,
+                      0,
+                    ),
                     child: FadeSnapshot(
                       opacity: reveal,
                       child: _PinLink(

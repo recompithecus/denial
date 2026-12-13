@@ -855,6 +855,43 @@ fn scrolling_swap_size_setting_is_validated_and_persisted() {
 }
 
 #[test]
+fn focus_follows_cursor_is_off_until_set_and_persists() {
+    let temporary = TemporaryDirectory::new("settings-focus-follows-cursor");
+    let path = temporary.settings_path();
+    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(!manager.focus_follows_cursor());
+    for enabled in [true, false] {
+        let update = manager
+            .prepare_shell_update(
+                manager.revision(),
+                &shell_document(serde_json::json!({
+                    "appearance": {"colorSchemePreference": "preferDark"},
+                    "layout": {"focusFollowsCursor": enabled}
+                })),
+            )
+            .unwrap();
+        manager.commit(update).unwrap();
+        assert_eq!(manager.focus_follows_cursor(), enabled);
+        assert_eq!(
+            SettingsManager::load_path(path.clone())
+                .unwrap()
+                .focus_follows_cursor(),
+            enabled
+        );
+    }
+    for invalid in [Value::Null, Value::from(1), Value::from("true")] {
+        let document = shell_document(serde_json::json!({
+            "appearance": {"colorSchemePreference": "preferDark"},
+            "layout": {"focusFollowsCursor": invalid}
+        }));
+        assert!(matches!(
+            manager.prepare_shell_update(manager.revision(), &document),
+            Err(SettingsError::Document(_))
+        ));
+    }
+}
+
+#[test]
 fn keyboard_resize_step_defaults_and_validates_on_load_and_update() {
     use super::super::keyboard_resize::ResizeStep;
     let temporary = TemporaryDirectory::new("keyboard-resize-step");
@@ -1099,6 +1136,7 @@ fn rotation_lock_external_enable_captures_current_not_editor_orientation() {
 fn mobile_default_document_seeds_the_mobile_appearance() {
     let (desktop, _, _) = default_document(false);
     assert!(desktop["appearance"].get("glass").is_none());
+    assert_eq!(desktop["appearance"]["transparencyMode"], "glass");
 
     let (mobile, _, _) = default_document(true);
     let appearance = &mobile["appearance"];
@@ -1111,11 +1149,78 @@ fn mobile_default_document_seeds_the_mobile_appearance() {
     assert_eq!(appearance["glass"]["appPanelOpacity"], 0.4);
     assert_eq!(appearance["glass"]["blurSigma"], 15.9);
     assert_eq!(appearance["colorSchemePreference"], "preferDark");
+    assert_eq!(appearance["transparencyMode"], "glass");
     assert_eq!(mobile["power"]["idleDpmsTimeoutSeconds"], 30);
     assert!(desktop.get("power").is_none());
-    assert_eq!(mobile["apps"]["scale"], 1.25);
+    assert_eq!(mobile["apps"]["scale"], 1.5);
     assert!(desktop.get("apps").is_none());
     parse_document(serde_json::to_string(&mobile).unwrap().as_bytes()).unwrap();
+}
+
+#[test]
+fn new_documents_seed_mobile_quick_tiles_without_changing_existing_users() {
+    for mobile in [false, true] {
+        let (document, _, _) = default_document(mobile);
+        let raw = document["plugins"]["denial_desktop.mobile_quick_tiles"]
+            .as_str()
+            .expect("seeded mobile quick tiles JSON string");
+        let parsed: Value = serde_json::from_str(raw).unwrap();
+        assert_eq!(
+            parsed,
+            serde_json::json!({
+                "visible": [
+                    "builtin:wifi",
+                    "builtin:bluetooth",
+                    "builtin:mobile_data",
+                    "builtin:desktop_mode",
+                    "builtin:media",
+                    "builtin:brightness",
+                    "builtin:volume",
+                    "builtin:dnd",
+                    "builtin:auto_rotate",
+                    "builtin:screen_recording",
+                    "builtin:airplane_mode",
+                    "builtin:power_profile",
+                    "builtin:flashlight",
+                    "builtin:trigger_points",
+                ],
+                "hidden": [
+                    "builtin:saturation",
+                ],
+            })
+        );
+        parse_document(serde_json::to_string(&document).unwrap().as_bytes()).unwrap();
+    }
+
+    // Existing documents without a saved quick-tile layout stay untouched so
+    // upgrading users keep the shell's previous implicit default.
+    let temporary = TemporaryDirectory::new("settings-existing-quick-tiles");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, br#"{"version":30,"plugins":{}}"#).unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    let loaded: Value = serde_json::from_str(&manager.document_json().unwrap()).unwrap();
+    assert!(
+        loaded["plugins"]
+            .get("denial_desktop.mobile_quick_tiles")
+            .is_none()
+    );
+
+    // Existing users with a customized layout keep it verbatim.
+    let custom = r#"{"visible":["builtin:wifi"],"hidden":["builtin:bluetooth"]}"#;
+    let custom_doc = serde_json::json!({
+        "version": 30,
+        "plugins": {
+            "denial_desktop.mobile_quick_tiles": custom,
+        },
+    });
+    fs::write(&path, custom_doc.to_string()).unwrap();
+    let manager = SettingsManager::load_path(path).unwrap();
+    let loaded: Value = serde_json::from_str(&manager.document_json().unwrap()).unwrap();
+    assert_eq!(
+        loaded["plugins"]["denial_desktop.mobile_quick_tiles"],
+        custom
+    );
 }
 
 #[test]
@@ -1186,4 +1291,149 @@ fn phone_screen_with_monitor_follows_shell_updates() {
     let document: Value = serde_json::from_str(&manager.document_json().unwrap()).unwrap();
     assert_eq!(document["power"]["phoneScreenWithMonitor"], false);
     assert_eq!(document["power"]["idleDpmsEnabled"], false);
+}
+
+#[test]
+fn background_persist_coalesces_rapid_commits_and_flushes_on_drop() {
+    let temporary = TemporaryDirectory::new("settings-bg-persist");
+    let path = temporary.settings_path();
+    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
+    // Long debounce ensures all three rapid commits coalesce into a single
+    // disk write flushed synchronously when the manager drops.
+    manager.enable_background_persist(Duration::from_secs(10));
+
+    for size in [24, 32, 48] {
+        let update = shell_document(serde_json::json!({
+            "appearance": {
+                "colorSchemePreference": "preferDark",
+                "cursorSize": size
+            }
+        }));
+        let prepared = manager
+            .prepare_shell_update(manager.revision(), &update)
+            .unwrap();
+        manager.commit(prepared).unwrap();
+    }
+
+    assert_eq!(manager.cursor_size(), 48);
+    // While debounced writes are pending, external reload ignores our stale disk image.
+    assert!(manager.prepare_external_reload().unwrap().is_none());
+    let worker_writes_before_drop = manager.persist_worker.as_ref().unwrap().write_count();
+    assert_eq!(worker_writes_before_drop, 0);
+
+    drop(manager);
+
+    let reloaded = SettingsManager::load_path(path).unwrap();
+    assert_eq!(reloaded.cursor_size(), 48);
+}
+
+#[test]
+fn prediction_languages_default_normalize_and_validate() {
+    let temporary = TemporaryDirectory::new("settings-prediction-languages");
+    let path = temporary.settings_path();
+    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert_eq!(manager.prediction_languages(), &["en".to_owned()]);
+
+    for (input, expected) in [
+        (
+            serde_json::json!(["en", "it", "de"]),
+            vec!["en".to_owned(), "it".to_owned(), "de".to_owned()],
+        ),
+        (
+            serde_json::json!(["IT", "en", "it"]),
+            vec!["it".to_owned(), "en".to_owned()],
+        ),
+        (serde_json::json!([]), Vec::<String>::new()),
+    ] {
+        let document = shell_document(serde_json::json!({
+            "appearance": {"colorSchemePreference": "preferDark"},
+            "osk": {"predictionLanguages": input}
+        }));
+        let prepared = manager
+            .prepare_shell_update(manager.revision(), &document)
+            .unwrap();
+        manager.commit(prepared).unwrap();
+        assert_eq!(manager.prediction_languages(), expected.as_slice());
+        assert_eq!(
+            SettingsManager::load_path(path.clone())
+                .unwrap()
+                .prediction_languages(),
+            expected.as_slice()
+        );
+    }
+
+    for invalid in [
+        serde_json::json!("en"),
+        serde_json::json!([1]),
+        serde_json::json!([""]),
+        serde_json::json!(["en/us"]),
+        serde_json::json!(["aaaaaaaaaaaaaaaaa"]),
+        serde_json::json!(["en", "de", "es", "fr", "it", "nl", "pt", "pl", "sv"]),
+    ] {
+        let document = shell_document(serde_json::json!({
+            "appearance": {"colorSchemePreference": "preferDark"},
+            "osk": {"predictionLanguages": invalid}
+        }));
+        assert!(matches!(
+            manager.prepare_shell_update(manager.revision(), &document),
+            Err(SettingsError::Document(_))
+        ));
+    }
+
+    // Active prediction language narrows multi-language predictions and
+    // falls back to all enabled languages when null or no longer enabled.
+    for (languages, active, expected) in [
+        (
+            serde_json::json!(["it", "en"]),
+            serde_json::json!(null),
+            vec!["it".to_owned(), "en".to_owned()],
+        ),
+        (
+            serde_json::json!(["it", "en"]),
+            serde_json::json!("IT"),
+            vec!["it".to_owned()],
+        ),
+        (
+            serde_json::json!(["it", "en"]),
+            serde_json::json!("en"),
+            vec!["en".to_owned()],
+        ),
+        (
+            serde_json::json!(["it", "en"]),
+            serde_json::json!("de"),
+            vec!["it".to_owned(), "en".to_owned()],
+        ),
+        (
+            serde_json::json!(["it"]),
+            serde_json::json!("it"),
+            vec!["it".to_owned()],
+        ),
+    ] {
+        let document = shell_document(serde_json::json!({
+            "appearance": {"colorSchemePreference": "preferDark"},
+            "osk": {
+                "predictionLanguages": languages,
+                "activePredictionLanguage": active,
+            }
+        }));
+        let prepared = manager
+            .prepare_shell_update(manager.revision(), &document)
+            .unwrap();
+        manager.commit(prepared).unwrap();
+        assert_eq!(manager.active_prediction_languages(), expected);
+    }
+
+    for invalid_active in [serde_json::json!(42), serde_json::json!("bad/code")] {
+        let document = shell_document(serde_json::json!({
+            "appearance": {"colorSchemePreference": "preferDark"},
+            "osk": {
+                "predictionLanguages": ["en", "it"],
+                "activePredictionLanguage": invalid_active,
+            }
+        }));
+        assert!(matches!(
+            manager.prepare_shell_update(manager.revision(), &document),
+            Err(SettingsError::Document(_))
+        ));
+    }
 }

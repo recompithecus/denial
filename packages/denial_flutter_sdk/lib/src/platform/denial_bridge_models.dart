@@ -54,10 +54,14 @@ class DenialBrightnessState {
     required this.monitorId,
     required this.level,
     this.completesRead = false,
+    this.automatic = false,
   });
 
   final int monitorId;
   final double level;
+
+  /// Whether the light around the device moved the level, not the user.
+  final bool automatic;
 
   /// Whether this update satisfied an explicit state read from Dart.
   ///
@@ -80,6 +84,32 @@ class DenialSoftwareDimmingState {
   final bool completesRead;
 }
 
+class DenialFlashlightState {
+  const DenialFlashlightState({
+    required this.available,
+    required this.on,
+    required this.level,
+    this.completesRead = false,
+  });
+
+  final bool available;
+  final bool on;
+  final double level;
+  final bool completesRead;
+}
+
+/// Visual and semantic role of the software keyboard's Enter key.
+enum DenialTextInputEnterAction {
+  standard,
+  newline,
+  go,
+  search,
+  send,
+  next,
+  done,
+  previous,
+}
+
 class DenialTextInputState {
   const DenialTextInputState({
     required this.active,
@@ -89,6 +119,9 @@ class DenialTextInputState {
     required this.contentPurpose,
     this.activationSerial = 0,
     this.inputMethod = false,
+    this.textBeforeCursor,
+    this.textBeforeCursorAtStart = false,
+    this.enterAction = DenialTextInputEnterAction.standard,
   });
 
   final bool active;
@@ -101,6 +134,17 @@ class DenialTextInputState {
   /// An input method such as Fcitx composes the field: its candidates,
   /// corrections and capitals replace the software keyboard's own.
   final bool inputMethod;
+
+  /// Up to 64 UTF-8 bytes immediately before the cursor, when the editor
+  /// reports surrounding text and is not hidden or sensitive.
+  final String? textBeforeCursor;
+
+  /// True when [textBeforeCursor] reaches the start of the editor's reported
+  /// surrounding text.
+  final bool textBeforeCursorAtStart;
+
+  /// Visual and semantic role of the software keyboard's Enter key.
+  final DenialTextInputEnterAction enterAction;
 }
 
 /// Suggestions for the word the software keyboard is typing.

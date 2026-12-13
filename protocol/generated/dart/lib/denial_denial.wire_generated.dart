@@ -1181,6 +1181,52 @@ class _InputEdgeReader extends fb.Reader<InputEdge> {
       InputEdge.fromValue(const fb.Uint8Reader().read(bc, offset));
 }
 
+enum TextInputEnterAction {
+  Default(0),
+  Newline(1),
+  Go(2),
+  Search(3),
+  Send(4),
+  Next(5),
+  Done(6),
+  Previous(7);
+
+  final int value;
+  const TextInputEnterAction(this.value);
+
+  factory TextInputEnterAction.fromValue(int value) {
+    switch (value) {
+      case 0: return TextInputEnterAction.Default;
+      case 1: return TextInputEnterAction.Newline;
+      case 2: return TextInputEnterAction.Go;
+      case 3: return TextInputEnterAction.Search;
+      case 4: return TextInputEnterAction.Send;
+      case 5: return TextInputEnterAction.Next;
+      case 6: return TextInputEnterAction.Done;
+      case 7: return TextInputEnterAction.Previous;
+      default: throw StateError('Invalid value $value for bit flag enum');
+    }
+  }
+
+  static TextInputEnterAction? _createOrNull(int? value) =>
+      value == null ? null : TextInputEnterAction.fromValue(value);
+
+  static const int minValue = 0;
+  static const int maxValue = 7;
+  static const fb.Reader<TextInputEnterAction> reader = _TextInputEnterActionReader();
+}
+
+class _TextInputEnterActionReader extends fb.Reader<TextInputEnterAction> {
+  const _TextInputEnterActionReader();
+
+  @override
+  int get size => 1;
+
+  @override
+  TextInputEnterAction read(fb.BufferContext bc, int offset) =>
+      TextInputEnterAction.fromValue(const fb.Uint8Reader().read(bc, offset));
+}
+
 enum ShortcutTargetTypeId {
   NONE(0),
   ShortcutDenialActionTarget(1),
@@ -1280,7 +1326,9 @@ enum PayloadTypeId {
   PluginActionInvocation(21),
   PetRequest(22),
   TextPredictionRequest(23),
-  TextPrediction(24);
+  TextPrediction(24),
+  PluginSettingsPages(25),
+  PluginWindowRules(26);
 
   final int value;
   const PayloadTypeId(this.value);
@@ -1312,6 +1360,8 @@ enum PayloadTypeId {
       case 22: return PayloadTypeId.PetRequest;
       case 23: return PayloadTypeId.TextPredictionRequest;
       case 24: return PayloadTypeId.TextPrediction;
+      case 25: return PayloadTypeId.PluginSettingsPages;
+      case 26: return PayloadTypeId.PluginWindowRules;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -1320,7 +1370,7 @@ enum PayloadTypeId {
       value == null ? null : PayloadTypeId.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 24;
+  static const int maxValue = 26;
   static const fb.Reader<PayloadTypeId> reader = _PayloadTypeIdReader();
 }
 
@@ -2360,10 +2410,13 @@ class Window {
   ClientTexture? get clientTexture => ClientTexture.reader.vTableGetNullable(_bc, _bcOffset, 106);
   bool get keyboardInset => const fb.BoolReader().vTableGet(_bc, _bcOffset, 108, false);
   bool get clientTitleBar => const fb.BoolReader().vTableGet(_bc, _bcOffset, 110, false);
+  bool get wantsAttention => const fb.BoolReader().vTableGet(_bc, _bcOffset, 112, false);
+  bool get ambient => const fb.BoolReader().vTableGet(_bc, _bcOffset, 114, false);
+  int get ambientFrame => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 116, 0);
 
   @override
   String toString() {
-    return 'Window{objectId: ${objectId}, objectKind: ${objectKind}, surfaceId: ${surfaceId}, windowId: ${windowId}, textureId: ${textureId}, title: ${title}, appId: ${appId}, width: ${width}, height: ${height}, surfaceX: ${surfaceX}, surfaceY: ${surfaceY}, surfaceWidth: ${surfaceWidth}, surfaceHeight: ${surfaceHeight}, textureSourceX: ${textureSourceX}, textureSourceY: ${textureSourceY}, textureSourceWidth: ${textureSourceWidth}, textureSourceHeight: ${textureSourceHeight}, geometryX: ${geometryX}, geometryY: ${geometryY}, geometryWidth: ${geometryWidth}, geometryHeight: ${geometryHeight}, monitorId: ${monitorId}, transform: ${transform}, scale120: ${scale120}, statusColorArgb: ${statusColorArgb}, hasStatusColor: ${hasStatusColor}, contentX: ${contentX}, contentY: ${contentY}, contentWidth: ${contentWidth}, contentHeight: ${contentHeight}, surfaces: ${surfaces}, pinned: ${pinned}, suppressAnimations: ${suppressAnimations}, serverSideDecorated: ${serverSideDecorated}, opacity: ${opacity}, contentKind: ${contentKind}, opacityClass: ${opacityClass}, workspaceId: ${workspaceId}, minimized: ${minimized}, fullscreen: ${fullscreen}, maximized: ${maximized}, transientParentId: ${transientParentId}, heldByWindowId: ${heldByWindowId}, heldHold: ${heldHold}, heldShare: ${heldShare}, petAnchorX: ${petAnchorX}, petAnchorY: ${petAnchorY}, petBelow: ${petBelow}, pet: ${pet}, petHolds: ${petHolds}, petDragged: ${petDragged}, clientTexture: ${clientTexture}, keyboardInset: ${keyboardInset}, clientTitleBar: ${clientTitleBar}}';
+    return 'Window{objectId: ${objectId}, objectKind: ${objectKind}, surfaceId: ${surfaceId}, windowId: ${windowId}, textureId: ${textureId}, title: ${title}, appId: ${appId}, width: ${width}, height: ${height}, surfaceX: ${surfaceX}, surfaceY: ${surfaceY}, surfaceWidth: ${surfaceWidth}, surfaceHeight: ${surfaceHeight}, textureSourceX: ${textureSourceX}, textureSourceY: ${textureSourceY}, textureSourceWidth: ${textureSourceWidth}, textureSourceHeight: ${textureSourceHeight}, geometryX: ${geometryX}, geometryY: ${geometryY}, geometryWidth: ${geometryWidth}, geometryHeight: ${geometryHeight}, monitorId: ${monitorId}, transform: ${transform}, scale120: ${scale120}, statusColorArgb: ${statusColorArgb}, hasStatusColor: ${hasStatusColor}, contentX: ${contentX}, contentY: ${contentY}, contentWidth: ${contentWidth}, contentHeight: ${contentHeight}, surfaces: ${surfaces}, pinned: ${pinned}, suppressAnimations: ${suppressAnimations}, serverSideDecorated: ${serverSideDecorated}, opacity: ${opacity}, contentKind: ${contentKind}, opacityClass: ${opacityClass}, workspaceId: ${workspaceId}, minimized: ${minimized}, fullscreen: ${fullscreen}, maximized: ${maximized}, transientParentId: ${transientParentId}, heldByWindowId: ${heldByWindowId}, heldHold: ${heldHold}, heldShare: ${heldShare}, petAnchorX: ${petAnchorX}, petAnchorY: ${petAnchorY}, petBelow: ${petBelow}, pet: ${pet}, petHolds: ${petHolds}, petDragged: ${petDragged}, clientTexture: ${clientTexture}, keyboardInset: ${keyboardInset}, clientTitleBar: ${clientTitleBar}, wantsAttention: ${wantsAttention}, ambient: ${ambient}, ambientFrame: ${ambientFrame}}';
   }
 }
 
@@ -2381,7 +2434,7 @@ class WindowBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(54);
+    fbBuilder.startTable(57);
   }
 
   int addObjectId(int? objectId) {
@@ -2600,6 +2653,18 @@ class WindowBuilder {
     fbBuilder.addBool(53, clientTitleBar);
     return fbBuilder.offset;
   }
+  int addWantsAttention(bool? wantsAttention) {
+    fbBuilder.addBool(54, wantsAttention);
+    return fbBuilder.offset;
+  }
+  int addAmbient(bool? ambient) {
+    fbBuilder.addBool(55, ambient);
+    return fbBuilder.offset;
+  }
+  int addAmbientFrame(int? ambientFrame) {
+    fbBuilder.addUint32(56, ambientFrame);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -2661,6 +2726,9 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
   final ClientTextureObjectBuilder? _clientTexture;
   final bool? _keyboardInset;
   final bool? _clientTitleBar;
+  final bool? _wantsAttention;
+  final bool? _ambient;
+  final int? _ambientFrame;
 
   WindowObjectBuilder({
     int? objectId,
@@ -2717,6 +2785,9 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
     ClientTextureObjectBuilder? clientTexture,
     bool? keyboardInset,
     bool? clientTitleBar,
+    bool? wantsAttention,
+    bool? ambient,
+    int? ambientFrame,
   })
       : _objectId = objectId,
         _objectKind = objectKind,
@@ -2771,7 +2842,10 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
         _petDragged = petDragged,
         _clientTexture = clientTexture,
         _keyboardInset = keyboardInset,
-        _clientTitleBar = clientTitleBar;
+        _clientTitleBar = clientTitleBar,
+        _wantsAttention = wantsAttention,
+        _ambient = ambient,
+        _ambientFrame = ambientFrame;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -2783,7 +2857,7 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
     final int? surfacesOffset = _surfaces == null ? null
         : fbBuilder.writeList(_surfaces!.map((b) => b.getOrCreateOffset(fbBuilder)).toList());
     final int? clientTextureOffset = _clientTexture?.getOrCreateOffset(fbBuilder);
-    fbBuilder.startTable(54);
+    fbBuilder.startTable(57);
     fbBuilder.addUint64(0, _objectId);
     fbBuilder.addUint8(1, _objectKind?.value);
     fbBuilder.addUint64(2, _surfaceId);
@@ -2838,6 +2912,9 @@ class WindowObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addOffset(51, clientTextureOffset);
     fbBuilder.addBool(52, _keyboardInset);
     fbBuilder.addBool(53, _clientTitleBar);
+    fbBuilder.addBool(54, _wantsAttention);
+    fbBuilder.addBool(55, _ambient);
+    fbBuilder.addUint32(56, _ambientFrame);
     return fbBuilder.endTable();
   }
 
@@ -4289,10 +4366,13 @@ class TextInputState {
   int get contentPurpose => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 12, 0);
   int get activationSerial => const fb.Uint64Reader().vTableGet(_bc, _bcOffset, 14, 0);
   bool get inputMethod => const fb.BoolReader().vTableGet(_bc, _bcOffset, 16, false);
+  String? get textBeforeCursor => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 18);
+  bool get textBeforeCursorAtStart => const fb.BoolReader().vTableGet(_bc, _bcOffset, 20, false);
+  TextInputEnterAction get enterAction => TextInputEnterAction.fromValue(const fb.Uint8Reader().vTableGet(_bc, _bcOffset, 22, 0));
 
   @override
   String toString() {
-    return 'TextInputState{active: ${active}, inputPanelVisible: ${inputPanelVisible}, legacy: ${legacy}, contentHint: ${contentHint}, contentPurpose: ${contentPurpose}, activationSerial: ${activationSerial}, inputMethod: ${inputMethod}}';
+    return 'TextInputState{active: ${active}, inputPanelVisible: ${inputPanelVisible}, legacy: ${legacy}, contentHint: ${contentHint}, contentPurpose: ${contentPurpose}, activationSerial: ${activationSerial}, inputMethod: ${inputMethod}, textBeforeCursor: ${textBeforeCursor}, textBeforeCursorAtStart: ${textBeforeCursorAtStart}, enterAction: ${enterAction}}';
   }
 }
 
@@ -4310,7 +4390,7 @@ class TextInputStateBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(7);
+    fbBuilder.startTable(10);
   }
 
   int addActive(bool? active) {
@@ -4341,6 +4421,18 @@ class TextInputStateBuilder {
     fbBuilder.addBool(6, inputMethod);
     return fbBuilder.offset;
   }
+  int addTextBeforeCursorOffset(int? offset) {
+    fbBuilder.addOffset(7, offset);
+    return fbBuilder.offset;
+  }
+  int addTextBeforeCursorAtStart(bool? textBeforeCursorAtStart) {
+    fbBuilder.addBool(8, textBeforeCursorAtStart);
+    return fbBuilder.offset;
+  }
+  int addEnterAction(TextInputEnterAction? enterAction) {
+    fbBuilder.addUint8(9, enterAction?.value);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -4355,6 +4447,9 @@ class TextInputStateObjectBuilder extends fb.ObjectBuilder {
   final int? _contentPurpose;
   final int? _activationSerial;
   final bool? _inputMethod;
+  final String? _textBeforeCursor;
+  final bool? _textBeforeCursorAtStart;
+  final TextInputEnterAction? _enterAction;
 
   TextInputStateObjectBuilder({
     bool? active,
@@ -4364,6 +4459,9 @@ class TextInputStateObjectBuilder extends fb.ObjectBuilder {
     int? contentPurpose,
     int? activationSerial,
     bool? inputMethod,
+    String? textBeforeCursor,
+    bool? textBeforeCursorAtStart,
+    TextInputEnterAction? enterAction,
   })
       : _active = active,
         _inputPanelVisible = inputPanelVisible,
@@ -4371,12 +4469,17 @@ class TextInputStateObjectBuilder extends fb.ObjectBuilder {
         _contentHint = contentHint,
         _contentPurpose = contentPurpose,
         _activationSerial = activationSerial,
-        _inputMethod = inputMethod;
+        _inputMethod = inputMethod,
+        _textBeforeCursor = textBeforeCursor,
+        _textBeforeCursorAtStart = textBeforeCursorAtStart,
+        _enterAction = enterAction;
 
   /// Finish building, and store into the [fbBuilder].
   @override
   int finish(fb.Builder fbBuilder) {
-    fbBuilder.startTable(7);
+    final int? textBeforeCursorOffset = _textBeforeCursor == null ? null
+        : fbBuilder.writeString(_textBeforeCursor!);
+    fbBuilder.startTable(10);
     fbBuilder.addBool(0, _active);
     fbBuilder.addBool(1, _inputPanelVisible);
     fbBuilder.addBool(2, _legacy);
@@ -4384,6 +4487,9 @@ class TextInputStateObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addUint32(4, _contentPurpose);
     fbBuilder.addUint64(5, _activationSerial);
     fbBuilder.addBool(6, _inputMethod);
+    fbBuilder.addOffset(7, textBeforeCursorOffset);
+    fbBuilder.addBool(8, _textBeforeCursorAtStart);
+    fbBuilder.addUint8(9, _enterAction?.value);
     return fbBuilder.endTable();
   }
 
@@ -4552,10 +4658,13 @@ class TextPredictionRequest {
   List<double>? get touchX => const fb.ListReader<double>(fb.Float32Reader()).vTableGetNullable(_bc, _bcOffset, 8);
   List<double>? get touchY => const fb.ListReader<double>(fb.Float32Reader()).vTableGetNullable(_bc, _bcOffset, 10);
   bool get manualCapital => const fb.BoolReader().vTableGet(_bc, _bcOffset, 12, false);
+  List<double>? get swipeX => const fb.ListReader<double>(fb.Float32Reader()).vTableGetNullable(_bc, _bcOffset, 14);
+  List<double>? get swipeY => const fb.ListReader<double>(fb.Float32Reader()).vTableGetNullable(_bc, _bcOffset, 16);
+  List<int>? get swipeMs => const fb.ListReader<int>(fb.Uint32Reader()).vTableGetNullable(_bc, _bcOffset, 18);
 
   @override
   String toString() {
-    return 'TextPredictionRequest{serial: ${serial}, word: ${word}, touchX: ${touchX}, touchY: ${touchY}, manualCapital: ${manualCapital}}';
+    return 'TextPredictionRequest{serial: ${serial}, word: ${word}, touchX: ${touchX}, touchY: ${touchY}, manualCapital: ${manualCapital}, swipeX: ${swipeX}, swipeY: ${swipeY}, swipeMs: ${swipeMs}}';
   }
 }
 
@@ -4573,7 +4682,7 @@ class TextPredictionRequestBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(5);
+    fbBuilder.startTable(8);
   }
 
   int addSerial(int? serial) {
@@ -4596,6 +4705,18 @@ class TextPredictionRequestBuilder {
     fbBuilder.addBool(4, manualCapital);
     return fbBuilder.offset;
   }
+  int addSwipeXOffset(int? offset) {
+    fbBuilder.addOffset(5, offset);
+    return fbBuilder.offset;
+  }
+  int addSwipeYOffset(int? offset) {
+    fbBuilder.addOffset(6, offset);
+    return fbBuilder.offset;
+  }
+  int addSwipeMsOffset(int? offset) {
+    fbBuilder.addOffset(7, offset);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -4608,6 +4729,9 @@ class TextPredictionRequestObjectBuilder extends fb.ObjectBuilder {
   final List<double>? _touchX;
   final List<double>? _touchY;
   final bool? _manualCapital;
+  final List<double>? _swipeX;
+  final List<double>? _swipeY;
+  final List<int>? _swipeMs;
 
   TextPredictionRequestObjectBuilder({
     int? serial,
@@ -4615,12 +4739,18 @@ class TextPredictionRequestObjectBuilder extends fb.ObjectBuilder {
     List<double>? touchX,
     List<double>? touchY,
     bool? manualCapital,
+    List<double>? swipeX,
+    List<double>? swipeY,
+    List<int>? swipeMs,
   })
       : _serial = serial,
         _word = word,
         _touchX = touchX,
         _touchY = touchY,
-        _manualCapital = manualCapital;
+        _manualCapital = manualCapital,
+        _swipeX = swipeX,
+        _swipeY = swipeY,
+        _swipeMs = swipeMs;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -4631,12 +4761,21 @@ class TextPredictionRequestObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeListFloat32(_touchX!);
     final int? touchYOffset = _touchY == null ? null
         : fbBuilder.writeListFloat32(_touchY!);
-    fbBuilder.startTable(5);
+    final int? swipeXOffset = _swipeX == null ? null
+        : fbBuilder.writeListFloat32(_swipeX!);
+    final int? swipeYOffset = _swipeY == null ? null
+        : fbBuilder.writeListFloat32(_swipeY!);
+    final int? swipeMsOffset = _swipeMs == null ? null
+        : fbBuilder.writeListUint32(_swipeMs!);
+    fbBuilder.startTable(8);
     fbBuilder.addUint64(0, _serial);
     fbBuilder.addOffset(1, wordOffset);
     fbBuilder.addOffset(2, touchXOffset);
     fbBuilder.addOffset(3, touchYOffset);
     fbBuilder.addBool(4, _manualCapital);
+    fbBuilder.addOffset(5, swipeXOffset);
+    fbBuilder.addOffset(6, swipeYOffset);
+    fbBuilder.addOffset(7, swipeMsOffset);
     return fbBuilder.endTable();
   }
 
@@ -7566,6 +7705,152 @@ class PluginActionCatalogObjectBuilder extends fb.ObjectBuilder {
     return fbBuilder.buffer;
   }
 }
+class PluginSettingsPages {
+  PluginSettingsPages._(this._bc, this._bcOffset);
+  factory PluginSettingsPages(List<int> bytes) {
+    final rootRef = fb.BufferContext.fromBytes(bytes);
+    return reader.read(rootRef, 0);
+  }
+
+  static const fb.Reader<PluginSettingsPages> reader = _PluginSettingsPagesReader();
+
+  final fb.BufferContext _bc;
+  final int _bcOffset;
+
+  String? get pagesJson => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 4);
+
+  @override
+  String toString() {
+    return 'PluginSettingsPages{pagesJson: ${pagesJson}}';
+  }
+}
+
+class _PluginSettingsPagesReader extends fb.TableReader<PluginSettingsPages> {
+  const _PluginSettingsPagesReader();
+
+  @override
+  PluginSettingsPages createObject(fb.BufferContext bc, int offset) => 
+    PluginSettingsPages._(bc, offset);
+}
+
+class PluginSettingsPagesBuilder {
+  PluginSettingsPagesBuilder(this.fbBuilder);
+
+  final fb.Builder fbBuilder;
+
+  void begin() {
+    fbBuilder.startTable(1);
+  }
+
+  int addPagesJsonOffset(int? offset) {
+    fbBuilder.addOffset(0, offset);
+    return fbBuilder.offset;
+  }
+
+  int finish() {
+    return fbBuilder.endTable();
+  }
+}
+
+class PluginSettingsPagesObjectBuilder extends fb.ObjectBuilder {
+  final String? _pagesJson;
+
+  PluginSettingsPagesObjectBuilder({
+    String? pagesJson,
+  })
+      : _pagesJson = pagesJson;
+
+  /// Finish building, and store into the [fbBuilder].
+  @override
+  int finish(fb.Builder fbBuilder) {
+    final int? pagesJsonOffset = _pagesJson == null ? null
+        : fbBuilder.writeString(_pagesJson!);
+    fbBuilder.startTable(1);
+    fbBuilder.addOffset(0, pagesJsonOffset);
+    return fbBuilder.endTable();
+  }
+
+  /// Convenience method to serialize to byte list.
+  @override
+  Uint8List toBytes([String? fileIdentifier]) {
+    final fbBuilder = fb.Builder(deduplicateTables: false);
+    fbBuilder.finish(finish(fbBuilder), fileIdentifier);
+    return fbBuilder.buffer;
+  }
+}
+class PluginWindowRules {
+  PluginWindowRules._(this._bc, this._bcOffset);
+  factory PluginWindowRules(List<int> bytes) {
+    final rootRef = fb.BufferContext.fromBytes(bytes);
+    return reader.read(rootRef, 0);
+  }
+
+  static const fb.Reader<PluginWindowRules> reader = _PluginWindowRulesReader();
+
+  final fb.BufferContext _bc;
+  final int _bcOffset;
+
+  String? get rulesJson => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 4);
+
+  @override
+  String toString() {
+    return 'PluginWindowRules{rulesJson: ${rulesJson}}';
+  }
+}
+
+class _PluginWindowRulesReader extends fb.TableReader<PluginWindowRules> {
+  const _PluginWindowRulesReader();
+
+  @override
+  PluginWindowRules createObject(fb.BufferContext bc, int offset) => 
+    PluginWindowRules._(bc, offset);
+}
+
+class PluginWindowRulesBuilder {
+  PluginWindowRulesBuilder(this.fbBuilder);
+
+  final fb.Builder fbBuilder;
+
+  void begin() {
+    fbBuilder.startTable(1);
+  }
+
+  int addRulesJsonOffset(int? offset) {
+    fbBuilder.addOffset(0, offset);
+    return fbBuilder.offset;
+  }
+
+  int finish() {
+    return fbBuilder.endTable();
+  }
+}
+
+class PluginWindowRulesObjectBuilder extends fb.ObjectBuilder {
+  final String? _rulesJson;
+
+  PluginWindowRulesObjectBuilder({
+    String? rulesJson,
+  })
+      : _rulesJson = rulesJson;
+
+  /// Finish building, and store into the [fbBuilder].
+  @override
+  int finish(fb.Builder fbBuilder) {
+    final int? rulesJsonOffset = _rulesJson == null ? null
+        : fbBuilder.writeString(_rulesJson!);
+    fbBuilder.startTable(1);
+    fbBuilder.addOffset(0, rulesJsonOffset);
+    return fbBuilder.endTable();
+  }
+
+  /// Convenience method to serialize to byte list.
+  @override
+  Uint8List toBytes([String? fileIdentifier]) {
+    final fbBuilder = fb.Builder(deduplicateTables: false);
+    fbBuilder.finish(finish(fbBuilder), fileIdentifier);
+    return fbBuilder.buffer;
+  }
+}
 class PluginActionInvocation {
   PluginActionInvocation._(this._bc, this._bcOffset);
   factory PluginActionInvocation(List<int> bytes) {
@@ -7824,6 +8109,8 @@ class Envelope {
       case 22: return PetRequest.reader.vTableGetNullable(_bc, _bcOffset, 12);
       case 23: return TextPredictionRequest.reader.vTableGetNullable(_bc, _bcOffset, 12);
       case 24: return TextPrediction.reader.vTableGetNullable(_bc, _bcOffset, 12);
+      case 25: return PluginSettingsPages.reader.vTableGetNullable(_bc, _bcOffset, 12);
+      case 26: return PluginWindowRules.reader.vTableGetNullable(_bc, _bcOffset, 12);
       default: return null;
     }
   }

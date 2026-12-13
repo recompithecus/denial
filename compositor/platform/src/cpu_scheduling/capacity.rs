@@ -26,9 +26,11 @@ pub(super) struct SchedAttr {
 
 static MINIMUM: OnceLock<Option<u32>> = OnceLock::new();
 
-/// Half of the biggest core: phone frame threads otherwise start on a little
-/// core at a low clock and miss the refresh.
-const MOBILE_UI_CPU_MIN: u32 = 512;
+/// Full capacity of the biggest core while frames are actively produced
+/// (`UiFloor` lowers it back to 0 when idle): a lower floor caps RT frame
+/// threads to mid-table clocks on mid-range SoCs when the kernel's RT
+/// uclamp default is 0.
+const MOBILE_UI_CPU_MIN: u32 = 1024;
 
 fn parse_minimum(value: &str) -> Option<u32> {
     value
@@ -51,7 +53,7 @@ pub(super) fn apply_configured(raised: bool) -> io::Result<Option<u32>> {
     }
 }
 
-/// The configured UI floor, which semantic hints never go below.
+/// The configured UI floor for the compositor's frame threads.
 pub(super) fn configured() -> Option<u32> {
     *MINIMUM.get_or_init(|| {
         let value = match std::env::var("DENIAL_UI_CPU_MIN") {

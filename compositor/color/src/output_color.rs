@@ -2,7 +2,6 @@
 //! to BT.2100 PQ for a display in HDR, applied after composition so captures
 //! keep the scene.
 // Only the Flutter compositor reads displays and applies looks.
-#![cfg_attr(not(feature = "flutter"), allow(dead_code))]
 
 use super::color_space::{
     BT2020, Matrix, SRGB, SceneEncoding, Xy, bradford, invert, multiply, rgb_to_xyz, xyz,
@@ -170,8 +169,14 @@ pub struct HdrDisplay {
 }
 
 static HDR_DISPLAYS: Mutex<Vec<HdrDisplay>> = Mutex::new(Vec::new());
+/// Bumped on every `set_hdr_displays` call; zero until HDR displays are set.
+static HDR_GENERATION: AtomicU64 = AtomicU64::new(0);
 /// The scene's headroom as `f64` bits; zero while every output is SDR.
 static SCENE_HEADROOM: AtomicU64 = AtomicU64::new(0);
+
+pub fn hdr_generation() -> u64 {
+    HDR_GENERATION.load(Ordering::Acquire)
+}
 
 pub fn hdr_displays() -> Vec<HdrDisplay> {
     HDR_DISPLAYS
@@ -189,11 +194,15 @@ pub fn set_hdr_displays(displays: Vec<HdrDisplay>) {
                 .map(|mode| HdrOutput::new(display.display, mode).headroom())
         })
         .reduce(f64::max);
-    SCENE_HEADROOM.store(headroom.map_or(0, f64::to_bits), Ordering::Release);
     *HDR_DISPLAYS.lock().unwrap_or_else(PoisonError::into_inner) = displays;
+    SCENE_HEADROOM.store(headroom.map_or(0, f64::to_bits), Ordering::Release);
+    HDR_GENERATION.fetch_add(1, Ordering::AcqRel);
 }
 
 pub fn hdr_output(id: OutputId) -> Option<HdrOutput> {
+    if SCENE_HEADROOM.load(Ordering::Acquire) == 0 {
+        return None;
+    }
     HDR_DISPLAYS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -252,6 +261,9 @@ pub fn desktop_lut_generation() -> u64 {
 }
 
 pub fn desktop_lut() -> Option<Arc<Lut>> {
+    if !desktop_look_present() {
+        return None;
+    }
     DESKTOP_LUT
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -266,8 +278,12 @@ pub fn desktop_look_present() -> bool {
 }
 
 pub fn set_desktop_lut(lut: Option<Lut>) {
+    set_desktop_lut_arc(lut.map(Arc::new));
+}
+
+pub fn set_desktop_lut_arc(lut: Option<Arc<Lut>>) {
     let present = lut.is_some();
-    *DESKTOP_LUT.lock().unwrap_or_else(PoisonError::into_inner) = lut.map(Arc::new);
+    *DESKTOP_LUT.lock().unwrap_or_else(PoisonError::into_inner) = lut;
     DESKTOP_LOOK.store(present, Ordering::Release);
     DESKTOP_LUT_GENERATION.fetch_add(1, Ordering::AcqRel);
 }
@@ -298,10 +314,14 @@ pub fn app_luts() -> Vec<(String, Arc<Lut>)> {
 }
 
 pub fn set_app_lut(app_id: &str, lut: Option<Lut>) {
+    set_app_lut_arc(app_id, lut.map(Arc::new));
+}
+
+pub fn set_app_lut_arc(app_id: &str, lut: Option<Arc<Lut>>) {
     let mut luts = APP_LUTS.lock().unwrap_or_else(PoisonError::into_inner);
     match lut {
         Some(lut) => {
-            luts.insert(app_id.to_owned(), Arc::new(lut));
+            luts.insert(app_id.to_owned(), lut);
         }
         None => {
             luts.remove(app_id);
@@ -518,6 +538,134 @@ pub struct ProfiledDisplay {
     pub name: String,
     pub identity: Option<String>,
     pub profile: Option<Arc<DisplayProfile>>,
+    /// Where the desktop look is done on this output.
+    pub look: LookPlacement,
+    /// The CRTC color stages it can show a grade in, when nothing else makes
+    /// it copy its scene.
+    pub crtc: CrtcStages,
+}
+
+/// The color stages of a CRTC a grade without a table can use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CrtcStages {
+    /// `CTM`: white balance, exposure, saturation.
+    pub matrix: bool,
+    /// `GAMMA_LUT`: contrast, lift, gamma, gain.
+    pub curves: bool,
+}
+
+impl CrtcStages {
+    pub fn any(self) -> bool {
+        self.matrix || self.curves
+    }
+
+    /// Whether these stages alone show `look`.
+    pub fn show(self, look: &super::color_grade::Look) -> bool {
+        let grade = &look.grade;
+        look.base.is_none()
+            && !grade.needs_table()
+            && (self.matrix || grade.matrix_is_identity())
+            && (self.curves || grade.curves_are_identity())
+    }
+}
+
+static CRTC_GRADE_REFUSED: Mutex<Vec<OutputId>> = Mutex::new(Vec::new());
+/// The outputs whose CRTC shows the desktop grade, with their stages, and
+/// the desktop look generation they were last given.
+static CRTC_GRADED: Mutex<(Vec<(OutputId, CrtcStages)>, u64)> = Mutex::new((Vec::new(), 0));
+
+/// The driver refused a grade in `id`'s CRTC: its pools copy from now on.
+pub fn refuse_crtc_grade(id: OutputId) {
+    let mut refused = CRTC_GRADE_REFUSED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if !refused.contains(&id) {
+        refused.push(id);
+    }
+}
+
+pub fn crtc_grade_refused(id: OutputId) -> bool {
+    CRTC_GRADE_REFUSED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .contains(&id)
+}
+
+/// Whether output `id` copies its scene for the desktop look, given the
+/// CRTC stages its pools were built to grade in.
+pub fn look_would_copy(id: OutputId, stages: CrtcStages) -> bool {
+    !(stages.any() && !crtc_grade_refused(id) && stages.show(&super::color_grade::desktop_look()))
+}
+
+/// The outputs whose CRTC shows the desktop grade now. Whether they or the
+/// desktop look changed since the last call: the CRTCs need the grade again.
+pub fn set_crtc_graded(outputs: Vec<(OutputId, CrtcStages)>) -> bool {
+    let state = (outputs, super::color_grade::desktop_look_generation());
+    let mut graded = CRTC_GRADED.lock().unwrap_or_else(PoisonError::into_inner);
+    let changed = *graded != state;
+    *graded = state;
+    changed
+}
+
+/// The grade output `id`'s CRTC shows: the desktop's, when the output
+/// grades there, its stages show it and it is not the identity.
+pub fn crtc_grade(id: OutputId) -> Option<super::color_grade::Grade> {
+    let stages = CRTC_GRADED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .0
+        .iter()
+        .find(|(output, _)| *output == id)
+        .map(|&(_, stages)| stages)?;
+    let look = super::color_grade::desktop_look();
+    (!crtc_grade_refused(id) && stages.show(&look) && !look.grade.is_neutral())
+        .then_some(look.grade)
+}
+
+/// Where an output's desktop look and grade are done.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LookPlacement {
+    /// The display engine applies it: no copy, no GPU work.
+    Display,
+    /// The GPU copies the whole scene through it on every frame shown.
+    Gpu(GpuLookReason),
+    /// The output cannot show it (`GpuLookReason::GpuTransfer`).
+    #[default]
+    Unavailable,
+}
+
+/// Why an output's look takes the GPU copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GpuLookReason {
+    /// Its primary plane has no color pipeline with a 3D LUT.
+    NoColorPipeline,
+    /// The driver refused the plane's table this session.
+    Refused,
+    /// It shows HDR, which the copy encodes.
+    Hdr,
+    /// `--flutter-offscreen-blit` copies every output.
+    OffscreenBlit,
+}
+
+impl LookPlacement {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Display => "display",
+            Self::Gpu(_) => "gpu",
+            Self::Unavailable => "unavailable",
+        }
+    }
+
+    pub fn reason(self) -> Option<&'static str> {
+        match self {
+            Self::Display => None,
+            Self::Gpu(GpuLookReason::NoColorPipeline) => Some("no_color_pipeline"),
+            Self::Gpu(GpuLookReason::Refused) => Some("refused"),
+            Self::Gpu(GpuLookReason::Hdr) => Some("hdr"),
+            Self::Gpu(GpuLookReason::OffscreenBlit) => Some("offscreen_blit"),
+            Self::Unavailable => Some("gpu_transfer"),
+        }
+    }
 }
 
 static DISPLAYS: Mutex<Vec<ProfiledDisplay>> = Mutex::new(Vec::new());
@@ -872,6 +1020,8 @@ mod tests {
             name: "DP-9".into(),
             identity: Some("AOC/2770".into()),
             profile: Some(Arc::clone(&profile)),
+            look: LookPlacement::Display,
+            crtc: CrtcStages::default(),
         }]);
         assert!(calibration(output).is_some_and(|found| Arc::ptr_eq(&found, &profile)));
         assert!(calibration(OutputId(92)).is_none());
@@ -970,9 +1120,14 @@ mod tests {
                 primaries: SignalPrimaries::Bt2020,
             }),
         };
+        let g0 = hdr_generation();
         set_hdr_displays(vec![entry(None)]);
+        let g1 = hdr_generation();
+        assert!(g1 > g0);
         assert_eq!(scene_encoding(), SceneEncoding::SDR);
         set_hdr_displays(vec![entry(Some(203.0))]);
+        let g2 = hdr_generation();
+        assert!(g2 > g1);
         let scene = scene_encoding();
         assert!(scene.extended && (scene.headroom - 455.5 / 203.0).abs() < 1e-3);
         assert_eq!(
@@ -980,6 +1135,7 @@ mod tests {
             Some(203.0)
         );
         set_hdr_displays(Vec::new());
+        assert!(hdr_generation() > g2);
         assert_eq!(scene_encoding(), SceneEncoding::SDR);
     }
 }

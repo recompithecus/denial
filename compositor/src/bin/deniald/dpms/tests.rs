@@ -98,7 +98,6 @@ fn recovery_cancellation_removes_all_dpms_exceptions() {
     );
 }
 
-#[cfg(feature = "flutter")]
 #[test]
 fn a_phone_with_its_panel_dark_keeps_the_phone_power_button() {
     use idle_policy::PowerButtonAction::{Dpms, PowerOff};
