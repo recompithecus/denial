@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "denial_apps": {
+    "repository": "https://github.com/recompithecus/nutus.git",
+    "branch": "main",
+    "revision": "67e33a4782aef0cfed2f205400369ac48c84d6c0"
+  },
+  "gpui": {
+    "repository": "https://github.com/denialwm/gpui.git",
+    "branch": "main",
+    "revision": "47e020d4be8b5e015a4564ac9ad4afd7c0ad6929"
+  }
+}
