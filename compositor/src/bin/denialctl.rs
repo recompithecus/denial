@@ -22,6 +22,7 @@ const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const IO_TIMEOUT: Duration = Duration::from_secs(25);
 const MODE_SWITCH_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_INTERVAL: Duration = Duration::from_millis(75);
+const SCREEN_POLL_INTERVAL: Duration = Duration::from_secs(1);
 const DENIAL_GIT_REMOTE: &str = "https://github.com/denialwm/denial.git";
 const UI_SOURCE_MARKER: &str = ".denial-ui-source.json";
 const MAX_SOURCE_MARKER_BYTES: usize = 64 * 1024;
@@ -373,8 +374,10 @@ fn execute(client: &mut ControlClient, options: &Options) -> Result<(), CliError
             let apps = client.request("color.app.lut.get", Value::Null)?;
             let hdr = client.request("color.hdr.get", Value::Null)?;
             let icc = client.request("color.icc.get", Value::Null)?;
+            let placement = client.request("color.outputs.get", Value::Null)?;
             if options.json {
                 print_json(&json!({
+                    "outputs": placement.result["outputs"],
                     "correction": correction.result,
                     "lut": lut.result["lut"],
                     "apps": apps.result["apps"],
@@ -387,6 +390,7 @@ fn execute(client: &mut ControlClient, options: &Options) -> Result<(), CliError
                 print_app_luts(&apps.result);
                 print_hdr(&hdr.result);
                 print_icc(&icc.result);
+                print_look_placement(&placement.result);
             }
         }
         Command::ColorTune => {
@@ -1139,16 +1143,24 @@ fn finish_ui_action(
         return Ok(response.result);
     }
 
-    let deadline = Instant::now() + MODE_SWITCH_TIMEOUT;
+    let mut deadline = Instant::now() + MODE_SWITCH_TIMEOUT;
+    let mut interval = POLL_INTERVAL;
     loop {
         if Instant::now() >= deadline {
             return Err(CliError::new(format!(
                 "timed out waiting for UI runtime mode {expected_mode}"
             )));
         }
-        thread::sleep(POLL_INTERVAL);
+        thread::sleep(interval);
         let current = client.request("ui.get", Value::Null)?;
         let state = decode_ui_state(&current.result)?;
+        // Plugins start once a screen is lit, however long that takes.
+        interval = if state.plugin_waits_for_screen {
+            deadline = Instant::now() + MODE_SWITCH_TIMEOUT;
+            SCREEN_POLL_INTERVAL
+        } else {
+            POLL_INTERVAL
+        };
         if !state.error.is_empty() {
             if json_output {
                 print_json(&current.result)?;
@@ -1325,6 +1337,9 @@ struct UiState {
     error: String,
     diagnostics: Vec<UiDiagnostic>,
     progress_basis_points: Option<u16>,
+    /// Not sent by a deniald from before an update.
+    #[serde(default)]
+    plugin_waits_for_screen: bool,
 }
 
 #[derive(Deserialize)]
@@ -1723,6 +1738,28 @@ fn print_hdr(result: &Value) {
                 None => println!("HDR: {name} off, peak {peak:.0} cd/m²"),
             },
         }
+    }
+}
+
+fn print_look_placement(result: &Value) {
+    let place = |output: &Value, key: &str| match output[key].as_str() {
+        Some("display") => "display hardware".to_owned(),
+        Some("gpu") => format!(
+            "GPU every frame ({})",
+            output["reason"].as_str().unwrap_or("?")
+        ),
+        Some("none") => "nothing to do".to_owned(),
+        _ => "not shown (the scene reaches it through another GPU)".to_owned(),
+    };
+    for output in result["outputs"].as_array().into_iter().flatten() {
+        println!(
+            "Color on {}: now {}; white balance, exposure, saturation: {}; contrast and wheels: {}; looks and vibrance: {}",
+            output["output"].as_str().unwrap_or("?"),
+            place(output, "now"),
+            place(output, "matrix"),
+            place(output, "curves"),
+            place(output, "table"),
+        );
     }
 }
 

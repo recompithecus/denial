@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 class ReferenceShellMetrics {
@@ -5,6 +7,11 @@ class ReferenceShellMetrics {
 
   static const double gestureHitWidth = 200.0;
   static const double gestureHitHeight = 60.0;
+
+  /// Hit height of the home pill while the software keyboard is open, stopping
+  /// at the bottom edge of the bottom row of keys so touches on the space bar
+  /// reach the keyboard.
+  static const double gestureKeyboardHitHeight = 30.0;
   static const double gestureBottomInset = -8.0;
 
   /// Upward drag over which the home pill rises to its full lift.
@@ -16,15 +23,19 @@ class ReferenceShellMetrics {
   /// the keyboard's pill shares.
   static const double gesturePillCentre = 12.0;
 
-  /// The keyboard's suggestion strip, on top of the keys.
-  static const double oskSuggestionStripHeight = 64.0;
+  /// The keyboard's handle, its top edge: dragging it (or the suggestion strip
+  /// directly under it) down closes the keyboard. Keys never move the sheet.
+  static const double oskHandleHeight = 24.0;
+
+  /// The keyboard's suggestion strip, under the handle, on top of the keys.
+  static const double oskSuggestionStripHeight = 52.0;
   static const double edgePanelKeysMaxHeight = 338.0;
 
   /// The row of shortcut keys a portrait keyboard can show above its keys,
   /// with the gap under it.
   static const double oskShortcutRowExtent = 52.0;
   static const double edgePanelMaxHeight =
-      edgePanelKeysMaxHeight + oskSuggestionStripHeight;
+      edgePanelKeysMaxHeight + oskHandleHeight + oskSuggestionStripHeight;
   static const double edgePanelOpenDistance = 86.0;
   static const double edgePanelDragDistance = edgePanelMaxHeight;
   static const double edgePanelScrollStripWidth = 32.0;
@@ -55,14 +66,26 @@ class ReferenceShellMetrics {
     return Rect.fromLTWH(left, top, width, gestureHitHeight);
   }
 
+  static Rect gestureKeyboardRect(Size viewSize) {
+    final width = gestureHitWidth.clamp(0.0, viewSize.width);
+    final left = (viewSize.width - width) / 2.0;
+    final top = viewSize.height - gestureKeyboardHitHeight - gestureBottomInset;
+    return Rect.fromLTWH(left, top, width, gestureKeyboardHitHeight);
+  }
+
+  /// Where the keyboard's swipe starts: along the right of the bottom edge,
+  /// never over the home swipe's area. On a narrow view (a phone at a large
+  /// scale) the two would overlap, and a swipe meant for the app switcher
+  /// would open the keyboard.
   static Rect edgePanelGestureRect(Size viewSize) {
     final width = edgePanelGestureWidth.clamp(0.0, viewSize.width);
+    final left = math.max(viewSize.width - width, gestureRect(viewSize).right);
     final top = viewSize.height - edgePanelGestureHeight - gestureBottomInset;
-    return Rect.fromLTWH(
-      viewSize.width - width,
+    return Rect.fromLTRB(
+      left,
       top,
-      width,
-      edgePanelGestureHeight,
+      viewSize.width,
+      top + edgePanelGestureHeight,
     );
   }
 
@@ -76,12 +99,12 @@ class ReferenceShellMetrics {
       return 0.0;
     }
     // The keys take 30% of the view, 40% of a landscape one; the shortcut
-    // row and the suggestion strip add to that.
+    // row, the suggestion strip and the handle add to that.
     final landscape = oskShortcutsAtSides(viewSize);
     final share = landscape ? 0.40 : 0.30;
     final keys = (viewSize.height * share).clamp(0.0, edgePanelKeysMaxHeight);
     final row = shortcuts && !landscape ? oskShortcutRowExtent : 0.0;
-    return (keys + row + oskSuggestionStripHeight)
+    return (keys + row + oskSuggestionStripHeight + oskHandleHeight)
         .clamp(0.0, viewSize.height)
         .toDouble();
   }

@@ -65,6 +65,7 @@ export 'src/settings/shell_settings.dart'
         ClipboardTrayEdge,
         DesktopColorSchemePreference,
         DesktopWindowLayout,
+        LockClockStyle,
         LockPadSide,
         MinimizedWindowPlacement,
         MobileShadeStyle,
@@ -79,12 +80,17 @@ export 'src/settings/shell_settings.dart'
         ShellLocalePreference,
         ShellLocalizationSettings,
         ShellLockScreenSettings,
+        ShellOskSettings,
         ShellOverlaySettings,
         ShellOverlaySurface,
         ShellPhoneTriggerSettings,
+        ShellPluginSettings,
         ShellPowerSettings,
         ShellSettings,
+        ShellTemperatureUnit,
         ShellTriggerPoints,
+        ShellWeatherMode,
+        ShellWeatherSettings,
         WorkspaceSwitchingOrientation,
         applicationEnvironmentMaximumDesktopFileIdBytes,
         applicationEnvironmentMaximumNameBytes,
@@ -101,6 +107,9 @@ export 'src/settings/shell_settings.dart'
         minimumWorkspaceCount,
         scrollingLayoutWheelSpeedDefault,
         scrollingLayoutWheelSpeedMaximum,
-        scrollingLayoutWheelSpeedMinimum;
+        scrollingLayoutWheelSpeedMinimum,
+        vibrationStrengthDefault,
+        vibrationStrengthMaximum,
+        vibrationStrengthMinimum;
 export 'src/settings/rotation_lock.dart'
     show RotationLockController, RotationLockState, rotationLockProvider;

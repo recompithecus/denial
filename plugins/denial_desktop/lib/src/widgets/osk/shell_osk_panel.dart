@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -14,6 +16,10 @@ import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
+
+/// Visual presentation of [ShellOskPanel]: the compact bottom slide-in sheet
+/// or the spacious input-deck keyboard with number/function row and full wings.
+enum ShellOskPresentation { sheet, deck }
 
 class ShellOskKeyIntent {
   const ShellOskKeyIntent._({
@@ -93,6 +99,26 @@ class ShellOskWordRequest {
   final bool manualCapital;
 }
 
+/// A finger's path across the letters, from touch down to lift.
+class ShellOskSwipe {
+  const ShellOskSwipe({
+    required this.serial,
+    required this.x,
+    required this.y,
+    required this.milliseconds,
+  });
+
+  /// Shares [ShellOskWordRequest.serial]'s count: the newest request wins.
+  final int serial;
+
+  /// One entry per sample: [x] in letter pitches right of the center of the
+  /// top letter row's first key, [y] in row pitches below it,
+  /// [milliseconds] since the finger landed, never decreasing.
+  final List<double> x;
+  final List<double> y;
+  final List<int> milliseconds;
+}
+
 /// The software keyboard's keys.
 ///
 /// One recognizer takes every touch on the panel and maps it to the key
@@ -103,6 +129,10 @@ class ShellOskWordRequest {
 /// With [predictions] the panel shows suggestions for the word being typed
 /// above the keys, corrects a mistyped word when a space or punctuation
 /// follows it, and undoes that correction on the next Backspace.
+///
+/// With [onSwipe] too, a finger that lands on a letter and travels past its
+/// neighbours swipes instead of typing: it leaves a trail in the accent
+/// color, and its path goes to [onSwipe] when it lifts.
 ///
 /// Esc, Tab, Ctrl, Alt and the four arrows sit at the sides of a landscape
 /// panel, and in a row above the keys of a portrait one while [shortcuts];
@@ -115,17 +145,35 @@ class ShellOskWordRequest {
 class ShellOskPanel extends StatefulWidget {
   const ShellOskPanel({
     super.key,
+    this.presentation = ShellOskPresentation.sheet,
     this.layout,
     this.layoutName,
     this.onNextLayout,
     this.onKey,
+    this.onSuperChanged,
     this.onKeyDown,
+    this.onSwipeKey,
+    this.autocorrect = true,
+    this.showKeyPopup = true,
+    this.textInputState,
     this.textInputStates,
     this.predictions,
     this.onPredict,
+    this.onSwipe,
+    this.inputMethodPanels,
+    this.onCandidate,
+    this.onCandidatePage,
+    this.inputMethodPanel = DenialInputMethodPanel.empty,
+    this.onInputMethod,
     this.shortcuts = false,
     this.onShortcutsChanged,
+    this.onStripDragStart,
+    this.onStripDragUpdate,
+    this.onStripDragEnd,
+    this.onStripDragCancel,
   });
+
+  final ShellOskPresentation presentation;
 
   /// The letters to show; US QWERTY without one.
   final OskLetterLayout? layout;
@@ -134,8 +182,25 @@ class ShellOskPanel extends StatefulWidget {
 
   final ValueChanged<ShellOskKeyIntent>? onKey;
 
+  /// Press/release lifecycle for the Super key (tap opens launcher, hold chords
+  /// with other keys for compositor shortcuts).
+  final ValueChanged<bool>? onSuperChanged;
+
   /// A finger landed on a key.
   final VoidCallback? onKeyDown;
+
+  /// A swiping finger crossed onto another key.
+  final VoidCallback? onSwipeKey;
+
+  /// Replaces a mistyped word with its top correction on space or punctuation.
+  final bool autocorrect;
+
+  /// Shows a key bubble above the finger while a key is pressed.
+  final bool showKeyPopup;
+
+  /// Initial editor state when the keyboard mounts; [textInputStates] delivers
+  /// subsequent updates.
+  final DenialTextInputState? textInputState;
 
   /// The focused editor's state; its content type drives automatic
   /// capitals and the first layer.
@@ -144,10 +209,35 @@ class ShellOskPanel extends StatefulWidget {
   /// Answers to [onPredict]. Without them the panel has no strip.
   final Stream<DenialTextPrediction>? predictions;
   final ValueChanged<ShellOskWordRequest>? onPredict;
+  final ValueChanged<ShellOskSwipe>? onSwipe;
+
+  /// An input method's candidates while it composes: the strip shows them
+  /// in place of suggestions, and [onCandidate] picks one by its index.
+  /// [onCandidatePage] turns forward with true.
+  final Stream<DenialInputMethodPanel>? inputMethodPanels;
+  final ValueChanged<int>? onCandidate;
+  final ValueChanged<bool>? onCandidatePage;
+
+  /// The input method panel when the keyboard opens; [inputMethodPanels]
+  /// brings its changes.
+  final DenialInputMethodPanel inputMethodPanel;
+
+  /// Makes fcitx's input method of this name the active one. With it, while
+  /// fcitx composes the editor and has two or more input methods, the
+  /// language key cycles them in place of [onNextLayout], the space bar
+  /// names the active one, and the letters follow its layout.
+  final ValueChanged<String>? onInputMethod;
 
   /// A portrait panel shows its row of shortcut keys.
   final bool shortcuts;
   final ValueChanged<bool>? onShortcutsChanged;
+
+  /// Vertical drags on the suggestion strip close the sheet alongside the
+  /// handle directly above it.
+  final VoidCallback? onStripDragStart;
+  final ValueChanged<double>? onStripDragUpdate;
+  final ValueChanged<double>? onStripDragEnd;
+  final VoidCallback? onStripDragCancel;
 
   @override
   State<ShellOskPanel> createState() => _ShellOskPanelState();
@@ -167,6 +257,8 @@ abstract final class _ContentType {
   static const hintTitlecase = 0x20;
   static const hintHidden = 0x40;
   static const hintSensitive = 0x80;
+  static const hintLatin = 0x100;
+  static const hintMultiline = 0x200;
 
   static const purposeNormal = 0;
   static const purposeAlpha = 1;
@@ -183,11 +275,23 @@ class _Touch {
 
   /// The key already acted; lifting the finger only releases it.
   bool done = false;
+
+  /// A repeating key (such as Backspace) has fired at least one repeat while held.
+  bool repeated = false;
   Timer? longPress;
 
   /// Accented letters a long press opened, and the one under the finger.
   List<String>? accents;
   int accent = 0;
+
+  /// Where the finger went and when, while it may still swipe.
+  List<({Offset position, Duration time})>? path;
+
+  /// The finger swipes: it types no key, and its path is the word.
+  bool swiping = false;
+
+  /// The key under a swiping finger.
+  _OskKeySpec? swipeKey;
 }
 
 /// A correction the next Backspace takes back.
@@ -199,20 +303,53 @@ class _Autocorrection {
   final String separator;
 }
 
+class _SwipedWord {
+  const _SwipedWord(this.prefix, this.word, this.alternatives);
+
+  final String prefix;
+  final String word;
+  final List<String> alternatives;
+}
+
+class _StripSuggestions {
+  const _StripSuggestions({required this.words, this.autoCommit = false});
+
+  const _StripSuggestions.empty() : words = const [], autoCommit = false;
+
+  final List<String> words;
+
+  /// True when Space or punctuation automatically commits [words.first].
+  final bool autoCommit;
+}
+
 /// Every row but the bottom one is this much taller than it.
 const _tallRow = 1.067;
 
+/// Height of the deck's top number/function row relative to the bottom row.
+const _deckTopRow = 0.84;
+
 const _separators = ' \n.,!?;:';
+const _punctuation = '.,!?;:';
 
 class _ShellOskPanelState extends State<ShellOskPanel> {
   static const _shiftDoubleTap = Duration(milliseconds: 350);
   static const _longPress = Duration(milliseconds: 450);
   static const _repeatDelay = Duration(milliseconds: 400);
   static const _repeatInterval = Duration(milliseconds: 55);
+  static const _editorSyncGrace = Duration(milliseconds: 200);
+
+  /// How far a finger travels from where it landed, in key pitches, before
+  /// it swipes: past the next key, so a finger that slides onto its
+  /// neighbour still types the neighbour.
+  static const _swipeStart = 1.0;
+
+  /// Samples kept of one swipe; deniald takes no more.
+  static const _swipeSamples = 4096;
 
   late final _OskTouchRecognizer _recognizer = _OskTouchRecognizer(this);
   final _pressed = _PressedKeys();
   final _popup = ValueNotifier<_Bubble?>(null);
+  final _trail = _SwipeTrail();
   final _touches = <int, _Touch>{};
   _OskGeometry? _geometry;
   bool _visible = true;
@@ -224,6 +361,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   bool _shiftAutomatic = false;
   bool _ctrlArmed = false;
   bool _altArmed = false;
+  final _superHolders = <int>{};
+  bool get _superHeld => _superHolders.isNotEmpty;
 
   /// Ctrl shows on the symbols key, which a long press armed it from: no
   /// Ctrl key is on screen.
@@ -239,9 +378,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   String _typed = '';
   bool _typedFromStart = false;
 
+  /// True once [_typed] has held known text in this editor session (typed or
+  /// reported by the editor), so extra Backspaces at empty keep start-of-field
+  /// capitalization instead of treating the box as unknown pre-existing text.
+  bool _typedSinceBegin = false;
+
   StreamSubscription<DenialTextPrediction>? _predictionSubscription;
-  final _strip = ValueNotifier<List<String>>(const []);
+  final _strip = ValueNotifier<_StripSuggestions>(
+    const _StripSuggestions.empty(),
+  );
   int _predictionSerial = 0;
+
+  StreamSubscription<DenialInputMethodPanel>? _candidateSubscription;
+  final _candidates = ValueNotifier<DenialInputMethodPanel>(
+    DenialInputMethodPanel.empty,
+  );
 
   /// The word last asked about, and its answer once it came.
   String? _requestedWord;
@@ -252,13 +403,63 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   final _wordTouches = <Offset>[];
   bool _wordManualCapital = false;
   Set<String> _languages = const {};
+  final _rejectedCorrections = <String>{};
   _Autocorrection? _undo;
+  _SwipedWord? _swiped;
+  bool _autoSpace = false;
+  final _lastOskEdit = Stopwatch();
+  int? _pendingSwipeSerial;
+  _Shift _pendingSwipeShift = _Shift.off;
 
   @override
   void initState() {
     super.initState();
+    if (widget.textInputState != null) {
+      _input = widget.textInputState;
+      _beginEditor();
+    }
     _inputSubscription = widget.textInputStates?.listen(_handleInput);
     _listenPredictions();
+    _listenCandidates();
+  }
+
+  void _listenCandidates() {
+    _candidates.value = widget.inputMethodPanel;
+    _candidateSubscription = widget.inputMethodPanels?.listen((panel) {
+      final before = _candidates.value;
+      _candidates.value = panel;
+      if (before.current != panel.current ||
+          !listEquals(before.methods, panel.methods)) {
+        setState(() {});
+      }
+    });
+  }
+
+  /// fcitx composes the editor: its active input method, when the keyboard
+  /// follows fcitx's.
+  DenialInputMethod? get _inputMethod {
+    if (widget.onInputMethod == null || _input?.inputMethod != true) {
+      return null;
+    }
+    return _candidates.value.currentMethod;
+  }
+
+  /// The language key's action: fcitx's next input method while it
+  /// composes, else [ShellOskPanel.onNextLayout].
+  VoidCallback? get _onNextLayout {
+    if (_inputMethod != null) {
+      final next = _candidates.value.nextMethod;
+      final onInputMethod = widget.onInputMethod;
+      if (next == null || onInputMethod == null) return null;
+      return () => onInputMethod(next.name);
+    }
+    return widget.onNextLayout;
+  }
+
+  String? get _layoutName {
+    final method = _inputMethod;
+    if (method != null) return method.label;
+    return widget.layoutName;
   }
 
   @override
@@ -271,6 +472,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     if (oldWidget.predictions != widget.predictions) {
       unawaited(_predictionSubscription?.cancel());
       _listenPredictions();
+    }
+    if (oldWidget.inputMethodPanels != widget.inputMethodPanels) {
+      unawaited(_candidateSubscription?.cancel());
+      _listenCandidates();
     }
   }
 
@@ -303,11 +508,14 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   void dispose() {
     unawaited(_inputSubscription?.cancel());
     unawaited(_predictionSubscription?.cancel());
+    unawaited(_candidateSubscription?.cancel());
     _releaseAll();
     _recognizer.dispose();
     _pressed.dispose();
     _popup.dispose();
+    _trail.dispose();
     _strip.dispose();
+    _candidates.dispose();
     super.dispose();
   }
 
@@ -329,29 +537,95 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       setState(() {
         _requestedWord = null;
         _prediction = null;
-        _strip.value = const [];
+        _strip.value = const _StripSuggestions.empty();
         _updateAutoShift();
       });
+    } else {
+      final enterChanged =
+          input.enterAction != previous?.enterAction ||
+          input.active != previous?.active;
+      var needsRebuild = enterChanged;
+      if (input.active &&
+          input.textBeforeCursor != null &&
+          (input.textBeforeCursor != previous?.textBeforeCursor ||
+              input.textBeforeCursorAtStart !=
+                  previous?.textBeforeCursorAtStart)) {
+        final before = input.textBeforeCursor!;
+        final cleared = before.isEmpty && _typed.isNotEmpty;
+        final atEmptyStart =
+            before.isEmpty && input.textBeforeCursorAtStart && !_typedFromStart;
+        final settled =
+            !_lastOskEdit.isRunning || _lastOskEdit.elapsed >= _editorSyncGrace;
+        if ((before != _typed && (cleared || settled)) ||
+            (before == _typed && atEmptyStart)) {
+          final beforeShift = _shift;
+          _typed = before;
+          _typedFromStart = input.textBeforeCursorAtStart;
+          if (before.isNotEmpty) _typedSinceBegin = true;
+          _undo = null;
+          _swiped = null;
+          _autoSpace = false;
+          _wordTouches.clear();
+          _wordManualCapital = false;
+          _updateAutoShift();
+          _wordChanged();
+          if (_shift != beforeShift) needsRebuild = true;
+        }
+      }
+      if (needsRebuild) setState(() {});
     }
+  }
+
+  void _noteOskEdit() {
+    _lastOskEdit
+      ..reset()
+      ..start();
+  }
+
+  bool get _isNumericEditor {
+    final input = _input;
+    return input != null &&
+        input.active &&
+        _ContentType.numericPurposes.contains(input.contentPurpose);
+  }
+
+  DenialTextInputEnterAction get _enterAction {
+    final input = _input;
+    if (input == null || !input.active || _ctrlArmed || _altArmed) {
+      return DenialTextInputEnterAction.standard;
+    }
+    return input.enterAction;
   }
 
   void _beginEditor() {
     final input = _input;
     final active = input != null && input.active;
-    _typed = '';
-    _typedFromStart = true;
+    final before = active ? input.textBeforeCursor : null;
+    if (before != null) {
+      _typed = before;
+      _typedFromStart = input!.textBeforeCursorAtStart;
+      _typedSinceBegin = before.isNotEmpty;
+    } else {
+      _typed = '';
+      _typedFromStart = true;
+      _typedSinceBegin = false;
+    }
     _ctrlArmed = false;
     _altArmed = false;
     _undo = null;
+    _swiped = null;
+    _autoSpace = false;
+    _rejectedCorrections.clear();
+    _lastOskEdit
+      ..stop()
+      ..reset();
+    _pendingSwipeSerial = null;
     _wordTouches.clear();
     _wordManualCapital = false;
     _requestedWord = null;
     _prediction = null;
-    _strip.value = const [];
-    _layer =
-        active && _ContentType.numericPurposes.contains(input.contentPurpose)
-        ? _OskLayer.numbers
-        : _OskLayer.letters;
+    _strip.value = const _StripSuggestions.empty();
+    _layer = _isNumericEditor ? _OskLayer.numbers : _OskLayer.letters;
     _shiftAutomatic = false;
     _shift = active && input.contentHint & _ContentType.hintUppercase != 0
         ? _Shift.locked
@@ -378,8 +652,12 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     if (hint & _ContentType.hintAutoCapitalization != 0) {
       return _AutoCapitals.sentences;
     }
-    // An editor that states hints without capitals does not want them.
-    if (hint != 0 || input.legacy) return _AutoCapitals.none;
+    // Multiline and Latin are structural/script hints, not a refusal of
+    // automatic capitals.
+    final meaningful =
+        hint & ~(_ContentType.hintMultiline | _ContentType.hintLatin);
+    // An editor that states other hints without capitals does not want them.
+    if (meaningful != 0 || input.legacy) return _AutoCapitals.none;
     return input.contentPurpose == _ContentType.purposeNormal ||
             input.contentPurpose == _ContentType.purposeAlpha
         ? _AutoCapitals.sentences
@@ -416,6 +694,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   }
 
   void _remember(String text) {
+    if (text.isNotEmpty) _typedSinceBegin = true;
     _typed += text;
     if (_typed.length > 64) {
       _typed = _typed.substring(_typed.length - 32);
@@ -472,15 +751,31 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         input.contentPurpose == _ContentType.purposeName;
   }
 
+  /// A finger may swipe across the letters, with or without an editor:
+  /// never in a secret field, nor in one an input method composes.
+  bool get _swipes {
+    if (widget.onSwipe == null || _layer != _OskLayer.letters) return false;
+    final input = _input;
+    if (input == null || !input.active) return true;
+    return !input.inputMethod &&
+        input.contentHint &
+                (_ContentType.hintHidden | _ContentType.hintSensitive) ==
+            0;
+  }
+
   /// Corrections suit the editor: not names, and not an editor that
   /// states hints without asking for spellchecking or completion.
   bool get _autocorrects {
     final input = _input;
-    if (!_predicts || input!.contentPurpose == _ContentType.purposeName) {
+    if (!widget.autocorrect ||
+        !_predicts ||
+        input!.contentPurpose == _ContentType.purposeName) {
       return false;
     }
     final hint = input.contentHint;
-    return hint == 0 ||
+    final meaningful =
+        hint & ~(_ContentType.hintMultiline | _ContentType.hintLatin);
+    return meaningful == 0 ||
         hint & (_ContentType.hintSpellcheck | _ContentType.hintCompletion) != 0;
   }
 
@@ -503,7 +798,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _requestedWord = word;
     _prediction = null;
     if (word.isEmpty || !_predicts) {
-      _strip.value = const [];
+      _strip.value = const _StripSuggestions.empty();
       return;
     }
     widget.onPredict?.call(
@@ -517,22 +812,88 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     );
   }
 
+  String _formatSwipedWord(String word, _Shift shift) {
+    if (word.isEmpty || shift == _Shift.off) return word;
+    if (shift == _Shift.locked) return word.toUpperCase();
+    // Keep words that already have their own capitals ("I'm", "Monday").
+    if (word != word.toLowerCase()) return word;
+    final first = word[0];
+    final upper = _layout.capitals[first] ?? first.toUpperCase();
+    return upper + word.substring(1);
+  }
+
+  bool get _needsSwipeSpace {
+    if (_typed.isEmpty) return false;
+    final last = _typed[_typed.length - 1];
+    return !' \n\t([{"\'/-'.contains(last);
+  }
+
   void _handlePrediction(DenialTextPrediction prediction) {
-    _languages = prediction.languages.toSet();
+    final nextLanguages = prediction.languages.toSet();
+    final languagesChanged = !setEquals(_languages, nextLanguages);
+    _languages = nextLanguages;
     final word = prediction.word;
-    if (prediction.serial != _predictionSerial ||
-        word.isEmpty ||
-        word != _requestedWord) {
+    if (prediction.serial != _predictionSerial) {
+      if (languagesChanged && _word.isNotEmpty && _predicts) {
+        _requestedWord = null;
+        _prediction = null;
+        _wordChanged();
+      }
+      return;
+    }
+    if (word.isEmpty) {
+      if (prediction.serial != _pendingSwipeSerial) return;
+      _pendingSwipeSerial = null;
+      final best = prediction.correction;
+      if (best == null || best.isEmpty) return;
+      final shift = _pendingSwipeShift;
+      final committed = _formatSwipedWord(best, shift);
+      final alts = <String>[
+        committed,
+        for (final suggestion in prediction.suggestions)
+          if (suggestion.isNotEmpty) _formatSwipedWord(suggestion, shift),
+      ];
+      final uniqueAlts = <String>[];
+      for (final alt in alts) {
+        if (!uniqueAlts.contains(alt)) uniqueAlts.add(alt);
+        if (uniqueAlts.length >= 3) break;
+      }
+      final prefix = _needsSwipeSpace ? ' ' : '';
+      final beforeShift = _shift;
+      _noteOskEdit();
+      widget.onKey?.call(ShellOskKeyIntent.text(prefix + committed));
+      _remember(prefix + committed);
+      _undo = null;
+      _autoSpace = false;
+      _wordTouches.clear();
+      _wordManualCapital = false;
+      _requestedWord = null;
+      _prediction = null;
+      _swiped = _SwipedWord(prefix, committed, uniqueAlts);
+      _strip.value = _StripSuggestions(words: uniqueAlts);
+      if (_shift == _Shift.once) {
+        _shift = _Shift.off;
+        _shiftAutomatic = false;
+      }
+      _updateAutoShift();
+      if (_shift != beforeShift) setState(() {});
+      return;
+    }
+    if (word != _requestedWord) {
       return;
     }
     _prediction = prediction;
     final correction = prediction.correction;
-    final committed = _autocorrects ? correction : null;
-    _strip.value = [
-      committed ?? word,
-      if (committed != null) word else ?correction,
-      ...prediction.suggestions,
-    ].take(3).toList(growable: false);
+    final rejected = _rejectedCorrections.contains(word.toLowerCase());
+    final committed = _autocorrects && !rejected ? correction : null;
+    _strip.value = _StripSuggestions(
+      words: [
+        committed ?? word,
+        if (committed != null) word else ?correction,
+        ...prediction.suggestions,
+      ].take(3).toList(growable: false),
+      autoCommit: committed != null,
+    );
   }
 
   /// A space or punctuation mark that replaces a mistyped word with its
@@ -546,7 +907,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         separator == '\n' ||
         correction == null ||
         word.isEmpty ||
-        word != _requestedWord) {
+        word != _requestedWord ||
+        _rejectedCorrections.contains(word.toLowerCase())) {
       return null;
     }
     widget.onKey?.call(ShellOskKeyIntent.replace(word, correction + separator));
@@ -555,16 +917,41 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   }
 
   void _pickSuggestion(String choice) {
+    final swiped = _swiped;
+    if (swiped != null) {
+      widget.onKeyDown?.call();
+      if (choice != swiped.word) {
+        _noteOskEdit();
+        widget.onKey?.call(ShellOskKeyIntent.replace(swiped.word, choice));
+        _replaceTyped(swiped.word, choice);
+        final reordered = [
+          choice,
+          for (final alt in swiped.alternatives)
+            if (alt != choice) alt,
+        ];
+        _swiped = _SwipedWord(swiped.prefix, choice, reordered);
+        _strip.value = _StripSuggestions(words: reordered);
+      }
+      return;
+    }
     final word = _word;
     if (word.isEmpty) return;
     widget.onKeyDown?.call();
+    _noteOskEdit();
     _update(() {
       if (choice == word) {
+        _rejectedCorrections.add(word.toLowerCase());
         widget.onKey?.call(const ShellOskKeyIntent.space());
       } else {
         widget.onKey?.call(ShellOskKeyIntent.replace(word, '$choice '));
       }
       _replaceTyped(word, '$choice ');
+      _autoSpace = true;
+      if (_layer != _OskLayer.letters && !_isNumericEditor) {
+        _layer = _OskLayer.letters;
+        _shift = _Shift.off;
+        _shiftAutomatic = false;
+      }
     });
   }
 
@@ -590,9 +977,41 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   // Touches, called by the recognizer.
 
+  void _pressSuper(int pointer) {
+    final wasHeld = _superHolders.isNotEmpty;
+    _superHolders.add(pointer);
+    if (!wasHeld) {
+      widget.onSuperChanged?.call(true);
+      setState(() {});
+    }
+  }
+
+  void _releaseSuper(int pointer) {
+    if (!_superHolders.remove(pointer)) return;
+    if (_superHolders.isEmpty) {
+      widget.onSuperChanged?.call(false);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _releaseAllSuper() {
+    if (_superHolders.isEmpty) return;
+    _superHolders.clear();
+    widget.onSuperChanged?.call(false);
+  }
+
   bool _touchDown(int pointer, Offset position, Duration time) {
     final key = _geometry?.keyAt(position);
     if (!_visible || key == null) return false;
+    // A swipe is one finger's.
+    if (_touches.values.any((touch) => touch.swiping)) return false;
+    final swipes =
+        _touches.isEmpty &&
+        _swipes &&
+        key.spec.isLetter &&
+        !_ctrlArmed &&
+        !_altArmed &&
+        !_superHeld;
     // A finger that lands commits the keys still held: fast typists touch
     // the next key before lifting the last.
     for (final MapEntry(key: other, value: touch)
@@ -604,27 +1023,35 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _commit(touch.key.spec, touch: touch);
       }
     }
+    for (final touch in _touches.values) {
+      touch.path = null;
+    }
     final touch = _Touch(key, position);
+    if (swipes) touch.path = [(position: position, time: time)];
     _touches[pointer] = touch;
     widget.onKeyDown?.call();
     _pressed.press(key.spec);
-    _popup.value = key.spec.showsPopup ? _Bubble(key) : null;
-    if (_accentsFor(key.spec).isNotEmpty) {
+    _popup.value = widget.showKeyPopup && key.spec.showsPopup
+        ? _Bubble(key)
+        : null;
+    if (!_superHeld && _accentsFor(key.spec).isNotEmpty) {
       touch.longPress = Timer(_longPress, () => _openAccents(touch));
     }
     final control = key.spec.control;
     if (control != null && key.spec.repeats) {
       touch.done = true;
-      // A key with Ctrl or Alt acts once.
-      final repeat = !_ctrlArmed && !_altArmed;
-      _handleControl(control);
+      // A key with Ctrl, Alt, or Super acts once.
+      final repeat = !_ctrlArmed && !_altArmed && !_superHeld;
+      _handleControl(control, key.spec);
       if (repeat) {
         _repeat?.cancel();
         _repeat = Timer(_repeatDelay, () {
-          _repeat = Timer.periodic(
-            _repeatInterval,
-            (_) => _handleControl(control),
-          );
+          touch.repeated = true;
+          _handleControl(control, key.spec);
+          _repeat = Timer.periodic(_repeatInterval, (_) {
+            touch.repeated = true;
+            _handleControl(control, key.spec);
+          });
         });
       }
       return true;
@@ -635,7 +1062,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _tapShift(time);
       case _OskControl.ctrl || _OskControl.alt:
         touch.done = true;
-        _handleControl(control!);
+        _handleControl(control!, key.spec);
+      case _OskControl.superKey:
+        touch.done = true;
+        _pressSuper(pointer);
       case _OskControl.symbols:
         touch.longPress = Timer(_longPress, () => _armCtrl(touch));
       default:
@@ -644,10 +1074,31 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     return true;
   }
 
-  void _touchMove(int pointer, Offset position) {
+  void _touchMove(int pointer, Offset position, Duration time) {
     final touch = _touches[pointer];
     final geometry = _geometry;
-    if (touch == null || touch.done || geometry == null) return;
+    if (touch == null || geometry == null) return;
+    final path = touch.path;
+    if (path != null && path.length < _swipeSamples) {
+      path.add((position: position, time: time));
+    }
+    if (touch.swiping) {
+      _trail.add(position);
+      final under = geometry.keyAt(position)?.spec;
+      if (under != null && under != touch.swipeKey) {
+        touch.swipeKey = under;
+        widget.onSwipeKey?.call();
+      }
+      return;
+    }
+    if (touch.done) return;
+    if (path != null &&
+        touch.accents == null &&
+        (position - path.first.position).distance >=
+            geometry.pitch * _swipeStart) {
+      _startSwipe(touch);
+      return;
+    }
     final accents = touch.accents;
     if (accents != null) {
       final bubble = _Bubble(touch.key, accents, 0);
@@ -673,10 +1124,64 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     _pressed.lift(touch.key.spec, heldFor: _PressedKeys.minimum);
     touch.key = next;
     _pressed.press(next.spec);
-    _popup.value = next.spec.showsPopup ? _Bubble(next) : null;
+    _popup.value = widget.showKeyPopup && next.spec.showsPopup
+        ? _Bubble(next)
+        : null;
     if (_accentsFor(next.spec).isNotEmpty) {
       touch.longPress = Timer(_longPress, () => _openAccents(touch));
     }
+  }
+
+  /// The finger swipes from here on: its key does not type, and the trail
+  /// starts where it landed.
+  void _startSwipe(_Touch touch) {
+    touch.swiping = true;
+    touch.done = true;
+    touch.swipeKey = _geometry?.keyAt(touch.path!.last.position)?.spec;
+    touch.longPress?.cancel();
+    touch.longPress = null;
+    _pressed.lift(touch.key.spec, heldFor: _PressedKeys.minimum);
+    _popup.value = null;
+    _trail.begin([for (final sample in touch.path!) sample.position]);
+  }
+
+  /// Sends the swiped path, in the units of [ShellOskSwipe].
+  void _sendSwipe(List<({Offset position, Duration time})> path) {
+    final geometry = _geometry;
+    final onSwipe = widget.onSwipe;
+    if (geometry == null || onSwipe == null || geometry.rows.isEmpty) return;
+    final top = geometry.rows.first;
+    if (top.isEmpty) return;
+    final origin = top.first.rect.center;
+    final start = path.first.time;
+    final milliseconds = <int>[];
+    var last = 0;
+    for (final sample in path) {
+      last = math.max(last, (sample.time - start).inMilliseconds);
+      milliseconds.add(last);
+    }
+    // Suggestions for the word before belong to it no more.
+    _requestedWord = null;
+    _prediction = null;
+    _swiped = null;
+    _strip.value = const _StripSuggestions.empty();
+    final serial = ++_predictionSerial;
+    _pendingSwipeSerial = serial;
+    _pendingSwipeShift = _shift;
+    onSwipe(
+      ShellOskSwipe(
+        serial: serial,
+        x: [
+          for (final sample in path)
+            (sample.position.dx - origin.dx) / geometry.pitch,
+        ],
+        y: [
+          for (final sample in path)
+            (sample.position.dy - origin.dy) / geometry.rowPitch,
+        ],
+        milliseconds: milliseconds,
+      ),
+    );
   }
 
   void _openAccents(_Touch touch) {
@@ -692,17 +1197,30 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   void _touchUp(int pointer) {
     final touch = _touches.remove(pointer);
     if (touch == null) return;
-    if (!touch.done) _commit(touch.key.spec, touch: touch);
-    _release(touch);
+    if (touch.swiping) {
+      _trail.end();
+      widget.onKeyDown?.call();
+      _sendSwipe(touch.path!);
+    } else if (!touch.done) {
+      _commit(touch.key.spec, touch: touch);
+    } else if (touch.repeated) {
+      widget.onKeyDown?.call();
+    }
+    _release(touch, pointer: pointer);
   }
 
   void _touchCancel(int pointer) {
     final touch = _touches.remove(pointer);
-    if (touch != null) _release(touch);
+    if (touch == null) return;
+    if (touch.swiping) _trail.end();
+    _release(touch, pointer: pointer);
   }
 
-  void _release(_Touch touch) {
+  void _release(_Touch touch, {required int pointer}) {
     touch.longPress?.cancel();
+    if (touch.key.spec.control == _OskControl.superKey) {
+      _releaseSuper(pointer);
+    }
     if (touch.key.spec.repeats) {
       _repeat?.cancel();
       _repeat = null;
@@ -716,10 +1234,12 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       touch.longPress?.cancel();
     }
     _touches.clear();
+    _releaseAllSuper();
     _repeat?.cancel();
     _repeat = null;
     _pressed.clear();
     _popup.value = null;
+    _trail.clear();
   }
 
   // Key actions.
@@ -730,8 +1250,13 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   void _update(VoidCallback change) {
     final before = (_layer, _shift, _ctrlArmed, _altArmed);
     final undo = _undo;
+    final swiped = _swiped;
+    final autoSpace = _autoSpace;
     change();
     if (identical(_undo, undo)) _undo = null;
+    if (identical(_swiped, swiped)) _swiped = null;
+    if (_autoSpace && autoSpace) _autoSpace = false;
+    _pendingSwipeSerial = null;
     _updateAutoShift();
     _wordChanged();
     if ((_layer, _shift, _ctrlArmed, _altArmed) != before) setState(() {});
@@ -740,11 +1265,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   void _commit(_OskKeySpec spec, {_Touch? touch}) {
     final control = spec.control;
     if (control != null) {
-      _handleControl(control);
+      _handleControl(control, spec);
       return;
     }
     final capital = _shift != _Shift.off;
-    final named = _ctrlArmed || _altArmed
+    final named = _ctrlArmed || _altArmed || _superHeld
         ? spec.namedKey(capital: capital)
         : null;
     if (named != null) {
@@ -757,10 +1282,22 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         : capital
         ? accent.toUpperCase()
         : accent;
+    if (text.isNotEmpty &&
+        _punctuation.contains(text) &&
+        _autoSpace &&
+        _typed.endsWith(' ')) {
+      _noteOskEdit();
+      widget.onKey?.call(ShellOskKeyIntent.replace(' ', text));
+      _update(() {
+        _replaceTyped(' ', text);
+      });
+      return;
+    }
     if (text.isNotEmpty && _separators.contains(text)) {
       _sendSeparator(ShellOskKeyIntent.text(text), text);
       return;
     }
+    _noteOskEdit();
     widget.onKey?.call(ShellOskKeyIntent.text(text));
     _update(() {
       if (_isWordCharacter(text)) {
@@ -781,7 +1318,12 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   /// A space, newline or punctuation mark, after correcting the word
   /// before it.
-  void _sendSeparator(ShellOskKeyIntent intent, String text) {
+  void _sendSeparator(
+    ShellOskKeyIntent intent,
+    String text, {
+    _OskLayer? nextLayer,
+  }) {
+    _noteOskEdit();
     _update(() {
       final correction = _correctWord(text);
       if (correction == null) {
@@ -790,10 +1332,15 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       } else {
         _undo = correction;
       }
+      if (nextLayer != null && nextLayer != _layer) {
+        _layer = nextLayer;
+        _shift = _Shift.off;
+        _shiftAutomatic = false;
+      }
     });
   }
 
-  void _handleControl(_OskControl control) {
+  void _handleControl(_OskControl control, [_OskKeySpec? spec]) {
     switch (control) {
       case _OskControl.shift:
         _tapShift(null);
@@ -813,10 +1360,26 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         _sendTyped(const ShellOskKeyIntent.enter(), '\n');
       case _OskControl.ctrl || _OskControl.alt:
         _toggleModifier(control);
+      case _OskControl.superKey:
+        widget.onSuperChanged?.call(true);
+        widget.onSuperChanged?.call(false);
       case _OskControl.escape:
         _sendCursorKey(_modifiedKey('Escape'));
       case _OskControl.tab:
         _sendCursorKey(_modifiedKey('Tab'));
+      case _OskControl.deleteKey:
+        _sendCursorKey(_modifiedKey('Delete'));
+      case _OskControl.homeKey:
+        _sendCursorKey(_modifiedKey('Home'));
+      case _OskControl.endKey:
+        _sendCursorKey(_modifiedKey('End'));
+      case _OskControl.pageUpKey:
+        _sendCursorKey(_modifiedKey('PageUp'));
+      case _OskControl.pageDownKey:
+        _sendCursorKey(_modifiedKey('PageDown'));
+      case _OskControl.functionKey:
+        final name = spec?.value;
+        if (name != null) _sendCursorKey(_modifiedKey(name));
       case _OskControl.arrowUp:
         _sendCursorKey(_modifiedKey('Up'));
       case _OskControl.arrowDown:
@@ -826,7 +1389,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       case _OskControl.arrowRight:
         _sendCursorKey(_modifiedKey('Right'));
       case _OskControl.language:
-        widget.onNextLayout?.call();
+        _onNextLayout?.call();
     }
   }
 
@@ -861,24 +1424,57 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     });
   }
 
+  static String _dropLastCodePoint(String text) {
+    if (text.isEmpty) return text;
+    final last = text.codeUnitAt(text.length - 1);
+    final drop = text.length >= 2 && last >= 0xDC00 && last <= 0xDFFF ? 2 : 1;
+    return text.substring(0, text.length - drop);
+  }
+
   void _backspace() {
-    if (_ctrlArmed || _altArmed) {
+    if (_ctrlArmed || _altArmed || _superHeld) {
       _sendCursorKey(
         ShellOskKeyIntent.backspace(ctrl: _ctrlArmed, alt: _altArmed),
       );
+      return;
+    }
+    final swiped = _swiped;
+    if (swiped != null) {
+      final full = swiped.prefix + swiped.word;
+      _noteOskEdit();
+      widget.onKey?.call(ShellOskKeyIntent.replace(full, ''));
+      _update(() {
+        _replaceTyped(full, '');
+        _strip.value = const _StripSuggestions.empty();
+      });
       return;
     }
     final undo = _undo;
     if (undo != null) {
       final corrected = undo.correction + undo.separator;
       final typed = undo.typed + undo.separator;
+      _rejectedCorrections.add(undo.typed.toLowerCase());
+      _noteOskEdit();
       widget.onKey?.call(ShellOskKeyIntent.replace(corrected, typed));
       _update(() => _replaceTyped(corrected, typed));
       return;
     }
+    _noteOskEdit();
     widget.onKey?.call(const ShellOskKeyIntent.backspace());
     _update(() {
-      if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
+      if (_typed.isNotEmpty) {
+        _typed = _dropLastCodePoint(_typed);
+      } else if (!_typedSinceBegin) {
+        // Backspace before anything was known in this session deletes
+        // pre-existing text before our buffer, unless the editor confirms
+        // the field is already empty at its start.
+        final input = _input;
+        _typedFromStart =
+            input != null &&
+            input.textBeforeCursor != null &&
+            input.textBeforeCursor!.isEmpty &&
+            input.textBeforeCursorAtStart;
+      }
     });
   }
 
@@ -902,9 +1498,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     });
   }
 
-  /// Space or Enter: typed text, or a shortcut while Ctrl or Alt is armed.
+  /// Space or Enter: typed text, or a shortcut while Ctrl, Alt, or Super is held.
   void _sendTyped(ShellOskKeyIntent intent, String text) {
-    if (_ctrlArmed || _altArmed) {
+    if (_ctrlArmed || _altArmed || _superHeld) {
       _sendCursorKey(
         intent.action == ShellOskKeyAction.space
             ? ShellOskKeyIntent.space(ctrl: _ctrlArmed, alt: _altArmed)
@@ -912,11 +1508,17 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       );
       return;
     }
-    _sendSeparator(intent, text);
+    _OskLayer? nextLayer;
+    if (intent.action == ShellOskKeyAction.space &&
+        _layer != _OskLayer.letters) {
+      nextLayer = _isNumericEditor ? _OskLayer.numbers : _OskLayer.letters;
+    }
+    _sendSeparator(intent, text, nextLayer: nextLayer);
   }
 
   /// A key after which the panel no longer knows what precedes the cursor.
   void _sendCursorKey(ShellOskKeyIntent intent) {
+    _noteOskEdit();
     widget.onKey?.call(intent);
     _update(() {
       _ctrlArmed = false;
@@ -933,13 +1535,17 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
 
   static final _usLayout = oskLetterLayout('us', '');
 
-  OskLetterLayout get _layout => widget.layout ?? _usLayout;
+  OskLetterLayout get _layout {
+    final method = _inputMethod;
+    if (method != null) return oskLetterLayout(method.layout, method.variant);
+    return widget.layout ?? _usLayout;
+  }
 
   (OskLetterLayout, bool)? _lettersFor;
   List<_OskRowData> _letters = const [];
 
   List<_OskRowData> get _letterRows {
-    final key = (_layout, widget.onNextLayout != null);
+    final key = (_layout, _onNextLayout != null);
     if (_lettersFor != key) {
       _lettersFor = key;
       _letters = _buildLetterRows(_layout, languageKey: key.$2);
@@ -961,12 +1567,16 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
-    final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final suggestions = widget.predictions == null ? null : _strip;
+    final deck = widget.presentation == ShellOskPresentation.deck;
+    final safeBottom = deck ? 0.0 : MediaQuery.paddingOf(context).bottom;
+    final suggestions =
+        widget.predictions == null && widget.inputMethodPanels == null
+        ? null
+        : _strip;
     final view = MediaQuery.sizeOf(context);
-    final atSides = ReferenceShellMetrics.oskShortcutsAtSides(view);
-    final shortcutRow = widget.shortcuts && !atSides;
-    _ctrlOnSymbols = !atSides && !shortcutRow;
+    final atSides = !deck && ReferenceShellMetrics.oskShortcutsAtSides(view);
+    final shortcutRow = !deck && widget.shortcuts && !atSides;
+    _ctrlOnSymbols = !deck && !atSides && !shortcutRow;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -974,36 +1584,82 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
             constraints.maxWidth < 560 || constraints.maxHeight < 390;
         final stripHeight = suggestions == null
             ? 0.0
+            : deck
+            ? (constraints.maxHeight * 0.13)
+                  .clamp(38.0, ReferenceShellMetrics.oskSuggestionStripHeight)
+                  .toDouble()
             : ReferenceShellMetrics.oskSuggestionStripHeight;
-        final horizontalPadding = compact ? 8.0 : 12.0;
-        final padding = EdgeInsets.fromLTRB(
-          horizontalPadding,
-          suggestions != null ? 2.0 : (compact ? 10.0 : 14.0),
-          horizontalPadding,
-          math.max(safeBottom + 6, compact ? 22.0 : 26.0),
-        );
+        final horizontalPadding = deck ? 10.0 : (compact ? 8.0 : 12.0);
+        final padding = deck
+            ? const EdgeInsets.all(10.0)
+            : EdgeInsets.fromLTRB(
+                horizontalPadding,
+                suggestions != null ? 2.0 : (compact ? 10.0 : 14.0),
+                horizontalPadding,
+                math.max(safeBottom + 6, compact ? 22.0 : 26.0),
+              );
         final keyGap = compact ? 5.0 : 6.0;
         final rowGap = compact ? 6.0 : 7.0;
         final size = Size(
           constraints.maxWidth,
           math.max(0, constraints.maxHeight - stripHeight),
         );
-        final maxRowHeight = rows.length <= 4
-            ? (compact ? 78.0 : 88.0)
-            : (compact ? 70.0 : 76.0);
-        // The panel grew by the shortcut row; the other rows keep their size.
-        final shortcutSpace = shortcutRow
-            ? ReferenceShellMetrics.oskShortcutRowExtent
-            : 0.0;
-        // Rows always fit the panel, however short a landscape view makes it.
-        final rowHeight =
-            ((size.height -
-                        padding.vertical -
-                        shortcutSpace -
-                        rowGap * (rows.length - 1)) /
-                    (rows.length + (rows.length - 1) * (_tallRow - 1)))
-                .clamp(0.0, maxRowHeight)
-                .toDouble();
+        final deckSides = deck && size.width >= 640;
+        final double rowHeight;
+        final double topRowHeight;
+        final _OskRowData? topRow;
+        if (deck) {
+          final units =
+              rows.length + (rows.length - 1) * (_tallRow - 1) + _deckTopRow;
+          rowHeight =
+              ((size.height - padding.vertical - rowGap * rows.length) / units)
+                  .clamp(0.0, 148.0)
+                  .toDouble();
+          topRowHeight = rowHeight * _deckTopRow;
+          topRow = deckSides
+              ? (_layer == _OskLayer.letters
+                    ? _deckNumberRow
+                    : _deckFunctionRow)
+              : _deckCompactShortcutRow;
+        } else {
+          final maxRowHeight = rows.length <= 4
+              ? (compact ? 78.0 : 88.0)
+              : (compact ? 70.0 : 76.0);
+          // The panel grew by the shortcut row; the other rows keep their size.
+          final shortcutSpace = shortcutRow
+              ? ReferenceShellMetrics.oskShortcutRowExtent
+              : 0.0;
+          // Rows always fit the panel, however short a landscape view makes it.
+          rowHeight =
+              ((size.height -
+                          padding.vertical -
+                          shortcutSpace -
+                          rowGap * (rows.length - 1)) /
+                      (rows.length + (rows.length - 1) * (_tallRow - 1)))
+                  .clamp(0.0, maxRowHeight)
+                  .toDouble();
+          topRow = shortcutRow ? _shortcutRow : null;
+          topRowHeight = shortcutSpace - rowGap;
+        }
+        final ({double keys, double side})? sides;
+        if (deckSides) {
+          final inner = size.width - padding.horizontal;
+          final wingGap = (keyGap * 2.5).clamp(10.0, 18.0);
+          final usable = math.max(0.0, inner - wingGap * 2);
+          final keysWidth = usable * (10.0 / 15.2);
+          final blockWidth = math.max(0.0, (usable - keysWidth) / 2);
+          sides = (
+            keys: keysWidth,
+            side: math.max(0.0, (blockWidth - keyGap * 2) / 3),
+          );
+        } else if (atSides) {
+          sides = (
+            keys: math.min(view.shortestSide, size.width * 0.6),
+            side: (rowHeight * 1.1).clamp(44.0, 76.0).toDouble(),
+          );
+        } else {
+          sides = null;
+        }
         final geometry = _geometry = _OskGeometry.layout(
           rows,
           size: size,
@@ -1011,16 +1667,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           keyGap: keyGap,
           rowGap: rowGap,
           rowHeight: rowHeight,
-          topRow: shortcutRow ? _shortcutRow : null,
-          topRowHeight: shortcutSpace - rowGap,
-          // The letters about as wide as upright, the shortcuts at the
-          // sides as on a laptop.
-          sides: atSides
-              ? (
-                  keys: math.min(view.shortestSide, size.width * 0.6),
-                  side: (rowHeight * 1.1).clamp(44.0, 76.0).toDouble(),
-                )
-              : null,
+          topRow: topRow,
+          topRowHeight: topRowHeight,
+          sides: sides,
+          deckSides: deckSides,
         );
 
         final keys = Listener(
@@ -1042,18 +1692,32 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                               rect: key.rect,
                               child: _OskKeyCap(
                                 spec: key.spec,
-                                spaceLabel: widget.onNextLayout == null
+                                deck: deck,
+                                keyHeight: key.rect.height,
+                                spaceLabel: _onNextLayout == null
                                     ? null
-                                    : widget.layoutName,
+                                    : _layoutName,
                                 shift: _shift,
                                 ctrlArmed: _ctrlArmed,
                                 altArmed: _altArmed,
+                                superHeld: _superHeld,
                                 ctrlOnSymbols: _ctrlOnSymbols,
+                                enterAction: _enterAction,
                                 pressed: _pressed.contains(key.spec),
                                 onActivate: () => _commit(key.spec),
                               ),
                             ),
                         ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: _SwipeTrailLayer(
+                        trail: _trail,
+                        color: context.shellTheme.accentPalette.primary,
                       ),
                     ),
                   ),
@@ -1073,31 +1737,70 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           ),
         );
         if (suggestions == null) return keys;
-        return Column(
-          children: [
-            SizedBox(
-              height: stripHeight,
-              child: ValueListenableBuilder<List<String>>(
-                valueListenable: suggestions,
-                builder: (context, words, _) => _SuggestionStrip(
-                  words: words,
-                  onSelected: _pickSuggestion,
-                  shortcuts: atSides ? null : widget.shortcuts,
-                  onShortcuts: _toggleShortcuts,
-                ),
+        final stripShortcuts = (deck || atSides) ? null : widget.shortcuts;
+        Widget strip = SizedBox(
+          height: stripHeight,
+          child: ValueListenableBuilder<DenialInputMethodPanel>(
+            valueListenable: _candidates,
+            builder: (context, candidates, _) => candidates.composing
+                ? _CandidateStrip(
+                    panel: candidates,
+                    onSelected: (index) {
+                      widget.onKeyDown?.call();
+                      widget.onCandidate?.call(index);
+                    },
+                    onPage: (forward) {
+                      widget.onKeyDown?.call();
+                      widget.onCandidatePage?.call(forward);
+                    },
+                    shortcuts: stripShortcuts,
+                    onShortcuts: _toggleShortcuts,
+                  )
+                : ValueListenableBuilder<_StripSuggestions>(
+                    valueListenable: suggestions,
+                    builder: (context, stripState, _) => _SuggestionStrip(
+                      words: stripState.words,
+                      autoCommit: stripState.autoCommit,
+                      onSelected: _pickSuggestion,
+                      shortcuts: stripShortcuts,
+                      onShortcuts: _toggleShortcuts,
+                    ),
+                  ),
+          ),
+        );
+        if (deck) {
+          strip = DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: context.shellColors.hairlineSoft),
               ),
             ),
-            keys,
-          ],
-        );
+            child: strip,
+          );
+        }
+        if (widget.onStripDragStart != null ||
+            widget.onStripDragUpdate != null ||
+            widget.onStripDragEnd != null) {
+          strip = GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
+            onVerticalDragUpdate: (details) =>
+                widget.onStripDragUpdate?.call(details.delta.dy),
+            onVerticalDragEnd: (details) =>
+                widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
+            onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
+            child: strip,
+          );
+        }
+        return Column(children: [strip, keys]);
       },
     );
   }
 }
 
 /// Takes the panel's touches in the gesture arena. A key types only once
-/// this recognizer owns its touch, so a sheet drag that wins first cancels
-/// the key instead of typing it.
+/// this recognizer owns its touch, so a gesture above the panel that wins
+/// first cancels the key instead of typing it.
 class _OskTouchRecognizer extends OneSequenceGestureRecognizer {
   _OskTouchRecognizer(this._panel) : super(debugOwner: _panel);
 
@@ -1118,7 +1821,7 @@ class _OskTouchRecognizer extends OneSequenceGestureRecognizer {
           resolvePointer(event.pointer, GestureDisposition.rejected);
         }
       case PointerMoveEvent():
-        _panel._touchMove(event.pointer, event.localPosition);
+        _panel._touchMove(event.pointer, event.localPosition, event.timeStamp);
       case PointerUpEvent():
         claim(event.pointer);
         _panel._touchUp(event.pointer);
@@ -1236,6 +1939,7 @@ class _OskGeometry {
     _OskRowData? topRow,
     double topRowHeight = 0,
     ({double keys, double side})? sides,
+    bool deckSides = false,
   }) {
     final count = data.length;
     double heightOf(int index) =>
@@ -1285,7 +1989,51 @@ class _OskGeometry {
           hit: Rect.fromLTRB(leftEdge, hitTop, rightEdge, hitBottom),
         ),
       );
-      if (sides != null && index >= count - 2) {
+      if (sides != null && deckSides) {
+        final leftHit = Rect.fromLTRB(0, hitTop, leftEdge, hitBottom);
+        final rightHit = Rect.fromLTRB(
+          rightEdge,
+          hitTop,
+          size.width,
+          hitBottom,
+        );
+        final leftKeys = switch (index) {
+          0 => const [_tabKey],
+          1 => const [_ctrlKey],
+          2 => const [_altKey],
+          _ => const [_superKey],
+        };
+        shortcuts.addAll(
+          _placeRow(
+            leftKeys,
+            left: padding.left,
+            width: block,
+            inset: 0,
+            y: y,
+            height: height,
+            keyGap: keyGap,
+            hit: leftHit,
+          ),
+        );
+        final (rightKeys, rightInset) = switch (index) {
+          0 => (const [_homeKey, _endKey], 0.0),
+          1 => (const [_pageUpKey, _pageDownKey], 0.0),
+          2 => (const [_upKey], sides.side + keyGap),
+          _ => (const [_leftKey, _downKey, _rightKey], 0.0),
+        };
+        shortcuts.addAll(
+          _placeRow(
+            rightKeys,
+            left: size.width - padding.right - block,
+            width: block,
+            inset: rightInset,
+            y: y,
+            height: height,
+            keyGap: keyGap,
+            hit: rightHit,
+          ),
+        );
+      } else if (sides != null && index >= count - 2) {
         final upper = index == count - 2;
         final hit = Rect.fromLTRB(0, hitTop, leftEdge, hitBottom);
         shortcuts
@@ -1318,18 +2066,52 @@ class _OskGeometry {
       y += height + rowGap;
     }
     if (topRow != null) {
+      final topY = top - rowGap - topRowHeight;
+      final topHitBottom = top - rowGap / 2;
       shortcuts.addAll(
         _placeRow(
           topRow.keys,
-          left: padding.left,
-          width: inner,
+          left: deckSides ? keysLeft : padding.left,
+          width: deckSides ? keysWidth : inner,
           inset: 0,
-          y: top - rowGap - topRowHeight,
+          y: topY,
           height: topRowHeight,
           keyGap: keyGap,
-          hit: Rect.fromLTRB(0, 0, size.width, top - rowGap / 2),
+          hit: Rect.fromLTRB(
+            deckSides ? leftEdge : 0,
+            0,
+            deckSides ? rightEdge : size.width,
+            topHitBottom,
+          ),
         ),
       );
+      if (sides != null && deckSides) {
+        shortcuts
+          ..addAll(
+            _placeRow(
+              const [_escapeKey],
+              left: padding.left,
+              width: block,
+              inset: 0,
+              y: topY,
+              height: topRowHeight,
+              keyGap: keyGap,
+              hit: Rect.fromLTRB(0, 0, leftEdge, topHitBottom),
+            ),
+          )
+          ..addAll(
+            _placeRow(
+              const [_deleteKey],
+              left: size.width - padding.right - block,
+              width: block,
+              inset: 0,
+              y: topY,
+              height: topRowHeight,
+              keyGap: keyGap,
+              hit: Rect.fromLTRB(rightEdge, 0, size.width, topHitBottom),
+            ),
+          );
+      }
     }
     // A finger must leave its key by a quarter key before it slides on.
     final slideMargin = rows.isEmpty || rows.first.isEmpty
@@ -1415,23 +2197,31 @@ class _OskGeometry {
 class _OskKeyCap extends StatelessWidget {
   const _OskKeyCap({
     required this.spec,
+    this.deck = false,
+    this.keyHeight = 0,
     this.spaceLabel,
     required this.shift,
     required this.ctrlArmed,
     required this.altArmed,
+    this.superHeld = false,
     required this.ctrlOnSymbols,
+    required this.enterAction,
     required this.pressed,
     required this.onActivate,
   });
 
   final _OskKeySpec spec;
+  final bool deck;
+  final double keyHeight;
 
   /// Shown on the space bar in place of its icon.
   final String? spaceLabel;
   final _Shift shift;
   final bool ctrlArmed;
   final bool altArmed;
+  final bool superHeld;
   final bool ctrlOnSymbols;
+  final DenialTextInputEnterAction enterAction;
   final bool pressed;
 
   /// Types the key for assistive technology, which has no touch.
@@ -1441,76 +2231,180 @@ class _OskKeyCap extends StatelessWidget {
   Widget build(BuildContext context) {
     final control = spec.control;
     final theme = context.shellTheme;
+    final colors = context.shellColors;
+    final accentPalette = theme.accentPalette;
     final accent = ShellTheme.of(context).accent;
     final selected = spec.isSelected(
       shift: shift,
       ctrlArmed: ctrlArmed,
       altArmed: altArmed,
+      superHeld: superHeld,
       ctrlOnSymbols: ctrlOnSymbols,
     );
+    final enterActionAccent =
+        control == _OskControl.enter &&
+        enterAction != DenialTextInputEnterAction.standard &&
+        enterAction != DenialTextInputEnterAction.newline;
+    final highlighted = selected || enterActionAccent;
     final capital = shift != _Shift.off;
-    var background = selected
-        ? theme.accentPalette.container
+    Color surface(Color color) => deck ? theme.cardColor(color) : color;
+    var background = highlighted
+        ? accentPalette.container
         : control == _OskControl.space
-        ? context.shellColors.surfaceContainerHighest
+        ? surface(colors.surfaceContainerHighest)
         : control != null
-        ? context.shellColors.surfaceContainer
-        : context.shellColors.surfaceContainerHigh;
+        ? surface(colors.surfaceContainer)
+        : surface(colors.surfaceContainerHigh);
     if (pressed) {
       background = Color.lerp(
         background,
-        selected ? theme.accentPalette.onContainer : accent,
-        0.4,
+        highlighted
+            ? accentPalette.onContainer
+            : (deck ? accentPalette.container : accent),
+        deck ? 0.85 : 0.4,
       )!;
     }
-    final foreground = selected
-        ? theme.accentPalette.onContainer
+    final foreground = highlighted || (deck && pressed)
+        ? accentPalette.onContainer
         : control == null || pressed
-        ? context.shellColors.panelText
-        : context.shellColors.textSecondary;
-    final icon = control == _OskControl.shift && shift == _Shift.locked
-        ? Icons.keyboard_capslock_rounded
-        : spec.icon;
+        ? colors.panelText
+        : colors.textSecondary;
+    final icon = switch (control) {
+      _OskControl.shift when shift == _Shift.locked =>
+        Icons.keyboard_capslock_rounded,
+      _OskControl.enter => switch (enterAction) {
+        DenialTextInputEnterAction.search => Icons.search_rounded,
+        DenialTextInputEnterAction.go => Icons.arrow_forward_rounded,
+        DenialTextInputEnterAction.send => Icons.send_rounded,
+        DenialTextInputEnterAction.next => Icons.keyboard_tab_rounded,
+        DenialTextInputEnterAction.done => Icons.check_rounded,
+        DenialTextInputEnterAction.previous => Icons.arrow_back_rounded,
+        DenialTextInputEnterAction.standard ||
+        DenialTextInputEnterAction.newline => Icons.keyboard_return_rounded,
+      },
+      _ => spec.icon,
+    };
+
+    final double? fontSize = deck && keyHeight > 0
+        ? (spec.isShortcut
+              ? (keyHeight * 0.21).clamp(12.0, 19.0)
+              : spec.flex >= 28
+              ? (keyHeight * 0.23).clamp(14.0, 22.0)
+              : (keyHeight * 0.31).clamp(18.0, 30.0))
+        : null;
+    final double iconSize = deck && keyHeight > 0
+        ? (keyHeight * 0.32).clamp(18.0, 30.0)
+        : (spec.isShortcut ? 26.0 : 30.0);
+
+    final Widget content;
+    if (control == _OskControl.superKey) {
+      final labelSize = fontSize ?? 17.0;
+      content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.apps_rounded,
+                color: foreground,
+                size: labelSize * 1.25,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                spec.labelText(
+                  capital: capital,
+                  ctrlArmed: false,
+                  l10n: context.l10n,
+                ),
+                softWrap: false,
+                style: ShellText.cardTitle.copyWith(
+                  color: foreground,
+                  fontSize: labelSize,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (control == _OskControl.space && spaceLabel != null) {
+      content = _OskKeyLabel(
+        label: spaceLabel!,
+        color: deck && pressed ? foreground : colors.textSecondary,
+        size: _OskLabelSize.shortcut,
+        fontSize: fontSize,
+      );
+    } else if (icon == null) {
+      content = _OskKeyLabel(
+        label: spec.labelText(
+          capital: capital,
+          ctrlArmed: ctrlArmed && ctrlOnSymbols,
+          l10n: context.l10n,
+        ),
+        color: foreground,
+        size: spec.isShortcut
+            ? _OskLabelSize.shortcut
+            : spec.flex >= 28
+            ? _OskLabelSize.wide
+            : _OskLabelSize.key,
+        fontSize: fontSize,
+      );
+    } else {
+      content = Icon(icon, color: foreground, size: iconSize);
+    }
+
+    final BoxDecoration decoration;
+    if (deck) {
+      final sheen = Color.alphaBlend(
+        ShellMediaColors.contrastLight.withValues(alpha: 0.07),
+        background,
+      );
+      decoration = BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [pressed ? background : sheen, background],
+        ),
+        borderRadius: theme.borderRadius(12),
+        border: Border.all(
+          color: highlighted || pressed ? accent : colors.hairlineSoft,
+        ),
+        boxShadow: pressed
+            ? [
+                BoxShadow(
+                  color: accentPalette.primary.withValues(alpha: 0.38),
+                  blurRadius: 16,
+                ),
+              ]
+            : null,
+      );
+    } else {
+      decoration = BoxDecoration(
+        color: background,
+        borderRadius: theme.borderRadius(12),
+        border: Border.all(
+          color: highlighted || pressed ? accent : colors.hairlineSoft,
+        ),
+      );
+    }
+
+    Widget cap = DecoratedBox(
+      decoration: decoration,
+      child: Center(child: content),
+    );
+    if (deck && pressed) {
+      cap = Transform.scale(scale: 0.97, child: cap);
+    }
 
     return Semantics(
       button: true,
       selected: selected,
       label: spec.semanticLabel(shift: shift, l10n: context.l10n),
       onTap: onActivate,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: theme.borderRadius(12),
-          border: Border.all(
-            color: selected || pressed
-                ? accent
-                : context.shellColors.hairlineSoft,
-          ),
-        ),
-        child: Center(
-          child: control == _OskControl.space && spaceLabel != null
-              ? _OskKeyLabel(
-                  label: spaceLabel!,
-                  color: context.shellColors.textSecondary,
-                  size: _OskLabelSize.shortcut,
-                )
-              : icon == null
-              ? _OskKeyLabel(
-                  label: spec.labelText(
-                    capital: capital,
-                    ctrlArmed: ctrlArmed && ctrlOnSymbols,
-                    l10n: context.l10n,
-                  ),
-                  color: foreground,
-                  size: spec.isShortcut
-                      ? _OskLabelSize.shortcut
-                      : spec.flex >= 28
-                      ? _OskLabelSize.wide
-                      : _OskLabelSize.key,
-                )
-              : Icon(icon, color: foreground, size: spec.isShortcut ? 26 : 30),
-        ),
-      ),
+      child: cap,
     );
   }
 }
@@ -1522,21 +2416,25 @@ class _OskKeyLabel extends StatelessWidget {
     required this.label,
     required this.color,
     required this.size,
+    this.fontSize,
   });
 
   final String label;
   final Color color;
   final _OskLabelSize size;
+  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
     final style = ShellText.cardTitle.copyWith(
       color: color,
-      fontSize: switch (size) {
-        _OskLabelSize.key => 25,
-        _OskLabelSize.wide => 22.5,
-        _OskLabelSize.shortcut => 17,
-      },
+      fontSize:
+          fontSize ??
+          switch (size) {
+            _OskLabelSize.key => 25,
+            _OskLabelSize.wide => 22.5,
+            _OskLabelSize.shortcut => 17,
+          },
       fontWeight: size == _OskLabelSize.key ? FontWeight.w600 : FontWeight.w700,
       height: 1,
     );
@@ -1654,18 +2552,324 @@ class _KeyPopup extends StatelessWidget {
   }
 }
 
+/// The points a swiping finger passed and when, oldest first. Each fades
+/// out [fade] after the finger passed it, the rest of the trail once the
+/// finger lifts.
+class _SwipeTrail extends ChangeNotifier {
+  static const fade = Duration(milliseconds: 400);
+
+  final _clock = Stopwatch()..start();
+  final points = <({Offset position, Duration at})>[];
+
+  /// A finger still draws the trail.
+  bool drawing = false;
+
+  Duration get now => _clock.elapsed;
+
+  void begin(List<Offset> positions) {
+    points.clear();
+    final at = now;
+    for (final position in positions) {
+      points.add((position: position, at: at));
+    }
+    drawing = true;
+    notifyListeners();
+  }
+
+  void add(Offset position) {
+    points.add((position: position, at: now));
+    notifyListeners();
+  }
+
+  void end() {
+    drawing = false;
+    notifyListeners();
+  }
+
+  void clear() {
+    if (points.isEmpty && !drawing) return;
+    points.clear();
+    drawing = false;
+    notifyListeners();
+  }
+
+  /// Drops the points that faded out; true while something still shows.
+  bool prune() {
+    final oldest = now - fade;
+    final faded = points.indexWhere((point) => point.at > oldest);
+    if (faded < 0) {
+      points.clear();
+    } else if (faded > 0) {
+      // Keep the last faded point: the oldest segment ends there.
+      points.removeRange(0, faded - 1);
+    }
+    notifyListeners();
+    return drawing || points.isNotEmpty;
+  }
+}
+
+/// Draws a [_SwipeTrail], ticking while any of it shows so it fades even
+/// when the finger rests.
+class _SwipeTrailLayer extends StatefulWidget {
+  const _SwipeTrailLayer({required this.trail, required this.color});
+
+  final _SwipeTrail trail;
+  final Color color;
+
+  @override
+  State<_SwipeTrailLayer> createState() => _SwipeTrailLayerState();
+}
+
+class _SwipeTrailLayerState extends State<_SwipeTrailLayer>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((_) {
+    if (!widget.trail.prune()) _ticker.stop();
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    widget.trail.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_SwipeTrailLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trail != widget.trail) {
+      oldWidget.trail.removeListener(_changed);
+      widget.trail.addListener(_changed);
+    }
+  }
+
+  void _changed() {
+    final trail = widget.trail;
+    if ((trail.drawing || trail.points.isNotEmpty) && !_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.trail.removeListener(_changed);
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _SwipeTrailPainter(widget.trail, widget.color));
+}
+
+class _SwipeTrailPainter extends CustomPainter {
+  _SwipeTrailPainter(this.trail, this.color) : super(repaint: trail);
+
+  final _SwipeTrail trail;
+  final Color color;
+
+  static const double _baseHalfWidth = 6.2;
+  static const double _speedBoost = 2.4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final raw = trail.points;
+    if (raw.length < 2) return;
+    final now = trail.now;
+    final fade = _SwipeTrail.fade.inMicroseconds.toDouble();
+
+    // 1. Keep live points, deduplicating jittery near-identical samples while
+    //    always preserving the leading fingertip.
+    final live = <({Offset pos, double life, double speed})>[];
+    for (var i = 0; i < raw.length; i++) {
+      final p = raw[i];
+      final life = (1.0 - (now - p.at).inMicroseconds / fade).clamp(0.0, 1.0);
+      if (life <= 0.0 && i < raw.length - 1) continue;
+      if (live.isNotEmpty) {
+        final prev = live.last;
+        final dist = (p.position - prev.pos).distance;
+        if (dist < 2.2 && i < raw.length - 1) continue;
+        final dtMs = math.max(
+          1.0,
+          (p.at - raw[math.max(0, i - 1)].at).inMicroseconds / 1000.0,
+        );
+        final speed = ((dist / dtMs - 0.3) / 1.8).clamp(0.0, 1.0);
+        live.add((pos: p.position, life: life, speed: speed));
+      } else {
+        live.add((pos: p.position, life: life, speed: 0.0));
+      }
+    }
+    if (live.length < 2) return;
+
+    // 2. Smooth interior spine points and subdivide long segments for a fluid
+    //    curved blade arc.
+    final smoothed = <({Offset pos, double life, double speed})>[live.first];
+    for (var i = 1; i < live.length - 1; i++) {
+      final prev = live[i - 1];
+      final cur = live[i];
+      final next = live[i + 1];
+      final pos = Offset(
+        0.25 * prev.pos.dx + 0.5 * cur.pos.dx + 0.25 * next.pos.dx,
+        0.25 * prev.pos.dy + 0.5 * cur.pos.dy + 0.25 * next.pos.dy,
+      );
+      final speed = 0.25 * prev.speed + 0.5 * cur.speed + 0.25 * next.speed;
+      smoothed.add((pos: pos, life: cur.life, speed: speed));
+    }
+    smoothed.add(live.last);
+
+    final spine = <({Offset pos, double life, double speed})>[smoothed.first];
+    for (var i = 1; i < smoothed.length; i++) {
+      final a = smoothed[i - 1];
+      final b = smoothed[i];
+      final dist = (b.pos - a.pos).distance;
+      if (dist > 14.0) {
+        final steps = (dist / 12.0).ceil().clamp(2, 6);
+        for (var s = 1; s < steps; s++) {
+          final t = s / steps;
+          spine.add((
+            pos: Offset.lerp(a.pos, b.pos, t)!,
+            life: a.life + (b.life - a.life) * t,
+            speed: a.speed + (b.speed - a.speed) * t,
+          ));
+        }
+      }
+      spine.add(b);
+    }
+
+    final n = spine.length;
+    if (n < 2) return;
+
+    // 3. Compute cumulative arc length and unit normals along the spine.
+    final arc = List<double>.filled(n, 0.0);
+    for (var i = 1; i < n; i++) {
+      arc[i] = arc[i - 1] + (spine[i].pos - spine[i - 1].pos).distance;
+    }
+    final totalArc = arc.last;
+    if (totalArc < 1.0) return;
+
+    final normals = List<Offset>.filled(n, Offset.zero);
+    for (var i = 0; i < n; i++) {
+      final prev = spine[i > 0 ? i - 1 : i].pos;
+      final next = spine[i + 1 < n ? i + 1 : i].pos;
+      var tangent = next - prev;
+      var len = tangent.distance;
+      if (len < 1e-3 && i > 0) {
+        tangent = spine[i].pos - spine[i - 1].pos;
+        len = tangent.distance;
+      }
+      if (len < 1e-3) {
+        normals[i] = i > 0 ? normals[i - 1] : const Offset(0, 1);
+      } else {
+        normals[i] = Offset(-tangent.dy / len, tangent.dx / len);
+      }
+    }
+
+    // 4. Build tapered blade ribbon helper: needle tail -> swelling speed-
+    //    reactive blade belly -> razor leading point.
+    Path buildRibbon({
+      required double widthScale,
+      required double minLife,
+      required double power,
+    }) {
+      final left = <Offset>[];
+      final right = <Offset>[];
+      final tipWindow = math.min(26.0, totalArc * 0.22);
+      for (var i = 0; i < n; i++) {
+        final s = spine[i];
+        if (s.life < minLife && i < n - 1) continue;
+        final normLife = ((s.life - minLife) / (1.0 - minLife)).clamp(0.0, 1.0);
+        final tail = math.pow(normLife, power).toDouble();
+        final distFromTip = totalArc - arc[i];
+        final head = tipWindow > 0.5
+            ? (distFromTip / tipWindow).clamp(0.0, 1.0)
+            : 1.0;
+        // Smooth blade tip swell: 0 at exact tip, sharp curve to 1 just behind.
+        final tipProfile = math.sqrt(head);
+        final halfW =
+            (_baseHalfWidth + _speedBoost * s.speed) *
+            widthScale *
+            tail *
+            tipProfile;
+        final off = normals[i] * halfW;
+        left.add(s.pos + off);
+        right.add(s.pos - off);
+      }
+      final path = Path();
+      if (left.length < 2) return path;
+      path.moveTo(left.first.dx, left.first.dy);
+      for (var i = 1; i < left.length; i++) {
+        path.lineTo(left[i].dx, left[i].dy);
+      }
+      for (var i = right.length - 1; i >= 0; i--) {
+        path.lineTo(right[i].dx, right[i].dy);
+      }
+      path.close();
+      return path;
+    }
+
+    final headLife = spine.last.life;
+    final baseAlpha = color.a * headLife.clamp(0.0, 1.0);
+
+    // Pass 1: Soft outer energy aura.
+    final auraPath = buildRibbon(widthScale: 1.75, minLife: 0.0, power: 1.35);
+    canvas.drawPath(
+      auraPath,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: baseAlpha * 0.34)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.5),
+    );
+
+    // Pass 2: Main slash ribbon (unified filled polygon, zero joint dots).
+    final bladePath = buildRibbon(widthScale: 1.0, minLife: 0.0, power: 1.45);
+    canvas.drawPath(
+      bladePath,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: baseAlpha * 0.88),
+    );
+
+    // Pass 3: Luminous white-hot inner edge along the newest 68% of the arc.
+    const white = Color(0xFFFFFFFF);
+    final coreColor = Color.lerp(color, white, 0.76) ?? white;
+    final corePath = buildRibbon(widthScale: 0.38, minLife: 0.32, power: 1.25);
+    canvas.drawPath(
+      corePath,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = coreColor.withValues(alpha: baseAlpha * 0.92),
+    );
+
+    // Subtle glint right at the cutting edge while the finger is moving.
+    if (trail.drawing && headLife > 0.5) {
+      final tip = spine.last.pos;
+      canvas.drawCircle(
+        tip,
+        5.0 + 2.0 * spine.last.speed,
+        Paint()
+          ..color = coreColor.withValues(alpha: baseAlpha * 0.55)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SwipeTrailPainter oldDelegate) =>
+      oldDelegate.trail != trail || oldDelegate.color != color;
+}
+
 /// Three suggestions, the one a space commits in the middle, and at the
 /// right end the key that shows and hides the shortcut row, lit while it
 /// shows; none where [shortcuts] is null.
 class _SuggestionStrip extends StatelessWidget {
   const _SuggestionStrip({
     required this.words,
+    required this.autoCommit,
     required this.onSelected,
     required this.shortcuts,
     required this.onShortcuts,
   });
 
   final List<String> words;
+  final bool autoCommit;
   final ValueChanged<String>? onSelected;
   final bool? shortcuts;
   final VoidCallback onShortcuts;
@@ -1706,7 +2910,9 @@ class _SuggestionStrip extends StatelessWidget {
                       color: context.shellColors.panelText,
                       // The letter keys' label size.
                       fontSize: 25,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: index == 1 && autoCommit
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       height: 1,
                     ),
                   ),
@@ -1718,6 +2924,99 @@ class _SuggestionStrip extends StatelessWidget {
         if (shortcuts != null)
           _ShortcutsToggle(
             width: _toggleWidth,
+            shown: shortcuts,
+            onTap: onShortcuts,
+          ),
+      ],
+    );
+  }
+}
+
+/// An input method's candidates after the text they come from, scrolled
+/// sideways, with arrows for its pages. A candidate types when tapped.
+class _CandidateStrip extends StatelessWidget {
+  const _CandidateStrip({
+    required this.panel,
+    required this.onSelected,
+    required this.onPage,
+    required this.shortcuts,
+    required this.onShortcuts,
+  });
+
+  final DenialInputMethodPanel panel;
+  final ValueChanged<int> onSelected;
+  final ValueChanged<bool> onPage;
+  final bool? shortcuts;
+  final VoidCallback onShortcuts;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.shellColors;
+    final candidates = panel.candidates;
+    final shortcuts = this.shortcuts;
+    Widget arrow(IconData icon, bool forward) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onPage(forward),
+      child: SizedBox(
+        width: 44,
+        child: Icon(icon, size: 26, color: colors.textSecondary),
+      ),
+    );
+    return Row(
+      children: [
+        if (panel.preedit.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 10, right: 6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Text(
+                panel.preedit,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: ShellText.cardTitle.copyWith(
+                  color: colors.textSecondary,
+                  fontSize: 16,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+        if (panel.previous) arrow(Icons.keyboard_arrow_left_rounded, false),
+        Expanded(
+          child: ListView.builder(
+            // A new word starts at its first candidate.
+            key: ValueKey(panel.preedit),
+            scrollDirection: Axis.horizontal,
+            itemCount: candidates.length,
+            itemBuilder: (context, index) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelected(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  child: Text(
+                    candidates[index],
+                    maxLines: 1,
+                    softWrap: false,
+                    style: ShellText.cardTitle.copyWith(
+                      color: colors.panelText,
+                      fontSize: 22,
+                      fontWeight: index == panel.cursor
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (panel.next) arrow(Icons.keyboard_arrow_right_rounded, true),
+        if (shortcuts != null)
+          _ShortcutsToggle(
+            width: _SuggestionStrip._toggleWidth,
             shown: shortcuts,
             onTap: onShortcuts,
           ),
@@ -1786,6 +3085,13 @@ enum _OskControl {
   tab,
   ctrl,
   alt,
+  superKey,
+  deleteKey,
+  homeKey,
+  endKey,
+  pageUpKey,
+  pageDownKey,
+  functionKey,
   arrowUp,
   arrowDown,
   arrowLeft,
@@ -1820,6 +3126,12 @@ class _OskKeySpec {
     : value = null,
       capital = null;
 
+  const _OskKeySpec.functionKey(this.value)
+    : control = _OskControl.functionKey,
+      icon = null,
+      flex = 10,
+      capital = null;
+
   final String? value;
   final _OskControl? control;
   final IconData? icon;
@@ -1841,6 +3153,7 @@ class _OskKeySpec {
   /// Acts as the finger lands and again and again while it stays.
   bool get repeats => switch (control) {
     _OskControl.backspace ||
+    _OskControl.deleteKey ||
     _OskControl.arrowUp ||
     _OskControl.arrowDown ||
     _OskControl.arrowLeft ||
@@ -1854,6 +3167,13 @@ class _OskKeySpec {
     _OskControl.tab ||
     _OskControl.ctrl ||
     _OskControl.alt ||
+    _OskControl.superKey ||
+    _OskControl.deleteKey ||
+    _OskControl.homeKey ||
+    _OskControl.endKey ||
+    _OskControl.pageUpKey ||
+    _OskControl.pageDownKey ||
+    _OskControl.functionKey ||
     _OskControl.arrowUp ||
     _OskControl.arrowDown ||
     _OskControl.arrowLeft ||
@@ -1895,6 +3215,20 @@ class _OskKeySpec {
         return l10n.oskControlKey;
       case _OskControl.alt:
         return l10n.oskAltKey;
+      case _OskControl.superKey:
+        return 'SUPER';
+      case _OskControl.deleteKey:
+        return 'DEL';
+      case _OskControl.homeKey:
+        return 'HOME';
+      case _OskControl.endKey:
+        return 'END';
+      case _OskControl.pageUpKey:
+        return 'PGUP';
+      case _OskControl.pageDownKey:
+        return 'PGDN';
+      case _OskControl.functionKey:
+        return value ?? '';
       default:
         break;
     }
@@ -1918,6 +3252,13 @@ class _OskKeySpec {
       _OskControl.tab => l10n.oskTab,
       _OskControl.ctrl => l10n.oskControl,
       _OskControl.alt => l10n.oskAlt,
+      _OskControl.superKey => 'Super',
+      _OskControl.deleteKey => 'Delete',
+      _OskControl.homeKey => 'Home',
+      _OskControl.endKey => 'End',
+      _OskControl.pageUpKey => 'Page Up',
+      _OskControl.pageDownKey => 'Page Down',
+      _OskControl.functionKey => value ?? '',
       _OskControl.arrowUp => l10n.oskArrowUp,
       _OskControl.arrowDown => l10n.oskArrowDown,
       _OskControl.arrowLeft => l10n.oskArrowLeft,
@@ -1940,6 +3281,12 @@ class _OskKeySpec {
         _OskControl.enter => 'Return',
         _OskControl.escape => 'Escape',
         _OskControl.tab => 'Tab',
+        _OskControl.deleteKey => 'Delete',
+        _OskControl.homeKey => 'Home',
+        _OskControl.endKey => 'End',
+        _OskControl.pageUpKey => 'PageUp',
+        _OskControl.pageDownKey => 'PageDown',
+        _OskControl.functionKey => value,
         _OskControl.arrowUp => 'Up',
         _OskControl.arrowDown => 'Down',
         _OskControl.arrowLeft => 'Left',
@@ -1976,6 +3323,7 @@ class _OskKeySpec {
     required _Shift shift,
     required bool ctrlArmed,
     required bool altArmed,
+    required bool superHeld,
     required bool ctrlOnSymbols,
   }) {
     return switch (control) {
@@ -1983,6 +3331,7 @@ class _OskKeySpec {
       _OskControl.symbols => ctrlArmed && ctrlOnSymbols,
       _OskControl.ctrl => ctrlArmed,
       _OskControl.alt => altArmed,
+      _OskControl.superKey => superHeld,
       _ => false,
     };
   }
@@ -2170,6 +3519,16 @@ const _escapeKey = _OskKeySpec.control(_OskControl.escape, flex: 10);
 const _tabKey = _OskKeySpec.control(_OskControl.tab, flex: 10);
 const _ctrlKey = _OskKeySpec.control(_OskControl.ctrl, flex: 10);
 const _altKey = _OskKeySpec.control(_OskControl.alt, flex: 10);
+const _superKey = _OskKeySpec.control(
+  _OskControl.superKey,
+  icon: Icons.apps_rounded,
+  flex: 10,
+);
+const _deleteKey = _OskKeySpec.control(_OskControl.deleteKey, flex: 10);
+const _homeKey = _OskKeySpec.control(_OskControl.homeKey, flex: 10);
+const _endKey = _OskKeySpec.control(_OskControl.endKey, flex: 10);
+const _pageUpKey = _OskKeySpec.control(_OskControl.pageUpKey, flex: 10);
+const _pageDownKey = _OskKeySpec.control(_OskControl.pageDownKey, flex: 10);
 const _leftKey = _OskKeySpec.control(
   _OskControl.arrowLeft,
   icon: Icons.keyboard_arrow_left_rounded,
@@ -2200,4 +3559,44 @@ const _shortcutRow = _OskRowData([
   _upKey,
   _downKey,
   _rightKey,
+]);
+
+const _deckCompactShortcutRow = _OskRowData([
+  _escapeKey,
+  _tabKey,
+  _ctrlKey,
+  _altKey,
+  _superKey,
+  _leftKey,
+  _upKey,
+  _downKey,
+  _rightKey,
+]);
+
+const _deckNumberRow = _OskRowData([
+  _OskKeySpec.text('1'),
+  _OskKeySpec.text('2'),
+  _OskKeySpec.text('3'),
+  _OskKeySpec.text('4'),
+  _OskKeySpec.text('5'),
+  _OskKeySpec.text('6'),
+  _OskKeySpec.text('7'),
+  _OskKeySpec.text('8'),
+  _OskKeySpec.text('9'),
+  _OskKeySpec.text('0'),
+]);
+
+const _deckFunctionRow = _OskRowData([
+  _OskKeySpec.functionKey('F1'),
+  _OskKeySpec.functionKey('F2'),
+  _OskKeySpec.functionKey('F3'),
+  _OskKeySpec.functionKey('F4'),
+  _OskKeySpec.functionKey('F5'),
+  _OskKeySpec.functionKey('F6'),
+  _OskKeySpec.functionKey('F7'),
+  _OskKeySpec.functionKey('F8'),
+  _OskKeySpec.functionKey('F9'),
+  _OskKeySpec.functionKey('F10'),
+  _OskKeySpec.functionKey('F11'),
+  _OskKeySpec.functionKey('F12'),
 ]);

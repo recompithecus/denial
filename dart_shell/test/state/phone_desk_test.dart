@@ -297,6 +297,20 @@ void main() {
       isFalse,
     );
   });
+
+  test('an internal panel reserved as an input deck yields no phone split', () {
+    final normal = _layout();
+    final split = resolvePhoneDeskLayout(ReferenceShellProfile.mobile, normal);
+    expect(split, isNotNull);
+    expect(split!.phone.name, 'DSI-1');
+    expect(split.desks.map((desk) => desk.name), ['DP-1']);
+
+    final withDeck = normal.withInputOnlyOutput('DSI-1');
+    expect(
+      resolvePhoneDeskLayout(ReferenceShellProfile.mobile, withDeck),
+      isNull,
+    );
+  });
 }
 
 /// A mobile session showing [outputs]. Its output-control snapshot reads

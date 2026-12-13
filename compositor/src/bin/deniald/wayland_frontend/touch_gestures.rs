@@ -26,6 +26,9 @@ pub(super) const WINDOW_TOUCH_STRIP_HEIGHT: f64 = 48.0;
 pub(super) const WINDOW_TOUCH_CORNER_SIZE: f64 = 64.0;
 
 const MOVE_SLOP: f64 = 4.0;
+/// Fingers that land within this of each other start a system swipe
+/// together; a finger joining ones an app already holds is the app's.
+const SWIPE_LANDING_MICROS: u64 = 250_000;
 const MINIMIZE_SWIPE_DISTANCE: f64 = 96.0;
 const PINCH_SLOP: f64 = 16.0;
 const PINCH_TRANSLATION_DOMINANCE: f64 = 1.5;
@@ -79,6 +82,7 @@ struct Contact {
     target: Option<TouchWindowTarget>,
     desktop_background: bool,
     captured: bool,
+    down_micros: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -183,6 +187,56 @@ impl Gesture {
     }
 }
 
+const MAX_INLINE_SLOTS: usize = 16;
+
+struct SmallSlots {
+    inline: [i32; MAX_INLINE_SLOTS],
+    len: usize,
+    overflow: Option<Vec<i32>>,
+}
+
+impl SmallSlots {
+    fn new() -> Self {
+        Self {
+            inline: [0; MAX_INLINE_SLOTS],
+            len: 0,
+            overflow: None,
+        }
+    }
+
+    fn push(&mut self, slot: i32) {
+        if let Some(overflow) = self.overflow.as_mut() {
+            overflow.push(slot);
+        } else if self.len < MAX_INLINE_SLOTS {
+            self.inline[self.len] = slot;
+            self.len += 1;
+        } else {
+            let mut overflow = Vec::with_capacity(MAX_INLINE_SLOTS * 2);
+            overflow.extend_from_slice(&self.inline);
+            overflow.push(slot);
+            self.overflow = Some(overflow);
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.overflow.as_ref().map_or(self.len, Vec::len)
+    }
+
+    fn as_slice(&self) -> &[i32] {
+        self.overflow
+            .as_deref()
+            .unwrap_or(&self.inline[..self.len])
+    }
+
+    fn sort_unstable(&mut self) {
+        if let Some(overflow) = self.overflow.as_mut() {
+            overflow.sort_unstable();
+        } else {
+            self.inline[..self.len].sort_unstable();
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct TouchGestureState {
     contacts: HashMap<i32, Contact>,
@@ -225,21 +279,38 @@ impl TouchGestureState {
         self.swipe_directions = directions;
     }
 
-    pub(super) fn down(
+    #[cfg(test)]
+    fn down(
         &mut self,
         slot: i32,
         position: Point<f64, Logical>,
         target: Option<TouchWindowTarget>,
     ) -> TouchGestureUpdate {
-        self.down_contact(slot, position, target, false)
+        self.down_at(slot, position, target, 0)
     }
 
-    pub(super) fn down_on_desktop(
+    pub(super) fn down_at(
         &mut self,
         slot: i32,
         position: Point<f64, Logical>,
+        target: Option<TouchWindowTarget>,
+        timestamp_micros: u64,
     ) -> TouchGestureUpdate {
-        self.down_contact(slot, position, None, true)
+        self.down_contact(slot, position, target, false, timestamp_micros)
+    }
+
+    #[cfg(test)]
+    fn down_on_desktop(&mut self, slot: i32, position: Point<f64, Logical>) -> TouchGestureUpdate {
+        self.down_on_desktop_at(slot, position, 0)
+    }
+
+    pub(super) fn down_on_desktop_at(
+        &mut self,
+        slot: i32,
+        position: Point<f64, Logical>,
+        timestamp_micros: u64,
+    ) -> TouchGestureUpdate {
+        self.down_contact(slot, position, None, true, timestamp_micros)
     }
 
     fn down_contact(
@@ -248,6 +319,7 @@ impl TouchGestureState {
         position: Point<f64, Logical>,
         target: Option<TouchWindowTarget>,
         desktop_background: bool,
+        timestamp_micros: u64,
     ) -> TouchGestureUpdate {
         self.contacts.insert(
             slot,
@@ -258,6 +330,7 @@ impl TouchGestureState {
                 target,
                 desktop_background,
                 captured: false,
+                down_micros: timestamp_micros,
             },
         );
         if target.is_none() && !desktop_background {
@@ -289,7 +362,10 @@ impl TouchGestureState {
                     actions: Vec::new(),
                 };
             }
-            return self.begin_swipe(desktop_slots, target);
+            if self.app_holds_any(desktop_slots.as_slice(), slot, timestamp_micros) {
+                return TouchGestureUpdate::default();
+            }
+            return self.begin_swipe(desktop_slots.as_slice(), target);
         }
 
         let same_window = self.window_slots(window_id);
@@ -300,7 +376,7 @@ impl TouchGestureState {
             && gesture.window_id() == window_id
         {
             if matches!(gesture, Gesture::Move { .. }) && same_window.len() == 2 {
-                return self.promote_move_to_two_fingers(gesture, same_window, target);
+                return self.promote_move_to_two_fingers(gesture, same_window.as_slice(), target);
             }
             return TouchGestureUpdate {
                 consume: self
@@ -314,17 +390,22 @@ impl TouchGestureState {
             return TouchGestureUpdate::default();
         }
 
-        let uncaptured = same_window
-            .iter()
-            .copied()
-            .filter(|candidate| {
-                self.contacts
-                    .get(candidate)
-                    .is_some_and(|contact| !contact.captured)
-            })
-            .collect::<Vec<_>>();
-        if uncaptured.len() == 2 {
-            let slots = [uncaptured[0], uncaptured[1]];
+        let mut uncaptured = [0i32; 2];
+        let mut uncaptured_count = 0usize;
+        for &candidate in same_window.as_slice() {
+            if self
+                .contacts
+                .get(&candidate)
+                .is_some_and(|contact| !contact.captured)
+            {
+                if uncaptured_count < 2 {
+                    uncaptured[uncaptured_count] = candidate;
+                }
+                uncaptured_count += 1;
+            }
+        }
+        if uncaptured_count == 2 {
+            let slots = uncaptured;
             if self.contacts_in_gesture_strip(slots) {
                 return self.begin_minimize_swipe(slots, target.window_id);
             }
@@ -728,11 +809,11 @@ impl TouchGestureState {
     fn promote_move_to_two_fingers(
         &mut self,
         move_gesture: Gesture,
-        mut slots: Vec<i32>,
+        slots: &[i32],
         target: TouchWindowTarget,
     ) -> TouchGestureUpdate {
+        let mut slots = [slots[0], slots[1]];
         slots.sort_unstable();
-        let slots = [slots[0], slots[1]];
         let both_in_gesture_strip = self.contacts_in_gesture_strip(slots);
         if !both_in_gesture_strip && target.geometry_locked {
             return TouchGestureUpdate::default();
@@ -807,7 +888,7 @@ impl TouchGestureState {
 
     fn begin_swipe(
         &mut self,
-        slots: Vec<i32>,
+        slots: &[i32],
         newest_target: Option<TouchWindowTarget>,
     ) -> TouchGestureUpdate {
         let fingers = slots.len().min(4);
@@ -851,29 +932,45 @@ impl TouchGestureState {
         });
         TouchGestureUpdate {
             consume: true,
-            captured_slots: self.capture_slots(&slots),
+            captured_slots: self.capture_slots(slots),
             actions,
         }
     }
 
-    fn desktop_slots(&self) -> Vec<i32> {
-        let mut slots = self
-            .contacts
+    /// Whether an app holds one of `slots` besides `newest`: a contact it
+    /// received that has moved, or that landed well before `newest`. A
+    /// finger beside a held joystick is then the app's, not a swipe.
+    fn app_holds_any(&self, slots: &[i32], newest: i32, timestamp_micros: u64) -> bool {
+        slots
             .iter()
-            .filter_map(|(slot, contact)| {
-                (contact.target.is_some() || contact.desktop_background).then_some(*slot)
+            .filter(|&&slot| slot != newest)
+            .filter_map(|slot| self.contacts.get(slot))
+            .any(|contact| {
+                !contact.captured
+                    && (contact.app_drag
+                        || timestamp_micros.saturating_sub(contact.down_micros)
+                            > SWIPE_LANDING_MICROS)
             })
-            .collect::<Vec<_>>();
+    }
+
+    fn desktop_slots(&self) -> SmallSlots {
+        let mut slots = SmallSlots::new();
+        for (&slot, contact) in &self.contacts {
+            if contact.target.is_some() || contact.desktop_background {
+                slots.push(slot);
+            }
+        }
         slots.sort_unstable();
         slots
     }
 
-    fn window_slots(&self, window_id: Option<u64>) -> Vec<i32> {
-        let mut slots = self
-            .contacts
-            .iter()
-            .filter_map(|(slot, contact)| contact.belongs_to(window_id).then_some(*slot))
-            .collect::<Vec<_>>();
+    fn window_slots(&self, window_id: Option<u64>) -> SmallSlots {
+        let mut slots = SmallSlots::new();
+        for (&slot, contact) in &self.contacts {
+            if contact.belongs_to(window_id) {
+                slots.push(slot);
+            }
+        }
         slots.sort_unstable();
         slots
     }

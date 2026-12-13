@@ -63,6 +63,48 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   );
   late final StreamSubscription<DenialShellActionEvent>
   _shellActionSubscription;
+  List<ShellAction>? _desktopActionsSource;
+  VoidCallback? _colorTuningToggle;
+  List<ShellAction>? _cachedActions;
+  DesktopShellServices? _cachedServices;
+  Widget? _cachedActionsBinding;
+
+  Widget _actionsBinding(
+    List<ShellAction> desktopActions,
+    VoidCallback colorTuningToggle,
+  ) {
+    final services = _cachedServices ??= DesktopShellServices(
+      ref: ref,
+      onOpenPowerSettings: _openPowerSettings,
+      onToggleLauncher: _toggleLauncher,
+      onOpenDashboard: _openDashboard,
+      onToggleDashboard: _toggleDashboard,
+    );
+    final actionsUnchanged =
+        _cachedActions != null &&
+        identical(_desktopActionsSource, desktopActions) &&
+        _colorTuningToggle == colorTuningToggle;
+    if (!actionsUnchanged) {
+      _desktopActionsSource = desktopActions;
+      _colorTuningToggle = colorTuningToggle;
+      _cachedActions = List<ShellAction>.unmodifiable(<ShellAction>[
+        ...desktopActions,
+        ColorTuningAction(colorTuningToggle),
+      ]);
+      _cachedActionsBinding = null;
+    }
+    return _cachedActionsBinding ??= Positioned(
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+      child: ShellActionsBinding(
+        actions: _cachedActions!,
+        services: services,
+        child: const SizedBox.shrink(),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -333,7 +375,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         _cancelWindowSwitcher();
         return;
       }
-      ref.read(hapticsServiceProvider).pulse();
+      ref.read(hapticsServiceProvider).tick();
       return;
     }
 
@@ -399,7 +441,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (next == null) {
       return;
     }
-    ref.read(hapticsServiceProvider).pulse();
+    ref.read(hapticsServiceProvider).tick();
 
     if (previous?.sessionId == next.sessionId) {
       return;
@@ -530,7 +572,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         .read(desktopWorkspaceProvider.notifier)
         .moveOverviewSelection(direction);
     if (moved) {
-      ref.read(hapticsServiceProvider).pulse();
+      ref.read(hapticsServiceProvider).tick();
     }
   }
 
@@ -689,7 +731,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// Opens Settings, on [page] when one is named: a page id of the Settings
   /// application's catalog.
   void _openSettingsPage(String? page) {
-    final environment = ref.read(startupEnvironmentProvider);
     _closePanels();
     for (final window in ref.read(referenceShellProvider).desk.openAppWindows) {
       if (isDenialSettingsApplicationId(window.appId)) {
@@ -700,14 +741,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         break;
       }
     }
-    final binary = environment['DENIAL_SETTINGS_BINARY']?.trim();
-    final executable = binary == null || binary.isEmpty
-        ? 'denial-settings'
-        : binary;
-    ref.read(denialBridgeProvider).launchApplication(<String>[
-      executable,
-      if (page != null) '--page=$page',
-    ]);
+    launchDenialSettings(ref, page: page);
   }
 
   Future<void> _showWallpaperSelector() async {
@@ -1010,7 +1044,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         .state;
     final livePlacementObjectIds = <int>{
       for (final placement in desktop.placements.values)
-        if (placement.dragging) placement.objectId,
+        if (placement.dragging || placement.resizing) placement.objectId,
     };
     final windows = ref
         .watch(
@@ -1116,19 +1150,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         ),
       ),
     );
-    return ShellActionsBinding(
-      actions: <ShellAction>[
-        ...ref.watch(desktopActionsProvider),
-        ColorTuningAction(ref.read(colorTuningProvider.notifier).toggle),
+    final desktopActions = ref.watch(desktopActionsProvider);
+    final colorTuningToggle = ref.read(colorTuningProvider.notifier).toggle;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        _actionsBinding(desktopActions, colorTuningToggle),
+        scene,
       ],
-      services: DesktopShellServices(
-        ref: ref,
-        onOpenPowerSettings: _openPowerSettings,
-        onToggleLauncher: _toggleLauncher,
-        onOpenDashboard: _openDashboard,
-        onToggleDashboard: _toggleDashboard,
-      ),
-      child: scene,
     );
   }
 }

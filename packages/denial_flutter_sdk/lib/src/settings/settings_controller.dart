@@ -469,6 +469,7 @@ class ShellSettingsController extends Notifier<ShellSettings> {
     bool? useSystemWallpaper,
     double? dimAmount,
     double? blurRadius,
+    LockClockStyle? clockStyle,
     double? clockScale,
     bool? showSystemStatus,
   }) {
@@ -478,6 +479,7 @@ class ShellSettingsController extends Notifier<ShellSettings> {
           useSystemWallpaper: useSystemWallpaper,
           dimAmount: dimAmount?.clamp(0, 0.85).toDouble(),
           blurRadius: blurRadius?.clamp(0, 32).toDouble(),
+          clockStyle: clockStyle,
           clockScale: clockScale?.clamp(0.65, 1.4).toDouble(),
           showSystemStatus: showSystemStatus,
         ),
@@ -515,6 +517,17 @@ class ShellSettingsController extends Notifier<ShellSettings> {
     _update(
       state.copyWith(
         phoneTriggers: state.phoneTriggers.withPoints(appId, points),
+      ),
+    );
+  }
+
+  /// Keeps a plugin's own option; see `plugin_settings.dart`.
+  void setPluginOption(String id, Object value) {
+    _update(
+      state.copyWith(
+        plugins: ShellPluginSettings(
+          values: Map.unmodifiable({...state.plugins.values, id: value}),
+        ),
       ),
     );
   }
@@ -572,6 +585,27 @@ class ShellSettingsController extends Notifier<ShellSettings> {
   void setKeyboardVibration(bool value) {
     _update(
       state.copyWith(sound: state.sound.copyWith(keyboardVibration: value)),
+    );
+  }
+
+  void setSwipeVibration(bool value) {
+    _update(state.copyWith(sound: state.sound.copyWith(swipeVibration: value)));
+  }
+
+  void setVibration(bool value) {
+    _update(state.copyWith(sound: state.sound.copyWith(vibration: value)));
+  }
+
+  void setVibrationStrength(double value) {
+    _update(
+      state.copyWith(
+        sound: state.sound.copyWith(
+          vibrationStrength: value.clamp(
+            vibrationStrengthMinimum,
+            vibrationStrengthMaximum,
+          ),
+        ),
+      ),
     );
   }
 
@@ -691,6 +725,10 @@ class ShellSettingsController extends Notifier<ShellSettings> {
         ),
       ),
     );
+  }
+
+  void cycleOskPredictionLanguage() {
+    _update(state.copyWith(osk: state.osk.cyclePredictionLanguage()));
   }
 
   void resetAppearance() {

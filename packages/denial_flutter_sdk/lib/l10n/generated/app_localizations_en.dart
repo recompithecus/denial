@@ -1358,6 +1358,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSettingsKeyboard => 'Keyboard';
 
   @override
+  String get quickSettingsMoreSettings => 'More settings';
+
+  @override
+  String get quickSettingsSavedDevices => 'Saved Bluetooth devices';
+
+  @override
+  String get quickSettingsNearbyDevices => 'Nearby devices';
+
+  @override
+  String get quickSettingsSavedNetworks => 'Saved networks';
+
+  @override
   String get quickSettingsNormal => 'Normal';
 
   @override
@@ -5103,6 +5115,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inputDeckRightClick => 'Right click';
 
   @override
+  String get lockPinAfterRestart => 'PIN required after restart';
+
+  @override
   String get lockEnterPin => 'Enter PIN';
 
   @override
@@ -5534,4 +5549,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get triggerPointsReset => 'Clear both';
+
+  @override
+  String get weatherConditionClear => 'Clear';
+
+  @override
+  String get weatherConditionPartlyCloudy => 'Partly cloudy';
+
+  @override
+  String get weatherConditionCloudy => 'Cloudy';
+
+  @override
+  String get weatherConditionFog => 'Fog';
+
+  @override
+  String get weatherConditionDrizzle => 'Drizzle';
+
+  @override
+  String get weatherConditionRain => 'Rain';
+
+  @override
+  String get weatherConditionSnow => 'Snow';
+
+  @override
+  String get weatherConditionStorm => 'Storm';
 }

@@ -5,6 +5,7 @@ use std::io::Write;
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};
 
+use super::super::wayland_frontend::TextInputEnterAction;
 use super::super::wayland_frontend::input_method::InputMethodTransaction;
 
 pub const CHANNEL: &CStr = c"flutter/textinput";
@@ -69,6 +70,7 @@ struct TextInputClient {
     id: i64,
     input_type: String,
     input_action: String,
+    text_capitalization: String,
     obscure_text: bool,
     enable_personalized_learning: bool,
     editable_transform: [f64; 16],
@@ -88,6 +90,7 @@ impl Default for TextInputClient {
             id: 0,
             input_type: String::new(),
             input_action: String::new(),
+            text_capitalization: String::new(),
             obscure_text: false,
             enable_personalized_learning: true,
             editable_transform,
@@ -119,6 +122,7 @@ pub(crate) struct TextInputSnapshot {
     pub anchor: u32,
     pub content_hint: u32,
     pub content_purpose: u32,
+    pub enter_action: TextInputEnterAction,
     pub cursor_rectangle: Option<TextInputRectangle>,
 }
 
@@ -181,6 +185,7 @@ impl TextInputPlugin {
                 anchor: 0,
                 content_hint: 0,
                 content_purpose: 0,
+                enter_action: TextInputEnterAction::Default,
                 cursor_rectangle: None,
             });
         };
@@ -202,6 +207,7 @@ impl TextInputPlugin {
             anchor,
             content_hint: client.content_hint(),
             content_purpose: client.content_purpose(),
+            enter_action: client.enter_action(),
             cursor_rectangle: client.transformed_cursor_rectangle(),
         })
     }
@@ -368,8 +374,13 @@ impl TextInputPlugin {
             .and_then(|input_type| input_type.get("name"))
             .and_then(Value::as_str)
             .unwrap_or_default();
+        let text_capitalization = config
+            .get("textCapitalization")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if input_action.len() > MAX_CONFIGURATION_VALUE_BYTES
             || input_type.len() > MAX_CONFIGURATION_VALUE_BYTES
+            || text_capitalization.len() > MAX_CONFIGURATION_VALUE_BYTES
         {
             return Err(("Bad Arguments", "Text input configuration is too large."));
         }
@@ -383,6 +394,8 @@ impl TextInputPlugin {
         client.input_type.push_str(input_type);
         client.input_action.clear();
         client.input_action.push_str(input_action);
+        client.text_capitalization.clear();
+        client.text_capitalization.push_str(text_capitalization);
         client.obscure_text = config
             .get("obscureText")
             .and_then(Value::as_bool)
@@ -548,6 +561,7 @@ impl TextInputClient {
         self.id = 0;
         self.input_type.clear();
         self.input_action.clear();
+        self.text_capitalization.clear();
         self.obscure_text = false;
         self.enable_personalized_learning = true;
         self.reset_geometry();
@@ -567,11 +581,20 @@ impl TextInputClient {
     fn content_hint(&self) -> u32 {
         const COMPLETION: u32 = 1;
         const SPELLCHECK: u32 = 2;
+        const AUTO_CAPITALIZATION: u32 = 4;
+        const UPPERCASE: u32 = 16;
+        const TITLECASE: u32 = 32;
         const SENSITIVE_DATA: u32 = 128;
         const MULTILINE_HINT: u32 = 512;
         let mut hint = 0;
         if !self.obscure_text {
             hint |= COMPLETION | SPELLCHECK;
+            hint |= match self.text_capitalization.as_str() {
+                "TextCapitalization.characters" => UPPERCASE,
+                "TextCapitalization.words" => TITLECASE,
+                "TextCapitalization.sentences" => AUTO_CAPITALIZATION,
+                _ => 0,
+            };
         }
         if !self.enable_personalized_learning {
             hint |= SENSITIVE_DATA;
@@ -592,6 +615,20 @@ impl TextInputClient {
             "TextInputType.visiblePassword" => 8,
             "TextInputType.datetime" => 12,
             _ => 0,
+        }
+    }
+
+    fn enter_action(&self) -> TextInputEnterAction {
+        match self.input_action.as_str() {
+            "TextInputAction.newline" => TextInputEnterAction::Newline,
+            "TextInputAction.go" => TextInputEnterAction::Go,
+            "TextInputAction.search" => TextInputEnterAction::Search,
+            "TextInputAction.send" => TextInputEnterAction::Send,
+            "TextInputAction.next" => TextInputEnterAction::Next,
+            "TextInputAction.done" => TextInputEnterAction::Done,
+            "TextInputAction.previous" => TextInputEnterAction::Previous,
+            _ if self.input_type == MULTILINE => TextInputEnterAction::Newline,
+            _ => TextInputEnterAction::Default,
         }
     }
 

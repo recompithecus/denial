@@ -6,10 +6,14 @@ library;
 export 'package:denial_sdk/system.dart' show GpuLoad, LoadSeries;
 
 export 'src/models/system_telemetry.dart' show SystemTelemetrySnapshot;
+export 'src/state/airplane_mode.dart'
+    show AirplaneModeController, AirplaneModeState, airplaneModeProvider;
 export 'src/state/app_audio.dart'
     show AppAudioController, AppAudioState, appAudioProvider;
 export 'src/state/audio_devices.dart'
     show AudioDevicesController, AudioDevicesState, audioDevicesProvider;
+export 'src/state/microphones.dart'
+    show MicrophonesController, microphonesProvider;
 export 'src/state/authentication.dart'
     show
         AuthenticationController,
@@ -56,6 +60,8 @@ export 'src/state/display_layout.dart'
     show DisplayLayoutController, ShellEdgeReservation, displayLayoutProvider;
 export 'src/state/fingerprint_scene.dart'
     show FingerprintScene, FingerprintSceneController, fingerprintSceneProvider;
+export 'src/state/flashlight.dart'
+    show FlashlightController, FlashlightState, flashlightProvider;
 export 'src/state/input_device_capabilities.dart'
     show
         InputDeviceCapabilitiesController,

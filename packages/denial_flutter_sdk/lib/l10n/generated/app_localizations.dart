@@ -2430,6 +2430,30 @@ abstract class AppLocalizations {
   /// **'Keyboard'**
   String get quickSettingsKeyboard;
 
+  /// Button opening the full Settings page from a quick tile.
+  ///
+  /// In en, this message translates to:
+  /// **'More settings'**
+  String get quickSettingsMoreSettings;
+
+  /// Section heading in a quick tile connection dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Bluetooth devices'**
+  String get quickSettingsSavedDevices;
+
+  /// Section heading in a quick tile connection dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby devices'**
+  String get quickSettingsNearbyDevices;
+
+  /// Section heading in a quick tile connection dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved networks'**
+  String get quickSettingsSavedNetworks;
+
   /// English UI text for quickSettingsNormal.
   ///
   /// In en, this message translates to:
@@ -9082,6 +9106,12 @@ abstract class AppLocalizations {
   /// **'Right click'**
   String get inputDeckRightClick;
 
+  /// Hint under the lock screen PIN entry: fingerprint unlock waits for the first PIN or password after Denial starts.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN required after restart'**
+  String get lockPinAfterRestart;
+
   /// Title above the lock screen PIN entry.
   ///
   /// In en, this message translates to:
@@ -9879,6 +9909,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear both'**
   String get triggerPointsReset;
+
+  /// Weather condition label for clear sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get weatherConditionClear;
+
+  /// Weather condition label for partly cloudy sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly cloudy'**
+  String get weatherConditionPartlyCloudy;
+
+  /// Weather condition label for overcast sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudy'**
+  String get weatherConditionCloudy;
+
+  /// Weather condition label for fog.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog'**
+  String get weatherConditionFog;
+
+  /// Weather condition label for drizzle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drizzle'**
+  String get weatherConditionDrizzle;
+
+  /// Weather condition label for rain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get weatherConditionRain;
+
+  /// Weather condition label for snow.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow'**
+  String get weatherConditionSnow;
+
+  /// Weather condition label for thunderstorm.
+  ///
+  /// In en, this message translates to:
+  /// **'Storm'**
+  String get weatherConditionStorm;
 }
 
 class _AppLocalizationsDelegate

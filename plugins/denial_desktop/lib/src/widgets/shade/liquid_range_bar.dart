@@ -11,6 +11,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../liquid/liquid.dart';
 import '../liquid/water_reveal.dart' show LiquidRevealScope;
+import 'shade_reference_geometry.dart';
 
 /// The shade's vertical brightness and volume slider, filled with liquid
 /// as the volume indicator is (`docs/LIQUID_MOTION.md`).
@@ -32,6 +33,7 @@ class LiquidRangeBar extends StatefulWidget {
     required this.onChangeEnd,
     this.onChangeStart,
     this.iconScale = 1,
+    this.valueText,
   });
 
   final IconData icon;
@@ -41,6 +43,9 @@ class LiquidRangeBar extends StatefulWidget {
   final ValueChanged<double> onChangeEnd;
   final VoidCallback? onChangeStart;
   final double iconScale;
+
+  /// What a level reads as to a screen reader; a percentage without it.
+  final String Function(double value)? valueText;
 
   @override
   State<LiquidRangeBar> createState() => _LiquidRangeBarState();
@@ -162,13 +167,15 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
       ink: colors.panelText,
       inkOnFill: theme.accentPalette.onPrimary,
     );
-    final percent = (_motion.target * 100).round();
+    String read(double value) =>
+        widget.valueText?.call(value) ?? '${(value * 100).round()}%';
+    final level = _motion.target;
     final media = MediaQuery.of(context);
     final available = widget.value != null;
     final bar = LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
-        final radius = theme.scaledRadius(20);
+        final radius = theme.scaledRadius(ShadeReferenceGeometry.cardRadius);
         return Listener(
           onPointerSignal: _handlePointerSignal,
           // A short slop: the bar answers almost at once, and the travel
@@ -191,36 +198,24 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
                 clipBehavior: Clip.none,
                 fit: StackFit.expand,
                 children: [
-                  AnimatedBuilder(
-                    animation: _motion,
-                    builder: (context, _) {
-                      final shape = _motion.shape(constraints.biggest);
-                      return Positioned.fromRect(
-                        rect: shape,
-                        // The bar paints above its glass, as the tiles do,
-                        // not inside the blur's own pass.
-                        child: ShellBackdropBlur(
-                          separateChild: true,
-                          blur:
-                              _motion.level < 1 &&
-                              theme.effectivePanelOpacity < 1,
-                          borderRadius: BorderRadius.circular(
-                            math.min(radius, shape.shortestSide / 2),
-                          ),
-                          child: CustomPaint(
-                            size: shape.size,
-                            painter: _LiquidBarPainter(
-                              motion: _motion,
-                              colors: palette,
-                              radius: radius,
-                              icon: widget.icon,
-                              iconSize: 24 * widget.iconScale,
-                              textDirection: Directionality.of(context),
-                            ),
-                          ),
+                  _LiquidBarOuter(
+                    motion: _motion,
+                    boxSize: constraints.biggest,
+                    grouped: BackdropGroup.of(context) != null,
+                    canBlur: theme.effectivePanelOpacity < 1,
+                    radius: radius,
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _LiquidBarPainter(
+                          motion: _motion,
+                          colors: palette,
+                          radius: radius,
+                          icon: widget.icon,
+                          iconSize: 24 * widget.iconScale,
+                          textDirection: Directionality.of(context),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -239,12 +234,92 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     }
     return Semantics(
       slider: true,
-      value: '$percent%',
-      increasedValue: '${(percent + 5).clamp(0, 100)}%',
-      decreasedValue: '${(percent - 5).clamp(0, 100)}%',
+      value: read(level),
+      increasedValue: read((level + _step).clamp(0.0, 1.0)),
+      decreasedValue: read((level - _step).clamp(0.0, 1.0)),
       onIncrease: () => _adjust(_step),
       onDecrease: () => _adjust(-_step),
       child: bar,
+    );
+  }
+}
+
+class _LiquidBarOuter extends StatefulWidget {
+  const _LiquidBarOuter({
+    required this.motion,
+    required this.boxSize,
+    required this.grouped,
+    required this.canBlur,
+    required this.radius,
+    required this.child,
+  });
+
+  final _LiquidBarMotion motion;
+  final Size boxSize;
+  final bool grouped;
+  final bool canBlur;
+  final double radius;
+  final Widget child;
+
+  @override
+  State<_LiquidBarOuter> createState() => _LiquidBarOuterState();
+}
+
+class _LiquidBarOuterState extends State<_LiquidBarOuter> {
+  late Rect _shape = widget.motion.shape(widget.boxSize);
+  late bool _full = widget.motion.level >= 1;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.motion.addListener(_onMotion);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiquidBarOuter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.motion != widget.motion) {
+      oldWidget.motion.removeListener(_onMotion);
+      widget.motion.addListener(_onMotion);
+    }
+    if (oldWidget.motion != widget.motion ||
+        oldWidget.boxSize != widget.boxSize) {
+      _shape = widget.motion.shape(widget.boxSize);
+      _full = widget.motion.level >= 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.motion.removeListener(_onMotion);
+    super.dispose();
+  }
+
+  void _onMotion() {
+    final nextShape = widget.motion.shape(widget.boxSize);
+    final nextFull = widget.motion.level >= 1;
+    if (nextShape != _shape || nextFull != _full) {
+      setState(() {
+        _shape = nextShape;
+        _full = nextFull;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fromRect(
+      rect: _shape,
+      // The bar paints above its glass, as the tiles do,
+      // not inside the blur's own pass.
+      child: ShellBackdropBlur(
+        grouped: widget.grouped,
+        blur: !_full && widget.canBlur,
+        borderRadius: BorderRadius.circular(
+          math.min(widget.radius, _shape.shortestSide / 2),
+        ),
+        child: widget.child,
+      ),
     );
   }
 }
@@ -429,7 +504,7 @@ class _LiquidBarPainter extends CustomPainter {
     required this.icon,
     required this.iconSize,
     required this.textDirection,
-  });
+  }) : super(repaint: motion);
 
   final _LiquidBarMotion motion;
   final _LiquidBarColors colors;
@@ -438,7 +513,8 @@ class _LiquidBarPainter extends CustomPainter {
   final double iconSize;
   final TextDirection textDirection;
 
-  /// Laid-out glyphs by text, size and colour.
+  /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
+  /// paint time so they do not thrash this cache.
   static final Map<(String, double, int), TextPainter> _glyphs = {};
 
   @override
@@ -475,7 +551,10 @@ class _LiquidBarPainter extends CustomPainter {
     // and in the fill's ink where the liquid covers them.
     final grabbed = motion.grabbed.clamp(0.0, 1.0);
     final glyph = String.fromCharCode(icon.codePoint);
-    final iconCentre = Offset(size.width / 2, size.height - 10 - 12);
+    final iconCentre = Offset(
+      size.width / 2,
+      size.height - math.max(22.0, 5 + iconSize / 2),
+    );
     final number = '${(level * 100).round()}';
     final numberCentre = Offset(size.width / 2, 22);
     for (final onFill in [false, true]) {
@@ -484,7 +563,10 @@ class _LiquidBarPainter extends CustomPainter {
         canvas.clipPath(fill);
       } else {
         canvas.clipPath(
-          Path.combine(PathOperation.difference, Path()..addRect(rect), fill),
+          Path()
+            ..fillType = PathFillType.evenOdd
+            ..addRect(rect)
+            ..addPath(fill, Offset.zero),
         );
       }
       final ink = onFill ? colors.inkOnFill : colors.ink;
@@ -494,11 +576,19 @@ class _LiquidBarPainter extends CustomPainter {
         iconCentre - Offset(iconPainter.width, iconPainter.height) / 2,
       );
       if (grabbed > 0.02) {
-        final label = _text(number, 14, ink.withValues(alpha: ink.a * grabbed));
-        label.paint(
-          canvas,
-          numberCentre - Offset(label.width, label.height) / 2,
-        );
+        final label = _text(number, 14, ink);
+        final labelOffset =
+            numberCentre - Offset(label.width, label.height) / 2;
+        if (grabbed >= 1) {
+          label.paint(canvas, labelOffset);
+        } else {
+          canvas.saveLayer(
+            (labelOffset & label.size).inflate(2),
+            Paint()..color = Color.fromRGBO(0, 0, 0, grabbed),
+          );
+          label.paint(canvas, labelOffset);
+          canvas.restore();
+        }
       }
       canvas.restore();
     }
@@ -534,5 +624,11 @@ class _LiquidBarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LiquidBarPainter oldDelegate) => true;
+  bool shouldRepaint(_LiquidBarPainter oldDelegate) =>
+      oldDelegate.motion != motion ||
+      oldDelegate.colors != colors ||
+      oldDelegate.radius != radius ||
+      oldDelegate.icon != icon ||
+      oldDelegate.iconSize != iconSize ||
+      oldDelegate.textDirection != textDirection;
 }
