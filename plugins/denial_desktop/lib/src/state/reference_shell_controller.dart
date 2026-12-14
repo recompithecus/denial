@@ -9,12 +9,14 @@ import 'package:denial_flutter_sdk/lifecycle.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/motion.dart' show ShellSprings;
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/state.dart';
 
 import 'app_deck.dart';
 import 'immersive_gesture_bar.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
+import 'keyboard_resize.dart';
 import 'left_app.dart';
 import 'over_lock_window.dart';
 import 'phone_desk.dart';
@@ -1802,6 +1804,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       overLockWindow: ref.read(overLockWindowProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,
       composer: split == null ? null : ref.read(phoneDeskInputComposerProvider),
+      keyboardResizeHeight: keyboardResizeHeight(
+        resizeApps: ref.read(shellSettingsProvider).osk.resizeApps,
+        window: state.lockLayerVisible
+            ? ref.read(overLockWindowProvider)
+            : state.inputWindow,
+        viewSize: viewSize,
+        shortcuts: state.oskShortcuts,
+      ),
     );
   }
 }

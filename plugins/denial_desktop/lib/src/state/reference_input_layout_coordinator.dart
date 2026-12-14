@@ -38,6 +38,7 @@ class ReferenceInputLayoutCoordinator {
     DenialWindow? overLockWindow,
     Offset sceneOrigin = Offset.zero,
     PhoneDeskInputComposer? composer,
+    double keyboardResizeHeight = 0.0,
   }) {
     if (viewSize.width <= 0 || viewSize.height <= 0) {
       return;
@@ -76,6 +77,7 @@ class ReferenceInputLayoutCoordinator {
           contentOffset: 0.0,
           inputBottom: viewSize.height,
           topInset: 0.0,
+          keyboardResizeHeight: keyboardResizeHeight,
         ),
         keyboardCapture: true,
       );
@@ -222,6 +224,7 @@ class ReferenceInputLayoutCoordinator {
             contentOffset: contentOffset,
             inputBottom: inputBottom,
             topInset: topInset,
+            keyboardResizeHeight: keyboardResizeHeight,
           );
 
     _publishInputLayout(
@@ -259,6 +262,7 @@ class ReferenceInputLayoutCoordinator {
     required double contentOffset,
     required double inputBottom,
     required double topInset,
+    double keyboardResizeHeight = 0.0,
   }) {
     final frame = window.presentationCoordinateRect;
     final content = window.contentCoordinateRect;
@@ -266,10 +270,18 @@ class ReferenceInputLayoutCoordinator {
       return const <InputWindowRegion>[];
     }
     // Match the texture's top-centred BoxFit.cover, including the interval
-    // between an output configure and the client's replacement buffer.
+    // between an output configure and the client's replacement buffer. A
+    // window resized for the keyboard covers the stage above its room.
+    final stageHeight = (viewSize.height - topInset)
+        .clamp(0.0, viewSize.height)
+        .toDouble();
+    final room = ReferenceShellMetrics.keyboardRoom(
+      frame.size,
+      Size(viewSize.width, stageHeight),
+      keyboardHeight: keyboardResizeHeight,
+    );
     final widthScale = viewSize.width / frame.width;
-    final heightScale =
-        (viewSize.height - topInset).clamp(0.0, viewSize.height) / frame.height;
+    final heightScale = (stageHeight - room) / frame.height;
     final scale = widthScale > heightScale ? widthScale : heightScale;
     final frameLeft = (viewSize.width - frame.width * scale) / 2.0;
     final frameTop = topInset - contentOffset;
