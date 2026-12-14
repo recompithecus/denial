@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:denial_desktop/src/widgets/shade/status_glyphs.dart';
+import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
@@ -71,6 +72,12 @@ void main() {
       );
       await tester.pump();
 
+      double width() =>
+          tester.getSize(find.byType(MobileConnectivityMarks)).width;
+      double wifi() => tester.getSize(find.byType(WifiStatusIcon)).width;
+      double bars() => tester.getSize(find.byType(SignalGlyph)).width;
+      final gap = StatusRowMetrics.gap * scale;
+
       void unavailable({bool disconnected = false}) {
         expect(find.byType(SignalGlyph), findsOneWidget);
         expect(find.byIcon(Icons.priority_high_rounded), findsOneWidget);
@@ -85,9 +92,22 @@ void main() {
           findsOneWidget,
         );
         expect(find.bySemanticsLabel(l10n.mobileConnected), findsNothing);
+        final mark = tester.getSize(
+          find.ancestor(
+            of: find.byIcon(Icons.priority_high_rounded),
+            matching: find.byType(InkFittedIcon),
+          ),
+        );
         expect(
-          tester.getSize(find.byType(MobileConnectivityMarks)).width,
-          closeTo(64 * scale, 0.001),
+          width(),
+          closeTo(
+            bars() +
+                StatusRowMetrics.labelGap * scale +
+                mark.width +
+                gap +
+                wifi(),
+            0.001,
+          ),
         );
         // Wi-Fi never turns an unavailable cellular icon into a working one.
         expect(find.byIcon(Icons.wifi_rounded), findsOneWidget);
@@ -113,10 +133,7 @@ void main() {
       expect(find.bySemanticsLabel(l10n.mobileDisconnected), findsNothing);
       expect(find.bySemanticsLabel(l10n.mobileConnected), findsNothing);
       expect(find.bySemanticsLabel(l10n.mobileUnavailable), findsNothing);
-      expect(
-        tester.getSize(find.byType(MobileConnectivityMarks)).width,
-        closeTo(20 * scale, 0.001),
-      ); // No cellular gap remains.
+      expect(width(), closeTo(wifi(), 0.001)); // No cellular gap remains.
       expect(find.byIcon(Icons.wifi_rounded), findsOneWidget);
 
       for (final snapshot in const [
@@ -168,10 +185,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.bySemanticsLabel(l10n.mobileConnected), findsNothing);
-        expect(
-          tester.getSize(find.byType(MobileConnectivityMarks)).width,
-          closeTo(52 * scale, 0.001),
-        );
+        expect(width(), closeTo(bars() + gap + wifi(), 0.001));
       }
 
       const working = MobileNetworkSnapshot(
@@ -194,10 +208,7 @@ void main() {
         expect(find.bySemanticsLabel(l10n.mobileConnected), findsOneWidget);
         expect(find.bySemanticsLabel(l10n.mobileDisconnected), findsNothing);
         expect(find.bySemanticsLabel(l10n.mobileUnavailable), findsNothing);
-        expect(
-          tester.getSize(find.byType(MobileConnectivityMarks)).width,
-          closeTo(52 * scale, 0.001),
-        );
+        expect(width(), closeTo(bars() + gap + wifi(), 0.001));
       }
 
       await emit(working);
