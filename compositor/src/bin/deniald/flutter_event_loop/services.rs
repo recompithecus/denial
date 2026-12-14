@@ -54,6 +54,30 @@ pub(super) fn start_notification_server(
     }
 }
 
+pub(super) fn start_screen_saver(
+    event_loop: &mut EventLoop<'_, RuntimeState>,
+) -> Result<Option<screen_saver::ScreenSaverService>, Box<dyn Error>> {
+    let (held_sender, held_source) = channel();
+    event_loop
+        .handle()
+        .insert_source(held_source, |event, _, state: &mut RuntimeState| {
+            if let ChannelEvent::Msg(held) = event
+                && let Some(frontend) = state.wayland.as_mut()
+            {
+                frontend.set_screen_saver_inhibited(held);
+            }
+        })?;
+    match screen_saver::ScreenSaverService::start(move |held| {
+        let _ = held_sender.send(held);
+    }) {
+        Ok(service) => Ok(Some(service)),
+        Err(error) => {
+            warn!(%error, "could not start the screen saver service");
+            Ok(None)
+        }
+    }
+}
+
 /// steinerd's sensors, each following what uses it on one shared worker thread.
 #[derive(Default)]
 pub(super) struct Sensors {
