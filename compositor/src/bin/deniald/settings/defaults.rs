@@ -137,17 +137,13 @@ impl SettingsDefaults {
         }
     }
 
-    /// The document for a session without a user document: Denial's own
-    /// defaults for a new document, with the system's over them.
+    /// The document for a session without a user document. The system's
+    /// defaults take the place of the values Denial seeds into a new
+    /// document; without them, Denial's own.
     pub(super) fn new_document(&self, mobile: bool) -> (Map<String, Value>, u64, TypedSettings) {
-        let built_in = default_document(mobile);
-        let Some(base) = &self.base else {
-            return built_in;
-        };
-        match parse_document_object(layer(&built_in.0, base.clone())) {
-            Ok(parsed) => (parsed.document, parsed.revision, parsed.typed),
-            // Each layer is valid alone; keep Denial's own if they clash.
-            Err(_) => built_in,
+        match self.base.clone().map(parse_document_object) {
+            Some(Ok(parsed)) => (parsed.document, parsed.revision, parsed.typed),
+            _ => default_document(mobile),
         }
     }
 

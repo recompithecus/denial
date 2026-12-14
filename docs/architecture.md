@@ -230,19 +230,21 @@ runtime state, and published like a Settings application change. Invalid edits
 remain on disk while the last known-good configuration stays active; deleting
 the file restores and recreates the defaults.
 
-A system can declare its own defaults in `$XDG_CONFIG_DIRS/denial/settings.json`
-(normally `/etc/xdg/denial/settings.json`; the first directory that has the
-file wins). The file has the same schema as the user's document, and its
-`version` may be omitted. The effective document is those defaults with the
-user's document layered over them: objects merge key by key, and any other
-user value, an array included, replaces the default. Validation runs on the
-merged document. When defaults are present, `deniald` writes the user's
-document with only the values that differ from them, plus `version` and
-`revision`, so a value nobody changed keeps following the system; a value set
-back to its default is dropped. Removing a key from the user's document returns
-it to the default, and an empty object (`{}`) is a valid user document. The
-user's document cannot remove a key the defaults set, only change it; in the
-application environment, `null` unsets a variable the defaults set. The
+A system can declare its own defaults in
+`$XDG_CONFIG_DIRS/denial/settings.json` (normally
+`/etc/xdg/denial/settings.json`; the first directory that has the file wins).
+The file has the same schema as the user's document, and its `version` may be
+omitted. The effective document is those defaults with the user's document
+layered over them: objects merge key by key, and any other user value, an array
+included, replaces the default. Validation runs on the merged document. When
+defaults are present, `deniald` writes the user's document with only the values
+that differ from them, plus `version` and `revision`, so a value nobody changed
+keeps following the system; a value set back to its default is dropped.
+Removing a key from the user's document returns it to the default, and an empty
+object (`{}`) is a valid user document. A new session starts from the defaults
+alone: they take the place of the values `deniald` seeds into a new document.
+The user's document cannot remove a key the defaults set, only change it; in
+the application environment, `null` unsets a variable the defaults set. The
 rotation lock's orientation is always captured from the live output, never
 taken from the defaults. `deniald` watches the defaults file as it watches the
 user's: a valid change applies at once, and an invalid one is logged while the
