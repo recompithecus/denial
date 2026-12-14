@@ -66,6 +66,20 @@ class ReferenceShellMetrics {
     return Rect.fromLTWH(left, top, width, gestureHitHeight);
   }
 
+  /// Over a full-screen app, the strip along the bottom edge where a swipe
+  /// up reveals the hidden home pill: the bottom inset such an app does not
+  /// get, as deep as Android's `system_gestures_start_threshold` (24 dp).
+  static const double immersiveRevealHeight = gesturePillCentre * 2;
+
+  /// Where the hidden pills rest over a full-screen app: down by the inset
+  /// they sit in, out of sight.
+  static const Offset immersivePillAway = Offset(0, immersiveRevealHeight);
+
+  static Rect immersiveRevealRect(Size viewSize) {
+    final height = immersiveRevealHeight.clamp(0.0, viewSize.height);
+    return Rect.fromLTWH(0, viewSize.height - height, viewSize.width, height);
+  }
+
   static Rect gestureKeyboardRect(Size viewSize) {
     final width = gestureHitWidth.clamp(0.0, viewSize.width);
     final left = (viewSize.width - width) / 2.0;
