@@ -34,7 +34,7 @@ class ReferenceInputLayoutCoordinator {
     double edgePanelViewportScroll = 0.0,
     double topInset = 0.0,
     bool appsMoving = false,
-    bool gestureBarHidden = false,
+    bool resizeApps = false,
     DenialWindow? overLockWindow,
     Offset sceneOrigin = Offset.zero,
     PhoneDeskInputComposer? composer,
@@ -73,6 +73,7 @@ class ReferenceInputLayoutCoordinator {
         windows: _inputRegionsForWindow(
           window: overLockWindow,
           viewSize: viewSize,
+          fitWidth: resizeApps && overLockWindow.keyboardInset,
           contentOffset: 0.0,
           inputBottom: viewSize.height,
           topInset: 0.0,
@@ -162,8 +163,10 @@ class ReferenceInputLayoutCoordinator {
     final scrollStripVisible =
         state.edgePanelVisible && (shellOwnsCanvas || appLifted);
     // Over a full-screen app the status strip lets touches through and
-    // claims only a pull down from the top edge.
+    // claims only a pull down from the top edge; the tucked gesture pills'
+    // strip only a swipe up from the bottom edge, which brings them back.
     final statusEdge = state.statusBarHidden;
+    final pillsEdge = state.gesturePillsTucked;
     final shellRegions = <Rect>[
       if (shellOwnsCanvas)
         canvas
@@ -180,7 +183,7 @@ class ReferenceInputLayoutCoordinator {
           ),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),
-        if (!gestureBarHidden) ...[
+        if (!pillsEdge) ...[
           ReferenceShellMetrics.gestureRect(viewSize),
           ReferenceShellMetrics.edgePanelGestureRect(viewSize),
         ],
@@ -193,23 +196,19 @@ class ReferenceInputLayoutCoordinator {
 
     // Back swipes and full-screen pull-downs start over the app and are handed
     // to the shell's strips once they move inward. Elsewhere the shell owns
-    // the whole canvas. With the home pill hidden over a full-screen app, the
-    // app keeps its edges as Android's immersive mode does: Back is off, and
-    // a swipe up from the bottom edge goes to the shell only to reveal the
-    // pill.
+    // the whole canvas.
     final edgeSwipeRegions = shellRegions.contains(canvas)
         ? const <InputEdgeSwipeRegion>[]
         : <InputEdgeSwipeRegion>[
-            if (!gestureBarHidden)
-              ..._backGestureRegions(viewSize, inputBottom),
+            ..._backGestureRegions(viewSize, inputBottom),
             if (statusEdge)
               InputEdgeSwipeRegion(
                 rect: ReferenceShellMetrics.statusRect(viewSize),
                 edge: InputEdge.top,
               ),
-            if (gestureBarHidden)
+            if (pillsEdge && !edgePanelActive)
               InputEdgeSwipeRegion(
-                rect: ReferenceShellMetrics.immersiveRevealRect(viewSize),
+                rect: ReferenceShellMetrics.tuckedPillsRect(viewSize),
                 edge: InputEdge.bottom,
               ),
           ];
@@ -219,6 +218,7 @@ class ReferenceInputLayoutCoordinator {
         : _inputRegionsForWindow(
             window: inputWindow,
             viewSize: viewSize,
+            fitWidth: resizeApps && inputWindow.keyboardInset,
             contentOffset: contentOffset,
             inputBottom: inputBottom,
             topInset: topInset,
@@ -256,6 +256,7 @@ class ReferenceInputLayoutCoordinator {
   List<InputWindowRegion> _inputRegionsForWindow({
     required DenialWindow window,
     required Size viewSize,
+    required bool fitWidth,
     required double contentOffset,
     required double inputBottom,
     required double topInset,
@@ -266,11 +267,14 @@ class ReferenceInputLayoutCoordinator {
       return const <InputWindowRegion>[];
     }
     // Match the texture's top-centred BoxFit.cover, including the interval
-    // between an output configure and the client's replacement buffer.
+    // between an output configure and the client's replacement buffer, or
+    // its width fit for an app resized above the keyboard.
     final widthScale = viewSize.width / frame.width;
     final heightScale =
         (viewSize.height - topInset).clamp(0.0, viewSize.height) / frame.height;
-    final scale = widthScale > heightScale ? widthScale : heightScale;
+    final scale = fitWidth || widthScale > heightScale
+        ? widthScale
+        : heightScale;
     final frameLeft = (viewSize.width - frame.width * scale) / 2.0;
     final frameTop = topInset - contentOffset;
     final fullContentRect = Rect.fromLTWH(

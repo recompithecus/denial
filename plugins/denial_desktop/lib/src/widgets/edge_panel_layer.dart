@@ -1,4 +1,3 @@
-import 'package:denial_desktop/src/state/immersive_gesture_bar.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 
@@ -6,14 +5,15 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'gesture_pill_tuck.dart';
 import 'liquid_pill.dart';
 import 'osk/shell_osk_host.dart';
-import 'system_bar_slide.dart';
 import '../state/input_deck.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -373,25 +373,43 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
   }
 }
 
-class _EdgePanelGestureTarget extends ConsumerWidget {
+class _EdgePanelGestureTarget extends ConsumerStatefulWidget {
   const _EdgePanelGestureTarget({required this.pill});
 
   /// A pill like the home pill, on the same line, marks where the swipe
-  /// starts: between the home pill's area and the right edge. Over a
-  /// full-screen app it hides and comes back with the home pill.
+  /// starts: between the home pill's area and the right edge.
   final bool pill;
 
+  @override
+  ConsumerState<_EdgePanelGestureTarget> createState() =>
+      _EdgePanelGestureTargetState();
+}
+
+class _EdgePanelGestureTargetState
+    extends ConsumerState<_EdgePanelGestureTarget> {
   static const double _pillWidth = 48;
 
+  /// The swipe started while the pills were tucked away for a full-screen
+  /// app: it only brings them back.
+  bool _revealing = false;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final (edgePanelVisible, locked) = ref.watch(
+  Widget build(BuildContext context) {
+    final pill = widget.pill;
+    final (edgePanelVisible, locked, tucked) = ref.watch(
       referenceShellProvider.select(
-        (state) => (state.edgePanelVisible, state.lockLayerVisible),
+        (state) => (
+          state.edgePanelVisible,
+          state.lockLayerVisible,
+          state.gesturePillsTucked,
+        ),
       ),
     );
-    final bar = ref.watch(immersiveGestureBarProvider);
-    final hidden = bar == ImmersiveGestureBar.hidden;
+    final pillHidden = ref.watch(
+      shellSettingsProvider.select(
+        (settings) => settings.appearance.hideGesturePills,
+      ),
+    );
     final controller = ref.read(referenceShellProvider.notifier);
     final size = MediaQuery.sizeOf(context);
     final target = ReferenceShellMetrics.edgePanelGestureRect(size);
@@ -403,56 +421,69 @@ class _EdgePanelGestureTarget extends ConsumerWidget {
       child: TextFieldTapRegion(
         child: IgnorePointer(
           ignoring: edgePanelVisible,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragStart: (_) => controller.startEdgePanelDrag(),
-            onVerticalDragUpdate: (details) {
-              controller.updateEdgePanelDrag(Offset(0.0, details.delta.dy));
-            },
-            onVerticalDragEnd: (details) {
-              controller.endEdgePanelDrag(details.primaryVelocity ?? 0.0);
-            },
-            onVerticalDragCancel: () => controller.endEdgePanelDrag(0.0),
-            child: !pill || edgePanelVisible || locked
-                ? const SizedBox.expand()
-                : Stack(
-                    children: [
-                      Positioned(
-                        left: target.width / 2 - _pillWidth / 2,
-                        bottom:
-                            ReferenceShellMetrics.gesturePillCentre -
-                            ReferenceShellMetrics.gestureBottomInset -
-                            PillLiquid.restThickness / 2,
-                        width: _pillWidth,
-                        height: PillLiquid.restThickness,
-                        child: SystemBarSlide(
-                          hidden: hidden,
-                          away: ReferenceShellMetrics.immersivePillAway,
-                          animate: !liquidMotionReducedOf(context),
-                          builder: (context, gone) => gone
-                              ? const SizedBox.shrink()
-                              : const _EdgePanelPill(),
+          child: Listener(
+            onPointerDown: (_) => controller.holdGesturePills(true),
+            onPointerUp: (_) => controller.holdGesturePills(false),
+            onPointerCancel: (_) => controller.holdGesturePills(false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (_) {
+                _revealing = ref
+                    .read(referenceShellProvider)
+                    .gesturePillsTucked;
+                if (_revealing) {
+                  controller.revealGesturePills();
+                  return;
+                }
+                controller.startEdgePanelDrag();
+              },
+              onVerticalDragUpdate: (details) {
+                if (_revealing) return;
+                controller.updateEdgePanelDrag(Offset(0.0, details.delta.dy));
+              },
+              onVerticalDragEnd: (details) {
+                if (_revealing) {
+                  _revealing = false;
+                  return;
+                }
+                controller.endEdgePanelDrag(details.primaryVelocity ?? 0.0);
+              },
+              onVerticalDragCancel: () {
+                if (_revealing) {
+                  _revealing = false;
+                  return;
+                }
+                controller.endEdgePanelDrag(0.0);
+              },
+              child: !pill || pillHidden || edgePanelVisible || locked
+                  ? const SizedBox.expand()
+                  : Stack(
+                      children: [
+                        Positioned(
+                          left: target.width / 2 - _pillWidth / 2,
+                          bottom:
+                              ReferenceShellMetrics.gesturePillCentre -
+                              ReferenceShellMetrics.gestureBottomInset -
+                              PillLiquid.restThickness / 2,
+                          width: _pillWidth,
+                          height: PillLiquid.restThickness,
+                          child: GesturePillTuck(
+                            tucked: tucked,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: context.shellColors.gesturePill,
+                                borderRadius: BorderRadius.circular(
+                                  PillLiquid.restThickness / 2,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+            ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The keyboard's pill as drawn, the home pill's colour and thickness.
-class _EdgePanelPill extends StatelessWidget {
-  const _EdgePanelPill();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.shellColors.gesturePill,
-        borderRadius: BorderRadius.circular(PillLiquid.restThickness / 2),
       ),
     );
   }
@@ -663,6 +694,11 @@ class _EdgePanelHandle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(referenceShellProvider.notifier);
+    final pillHidden = ref.watch(
+      shellSettingsProvider.select(
+        (settings) => settings.appearance.hideGesturePills,
+      ),
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: (_) => controller.startEdgePanelDrag(),
@@ -676,14 +712,20 @@ class _EdgePanelHandle extends ConsumerWidget {
       child: SizedBox(
         height: ReferenceShellMetrics.oskHandleHeight,
         child: Center(
-          child: Container(
-            width: _pillWidth,
-            height: PillLiquid.restThickness,
-            decoration: BoxDecoration(
-              color: context.shellColors.gesturePill.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(PillLiquid.restThickness / 2),
-            ),
-          ),
+          child: pillHidden
+              ? null
+              : Container(
+                  width: _pillWidth,
+                  height: PillLiquid.restThickness,
+                  decoration: BoxDecoration(
+                    color: context.shellColors.gesturePill.withValues(
+                      alpha: 0.6,
+                    ),
+                    borderRadius: BorderRadius.circular(
+                      PillLiquid.restThickness / 2,
+                    ),
+                  ),
+                ),
         ),
       ),
     );

@@ -62,8 +62,7 @@ abstract final class ShellSprings {
   static const motor.Motion cardDismiss = motor.SpringMotion(Motion.snappy);
 
   /// The status bar sliding off the top over a full-screen app, and back
-  /// when the app leaves full screen; the home pill sliding off the bottom,
-  /// and back when a swipe reveals it. Normalised; it lands exactly, so the
+  /// when the app leaves full screen. Normalised; it lands exactly, so the
   /// bar stops drawing once it is out of sight.
   static const motor.Motion statusBar = motor.SpringMotion(
     Motion.snappy,

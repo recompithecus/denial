@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
 
-import '../state/immersive_gesture_bar.dart';
 import '../state/over_lock_window.dart';
 import '../state/phone_desk.dart';
 
@@ -64,6 +63,7 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
           edgePanelDragActive: state.edgePanelDragActive,
           edgePanelScrollActive: state.edgePanelScrollActive,
           oskShortcuts: state.oskShortcuts,
+          gesturePillsTucked: state.gesturePillsTucked,
           lockLayerVisible: state.lockLayerVisible,
           systemOverlay: state.systemOverlay,
         ),
@@ -71,7 +71,6 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
     );
     ref.watch(shellInteractionRegistryProvider);
     ref.watch(overLockWindowProvider);
-    ref.watch(immersiveGestureBarProvider);
     ref.watch(mobilePresentationTopInsetProvider);
     // Beside a desk the phone's regions move into the scene.
     ref.watch(phoneDeskProvider);
