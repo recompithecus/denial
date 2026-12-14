@@ -1,3 +1,4 @@
+import 'package:denial_desktop/src/state/immersive_gesture_bar.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
@@ -18,6 +19,7 @@ import 'liquid_pill.dart';
 import 'lock/lock_screen_layer.dart' show userVerificationVisibleProvider;
 import 'shade/shade_progress.dart'
     show shadeProgressProvider, shadeSheetProvider;
+import 'system_bar_slide.dart';
 
 /// The home pill at the bottom of the screen. An upward pull arms recents,
 /// with a tap of the haptic motor, and opens it on release; a fast flick
@@ -26,6 +28,9 @@ import 'shade/shade_progress.dart'
 /// release sends it to the adjacent app or back. A swipe that starts while
 /// the apps still move takes them from where they are: sideways it holds
 /// the row, upward it lifts the app in front as the row settles.
+///
+/// Over a full-screen app the pill steps aside, and a swipe up from the
+/// bottom edge only brings it back for a while ([immersiveGestureBarProvider]).
 class BottomGestureHandle extends ConsumerStatefulWidget {
   const BottomGestureHandle({super.key});
 
@@ -187,6 +192,9 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
     final hitHeight = shell.keyboardOpen
         ? ReferenceShellMetrics.gestureKeyboardHitHeight
         : ReferenceShellMetrics.gestureHitHeight;
+    final immersive = ref.read(immersiveGestureBarProvider.notifier);
+    final bar = ref.watch(immersiveGestureBarProvider);
+    final hidden = bar == ImmersiveGestureBar.hidden;
 
     return Positioned(
       left: 0,
@@ -207,9 +215,13 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
           final painted = opacity >= 1.0
               ? child!
               : Opacity(opacity: opacity, child: child);
-          return IgnorePointer(
-            ignoring: shell.quickSettingsActive || progress > 0.05,
-            child: painted,
+          final shaded = shell.quickSettingsActive || progress > 0.05;
+          return Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              IgnorePointer(ignoring: shaded || hidden, child: painted),
+              if (hidden && !shaded) _RevealStrip(onReveal: immersive.reveal),
+            ],
           );
         },
         child: Center(
@@ -240,11 +252,12 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
                             ReferenceShellMetrics.gestureBottomInset -
                             PillLiquid.restThickness / 2,
                       ),
-                      child: BurnInShift(
-                        child: CompositedTranslation(
-                          translation: _lift,
-                          child: LiquidPill(liquid: _liquid),
-                        ),
+                      child: SystemBarSlide(
+                        hidden: hidden,
+                        away: ReferenceShellMetrics.immersivePillAway,
+                        animate: !_liquid.reduced,
+                        builder: (context, gone) =>
+                            gone ? const SizedBox.shrink() : _pill(),
                       ),
                     ),
                   ),
@@ -257,11 +270,21 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
     );
   }
 
+  /// The pill as drawn: liquid that follows the finger, shifted against
+  /// burn-in.
+  Widget _pill() => BurnInShift(
+    child: CompositedTranslation(
+      translation: _lift,
+      child: LiquidPill(liquid: _liquid),
+    ),
+  );
+
   void _pointerDown(PointerDownEvent event) {
     if (_pointerDownId == null) {
       _pointerDownId = event.pointer;
       _pointerDownPosition = event.position;
       _pointerDismissedKeyboard = false;
+      ref.read(immersiveGestureBarProvider.notifier).hold();
     }
     _liquid.touch(
       event.localPosition.dx - ReferenceShellMetrics.gestureHitWidth / 2,
@@ -291,6 +314,7 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
       }
       _pointerDownId = null;
       _pointerDismissedKeyboard = false;
+      ref.read(immersiveGestureBarProvider.notifier).release();
     }
     _liquid.release(PillRelease.settle);
   }
@@ -299,6 +323,7 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
     if (event.pointer == _pointerDownId) {
       _pointerDownId = null;
       _pointerDismissedKeyboard = false;
+      ref.read(immersiveGestureBarProvider.notifier).release();
     }
     _liquid.release(PillRelease.settle);
   }
@@ -432,5 +457,33 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
     }
     return drag.dx.abs() > drag.dy.abs() * _axisLockRatio ||
         velocity.dx.abs() > velocity.dy.abs() * _axisLockRatio;
+  }
+}
+
+/// Over a full-screen app, the strip along the bottom edge where the hidden
+/// pill was. The compositor hands it a swipe up from the edge
+/// ([ReferenceShellMetrics.immersiveRevealRect]); the swipe only reveals the
+/// pill, so it never goes home, opens recents or switches apps.
+class _RevealStrip extends StatelessWidget {
+  const _RevealStrip({required this.onReveal});
+
+  final VoidCallback onReveal;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height:
+          ReferenceShellMetrics.immersiveRevealHeight -
+          ReferenceShellMetrics.gestureBottomInset,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (details) {
+          if (details.delta.dy < 0) onReveal();
+        },
+      ),
+    );
   }
 }

@@ -13,6 +13,7 @@ class SystemBarSlide extends StatefulWidget {
     super.key,
     required this.hidden,
     required this.away,
+    this.animate = true,
     required this.builder,
   });
 
@@ -20,6 +21,9 @@ class SystemBarSlide extends StatefulWidget {
 
   /// Where the bar rests while [hidden], from where it shows.
   final Offset away;
+
+  /// Off, as with reduced motion, the bar goes and comes back at once.
+  final bool animate;
   final Widget Function(BuildContext context, bool gone) builder;
 
   @override
@@ -48,7 +52,12 @@ class _SystemBarSlideState extends State<SystemBarSlide>
   void didUpdateWidget(covariant SystemBarSlide oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.hidden != oldWidget.hidden) {
-      _slide.animateTo(widget.hidden ? 1 : 0);
+      final target = widget.hidden ? 1.0 : 0.0;
+      if (widget.animate) {
+        _slide.animateTo(target);
+      } else {
+        _slide.value = target;
+      }
     }
     if (widget.away != oldWidget.away) _moved();
   }

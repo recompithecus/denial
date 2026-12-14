@@ -55,6 +55,12 @@ boundaries may change before 1.0.
 - A focused fullscreen window that paces its frames to its own rate no
   longer gets the interaction CPU floor on its threads or the GPU floor
   from input.
+- Over a full-screen app the phone's home pill and the keyboard's pill
+  step aside with the status bar, as Android's navigation bar does in
+  immersive mode. The app gets the touches where they were, Back included.
+  A swipe up from the bottom edge only brings the pills back; a second
+  swipe on the pill goes home, opens recents or switches apps, and the
+  pills hide again after 2.25 seconds without a touch.
 
 ### Fixed
 
