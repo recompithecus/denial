@@ -1826,7 +1826,10 @@ impl SeatHandler for RuntimeState {
         let attention_changed = self
             .frontend_mut()
             .attention_focus_changed(focused_surface.as_ref());
-        if input_method_changed || attention_changed {
+        let resized = self
+            .frontend_mut()
+            .resize_for_keyboard_focus(focused_surface.as_ref());
+        if input_method_changed || attention_changed || resized {
             self.scene_sync.mark_dirty();
         }
         self.frontend_mut()

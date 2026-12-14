@@ -13,6 +13,12 @@ boundaries may change before 1.0.
   logical pixels on the phone, zero on a desk, in the desktop layout and for
   a full-screen window. Droidloom gives these to Android apps, so they lay
   out around the bars only where there are bars.
+- Apps can make room for the on-screen keyboard: `osk.resizeApps`, off by
+  default. On, the phone app the keyboard types into gets shorter by the
+  keyboard's height while it shows and lays itself out above the keys, as
+  on Android, instead of the keyboard covering it; it gets its full height
+  back when the keyboard hides. Full-screen windows and apps that use the
+  keyboard inset keep their size. Resized apps need no lift strip.
 - Direct scanout: when a fullscreen client's buffer is opaque, covers a
   whole output and has no cursor above it, Denial shows that buffer on the
   display's primary plane instead of drawing it into its own frame. It does

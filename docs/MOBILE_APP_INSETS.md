@@ -92,6 +92,44 @@ While the height is non-zero the 52 lp gesture zone lies under the keyboard,
 so the bottom inset is the keyboard height alone: a composer sits directly on
 the keys and the content area above it shrinks.
 
+## Resizing apps for the keyboard
+
+Most apps do not bind the keyboard inset. With `osk.resizeApps` (Settings >
+Language and keyboard > Make room for the keyboard, off by default) deniald
+makes room for the keyboard for them, as Android resizes the window its input
+method types into: while the keyboard shows, the phone window with keyboard
+focus gets a configure whose height is the keyboard height shorter, and it
+lays itself out above the keys. When the keyboard hides, or keyboard focus
+moves to another window or to the shell, the window gets its full height
+back. The height is the one the shell reports in `PanelMotion`, so the
+window changes size once per keyboard motion, as the motion starts, and
+never per frame. Starting then gives the client the whole motion to commit
+its new size: a field near the bottom is above the keys about when they
+arrive, and as the keys slide away the window is already growing into the
+space they leave.
+
+The new size is an exact geometry target, like any mobile size, so popups
+are constrained above the keys and XWayland windows get the same size
+through their X11 configure. A full-screen window keeps its size and the
+lift, as Android ignores resizing for one. A window with a keyboard inset
+object moves its own content and is never resized; a window that creates
+one while resized gets its full height back.
+
+deniald marks every window it would resize as laid out around the keyboard
+in the scene snapshot, as it does for a keyboard inset object, so the shell
+does not lift it, the right-edge lift strip is absent and its input region
+ends at the keyboard's top edge. The shell draws such a window at its own
+height from the top of the stage instead of stretching it to cover the
+stage, by up to the keyboard height. Until the client commits its new size
+its previous buffer stays in place: a taller one runs under the keys, a
+shorter one leaves the shell's background under the sliding keys for a few
+frames. Touches map the same way.
+
+While a window is resized its bottom edge is the keyboard's top edge, so
+its system insets report a bottom of zero: the home pill's strip lies under
+the keys. The lock screen and the shade take keyboard focus for
+the shell, which gives the window its full height back while they show.
+
 ## System insets
 
 A self-managed surface covers the status strip, so its client must know how
