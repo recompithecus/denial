@@ -577,7 +577,10 @@ impl Session<'_, '_> {
         let frame_now = Instant::now();
         if runtime.output_rotation_animation_active() && frame_scheduler.output_tick_due(frame_now)
         {
-            let advance = runtime.advance_output_rotation_animation(frame_now)?;
+            let advance = runtime.advance_output_rotation_animation(
+                frame_now,
+                events.frontend().visible_windows_resizing(),
+            )?;
             if advance.advanced {
                 frame_scheduler.mark_all_dirty();
                 bypass_tracker.mark_all_shell_dirty();

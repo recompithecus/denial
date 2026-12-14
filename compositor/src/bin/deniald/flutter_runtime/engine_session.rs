@@ -346,6 +346,7 @@ impl FlutterRuntime {
             render_outputs: runtime_render_outputs,
             render_output_configuration: render_outputs,
             output_rotation_animation: None,
+            layered_rotation: None,
             pending_output_geometry: None,
             render_output_ffi_scratch: RenderOutputFfiScratch::with_capacity(render_output_count),
             texture_output_membership: HashMap::new(),

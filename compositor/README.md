@@ -230,6 +230,17 @@ scene starts rotating first; Flutter receives the new logical canvas during the
 final quarter. Projection-only frames do not drive Dart or advance client
 textures.
 
+`display.rotationAnimation` in the settings document picks that animation:
+`turn`, the default, is the one above. `crossfade` is Android's: Flutter gets
+the new canvas at once, and a copy of the last frame covers it until the
+windows on screen have committed their new size (at most 2 s). Then, over
+283 ms (383 ms for a half turn), the copy turns out at its own size and fades
+while the new frame turns in from the old angle and fades in over black.
+`fade` does the same without turning: the copy fades out over 120 ms, then
+the new frame fades in over 200 ms. Both draw the copy and the new frame over
+the frame Flutter presented, in GLES; an output that Stagecraft composes, or
+that is copied to another GPU, turns instead.
+
 `disabled=` is a preference rather than a hard rule. When the preferences
 disable every connected output, Denial lights one anyway: a built-in panel
 whose lid is open first, then any external output. While the lid is closed and
