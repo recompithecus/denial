@@ -196,11 +196,13 @@ class ReferenceInputLayoutCoordinator {
 
     // Back swipes and full-screen pull-downs start over the app and are handed
     // to the shell's strips once they move inward. Elsewhere the shell owns
-    // the whole canvas.
+    // the whole canvas. While the gesture pills are tucked, the app keeps its
+    // side edges too: Back is off until they are back, as Launcher3 and
+    // SystemUI turn Back off while the navigation bar is hidden.
     final edgeSwipeRegions = shellRegions.contains(canvas)
         ? const <InputEdgeSwipeRegion>[]
         : <InputEdgeSwipeRegion>[
-            ..._backGestureRegions(viewSize, inputBottom),
+            if (!pillsEdge) ..._backGestureRegions(viewSize, inputBottom),
             if (statusEdge)
               InputEdgeSwipeRegion(
                 rect: ReferenceShellMetrics.statusRect(viewSize),

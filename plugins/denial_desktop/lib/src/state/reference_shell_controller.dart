@@ -401,8 +401,9 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   StreamSubscription<DenialTextInputState>? _textInputStateSubscription;
 
   /// How long gesture pills brought back over a full-screen app wait,
-  /// untouched, before they step aside again.
-  static const Duration _gesturePillsRevealTime = Duration(seconds: 3);
+  /// untouched, before they step aside again: SystemUI's
+  /// AUTO_HIDE_TIMEOUT_MS.
+  static const Duration _gesturePillsRevealTime = Duration(milliseconds: 2250);
   Timer? _gesturePillsTuckTimer;
 
   void _resetBuildFields() {
