@@ -787,6 +787,56 @@ fn inhibition_resets_every_action_and_can_wake_a_blanked_output() {
 }
 
 #[test]
+fn a_hold_keeps_the_screen_as_it_is_and_holds_sleep() {
+    let started = Instant::now();
+    let at = |seconds| started + Duration::from_secs(seconds);
+    let mut policy = IdlePolicy::default();
+    policy.configure(
+        configuration(
+            None,
+            Some(Duration::from_secs(10)),
+            Some(Duration::from_secs(15)),
+        ),
+        started,
+    );
+    // A lit screen stays lit, and nothing sleeps.
+    for seconds in [1, 30] {
+        assert_eq!(
+            policy.evaluate(at(seconds), IdleInhibition::Hold, [(output(7), true)]),
+            IdlePolicyActions::default()
+        );
+    }
+    assert_eq!(policy.next_deadline(), None);
+    assert_eq!(
+        policy.evaluate(at(31), false, [(output(7), true)]),
+        IdlePolicyActions::default()
+    );
+    assert!(
+        !policy
+            .evaluate(at(41), false, [(output(7), true)])
+            .power_requests[0]
+            .powered
+    );
+    // Music that starts on a dark screen leaves it dark.
+    for seconds in [42, 100] {
+        assert_eq!(
+            policy.evaluate(at(seconds), IdleInhibition::Hold, [(output(7), false)]),
+            IdlePolicyActions::default()
+        );
+    }
+    // Once it stops, the system sleeps a full interval later.
+    assert_eq!(
+        policy.evaluate(at(101), false, [(output(7), false)]),
+        IdlePolicyActions::default()
+    );
+    assert!(
+        policy
+            .evaluate(at(116), false, [(output(7), false)])
+            .suspend
+    );
+}
+
+#[test]
 fn manual_power_request_is_not_undone_by_activity() {
     let started = Instant::now();
     let mut policy = IdlePolicy::default();
