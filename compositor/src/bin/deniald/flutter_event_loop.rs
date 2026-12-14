@@ -1167,6 +1167,7 @@ pub(super) fn run_flutter_event_loop(
             worker_wake_signal.store(true, std::sync::atomic::Ordering::Release);
         })?;
     crate::loop_wake::install(loop_wake);
+    events.media_playback = services::start_media_playback(event_loop)?;
     let (lid_readings, lid_reading_source) = channel();
     event_loop.handle().insert_source(
         lid_reading_source,

@@ -68,6 +68,8 @@ mod lifecycle;
 #[path = "deniald/local_windows.rs"]
 mod local_windows;
 use denial_platform::loop_wake;
+#[path = "deniald/media_playback.rs"]
+mod media_playback;
 #[path = "deniald/native_shortcut.rs"]
 mod native_shortcut;
 #[path = "deniald/notification_server.rs"]
