@@ -10,6 +10,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'gesture_hint.dart';
 import 'liquid_pill.dart';
 import 'osk/shell_osk_host.dart';
 import '../state/input_deck.dart';
@@ -420,11 +421,13 @@ class _EdgePanelGestureTarget extends ConsumerWidget {
                             PillLiquid.restThickness / 2,
                         width: _pillWidth,
                         height: PillLiquid.restThickness,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: context.shellColors.gesturePill,
-                            borderRadius: BorderRadius.circular(
-                              PillLiquid.restThickness / 2,
+                        child: GestureHint(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: context.shellColors.gesturePill,
+                              borderRadius: BorderRadius.circular(
+                                PillLiquid.restThickness / 2,
+                              ),
                             ),
                           ),
                         ),
