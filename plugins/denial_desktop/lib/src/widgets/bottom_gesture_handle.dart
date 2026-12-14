@@ -215,62 +215,14 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
         child: Center(
           child: RepaintBoundary(
             child: Listener(
-              onPointerDown: (event) {
-                if (_pointerDownId == null) {
-                  _pointerDownId = event.pointer;
-                  _pointerDownPosition = event.position;
-                  _pointerDismissedKeyboard = false;
-                }
-                _liquid.touch(
-                  event.localPosition.dx -
-                      ReferenceShellMetrics.gestureHitWidth / 2,
-                );
-              },
-              onPointerMove: (event) {
-                if (event.pointer == _pointerDownId &&
-                    !_pointerDismissedKeyboard &&
-                    (event.position - _pointerDownPosition).distance >=
-                        _keyboardDismissDistance) {
-                  _pointerDismissedKeyboard = true;
-                  controller.dismissEdgePanel();
-                }
-              },
-              // A tap, or a swipe the pan has not settled yet.
-              onPointerUp: (event) {
-                if (event.pointer == _pointerDownId) {
-                  if (!_pointerDismissedKeyboard &&
-                      (event.position - _pointerDownPosition).distance >=
-                          _keyboardDismissDistance) {
-                    controller.dismissEdgePanel();
-                  }
-                  _pointerDownId = null;
-                  _pointerDismissedKeyboard = false;
-                }
-                _liquid.release(PillRelease.settle);
-              },
-              onPointerCancel: (event) {
-                if (event.pointer == _pointerDownId) {
-                  _pointerDownId = null;
-                  _pointerDismissedKeyboard = false;
-                }
-                _liquid.release(PillRelease.settle);
-              },
+              onPointerDown: _pointerDown,
+              onPointerMove: (event) => _pointerMove(controller, event),
+              onPointerUp: (event) => _pointerUp(controller, event),
+              onPointerCancel: _pointerCancel,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onPanStart: (_) {
-                  _pointerDismissedKeyboard = true;
-                  controller.dismissEdgePanel();
-                  _beginPanTracking();
-                  controller.resetGestureDrag();
-                },
-                onPanUpdate: (details) {
-                  _trackPan(details.delta);
-                  controller.updateGestureDrag(details.delta);
-                  _liquid.drag(
-                    _panTravel,
-                    _panVelocity.getVelocity().pixelsPerSecond.dx,
-                  );
-                },
+                onPanStart: (_) => _handlePanStart(controller),
+                onPanUpdate: (details) => _handlePanUpdate(controller, details),
                 onPanCancel: () {
                   controller.resetGestureDrag();
                   _liquid.release(PillRelease.settle);
@@ -303,6 +255,68 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
         ),
       ),
     );
+  }
+
+  void _pointerDown(PointerDownEvent event) {
+    if (_pointerDownId == null) {
+      _pointerDownId = event.pointer;
+      _pointerDownPosition = event.position;
+      _pointerDismissedKeyboard = false;
+    }
+    _liquid.touch(
+      event.localPosition.dx - ReferenceShellMetrics.gestureHitWidth / 2,
+    );
+  }
+
+  void _pointerMove(
+    ReferenceShellController controller,
+    PointerMoveEvent event,
+  ) {
+    if (event.pointer == _pointerDownId &&
+        !_pointerDismissedKeyboard &&
+        (event.position - _pointerDownPosition).distance >=
+            _keyboardDismissDistance) {
+      _pointerDismissedKeyboard = true;
+      controller.dismissEdgePanel();
+    }
+  }
+
+  /// A tap, or a swipe the pan has not settled yet.
+  void _pointerUp(ReferenceShellController controller, PointerUpEvent event) {
+    if (event.pointer == _pointerDownId) {
+      if (!_pointerDismissedKeyboard &&
+          (event.position - _pointerDownPosition).distance >=
+              _keyboardDismissDistance) {
+        controller.dismissEdgePanel();
+      }
+      _pointerDownId = null;
+      _pointerDismissedKeyboard = false;
+    }
+    _liquid.release(PillRelease.settle);
+  }
+
+  void _pointerCancel(PointerCancelEvent event) {
+    if (event.pointer == _pointerDownId) {
+      _pointerDownId = null;
+      _pointerDismissedKeyboard = false;
+    }
+    _liquid.release(PillRelease.settle);
+  }
+
+  void _handlePanStart(ReferenceShellController controller) {
+    _pointerDismissedKeyboard = true;
+    controller.dismissEdgePanel();
+    _beginPanTracking();
+    controller.resetGestureDrag();
+  }
+
+  void _handlePanUpdate(
+    ReferenceShellController controller,
+    DragUpdateDetails details,
+  ) {
+    _trackPan(details.delta);
+    controller.updateGestureDrag(details.delta);
+    _liquid.drag(_panTravel, _panVelocity.getVelocity().pixelsPerSecond.dx);
   }
 
   void _handlePanEnd(
