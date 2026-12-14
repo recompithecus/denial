@@ -18,7 +18,8 @@ use std::io;
 use std::{
     cell::RefCell,
     collections::HashSet,
-    os::fd::{AsFd, BorrowedFd, OwnedFd},
+    ffi::OsStr,
+    os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd},
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -36,7 +37,8 @@ use smithay::reexports::calloop::{Interest, LoopHandle, Mode, generic::Generic};
 use smithay::reexports::input::{
     self as libinput, AsRaw as _, Libinput, event::DeviceEvent, event::EventTrait as _,
 };
-use smithay::reexports::rustix::{fs::OFlags, io as rustix_io};
+use smithay::reexports::rustix::{fs::OFlags, io as rustix_io, ioctl};
+use smithay::reexports::udev;
 use smithay::utils::{Logical, Point};
 use tracing::{debug, warn};
 
@@ -290,16 +292,34 @@ impl EventSource for LibinputBatchSource {
     }
 }
 
-const JOYSTICK_EVENT_BYTES: usize = 8;
-const JOYSTICK_AXIS_ACTIVITY_THRESHOLD: i32 = 512;
-const JS_EVENT_BUTTON: u8 = 0x01;
-const JS_EVENT_AXIS: u8 = 0x02;
-const JS_EVENT_INIT: u8 = 0x80;
+const INPUT_EVENT_BYTES: usize = std::mem::size_of::<libc::input_event>();
+const EV_KEY: u16 = 0x01;
+const EV_ABS: u16 = 0x03;
+const ABS_CNT: usize = 0x40;
+/// Of joydev's ±32767 axis scale; `JoystickAxis::new` scales it to evdev's
+/// per-axis range.
+const JOYSTICK_AXIS_ACTIVITY_THRESHOLD: u64 = 512;
+const JOYDEV_AXIS_SPAN: u64 = 65534;
+/// udev types that make libinput keep a device; a joystick with none of them
+/// is left to Denial.
+const LIBINPUT_DEVICE_TYPES: [&str; 10] = [
+    "ID_INPUT_KEY",
+    "ID_INPUT_KEYBOARD",
+    "ID_INPUT_MOUSE",
+    "ID_INPUT_POINTINGSTICK",
+    "ID_INPUT_SWITCH",
+    "ID_INPUT_TABLET",
+    "ID_INPUT_TABLET_PAD",
+    "ID_INPUT_TOUCHPAD",
+    "ID_INPUT_TOUCHSCREEN",
+    "ID_INPUT_TRACKBALL",
+];
 
-/// libinput deliberately excludes gamepads. Keep a read-only watch on Linux's
-/// joystick character devices so gamepad buttons and meaningful axis motion
-/// participate in the same compositor-owned idle clock. `input_hotplug` runs
-/// the returned scan.
+/// libinput deliberately excludes gamepads. Keep a read-only watch on their
+/// evdev nodes so gamepad buttons and meaningful axis motion participate in
+/// the same compositor-owned idle clock. The seat session opens the nodes:
+/// logind and seatd hand out evdev nodes and refuse joydev (`js*`) nodes.
+/// `input_hotplug` runs the returned scan.
 pub(super) fn joystick_scan(
     handle: &LoopHandle<'static, RuntimeState>,
     session: LibSeatSession,
@@ -314,18 +334,14 @@ fn scan_joysticks(
     session: &LibSeatSession,
     watched: &Rc<RefCell<HashSet<PathBuf>>>,
 ) {
-    let Ok(entries) = std::fs::read_dir("/dev/input") else {
-        return;
+    let paths = match joystick_nodes() {
+        Ok(paths) => paths,
+        Err(error) => {
+            debug!(%error, "could not list joysticks for idle activity");
+            return;
+        }
     };
-    for path in entries.flatten().filter_map(|entry| {
-        let name = entry.file_name();
-        let name = name.to_str()?;
-        name.strip_prefix("js")
-            .is_some_and(|suffix| {
-                !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
-            })
-            .then(|| entry.path())
-    }) {
+    for path in paths {
         if watched.borrow().contains(&path) {
             continue;
         }
@@ -333,6 +349,35 @@ fn scan_joysticks(
             debug!(%error, device = %path.display(), "could not watch joystick for idle activity");
         }
     }
+}
+
+/// The evdev nodes of the joysticks libinput leaves alone, as udev has
+/// classified them. A device udev has not finished with yet comes with its
+/// udev event, which `input_hotplug` turns into a rescan.
+fn joystick_nodes() -> io::Result<Vec<PathBuf>> {
+    let mut enumerator = udev::Enumerator::new()?;
+    enumerator.match_subsystem("input")?;
+    enumerator.match_sysname("event*")?;
+    enumerator.match_property("ID_INPUT_JOYSTICK", "1")?;
+    enumerator.match_is_initialized()?;
+    Ok(enumerator
+        .scan_devices()?
+        .filter(|device| {
+            libinput_leaves_joystick(|name| {
+                device
+                    .property_value(name)
+                    .is_some_and(|value| value == OsStr::new("1"))
+            })
+        })
+        .filter_map(|device| device.devnode().map(Path::to_path_buf))
+        .collect())
+}
+
+/// A joystick that udev also types as a keyboard, pointer, touch, tablet or
+/// switch may be libinput's. The seat hands a node to one taker, so Denial
+/// leaves those alone rather than race libinput for them.
+fn libinput_leaves_joystick(has_type: impl Fn(&str) -> bool) -> bool {
+    !LIBINPUT_DEVICE_TYPES.into_iter().any(has_type)
 }
 
 fn watch_joystick(
@@ -346,17 +391,18 @@ fn watch_joystick(
         OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
     )?;
     watched.borrow_mut().insert(path.clone());
+    let axes = joystick_axes(fd.as_fd());
     let device = SeatJoystickFd {
         fd: Some(fd),
         session,
         path,
         watched,
-        axes: RefCell::new(JoystickAxes::default()),
+        axes: RefCell::new(axes),
     };
     handle.insert_source(
         Generic::new(device, Interest::READ, Mode::Level),
         |_, device, state| {
-            let mut buffer = [0u8; JOYSTICK_EVENT_BYTES * 64];
+            let mut buffer = [0u8; INPUT_EVENT_BYTES * 64];
             let mut activity = false;
             loop {
                 match rustix_io::read(device.as_fd(), &mut buffer) {
@@ -368,6 +414,9 @@ fn watch_joystick(
                         );
                     }
                     Err(rustix_io::Errno::AGAIN) => break,
+                    // Unplugged, or revoked by a session pause; the session's
+                    // return rescans.
+                    Err(rustix_io::Errno::NODEV) => return Ok(PostAction::Remove),
                     Err(error) => {
                         warn!(%error, "joystick idle-activity source stopped");
                         return Ok(PostAction::Remove);
@@ -381,6 +430,30 @@ fn watch_joystick(
         },
     )?;
     Ok(())
+}
+
+/// Each absolute axis's range and current position, read without taking the
+/// device: a node another program grabbed (EVIOCGRAB) answers too.
+fn joystick_axes(fd: BorrowedFd<'_>) -> JoystickAxes {
+    let mut axes = JoystickAxes::default();
+    for (code, axis) in (0u8..).zip(axes.0.iter_mut()) {
+        let mut info = libc::input_absinfo {
+            value: 0,
+            minimum: 0,
+            maximum: 0,
+            fuzz: 0,
+            flat: 0,
+            resolution: 0,
+        };
+        // Linux input.h: EVIOCGABS(abs) is _IOR('E', 0x40 + abs, struct input_absinfo).
+        let request = ioctl::opcode::read::<libc::input_absinfo>(b'E', 0x40 + code);
+        // SAFETY: the kernel writes one input_absinfo, the exact C-layout UAPI
+        // structure, and the borrowed descriptor stays valid for the call.
+        if unsafe { libc::ioctl(fd.as_raw_fd(), request as _, &mut info) } == 0 {
+            *axis = JoystickAxis::new(info.minimum, info.maximum, info.value);
+        }
+    }
+    axes
 }
 
 struct SeatJoystickFd {
@@ -411,41 +484,61 @@ impl Drop for SeatJoystickFd {
     }
 }
 
-struct JoystickAxes {
-    values: [i16; 256],
-    known: [bool; 256],
+/// One absolute axis: the position that last counted as activity, and the
+/// distance from it that counts again.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct JoystickAxis {
+    value: i32,
+    threshold: u32,
 }
 
-impl Default for JoystickAxes {
-    fn default() -> Self {
+impl JoystickAxis {
+    /// joydev scales every axis to ±32767, where 512 counted as activity;
+    /// evdev reports each axis in its own range, so take the same share of it.
+    /// Any change counts on an axis of one or two steps, such as a hat.
+    fn new(minimum: i32, maximum: i32, value: i32) -> Self {
+        let span = u64::from(maximum.abs_diff(minimum));
+        let threshold =
+            (span * JOYSTICK_AXIS_ACTIVITY_THRESHOLD + JOYDEV_AXIS_SPAN / 2) / JOYDEV_AXIS_SPAN;
         Self {
-            values: [0; 256],
-            known: [false; 256],
+            value,
+            threshold: u32::try_from(threshold).unwrap_or(u32::MAX).max(1),
         }
     }
 }
 
+impl Default for JoystickAxis {
+    fn default() -> Self {
+        Self::new(0, 0, 0)
+    }
+}
+
+struct JoystickAxes([JoystickAxis; ABS_CNT]);
+
+impl Default for JoystickAxes {
+    fn default() -> Self {
+        Self([JoystickAxis::default(); ABS_CNT])
+    }
+}
+
+/// Any button edge counts; an axis counts once it moves past its threshold
+/// from the position that last counted. Other events (sync, misc) never count.
 fn joystick_events_have_activity(bytes: &[u8], axes: &mut JoystickAxes) -> bool {
     let mut activity = false;
-    for event in bytes.as_chunks::<JOYSTICK_EVENT_BYTES>().0 {
-        let value = i16::from_ne_bytes([event[4], event[5]]);
-        let kind = event[6];
-        let axis = usize::from(event[7]);
-        let initial = kind & JS_EVENT_INIT != 0;
-        match kind & !JS_EVENT_INIT {
-            JS_EVENT_BUTTON if !initial => activity = true,
-            JS_EVENT_AXIS => {
-                if initial {
-                    axes.values[axis] = value;
-                    axes.known[axis] = true;
-                } else if !axes.known[axis] {
-                    axes.values[axis] = value;
-                    axes.known[axis] = true;
-                    activity = true;
-                } else if i32::from(value).abs_diff(i32::from(axes.values[axis]))
-                    >= JOYSTICK_AXIS_ACTIVITY_THRESHOLD as u32
+    for event in bytes.as_chunks::<INPUT_EVENT_BYTES>().0 {
+        // struct input_event ends with __u16 type, __u16 code, __s32 value,
+        // after a timestamp whose size depends on the architecture.
+        let tail = &event[INPUT_EVENT_BYTES - 8..];
+        let kind = u16::from_ne_bytes([tail[0], tail[1]]);
+        let code = usize::from(u16::from_ne_bytes([tail[2], tail[3]]));
+        let value = i32::from_ne_bytes([tail[4], tail[5], tail[6], tail[7]]);
+        match kind {
+            EV_KEY => activity = true,
+            EV_ABS => {
+                if let Some(axis) = axes.0.get_mut(code)
+                    && value.abs_diff(axis.value) >= axis.threshold
                 {
-                    axes.values[axis] = value;
+                    axis.value = value;
                     activity = true;
                 }
             }
@@ -453,6 +546,164 @@ fn joystick_events_have_activity(bytes: &[u8], axes: &mut JoystickAxes) -> bool 
         }
     }
     activity
+}
+
+#[cfg(test)]
+mod joystick_activity_tests {
+    use super::*;
+
+    const EV_SYN: u16 = 0x00;
+    const BTN_SOUTH: u16 = 0x130;
+    const ABS_X: u16 = 0x00;
+    const ABS_RZ: u16 = 0x05;
+    const ABS_HAT0X: u16 = 0x10;
+
+    fn event(kind: u16, code: u16, value: i32) -> [u8; INPUT_EVENT_BYTES] {
+        let mut bytes = [0; INPUT_EVENT_BYTES];
+        let tail = &mut bytes[INPUT_EVENT_BYTES - 8..];
+        tail[..2].copy_from_slice(&kind.to_ne_bytes());
+        tail[2..4].copy_from_slice(&code.to_ne_bytes());
+        tail[4..].copy_from_slice(&value.to_ne_bytes());
+        bytes
+    }
+
+    fn events(list: &[(u16, u16, i32)]) -> Vec<u8> {
+        list.iter()
+            .flat_map(|&(kind, code, value)| event(kind, code, value))
+            .collect()
+    }
+
+    /// A pad with a centred 16-bit stick, an 8-bit trigger and a hat.
+    fn pad_axes() -> JoystickAxes {
+        let mut axes = JoystickAxes::default();
+        axes.0[usize::from(ABS_X)] = JoystickAxis::new(-32768, 32767, 0);
+        axes.0[usize::from(ABS_RZ)] = JoystickAxis::new(0, 255, 0);
+        axes.0[usize::from(ABS_HAT0X)] = JoystickAxis::new(-1, 1, 0);
+        axes
+    }
+
+    #[test]
+    fn button_press_and_release_count_as_activity() {
+        let mut axes = pad_axes();
+
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_KEY, BTN_SOUTH, 1), (EV_SYN, 0, 0)]),
+            &mut axes
+        ));
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_KEY, BTN_SOUTH, 0), (EV_SYN, 0, 0)]),
+            &mut axes
+        ));
+    }
+
+    #[test]
+    fn sync_and_misc_events_alone_are_not_activity() {
+        let mut axes = pad_axes();
+
+        assert!(!joystick_events_have_activity(
+            &events(&[(EV_SYN, 0, 0), (0x04, 0x04, 0x90001), (EV_SYN, 0, 0)]),
+            &mut axes
+        ));
+        assert!(!joystick_events_have_activity(&[], &mut axes));
+    }
+
+    #[test]
+    fn stick_noise_below_joydev_equivalent_threshold_is_not_activity() {
+        let mut axes = pad_axes();
+
+        assert_eq!(axes.0[usize::from(ABS_X)].threshold, 512);
+        assert!(!joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_X, 300), (EV_ABS, ABS_X, -511), (EV_SYN, 0, 0)]),
+            &mut axes
+        ));
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_X, 512), (EV_SYN, 0, 0)]),
+            &mut axes
+        ));
+    }
+
+    #[test]
+    fn axis_threshold_is_measured_from_the_position_that_last_counted() {
+        let mut axes = pad_axes();
+
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_X, 20_000)]),
+            &mut axes
+        ));
+        // A stick resting off centre jitters around its new position.
+        assert!(!joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_X, 20_300), (EV_ABS, ABS_X, 19_700)]),
+            &mut axes
+        ));
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_X, 0)]),
+            &mut axes
+        ));
+    }
+
+    #[test]
+    fn axis_threshold_scales_with_the_axis_range() {
+        let mut axes = pad_axes();
+
+        assert_eq!(axes.0[usize::from(ABS_RZ)].threshold, 2);
+        assert!(!joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_RZ, 1)]),
+            &mut axes
+        ));
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_RZ, 2)]),
+            &mut axes
+        ));
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_HAT0X, -1)]),
+            &mut axes
+        ));
+    }
+
+    #[test]
+    fn initial_axis_position_is_the_baseline() {
+        let mut axes = JoystickAxes::default();
+        axes.0[usize::from(ABS_RZ)] = JoystickAxis::new(-32768, 32767, -32768);
+
+        assert!(!joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_RZ, -32768)]),
+            &mut axes
+        ));
+        assert!(joystick_events_have_activity(
+            &events(&[(EV_ABS, ABS_RZ, 0)]),
+            &mut axes
+        ));
+    }
+
+    #[test]
+    fn a_partial_trailing_event_is_ignored() {
+        let mut axes = pad_axes();
+        let press = event(EV_KEY, BTN_SOUTH, 1);
+
+        assert!(!joystick_events_have_activity(
+            &press[..INPUT_EVENT_BYTES - 1],
+            &mut axes
+        ));
+    }
+
+    #[test]
+    fn libinput_leaves_joysticks_without_a_type_it_keeps() {
+        let has = |types: &'static [&'static str]| move |name: &str| types.contains(&name);
+
+        assert!(libinput_leaves_joystick(has(&["ID_INPUT_JOYSTICK"])));
+        assert!(libinput_leaves_joystick(has(&[
+            "ID_INPUT_JOYSTICK",
+            "ID_INPUT_ACCELEROMETER"
+        ])));
+        assert!(!libinput_leaves_joystick(has(&[
+            "ID_INPUT_JOYSTICK",
+            "ID_INPUT_KEY"
+        ])));
+        assert!(!libinput_leaves_joystick(has(&[
+            "ID_INPUT_JOYSTICK",
+            "ID_INPUT_TABLET"
+        ])));
+    }
 }
 
 #[cfg(test)]
