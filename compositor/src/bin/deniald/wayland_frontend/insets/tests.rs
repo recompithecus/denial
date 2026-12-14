@@ -335,3 +335,22 @@ fn dialog_keeps_parent_and_receives_mobile_states_and_size() {
     assert_eq!(&event[5..], &EDGES.map(|edge| edge as u32));
     assert!(fixture.configure((360, 752)).is_empty());
 }
+
+#[test]
+fn a_window_resized_for_the_keyboard_is_configured_once_each_way() {
+    let mut fixture = Fixture::new(2);
+    let area = Rectangle::new((0, 48).into(), (360, 752).into());
+    assert!(!fixture.configure((360, 752)).is_empty());
+
+    // The keyboard shows: one configure, at the height above it.
+    let events = fixture.configure(above_keyboard(area, 368).size.into());
+    assert_eq!(&configure_event(&events)[2..4], &[360, 384]);
+    // A later reconciliation while it shows sends nothing.
+    assert!(fixture.configure((360, 384)).is_empty());
+
+    // It hides: the full height comes back, with the same states.
+    let events = fixture.configure(area.size.into());
+    let event = configure_event(&events);
+    assert_eq!(&event[2..4], &[360, 752]);
+    assert_eq!(&event[5..], &EDGES.map(|edge| edge as u32));
+}

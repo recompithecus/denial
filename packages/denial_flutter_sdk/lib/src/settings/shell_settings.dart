@@ -1226,12 +1226,19 @@ class ShellOskSettings {
   const ShellOskSettings({
     this.autocorrect = true,
     this.keyPopup = true,
+    this.resizeApps = false,
     this.predictionLanguages = const <String>['en'],
     this.activePredictionLanguage,
   });
 
   final bool autocorrect;
   final bool keyPopup;
+
+  /// Whether the phone app the keyboard types into gets shorter by the
+  /// keyboard's height while it shows, instead of the keyboard covering it
+  /// (`osk.resizeApps`). deniald resizes the app; the shell draws it at its
+  /// own height above the keys. Off by default.
+  final bool resizeApps;
   final List<String> predictionLanguages;
   final String? activePredictionLanguage;
 
@@ -1274,6 +1281,7 @@ class ShellOskSettings {
   ShellOskSettings copyWith({
     bool? autocorrect,
     bool? keyPopup,
+    bool? resizeApps,
     List<String>? predictionLanguages,
     String? activePredictionLanguage,
     bool clearActivePredictionLanguage = false,
@@ -1281,6 +1289,7 @@ class ShellOskSettings {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
       keyPopup: keyPopup ?? this.keyPopup,
+      resizeApps: resizeApps ?? this.resizeApps,
       predictionLanguages: predictionLanguages ?? this.predictionLanguages,
       activePredictionLanguage: clearActivePredictionLanguage
           ? null
@@ -1291,6 +1300,7 @@ class ShellOskSettings {
   Map<String, Object?> toJson() => <String, Object?>{
     'autocorrect': autocorrect,
     'keyPopup': keyPopup,
+    'resizeApps': resizeApps,
     'predictionLanguages': predictionLanguages,
     'activePredictionLanguage': activePredictionLanguage,
   };
@@ -1330,6 +1340,9 @@ class ShellOskSettings {
       keyPopup: json['keyPopup'] is bool
           ? json['keyPopup'] as bool
           : defaults.keyPopup,
+      resizeApps: json['resizeApps'] is bool
+          ? json['resizeApps'] as bool
+          : defaults.resizeApps,
       predictionLanguages: predictionLanguages,
       activePredictionLanguage: activePredictionLanguage,
     );
@@ -1340,6 +1353,7 @@ class ShellOskSettings {
     return other is ShellOskSettings &&
         other.autocorrect == autocorrect &&
         other.keyPopup == keyPopup &&
+        other.resizeApps == resizeApps &&
         listEquals(other.predictionLanguages, predictionLanguages) &&
         other.activePredictionLanguage == activePredictionLanguage;
   }
@@ -1348,6 +1362,7 @@ class ShellOskSettings {
   int get hashCode => Object.hash(
     autocorrect,
     keyPopup,
+    resizeApps,
     Object.hashAll(predictionLanguages),
     activePredictionLanguage,
   );
@@ -1979,6 +1994,9 @@ class ShellSettings {
       }
       if (osk.keyPopup != previous.osk.keyPopup) {
         section['keyPopup'] = osk.keyPopup;
+      }
+      if (osk.resizeApps != previous.osk.resizeApps) {
+        section['resizeApps'] = osk.resizeApps;
       }
       if (!listEquals(
         osk.predictionLanguages,
