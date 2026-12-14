@@ -107,6 +107,9 @@ Only the mobile presentation reports non-zero values: **48** at the top, the
 status bar, and **24** at the bottom, twice `gesturePillCentre`, for a window
 on the phone with mobile placement that is not full screen. A window on a
 desk, every window in the desktop layout and a full-screen window get zero.
+Over a full-screen window the home pill is hidden. A swipe up from the
+bottom edge reveals it over the app for a while, as Android's transient
+bars do, and the inset stays zero.
 deniald resends when the presentation changes, a window goes full screen or
 back, a window maps or moves between the phone and a desk, and when outputs
 change. A surface that has not mapped yet gets the phone's values.

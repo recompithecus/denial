@@ -12,6 +12,7 @@ import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/state.dart';
 
 import 'app_deck.dart';
+import 'immersive_gesture_bar.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
 import 'left_app.dart';
@@ -1796,6 +1797,8 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       edgePanelViewportScroll: _edgePanelViewportScroll.value,
       topInset: topInset,
       appsMoving: _deck.presenting.value,
+      gestureBarHidden:
+          ref.read(immersiveGestureBarProvider) == ImmersiveGestureBar.hidden,
       overLockWindow: ref.read(overLockWindowProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,
       composer: split == null ? null : ref.read(phoneDeskInputComposerProvider),
