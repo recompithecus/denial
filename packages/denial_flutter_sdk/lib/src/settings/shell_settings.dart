@@ -197,6 +197,7 @@ class ShellAppearanceSettings {
     this.glass = const ShellGlassConfiguration(),
     this.applicationThemingEnabled = true,
     this.liquidAnimations = true,
+    this.hideGesturePills = false,
     this.appsRealGlass = true,
     this.windowTransparencyAccepted = false,
     this.homeLabelSize = defaultHomeLabelSize,
@@ -233,6 +234,13 @@ class ShellAppearanceSettings {
   /// Whether the shell's liquid controls move (`docs/LIQUID_MOTION.md`). Off,
   /// they settle at once, as with reduced motion.
   final bool liquidAnimations;
+
+  /// Whether a phone hides the pills that mark its gesture areas: the home
+  /// pill, the keyboard's swipe pill beside it, the open keyboard's pill
+  /// that swipes it closed and the lock screen's swipe pill
+  /// (`appearance.hideGesturePills`). The gestures stay where they are. Off
+  /// by default.
+  final bool hideGesturePills;
 
   /// Whether translucent apps on a phone, in front and in recents, show
   /// their glass or blur live over the scene, a moving wallpaper included,
@@ -284,6 +292,7 @@ class ShellAppearanceSettings {
     ShellGlassConfiguration? glass,
     bool? applicationThemingEnabled,
     bool? liquidAnimations,
+    bool? hideGesturePills,
     bool? appsRealGlass,
     bool? windowTransparencyAccepted,
     double? homeLabelSize,
@@ -316,6 +325,7 @@ class ShellAppearanceSettings {
       applicationThemingEnabled:
           applicationThemingEnabled ?? this.applicationThemingEnabled,
       liquidAnimations: liquidAnimations ?? this.liquidAnimations,
+      hideGesturePills: hideGesturePills ?? this.hideGesturePills,
       appsRealGlass: appsRealGlass ?? this.appsRealGlass,
       windowTransparencyAccepted:
           windowTransparencyAccepted ?? this.windowTransparencyAccepted,
@@ -351,6 +361,7 @@ class ShellAppearanceSettings {
         other.glass == glass &&
         other.applicationThemingEnabled == applicationThemingEnabled &&
         other.liquidAnimations == liquidAnimations &&
+        other.hideGesturePills == hideGesturePills &&
         other.appsRealGlass == appsRealGlass &&
         other.windowTransparencyAccepted == windowTransparencyAccepted &&
         other.homeLabelSize == homeLabelSize &&
@@ -381,6 +392,7 @@ class ShellAppearanceSettings {
     Object.hash(
       applicationThemingEnabled,
       liquidAnimations,
+      hideGesturePills,
       appsRealGlass,
       windowTransparencyAccepted,
       homeLabelSize,
@@ -1227,10 +1239,15 @@ class ShellOskSettings {
     this.keyPopup = true,
     this.predictionLanguages = const <String>['en'],
     this.activePredictionLanguage,
+    this.resizeApps = false,
   });
 
   final bool autocorrect;
   final bool keyPopup;
+
+  /// deniald resizes the phone app the keyboard types into to the space
+  /// above it, once per keyboard motion, instead of the keyboard covering it.
+  final bool resizeApps;
   final List<String> predictionLanguages;
   final String? activePredictionLanguage;
 
@@ -1276,6 +1293,7 @@ class ShellOskSettings {
     List<String>? predictionLanguages,
     String? activePredictionLanguage,
     bool clearActivePredictionLanguage = false,
+    bool? resizeApps,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -1284,6 +1302,7 @@ class ShellOskSettings {
       activePredictionLanguage: clearActivePredictionLanguage
           ? null
           : activePredictionLanguage ?? this.activePredictionLanguage,
+      resizeApps: resizeApps ?? this.resizeApps,
     );
   }
 
@@ -1292,6 +1311,7 @@ class ShellOskSettings {
     'keyPopup': keyPopup,
     'predictionLanguages': predictionLanguages,
     'activePredictionLanguage': activePredictionLanguage,
+    'resizeApps': resizeApps,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -1331,6 +1351,9 @@ class ShellOskSettings {
           : defaults.keyPopup,
       predictionLanguages: predictionLanguages,
       activePredictionLanguage: activePredictionLanguage,
+      resizeApps: json['resizeApps'] is bool
+          ? json['resizeApps'] as bool
+          : defaults.resizeApps,
     );
   }
 
@@ -1340,7 +1363,8 @@ class ShellOskSettings {
         other.autocorrect == autocorrect &&
         other.keyPopup == keyPopup &&
         listEquals(other.predictionLanguages, predictionLanguages) &&
-        other.activePredictionLanguage == activePredictionLanguage;
+        other.activePredictionLanguage == activePredictionLanguage &&
+        other.resizeApps == resizeApps;
   }
 
   @override
@@ -1349,6 +1373,7 @@ class ShellOskSettings {
     keyPopup,
     Object.hashAll(predictionLanguages),
     activePredictionLanguage,
+    resizeApps,
   );
 }
 
@@ -1725,6 +1750,9 @@ class ShellSettings {
       if (appearance.liquidAnimations != before.liquidAnimations) {
         section['liquidAnimations'] = appearance.liquidAnimations;
       }
+      if (appearance.hideGesturePills != before.hideGesturePills) {
+        section['hideGesturePills'] = appearance.hideGesturePills;
+      }
       if (appearance.appsRealGlass != before.appsRealGlass) {
         section['appsRealGlass'] = appearance.appsRealGlass;
       }
@@ -2041,6 +2069,7 @@ class ShellSettings {
         'glass': appearance.glass.toJson(),
         'applicationThemingEnabled': appearance.applicationThemingEnabled,
         'liquidAnimations': appearance.liquidAnimations,
+        'hideGesturePills': appearance.hideGesturePills,
         'appsRealGlass': appearance.appsRealGlass,
         'windowTransparencyAccepted': appearance.windowTransparencyAccepted,
         'homeLabelSize': appearance.homeLabelSize,
@@ -2278,6 +2307,9 @@ class ShellSettings {
         liquidAnimations: appearanceJson['liquidAnimations'] is bool
             ? appearanceJson['liquidAnimations'] as bool
             : defaults.appearance.liquidAnimations,
+        hideGesturePills: appearanceJson['hideGesturePills'] is bool
+            ? appearanceJson['hideGesturePills'] as bool
+            : defaults.appearance.hideGesturePills,
         appsRealGlass: appearanceJson['appsRealGlass'] is bool
             ? appearanceJson['appsRealGlass'] as bool
             : defaults.appearance.appsRealGlass,
