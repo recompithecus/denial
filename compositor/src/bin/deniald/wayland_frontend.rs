@@ -237,6 +237,8 @@ mod window_presentation;
 mod window_rules;
 #[path = "wayland_frontend/shell_drop.rs"]
 mod shell_drop;
+#[path = "wayland_frontend/rotation_settle.rs"]
+mod rotation_settle;
 #[path = "wayland_frontend/window_registry.rs"]
 mod window_registry;
 #[path = "wayland_frontend/window_state.rs"]
