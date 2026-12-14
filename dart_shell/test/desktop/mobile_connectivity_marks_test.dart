@@ -44,6 +44,10 @@ class _ConnectedWifi extends NetworkConnectivityController {
       );
 }
 
+// Bars and the Wi-Fi fan are drawn 14 tall, and groups sit 8 apart.
+const _bars = 20 * 14 / 11;
+const _wifi = 14 * 0.864 / 0.631;
+
 void main() {
   for (final scale in [1.0, 2.0]) {
     testWidgets('SIM controls icon, gap and semantics at scale $scale', (
@@ -87,7 +91,7 @@ void main() {
         expect(find.bySemanticsLabel(l10n.mobileConnected), findsNothing);
         expect(
           tester.getSize(find.byType(MobileConnectivityMarks)).width,
-          closeTo(64 * scale, 0.001),
+          closeTo((_bars + 12 + 8 + _wifi) * scale, 0.001),
         );
         // Wi-Fi never turns an unavailable cellular icon into a working one.
         expect(find.byIcon(Icons.wifi_rounded), findsOneWidget);
@@ -115,7 +119,7 @@ void main() {
       expect(find.bySemanticsLabel(l10n.mobileUnavailable), findsNothing);
       expect(
         tester.getSize(find.byType(MobileConnectivityMarks)).width,
-        closeTo(20 * scale, 0.001),
+        closeTo(_wifi * scale, 0.001),
       ); // No cellular gap remains.
       expect(find.byIcon(Icons.wifi_rounded), findsOneWidget);
 
@@ -170,7 +174,7 @@ void main() {
         expect(find.bySemanticsLabel(l10n.mobileConnected), findsNothing);
         expect(
           tester.getSize(find.byType(MobileConnectivityMarks)).width,
-          closeTo(52 * scale, 0.001),
+          closeTo((_bars + 8 + _wifi) * scale, 0.001),
         );
       }
 
@@ -196,7 +200,7 @@ void main() {
         expect(find.bySemanticsLabel(l10n.mobileUnavailable), findsNothing);
         expect(
           tester.getSize(find.byType(MobileConnectivityMarks)).width,
-          closeTo(52 * scale, 0.001),
+          closeTo((_bars + 8 + _wifi) * scale, 0.001),
         );
       }
 
