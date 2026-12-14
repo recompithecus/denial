@@ -34,6 +34,7 @@ class ReferenceInputLayoutCoordinator {
     double edgePanelViewportScroll = 0.0,
     double topInset = 0.0,
     bool appsMoving = false,
+    bool gestureBarHidden = false,
     DenialWindow? overLockWindow,
     Offset sceneOrigin = Offset.zero,
     PhoneDeskInputComposer? composer,
@@ -179,8 +180,10 @@ class ReferenceInputLayoutCoordinator {
           ),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),
-        ReferenceShellMetrics.gestureRect(viewSize),
-        ReferenceShellMetrics.edgePanelGestureRect(viewSize),
+        if (!gestureBarHidden) ...[
+          ReferenceShellMetrics.gestureRect(viewSize),
+          ReferenceShellMetrics.edgePanelGestureRect(viewSize),
+        ],
       ],
       // Child regions are in scene coordinates.
       for (final region in interactions.childRegions)
@@ -190,15 +193,24 @@ class ReferenceInputLayoutCoordinator {
 
     // Back swipes and full-screen pull-downs start over the app and are handed
     // to the shell's strips once they move inward. Elsewhere the shell owns
-    // the whole canvas.
+    // the whole canvas. With the home pill hidden over a full-screen app, the
+    // app keeps its edges as Android's immersive mode does: Back is off, and
+    // a swipe up from the bottom edge goes to the shell only to reveal the
+    // pill.
     final edgeSwipeRegions = shellRegions.contains(canvas)
         ? const <InputEdgeSwipeRegion>[]
         : <InputEdgeSwipeRegion>[
-            ..._backGestureRegions(viewSize, inputBottom),
+            if (!gestureBarHidden)
+              ..._backGestureRegions(viewSize, inputBottom),
             if (statusEdge)
               InputEdgeSwipeRegion(
                 rect: ReferenceShellMetrics.statusRect(viewSize),
                 edge: InputEdge.top,
+              ),
+            if (gestureBarHidden)
+              InputEdgeSwipeRegion(
+                rect: ReferenceShellMetrics.immersiveRevealRect(viewSize),
+                edge: InputEdge.bottom,
               ),
           ];
 
