@@ -1130,6 +1130,16 @@ impl OpenGlHandler for FlutterGlHandler {
             } else {
                 None
             };
+            // A layered rotation draws over the whole buffer.
+            let layered = self.draw_layered_rotation(view_id, framebuffer, target_info);
+            let frame = match &layered {
+                Some(whole) => PresentFrame {
+                    framebuffer: frame.framebuffer,
+                    frame_damage: whole,
+                    buffer_damage: whole,
+                },
+                None => frame,
+            };
             let used_composer = composed.is_some();
             if !used_composer
                 && self.scene_composer.is_none()

@@ -154,7 +154,7 @@ pub(super) struct ShaderBlit {
 /// GL_TEXTURE_BINDING_EXTERNAL_OES (OES_EGL_image_external).
 const TEXTURE_BINDING_EXTERNAL_OES: u32 = 0x8D67;
 
-const SCANOUT_VERTEX_SHADER: &[u8] = b"#version 300 es\n\
+pub(super) const SCANOUT_VERTEX_SHADER: &[u8] = b"#version 300 es\n\
 precision highp float;\n\
 out vec2 texture_coordinate;\n\
 void main() {\n\
@@ -409,7 +409,7 @@ fn create_blit(
     })
 }
 
-fn compile_shader(gl: GlApi, kind: u32, source: &[u8]) -> Result<u32, Box<dyn Error>> {
+pub(super) fn compile_shader(gl: GlApi, kind: u32, source: &[u8]) -> Result<u32, Box<dyn Error>> {
     debug_assert_eq!(source.last(), Some(&0));
     // SAFETY: a compatible GLES context is current, `source` is NUL-terminated,
     // and the driver copies it during this call.
@@ -447,7 +447,7 @@ fn shader_info_log(gl: GlApi, shader: u32) -> String {
     })
 }
 
-fn program_info_log(gl: GlApi, program: u32) -> String {
+pub(super) fn program_info_log(gl: GlApi, program: u32) -> String {
     let mut length = 0;
     // SAFETY: `program` is live in the current GLES context.
     unsafe { (gl.get_program_iv)(program, gl::INFO_LOG_LENGTH, &mut length) };
