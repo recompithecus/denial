@@ -823,6 +823,7 @@ class ShellPowerSettings {
     this.idleSleep = IdleSleep.suspend,
     this.onBattery = const ShellBatteryIdleSettings(),
     this.screenOffLockDelaySeconds = 0,
+    this.phoneScreenWithMonitor = true,
   });
 
   /// Idle timeouts are whole seconds, from half a minute to two hours.
@@ -856,6 +857,11 @@ class ShellPowerSettings {
   /// locking on or off there, and the idle lock timeout has no say.
   final int screenOffLockDelaySeconds;
 
+  /// Whether a phone's built-in panel stays on beside a connected monitor.
+  /// Off, Denial turns the panel off while a monitor is connected, as a
+  /// closed lid does, and the monitor runs the desktop shell.
+  final bool phoneScreenWithMonitor;
+
   ShellPowerSettings copyWith({
     PowerButtonAction? powerButtonAction,
     PowerButtonLongPressAction? powerButtonLongPressAction,
@@ -869,6 +875,7 @@ class ShellPowerSettings {
     IdleSleep? idleSleep,
     ShellBatteryIdleSettings? onBattery,
     int? screenOffLockDelaySeconds,
+    bool? phoneScreenWithMonitor,
   }) {
     return ShellPowerSettings(
       powerButtonAction: powerButtonAction ?? this.powerButtonAction,
@@ -888,6 +895,8 @@ class ShellPowerSettings {
       onBattery: onBattery ?? this.onBattery,
       screenOffLockDelaySeconds:
           screenOffLockDelaySeconds ?? this.screenOffLockDelaySeconds,
+      phoneScreenWithMonitor:
+          phoneScreenWithMonitor ?? this.phoneScreenWithMonitor,
     );
   }
 
@@ -905,7 +914,8 @@ class ShellPowerSettings {
         other.suspendMode == suspendMode &&
         other.idleSleep == idleSleep &&
         other.onBattery == onBattery &&
-        other.screenOffLockDelaySeconds == screenOffLockDelaySeconds;
+        other.screenOffLockDelaySeconds == screenOffLockDelaySeconds &&
+        other.phoneScreenWithMonitor == phoneScreenWithMonitor;
   }
 
   @override
@@ -922,6 +932,7 @@ class ShellPowerSettings {
     idleSleep,
     onBattery,
     screenOffLockDelaySeconds,
+    phoneScreenWithMonitor,
   );
 
   /// The idle timeouts that apply now: the battery ones while a computer
@@ -1961,6 +1972,9 @@ class ShellSettings {
       if (power.screenOffLockDelaySeconds != before.screenOffLockDelaySeconds) {
         section['screenOffLockDelaySeconds'] = power.screenOffLockDelaySeconds;
       }
+      if (power.phoneScreenWithMonitor != before.phoneScreenWithMonitor) {
+        section['phoneScreenWithMonitor'] = power.phoneScreenWithMonitor;
+      }
       patch['power'] = section;
     }
 
@@ -2116,6 +2130,7 @@ class ShellSettings {
         'idleSleep': power.idleSleep.name,
         'onBattery': power.onBattery.toJson(),
         'screenOffLockDelaySeconds': power.screenOffLockDelaySeconds,
+        'phoneScreenWithMonitor': power.phoneScreenWithMonitor,
       },
       'notifications': notifications.toJson(),
       'sound': sound.toJson(),
@@ -2562,6 +2577,9 @@ class ShellSettings {
           0,
           ShellPowerSettings.maximumScreenOffLockDelaySeconds,
         ),
+        phoneScreenWithMonitor: powerJson['phoneScreenWithMonitor'] is bool
+            ? powerJson['phoneScreenWithMonitor'] as bool
+            : defaults.power.phoneScreenWithMonitor,
       ),
       notifications: ShellNotificationSettings.fromJson(json['notifications']),
       sound: ShellSoundSettings.fromJson(json['sound']),
