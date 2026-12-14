@@ -1151,6 +1151,7 @@ pub(super) fn run_flutter_event_loop(
     events.fcitx_keyboard.start();
     let sensors = services::start_sensors(event_loop)?;
     events.text_prediction = services::start_text_prediction(event_loop)?;
+    events.screen_saver = services::start_screen_saver(event_loop)?;
     let (volition_wake, volition_wake_source) = make_ping()?;
     // Queued Volition records are acknowledged at the top of each iteration.
     event_loop
