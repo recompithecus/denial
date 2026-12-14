@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use smithay::input::keyboard::xkb;
-use tracing::warn;
+use tracing::{info, warn};
 
 use denial_core::portal_protocol::{DesktopColorSchemePreference, DesktopThemeSnapshot};
 use denial_core::topology::OutputTransform;
@@ -258,20 +258,29 @@ fn apply_environment_overrides(
 }
 
 pub(super) fn load_application_environment() -> Result<ApplicationEnvironment, SettingsError> {
-    let path = settings_path()?;
-    let Some(bytes) = read_settings_file(&path)? else {
-        return Ok(ApplicationEnvironment::default());
-    };
-    Ok(parse_document(&bytes)?.application_environment)
+    match load_saved_document()? {
+        Some(parsed) => Ok(parsed.application_environment),
+        None => Ok(ApplicationEnvironment::default()),
+    }
 }
 
 pub(super) fn load_cursor_size() -> Result<u32, SettingsError> {
+    match load_saved_document()? {
+        Some(parsed) => parse_cursor_size(&parsed.document),
+        None => Ok(DEFAULT_CURSOR_SIZE),
+    }
+}
+
+/// The saved document over the system defaults, outside the live manager;
+/// `None` when neither exists.
+fn load_saved_document() -> Result<Option<ParsedSettingsDocument>, SettingsError> {
     let path = settings_path()?;
-    let Some(bytes) = read_settings_file(&path)? else {
-        return Ok(DEFAULT_CURSOR_SIZE);
-    };
-    let parsed = parse_document(&bytes)?;
-    parse_cursor_size(&parsed.document)
+    let defaults = SettingsDefaults::from_environment(&path);
+    match read_settings_file(&path)? {
+        Some(bytes) => defaults.parse_user(&bytes).map(Some),
+        None if defaults.is_layered() => defaults.parse_user(b"{}").map(Some),
+        None => Ok(None),
+    }
 }
 
 fn validate_environment_name(name: &str) -> Result<(), SettingsError> {
@@ -1010,11 +1019,18 @@ fn commit_bytes_to_disk(
     Ok(())
 }
 
+#[path = "settings/defaults.rs"]
+mod defaults;
+use defaults::SettingsDefaults;
+
 pub(super) struct SettingsManager {
     persist_worker: Option<SettingsPersistWorker>,
     pub(super) rotation_lock_supported: bool,
     pub(super) current_sensor_rotation: OutputTransform,
     path: PathBuf,
+    /// The system defaults beneath the user's document (`settings/defaults.rs`).
+    defaults: SettingsDefaults,
+    /// The effective document: the defaults with the user's document over them.
     document: Map<String, Value>,
     revision: u64,
     typed: TypedSettings,
@@ -1026,7 +1042,16 @@ pub(super) struct SettingsManager {
 
 impl SettingsManager {
     pub(super) fn load() -> Result<Self, SettingsError> {
-        let mut manager = Self::load_path(settings_path()?)?;
+        let path = settings_path()?;
+        let defaults = SettingsDefaults::from_environment(&path);
+        match (defaults.path(), defaults.problem()) {
+            (Some(path), Some(problem)) => {
+                warn!(path = %path.display(), %problem, "ignoring invalid Denial settings defaults");
+            }
+            (Some(path), None) => info!(path = %path.display(), "using Denial settings defaults"),
+            (None, _) => {}
+        }
+        let mut manager = Self::load_layered(path, defaults)?;
         let theme_syncer = super::application_theming::ThemeSyncer::new();
         let initial_theme = theme_syncer
             .as_ref()
@@ -1060,16 +1085,22 @@ impl SettingsManager {
         );
     }
 
+    #[cfg(test)]
     fn load_path(path: PathBuf) -> Result<Self, SettingsError> {
+        Self::load_layered(path, SettingsDefaults::none())
+    }
+
+    fn load_layered(path: PathBuf, defaults: SettingsDefaults) -> Result<Self, SettingsError> {
         let existing = read_settings_file(&path)?;
         if let Some(bytes) = existing.as_deref() {
-            match parse_document(bytes) {
+            match defaults.parse_user(bytes) {
                 Ok(parsed) => {
                     let mut manager = Self {
                         persist_worker: None,
                         rotation_lock_supported: false,
                         current_sensor_rotation: OutputTransform::Normal,
                         path,
+                        defaults,
                         document: parsed.document,
                         revision: parsed.revision,
                         typed: parsed.typed,
@@ -1089,12 +1120,13 @@ impl SettingsManager {
         }
 
         let (document, revision, typed) =
-            default_document(denial_core::environment::mobile_shell_profile());
+            defaults.new_document(denial_core::environment::mobile_shell_profile());
         let mut manager = Self {
             persist_worker: None,
             rotation_lock_supported: false,
             current_sensor_rotation: OutputTransform::Normal,
             path,
+            defaults,
             document,
             revision,
             typed,
@@ -1110,6 +1142,11 @@ impl SettingsManager {
 
     pub(super) fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The system defaults files to watch beside the user's document.
+    pub(super) fn defaults_watch_paths(&self) -> Vec<PathBuf> {
+        self.defaults.watch_paths()
     }
 
     pub(super) fn revision(&self) -> u64 {
@@ -1656,6 +1693,7 @@ impl SettingsManager {
     ///
     /// Removing the document is treated as restoring defaults. Invalid files
     /// remain untouched and the caller keeps the last known-good live state.
+    /// A changed system defaults file reloads the same way.
     pub(super) fn prepare_external_reload(
         &self,
     ) -> Result<Option<PreparedSettingsUpdate>, SettingsError> {
@@ -1666,19 +1704,26 @@ impl SettingsManager {
         {
             return Ok(None);
         }
+        let reloaded_defaults = self.defaults.reloaded();
         let observed = read_settings_file(&self.path)?;
-        if observed == self.persisted_bytes {
+        if observed == self.persisted_bytes && reloaded_defaults.is_none() {
             return Ok(None);
         }
+        if let Some(defaults) = &reloaded_defaults
+            && let (Some(path), Some(problem)) = (defaults.path(), defaults.problem())
+        {
+            warn!(path = %path.display(), %problem, "keeping the last valid Denial settings defaults");
+        }
+        let defaults = reloaded_defaults.as_ref().unwrap_or(&self.defaults);
 
         let (mut document, mut typed) = match observed.as_deref() {
             Some(bytes) => {
-                let parsed = parse_document(bytes)?;
+                let parsed = defaults.parse_user(bytes)?;
                 (parsed.document, parsed.typed)
             }
             None => {
                 let (document, _, typed) =
-                    default_document(denial_core::environment::mobile_shell_profile());
+                    defaults.new_document(denial_core::environment::mobile_shell_profile());
                 (document, typed)
             }
         };
@@ -1691,7 +1736,9 @@ impl SettingsManager {
         typed.keyboard.compiled_layout_names()?;
         document.insert("version".to_owned(), Value::from(SETTINGS_SCHEMA_VERSION));
         document.insert("revision".to_owned(), Value::from(self.next_revision()?));
-        self.prepare_against(document, typed, observed).map(Some)
+        let mut prepared = self.prepare_against(document, typed, observed, defaults)?;
+        prepared.defaults = reloaded_defaults;
+        Ok(Some(prepared))
     }
 
     pub(super) fn commit(
@@ -1705,6 +1752,9 @@ impl SettingsManager {
         }
         if let Some(worker) = &self.persist_worker {
             prepared.committed = true;
+            if let Some(defaults) = prepared.defaults.take() {
+                self.defaults = defaults;
+            }
             self.document = std::mem::take(&mut prepared.document);
             self.revision = prepared.revision;
             std::mem::swap(&mut self.typed, &mut prepared.typed);
@@ -1725,6 +1775,9 @@ impl SettingsManager {
             .ok_or_else(|| SettingsError::Path("missing prepared settings temporary file".into()))?;
         fs::rename(temporary, &self.path)?;
         prepared.committed = true;
+        if let Some(defaults) = prepared.defaults.take() {
+            self.defaults = defaults;
+        }
         self.document = std::mem::take(&mut prepared.document);
         self.revision = prepared.revision;
         std::mem::swap(&mut self.typed, &mut prepared.typed);
@@ -1760,14 +1813,22 @@ impl SettingsManager {
         document: Map<String, Value>,
         typed: TypedSettings,
     ) -> Result<PreparedSettingsUpdate, SettingsError> {
-        self.prepare_against(document, typed, self.persisted_bytes.clone())
+        self.prepare_against(
+            document,
+            typed,
+            self.persisted_bytes.clone(),
+            &self.defaults,
+        )
     }
 
+    /// `document` is the effective document; the bytes written are what
+    /// `defaults` make of it for the user's file.
     fn prepare_against(
         &self,
         mut document: Map<String, Value>,
         typed: TypedSettings,
         expected_disk_bytes: Option<Vec<u8>>,
+        defaults: &SettingsDefaults,
     ) -> Result<PreparedSettingsUpdate, SettingsError> {
         let application_environment = ApplicationEnvironment::from_document(&document)?;
         application_environment.write_to_document(&mut document);
@@ -1775,7 +1836,7 @@ impl SettingsManager {
             .get("revision")
             .and_then(Value::as_u64)
             .ok_or_else(|| SettingsError::Document("settings revision is missing".to_owned()))?;
-        let bytes = render_document(&document)?;
+        let bytes = render_document(&defaults.user_document(&document))?;
         let temporary = if self.persist_worker.is_some() {
             None
         } else {
@@ -1789,12 +1850,13 @@ impl SettingsManager {
             typed,
             bytes,
             expected_disk_bytes,
+            defaults: None,
             committed: false,
         })
     }
 
     fn persist_current(&mut self) -> Result<(), SettingsError> {
-        let bytes = render_document(&self.document)?;
+        let bytes = render_document(&self.defaults.user_document(&self.document))?;
         let temporary = write_temporary(&self.path, &bytes)?;
         if read_settings_file(&self.path)? != self.persisted_bytes {
             let _ = fs::remove_file(&temporary);
@@ -1817,6 +1879,8 @@ pub(super) struct PreparedSettingsUpdate {
     typed: TypedSettings,
     bytes: Vec<u8>,
     expected_disk_bytes: Option<Vec<u8>>,
+    /// Changed system defaults this update brings in.
+    defaults: Option<SettingsDefaults>,
     committed: bool,
 }
 
@@ -1983,29 +2047,26 @@ fn parse_rotation_lock(
 }
 
 fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError> {
+    parse_document_object(document_object(bytes)?)
+}
+
+/// The root object of a settings document, within the size limit.
+fn document_object(bytes: &[u8]) -> Result<Map<String, Value>, SettingsError> {
     if bytes.len() > MAX_SETTINGS_BYTES {
         return Err(SettingsError::Document(format!(
             "settings document exceeds {MAX_SETTINGS_BYTES} bytes"
         )));
     }
-    let mut document = serde_json::from_slice::<Value>(bytes)?
+    serde_json::from_slice::<Value>(bytes)?
         .as_object()
         .cloned()
-        .ok_or_else(|| SettingsError::Document("settings root must be an object".to_owned()))?;
-    let version = document
-        .get("version")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| SettingsError::Document("settings version is missing".to_owned()))?;
-    if version == 0 || version > SETTINGS_SCHEMA_VERSION {
-        return Err(SettingsError::Document(format!(
-            "settings version {version} is not supported"
-        )));
-    }
-    let revision = document
-        .get("revision")
-        .and_then(Value::as_u64)
-        .filter(|revision| *revision > 0)
-        .unwrap_or(1);
+        .ok_or_else(|| SettingsError::Document("settings root must be an object".to_owned()))
+}
+
+type NativeSections = (KeyboardSettings, MouseSettings, TouchpadSettings, ColorSettings);
+
+/// The native-owned sections, each its default when the document omits it.
+fn parse_native_sections(document: &Map<String, Value>) -> Result<NativeSections, SettingsError> {
     let keyboard = match document.get("keyboard") {
         Some(value) => serde_json::from_value::<KeyboardSettings>(value.clone())?,
         None => KeyboardSettings::default(),
@@ -2026,6 +2087,52 @@ fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError>
         None => ColorSettings::default(),
     };
     color.validate()?;
+    Ok((keyboard, mouse, touchpad, color))
+}
+
+fn write_native_sections(
+    document: &mut Map<String, Value>,
+    keyboard: &KeyboardSettings,
+    mouse: &MouseSettings,
+    touchpad: &TouchpadSettings,
+    color: &ColorSettings,
+) {
+    document.insert(
+        "keyboard".to_owned(),
+        serde_json::to_value(keyboard).expect("validated keyboard settings serialize"),
+    );
+    document.insert(
+        "mouse".to_owned(),
+        serde_json::to_value(mouse).expect("validated mouse settings serialize"),
+    );
+    document.insert(
+        "touchpad".to_owned(),
+        serde_json::to_value(touchpad).expect("validated touchpad settings serialize"),
+    );
+    document.insert(
+        "color".to_owned(),
+        serde_json::to_value(color).expect("validated color settings serialize"),
+    );
+}
+
+fn parse_document_object(
+    mut document: Map<String, Value>,
+) -> Result<ParsedSettingsDocument, SettingsError> {
+    let version = document
+        .get("version")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| SettingsError::Document("settings version is missing".to_owned()))?;
+    if version == 0 || version > SETTINGS_SCHEMA_VERSION {
+        return Err(SettingsError::Document(format!(
+            "settings version {version} is not supported"
+        )));
+    }
+    let revision = document
+        .get("revision")
+        .and_then(Value::as_u64)
+        .filter(|revision| *revision > 0)
+        .unwrap_or(1);
+    let (keyboard, mouse, touchpad, color) = parse_native_sections(&document)?;
     let had_application_environment = document.contains_key("applicationEnvironment");
     let application_environment = ApplicationEnvironment::from_document(&document)?;
     application_environment.write_to_document(&mut document);
@@ -2127,22 +2234,7 @@ fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError>
         || !had_workspace_settings;
     document.insert("version".to_owned(), Value::from(SETTINGS_SCHEMA_VERSION));
     document.insert("revision".to_owned(), Value::from(revision));
-    document.insert(
-        "keyboard".to_owned(),
-        serde_json::to_value(&keyboard).expect("validated keyboard settings serialize"),
-    );
-    document.insert(
-        "mouse".to_owned(),
-        serde_json::to_value(&mouse).expect("validated mouse settings serialize"),
-    );
-    document.insert(
-        "touchpad".to_owned(),
-        serde_json::to_value(&touchpad).expect("validated touchpad settings serialize"),
-    );
-    document.insert(
-        "color".to_owned(),
-        serde_json::to_value(&color).expect("validated color settings serialize"),
-    );
+    write_native_sections(&mut document, &keyboard, &mouse, &touchpad, &color);
     let locked_sensor_rotation = parse_rotation_lock(&document)?;
     let (prediction_languages, active_prediction_language) =
         parse_prediction_languages(&document)?;
