@@ -47,6 +47,7 @@ import 'package:denial_flutter_sdk/effects.dart';
 
 import '../liquid/water_reveal.dart';
 import '../mobile_ui_metrics.dart';
+import 'brightness_range_bar.dart';
 import 'flashlight_detail_surface.dart';
 import 'liquid_range_bar.dart';
 import 'quick_settings_media_tile.dart';
@@ -1198,7 +1199,7 @@ class _QuickSettingsTilesSection extends ConsumerWidget {
       QuickSettingsGridItem(
         id: MobileQuickTileIds.brightness,
         span: QuickTileSpan.tall,
-        child: _BrightnessRangeBar(active: active),
+        child: BrightnessRangeBar(active: active),
       ),
     );
     addItem(
@@ -1555,41 +1556,6 @@ String _bluetoothStatusLabel(
     return l10n.commonScanning;
   }
   return l10n.commonOn;
-}
-
-class _BrightnessRangeBar extends ConsumerWidget {
-  const _BrightnessRangeBar({this.active = true});
-
-  final bool active;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!active) {
-      return const SizedBox.shrink();
-    }
-    final output = ref.watch(
-      sceneDisplayLayoutProvider(ShellPart.of(context))
-          .select((layout) => layout?.mainOutput),
-    );
-    final brightness = ref.watch(
-      displayBrightnessProvider.select(
-        (state) => state.levels[output?.monitorId],
-      ),
-    );
-    final controller = ref.read(displayBrightnessProvider.notifier);
-    return LiquidRangeBar(
-      iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
-      icon: Icons.brightness_6_rounded,
-      value: brightness,
-      trackColor: context.shellColors.brightnessTrack,
-      onChanged: (value) {
-        if (output != null) controller.setLevel(output, value);
-      },
-      onChangeEnd: (value) {
-        if (output != null) controller.commitLevel(output, value);
-      },
-    );
-  }
 }
 
 class _VolumeRangeBar extends ConsumerWidget {
