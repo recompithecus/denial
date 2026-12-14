@@ -287,7 +287,7 @@ fn rotation_lock_and_environment_overrides_stay_minimal() {
 }
 
 #[test]
-fn a_new_session_takes_the_defaults_over_denials_own() {
+fn a_new_session_starts_from_the_defaults_alone() {
     let layers = Layers::new(
         "new-session",
         serde_json::json!({"appearance": {"transparencyMode": "off"}}),
@@ -295,11 +295,7 @@ fn a_new_session_takes_the_defaults_over_denials_own() {
     let manager = layers.load();
     let document = effective(&manager);
     assert_eq!(document["appearance"]["transparencyMode"], "off");
-    // Denial's own new-document values stay beneath the system's, and are
-    // written, since the defaults file does not hold them.
-    let tiles = "denial_desktop.mobile_quick_tiles";
-    assert!(document["plugins"][tiles].is_string());
-    let user = layers.user();
-    assert!(user["plugins"].get(tiles).is_some());
-    assert!(user["appearance"].get("transparencyMode").is_none());
+    // The defaults take the place of Denial's seeds for a new document.
+    assert!(document.get("plugins").is_none());
+    assert_eq!(user_keys(&layers.user()), ["revision", "version"]);
 }
