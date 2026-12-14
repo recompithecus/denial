@@ -43,7 +43,32 @@ impl RuntimeRenderOutput {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum OutputGeometryTransition {
     Immediate,
-    AnimatedRotation,
+    AnimatedRotation(RotationAnimation),
+}
+
+/// How an output turns to a new transform (`display.rotationAnimation`).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum RotationAnimation {
+    /// The whole frame turns and stretches into the new layout
+    /// (`OutputRotationAnimation`).
+    #[default]
+    Turn,
+    /// Android's rotation: the old frame turns out and fades while the new
+    /// layout turns in (`LayeredRotation`).
+    Crossfade,
+    /// The old frame fades out, then the new layout fades in, with no turn.
+    Fade,
+}
+
+impl RotationAnimation {
+    /// The setting's value; anything else is the default turn.
+    pub(crate) fn from_setting(value: Option<&str>) -> Self {
+        match value {
+            Some("crossfade") => Self::Crossfade,
+            Some("fade") => Self::Fade,
+            _ => Self::Turn,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -228,7 +253,7 @@ pub(crate) fn animated_rotation_transform(
     rotated_render_transform(target, target_width, target_height, angle, scale_x, scale_y)
 }
 
-fn rotated_render_transform(
+pub(super) fn rotated_render_transform(
     target: RenderOutputTransform,
     target_width: f64,
     target_height: f64,
@@ -295,5 +320,23 @@ mod tests {
             shortest_rotation_delta(OutputTransform::Flipped, OutputTransform::Flipped90),
             -1
         );
+    }
+
+    #[test]
+    fn rotation_animation_setting_defaults_to_the_turn() {
+        assert_eq!(
+            RotationAnimation::from_setting(Some("crossfade")),
+            RotationAnimation::Crossfade
+        );
+        assert_eq!(
+            RotationAnimation::from_setting(Some("fade")),
+            RotationAnimation::Fade
+        );
+        for value in [None, Some("turn"), Some("spin"), Some("")] {
+            assert_eq!(
+                RotationAnimation::from_setting(value),
+                RotationAnimation::Turn
+            );
+        }
     }
 }
