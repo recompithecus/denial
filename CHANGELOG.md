@@ -8,6 +8,14 @@ boundaries may change before 1.0.
 
 ### Added
 
+- A docked phone can work as a computer with its own screen off: Settings,
+  Monitor, Phone screen (`power.phoneScreenWithMonitor`, on by default).
+  Off, connecting a monitor turns the phone's panel off as closing a
+  laptop's lid does: the monitor is the only screen and runs the desktop
+  shell, the panel's touchscreen does nothing, and the power button turns
+  the monitor off and locks. Nothing is written to `outputs.conf`.
+  Unplugging the monitor turns the panel on with the mobile shell. See
+  [docs/PHONE_AND_MONITOR.md](docs/PHONE_AND_MONITOR.md#monitor-only).
 - Version 3 of `denial-insets-v1` tells an app how much of its window the
   mobile status bar and home pill cover (`get_system_insets`): 48 and 24
   logical pixels on the phone, zero on a desk, in the desktop layout and for
