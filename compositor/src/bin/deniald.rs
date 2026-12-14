@@ -106,6 +106,8 @@ mod runtime_state;
 mod scene_sync;
 #[path = "deniald/screen_off_touch.rs"]
 mod screen_off_touch;
+#[path = "deniald/screen_saver.rs"]
+mod screen_saver;
 #[path = "deniald/screenshot.rs"]
 mod screenshot;
 #[path = "deniald/session_activation.rs"]

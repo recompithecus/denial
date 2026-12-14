@@ -168,6 +168,7 @@ pub(super) struct RuntimeState {
     /// The power button was held: the shell opens its power menu.
     pub(super) power_menu_requested: bool,
     pub(super) text_prediction: Option<text_prediction::TextPredictionService>,
+    pub(super) screen_saver: Option<screen_saver::ScreenSaverService>,
     pub(super) pending_text_prediction: Option<wire::TextPrediction>,
     pub(super) lid: lid_switch::LidSwitch,
     pub(super) output_control_dirty: bool,
