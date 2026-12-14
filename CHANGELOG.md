@@ -58,6 +58,12 @@ boundaries may change before 1.0.
   transform and integer scale.
 - Fedora 45 has a package repository, and the setup script recognizes it
   ([#351](https://github.com/denialwm/denial/issues/351)).
+- Gesture hints can be hidden on a phone: `appearance.gestureHint`, on by
+  default. Off, the shell no longer draws the home pill or the pill where
+  the keyboard's swipe starts, as Android's gesture hint switch does. Only
+  the pills go: both swipes start in the same places and work as before,
+  and the bottom inset apps get stays 24 logical pixels. The lock screen's
+  pill and the keyboard's own handle stay.
 
 ### Changed
 

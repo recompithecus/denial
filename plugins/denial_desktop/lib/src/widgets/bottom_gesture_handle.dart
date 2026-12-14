@@ -14,6 +14,7 @@ import 'package:denial_flutter_sdk/system_services.dart'
 
 import '../features/setup/first_user_account.dart' show firstUserHelperProvider;
 import 'burn_in_shift.dart';
+import 'gesture_hint.dart';
 import 'liquid_pill.dart';
 import 'lock/lock_screen_layer.dart' show userVerificationVisibleProvider;
 import 'shade/shade_progress.dart'
@@ -288,10 +289,12 @@ class _BottomGestureHandleState extends ConsumerState<BottomGestureHandle>
                             ReferenceShellMetrics.gestureBottomInset -
                             PillLiquid.restThickness / 2,
                       ),
-                      child: BurnInShift(
-                        child: CompositedTranslation(
-                          translation: _lift,
-                          child: LiquidPill(liquid: _liquid),
+                      child: GestureHint(
+                        child: BurnInShift(
+                          child: CompositedTranslation(
+                            translation: _lift,
+                            child: LiquidPill(liquid: _liquid),
+                          ),
                         ),
                       ),
                     ),
