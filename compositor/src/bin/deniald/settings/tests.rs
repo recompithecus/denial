@@ -1278,6 +1278,25 @@ fn background_persist_coalesces_rapid_commits_and_flushes_on_drop() {
 }
 
 #[test]
+fn resize_apps_for_keyboard_defaults_off_and_follows_the_document() {
+    let temporary = TemporaryDirectory::new("settings-resize-apps");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, br#"{"version":29}"#).unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(!manager.resize_apps_for_keyboard());
+
+    fs::write(&path, br#"{"version":29,"osk":{"resizeApps":true}}"#).unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(manager.resize_apps_for_keyboard());
+
+    // Only an explicit `true` turns it on.
+    fs::write(&path, br#"{"version":29,"osk":{"resizeApps":"true"}}"#).unwrap();
+    let manager = SettingsManager::load_path(path).unwrap();
+    assert!(!manager.resize_apps_for_keyboard());
+}
+
+#[test]
 fn prediction_languages_default_normalize_and_validate() {
     let temporary = TemporaryDirectory::new("settings-prediction-languages");
     let path = temporary.settings_path();

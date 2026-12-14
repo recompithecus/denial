@@ -51,4 +51,25 @@ void main() {
       'osk': {'activePredictionLanguage': null},
     });
   });
+
+  test(
+    'resizeApps is off unless the document sets it, and saves as a patch',
+    () {
+      expect(ShellOskSettings.fromJson(const {}).resizeApps, isFalse);
+      expect(
+        ShellOskSettings.fromJson({'resizeApps': 'true'}).resizeApps,
+        isFalse,
+      );
+      expect(
+        ShellOskSettings.fromJson({'resizeApps': true}).resizeApps,
+        isTrue,
+      );
+
+      const before = ShellSettings();
+      final after = before.copyWith(osk: before.osk.copyWith(resizeApps: true));
+      expect(after.differenceFrom(before), {
+        'osk': {'resizeApps': true},
+      });
+    },
+  );
 }
