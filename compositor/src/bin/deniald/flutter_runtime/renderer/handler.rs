@@ -4,6 +4,8 @@ use super::*;
 
 #[path = "handler/gpu_deadline.rs"]
 mod gpu_deadline;
+#[path = "handler/layered_rotation_pass.rs"]
+mod layered_rotation_pass;
 #[path = "handler/native_client.rs"]
 pub(super) mod native_client;
 #[path = "handler/open_gl.rs"]
@@ -227,6 +229,7 @@ pub(in crate::flutter_runtime) struct FlutterGlHandler {
     /// Snapshot of global color-management state captured per render view when
     /// Stagecraft retained its last composed scene.
     retained_color_states: Mutex<HashMap<i64, scene_composer::RetainedColorState>>,
+    layered_rotations: Mutex<layered_rotation_pass::LayeredRotations>,
 }
 
 impl FlutterGlHandler {
@@ -942,6 +945,7 @@ impl FlutterGlHandler {
             composer_stage_slots: Mutex::new(HashMap::new()),
             scene_changes: Mutex::new(Vec::new()),
             retained_color_states: Mutex::new(HashMap::new()),
+            layered_rotations: Mutex::default(),
         }))
     }
 
@@ -2350,6 +2354,7 @@ impl FlutterGlHandler {
             unsafe { (gl.delete_framebuffers)(1, &fbo) };
             *convert_fbo = 0;
         }
+        self.destroy_layered_rotations(gl);
         destroy_shader_blit(gl, &mut shader_blit);
         destroy_shader_blit(gl, &mut external_shader_blit);
         destroy_targets(gl, &self.display, &mut targets);
