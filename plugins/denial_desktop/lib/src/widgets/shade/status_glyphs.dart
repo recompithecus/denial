@@ -10,6 +10,81 @@ import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+/// The status row's shared measures, in units the row's scale multiplies.
+/// Each mark sits in a box as tall as [iconHeight] and as wide as its ink,
+/// so a row centres and spaces what is drawn, not glyph squares or line
+/// boxes.
+abstract final class StatusRowMetrics {
+  /// The drawn height of every status icon: the signal bars, the Wi-Fi fan,
+  /// the airplane and the battery capsule.
+  static const double iconHeight = 14;
+
+  /// Space between neighbouring groups: signal, Wi-Fi and battery.
+  static const double gap = 8;
+
+  /// Space between a label and the mark it belongs to: the technology beside
+  /// the bars, the percentage beside the battery.
+  static const double labelGap = 4;
+
+  /// The height of capitals and lining figures as a fraction of the font
+  /// size in the shell's sans (Inter 0.728, Noto Sans 0.714, Ubuntu 0.693).
+  /// Flutter reports a line's baseline but not its glyphs' height.
+  static const double capHeight = 0.72;
+}
+
+/// The distance from the top of [style]'s line box to the middle of its
+/// capitals and figures. A line box keeps room for descenders below the
+/// baseline, so centring the box puts the capitals above the middle. The
+/// paragraph reports its baseline unrounded but paints it on a whole logical
+/// pixel, so this rounds it the same way.
+double capCentreOf(TextStyle style, TextScaler textScaler) {
+  final painter = TextPainter(
+    text: TextSpan(text: 'H', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: textScaler,
+  )..layout();
+  final baseline = painter
+      .computeDistanceToActualBaseline(TextBaseline.alphabetic)
+      .roundToDouble();
+  painter.dispose();
+  final fontSize = textScaler.scale(style.fontSize ?? ShellText.base.fontSize!);
+  return baseline - StatusRowMetrics.capHeight * fontSize / 2;
+}
+
+/// One line of text with its capitals and figures centred in a box
+/// [height] tall, so it lines up with icons of that height.
+class CapCentredText extends StatelessWidget {
+  const CapCentredText(
+    this.text, {
+    super.key,
+    required this.height,
+    required this.style,
+  });
+
+  final String text;
+  final double height;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final capCentre = capCentreOf(
+      DefaultTextStyle.of(context).style.merge(style),
+      MediaQuery.textScalerOf(context),
+    );
+    return SizedBox(
+      height: height,
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        widthFactor: 1,
+        child: Transform.translate(
+          offset: Offset(0, height / 2 - capCentre),
+          child: Text(text, maxLines: 1, softWrap: false, style: style),
+        ),
+      ),
+    );
+  }
+}
+
 /// iOS-style rounded battery capsule with a level fill, charge nub, and an
 /// optional centered mark: a bolt while charging, a plug while the device
 /// runs from the charger and the battery is held.
@@ -30,11 +105,13 @@ class _BatteryCapsule extends StatelessWidget {
   final double scale;
   final Color foreground;
 
+  /// The capsule's size at scale 1, nub included.
+  static const double width = 25;
+  static const double height = 13;
+
   @override
   Widget build(BuildContext context) {
     final s = scale;
-    const width = 25.0;
-    const height = 13.0;
     final outline = foreground.withValues(alpha: 0.48);
     return SizedBox(
       width: width * s,
@@ -163,12 +240,18 @@ class BatteryMark extends StatelessWidget {
     required this.status,
     this.scale = 1.0,
     this.textScale,
+    this.gap,
     this.color,
   });
 
   final BatteryStatus status;
+
+  /// Multiplies the capsule, 13 tall at 1.
   final double scale;
   final double? textScale;
+
+  /// Space between the percentage and the capsule; 4.5 × [scale] if unset.
+  final double? gap;
   final Color? color;
 
   @override
@@ -180,10 +263,11 @@ class BatteryMark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        CapCentredText(
           status.capacity == null
               ? context.l10n.batteryCapacityUnavailable
               : context.l10n.percentCompact(status.capacity!),
+          height: _BatteryCapsule.height * scale,
           style: TextStyle(
             color: low ? ShellTelemetryColors.danger : foreground,
             fontSize: 12.5 * (textScale ?? scale),
@@ -193,7 +277,7 @@ class BatteryMark extends StatelessWidget {
             decoration: TextDecoration.none,
           ),
         ),
-        SizedBox(width: 4.5 * scale),
+        SizedBox(width: gap ?? 4.5 * scale),
         _BatteryCapsule(
           level: level,
           fill: _batteryFill(status, foreground),
@@ -250,13 +334,16 @@ class SignalGlyph extends StatelessWidget {
   final double scale;
   final Color? color;
 
+  /// The tallest bar at scale 1: the glyph's drawn height.
+  static const double height = 11;
+
   @override
   Widget build(BuildContext context) {
     final foreground = color ?? context.shellColors.textPrimary;
     final bars = active ? (strength.clamp(0, 100) / 25).ceil() : 0;
     return SizedBox(
       width: 20 * scale,
-      height: 11 * scale,
+      height: height * scale,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -299,17 +386,22 @@ class StatusCluster extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MobileConnectivityMarks(color: color, scale: scale),
-        SizedBox(width: 12 * scale),
+        SizedBox(width: StatusRowMetrics.gap * scale),
         BatteryMark(
           status: battery,
-          scale: 1.18 * scale,
+          scale: _batteryScale(scale),
           textScale: 1.18,
+          gap: StatusRowMetrics.labelGap * scale,
           color: color,
         ),
       ],
     );
   }
 }
+
+/// The capsule scale that draws it [StatusRowMetrics.iconHeight] tall.
+double _batteryScale(double scale) =>
+    StatusRowMetrics.iconHeight * scale / _BatteryCapsule.height;
 
 class StatusIconCluster extends StatelessWidget {
   const StatusIconCluster({super.key, required this.battery, this.color});
@@ -323,12 +415,16 @@ class StatusIconCluster extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MobileConnectivityMarks(color: color),
-        const SizedBox(width: 12),
-        BatteryIconMark(status: battery, scale: 1.18, color: color),
+        const SizedBox(width: StatusRowMetrics.gap),
+        BatteryIconMark(status: battery, scale: _batteryScale(1), color: color),
       ],
     );
   }
 }
+
+// The glyphs' bounds in the Material Icons font.
+const _airplaneInk = GlyphInk(0.0840, 0.0840, 0.9160, 0.9110);
+const _priorityInk = GlyphInk(0.4160, 0.1250, 0.5840, 0.8750);
 
 class MobileConnectivityMarks extends ConsumerWidget {
   const MobileConnectivityMarks({super.key, this.color, this.scale = 1});
@@ -357,19 +453,23 @@ class MobileConnectivityMarks extends ConsumerWidget {
         mobile.radioPowered &&
         mobile.registered &&
         !mobile.locked;
+    final iconHeight = StatusRowMetrics.iconHeight * scale;
+    final labelGap = SizedBox(width: StatusRowMetrics.labelGap * scale);
+    final gap = SizedBox(width: StatusRowMetrics.gap * scale);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (airplaneMode) ...[
           Semantics(
             label: 'Airplane mode',
-            child: Icon(
-              Icons.airplanemode_active_rounded,
-              size: 18 * scale,
+            child: InkFittedIcon(
+              icon: Icons.airplanemode_active_rounded,
+              ink: _airplaneInk,
+              height: iconHeight,
               color: foreground,
             ),
           ),
-          SizedBox(width: 7 * scale),
+          gap,
         ] else if (mobile.showCellular) ...[
           Semantics(
             label: mobile.cellularWorking
@@ -384,15 +484,14 @@ class MobileConnectivityMarks extends ConsumerWidget {
                 SignalGlyph(
                   active: signal,
                   strength: mobile.strength,
-                  scale: 1.25 * scale,
+                  scale: iconHeight / SignalGlyph.height,
                   color: color,
                 ),
                 if (mobile.cellularWorking && mobile.technology.isNotEmpty) ...[
-                  SizedBox(width: 3 * scale),
-                  Text(
+                  labelGap,
+                  CapCentredText(
                     mobile.technology,
-                    maxLines: 1,
-                    softWrap: false,
+                    height: iconHeight,
                     style: ShellText.base.copyWith(
                       color: foreground,
                       fontSize: 11 * scale,
@@ -402,21 +501,24 @@ class MobileConnectivityMarks extends ConsumerWidget {
                     ),
                   ),
                 ],
-                if (!signal)
-                  Icon(
-                    Icons.priority_high_rounded,
-                    size: 12 * scale,
+                if (!signal) ...[
+                  labelGap,
+                  InkFittedIcon(
+                    icon: Icons.priority_high_rounded,
+                    ink: _priorityInk,
+                    height: 9 * scale,
                     color: foreground,
                   ),
+                ],
               ],
             ),
           ),
-          SizedBox(width: 7 * scale),
+          gap,
         ],
         WifiStatusIcon(
           active: wifi != null,
           strength: wifi?.strength ?? 0,
-          size: 20 * scale,
+          inkHeight: iconHeight,
           color: color,
         ),
       ],
