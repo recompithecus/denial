@@ -120,6 +120,25 @@ class ReferenceShellMetrics {
     return Rect.fromLTWH(0, viewSize.height - height, viewSize.width, height);
   }
 
+  /// How much of [stage]'s bottom a window resized for the keyboard leaves
+  /// empty: the part of [keyboardHeight] its own height does not reach, with
+  /// the window scaled to the stage's width. The window is drawn at its own
+  /// height above that room instead of being stretched to cover the stage,
+  /// and while the client has not yet committed its new size its previous
+  /// buffer stays in place from the top. Zero for a window that fills the
+  /// stage, and never more than the keyboard.
+  static double keyboardRoom(
+    Size window,
+    Size stage, {
+    required double keyboardHeight,
+  }) {
+    if (keyboardHeight <= 0.0 || window.isEmpty || stage.isEmpty) {
+      return 0.0;
+    }
+    final height = window.height * stage.width / window.width;
+    return (stage.height - height).clamp(0.0, keyboardHeight).toDouble();
+  }
+
   static Rect edgePanelScrollStripRect(
     Size viewSize, {
     required bool shortcuts,

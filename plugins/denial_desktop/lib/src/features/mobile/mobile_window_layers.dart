@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mobile_primary_window_stage.dart';
+import '../../state/keyboard_resize.dart';
 import '../../state/phone_desk.dart';
 
 /// The app in front at rest. While the deck presents, it draws the apps.
@@ -34,6 +35,16 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
     if (window == null) return const SizedBox.shrink();
     final deck = ref.read(referenceShellProvider.notifier).deck;
     final topInset = ref.watch(mobilePresentationTopInsetProvider);
+    final keyboardHeight = keyboardResizeHeight(
+      resizeApps: ref.watch(
+        shellSettingsProvider.select((settings) => settings.osk.resizeApps),
+      ),
+      window: window,
+      viewSize: MediaQuery.sizeOf(context),
+      shortcuts: ref.watch(
+        referenceShellProvider.select((state) => state.oskShortcuts),
+      ),
+    );
     // The shade's frosted glass hides the app completely once established.
     // Leaving the app in the scene would composite it, and everything above
     // it, for every frame the shade moves or the app draws behind it.
@@ -60,6 +71,7 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
               currentWindow: window,
               behind: visual.behind,
               opacity: hidden ? 0.0 : 1.0,
+              keyboardHeight: keyboardHeight,
             ),
           ),
         );
