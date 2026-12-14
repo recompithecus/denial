@@ -1,3 +1,4 @@
+import 'package:denial_desktop/src/state/immersive_gesture_bar.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 
@@ -13,6 +14,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'gesture_hint.dart';
 import 'liquid_pill.dart';
 import 'osk/shell_osk_host.dart';
+import 'system_bar_slide.dart';
 import '../state/input_deck.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -376,7 +378,8 @@ class _EdgePanelGestureTarget extends ConsumerWidget {
   const _EdgePanelGestureTarget({required this.pill});
 
   /// A pill like the home pill, on the same line, marks where the swipe
-  /// starts: between the home pill's area and the right edge.
+  /// starts: between the home pill's area and the right edge. Over a
+  /// full-screen app it hides and comes back with the home pill.
   final bool pill;
 
   static const double _pillWidth = 48;
@@ -388,6 +391,8 @@ class _EdgePanelGestureTarget extends ConsumerWidget {
         (state) => (state.edgePanelVisible, state.lockLayerVisible),
       ),
     );
+    final bar = ref.watch(immersiveGestureBarProvider);
+    final hidden = bar == ImmersiveGestureBar.hidden;
     final controller = ref.read(referenceShellProvider.notifier);
     final size = MediaQuery.sizeOf(context);
     final target = ReferenceShellMetrics.edgePanelGestureRect(size);
@@ -421,21 +426,37 @@ class _EdgePanelGestureTarget extends ConsumerWidget {
                             PillLiquid.restThickness / 2,
                         width: _pillWidth,
                         height: PillLiquid.restThickness,
-                        child: GestureHint(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: context.shellColors.gesturePill,
-                              borderRadius: BorderRadius.circular(
-                                PillLiquid.restThickness / 2,
-                              ),
-                            ),
-                          ),
+                        child: SystemBarSlide(
+                          hidden: hidden,
+                          away: ReferenceShellMetrics.immersivePillAway,
+                          animate: !liquidMotionReducedOf(context),
+                          // Revealed, it shows with gesture hints off too.
+                          builder: (context, gone) => gone
+                              ? const SizedBox.shrink()
+                              : bar == ImmersiveGestureBar.revealed
+                              ? const _EdgePanelPill()
+                              : const GestureHint(child: _EdgePanelPill()),
                         ),
                       ),
                     ],
                   ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The keyboard's pill as drawn, the home pill's colour and thickness.
+class _EdgePanelPill extends StatelessWidget {
+  const _EdgePanelPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.shellColors.gesturePill,
+        borderRadius: BorderRadius.circular(PillLiquid.restThickness / 2),
       ),
     );
   }
