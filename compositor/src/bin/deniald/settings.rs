@@ -2001,29 +2001,26 @@ fn parse_rotation_lock(
 }
 
 fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError> {
+    parse_document_object(document_object(bytes)?)
+}
+
+/// The root object of a settings document, within the size limit.
+fn document_object(bytes: &[u8]) -> Result<Map<String, Value>, SettingsError> {
     if bytes.len() > MAX_SETTINGS_BYTES {
         return Err(SettingsError::Document(format!(
             "settings document exceeds {MAX_SETTINGS_BYTES} bytes"
         )));
     }
-    let mut document = serde_json::from_slice::<Value>(bytes)?
+    serde_json::from_slice::<Value>(bytes)?
         .as_object()
         .cloned()
-        .ok_or_else(|| SettingsError::Document("settings root must be an object".to_owned()))?;
-    let version = document
-        .get("version")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| SettingsError::Document("settings version is missing".to_owned()))?;
-    if version == 0 || version > SETTINGS_SCHEMA_VERSION {
-        return Err(SettingsError::Document(format!(
-            "settings version {version} is not supported"
-        )));
-    }
-    let revision = document
-        .get("revision")
-        .and_then(Value::as_u64)
-        .filter(|revision| *revision > 0)
-        .unwrap_or(1);
+        .ok_or_else(|| SettingsError::Document("settings root must be an object".to_owned()))
+}
+
+/// The native-owned sections, each its default when the document omits it.
+fn parse_native_sections(
+    document: &Map<String, Value>,
+) -> Result<(KeyboardSettings, MouseSettings, TouchpadSettings, ColorSettings), SettingsError> {
     let keyboard = match document.get("keyboard") {
         Some(value) => serde_json::from_value::<KeyboardSettings>(value.clone())?,
         None => KeyboardSettings::default(),
@@ -2044,6 +2041,52 @@ fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError>
         None => ColorSettings::default(),
     };
     color.validate()?;
+    Ok((keyboard, mouse, touchpad, color))
+}
+
+fn write_native_sections(
+    document: &mut Map<String, Value>,
+    keyboard: &KeyboardSettings,
+    mouse: &MouseSettings,
+    touchpad: &TouchpadSettings,
+    color: &ColorSettings,
+) {
+    document.insert(
+        "keyboard".to_owned(),
+        serde_json::to_value(keyboard).expect("validated keyboard settings serialize"),
+    );
+    document.insert(
+        "mouse".to_owned(),
+        serde_json::to_value(mouse).expect("validated mouse settings serialize"),
+    );
+    document.insert(
+        "touchpad".to_owned(),
+        serde_json::to_value(touchpad).expect("validated touchpad settings serialize"),
+    );
+    document.insert(
+        "color".to_owned(),
+        serde_json::to_value(color).expect("validated color settings serialize"),
+    );
+}
+
+fn parse_document_object(
+    mut document: Map<String, Value>,
+) -> Result<ParsedSettingsDocument, SettingsError> {
+    let version = document
+        .get("version")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| SettingsError::Document("settings version is missing".to_owned()))?;
+    if version == 0 || version > SETTINGS_SCHEMA_VERSION {
+        return Err(SettingsError::Document(format!(
+            "settings version {version} is not supported"
+        )));
+    }
+    let revision = document
+        .get("revision")
+        .and_then(Value::as_u64)
+        .filter(|revision| *revision > 0)
+        .unwrap_or(1);
+    let (keyboard, mouse, touchpad, color) = parse_native_sections(&document)?;
     let had_application_environment = document.contains_key("applicationEnvironment");
     let application_environment = ApplicationEnvironment::from_document(&document)?;
     application_environment.write_to_document(&mut document);
@@ -2146,22 +2189,7 @@ fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError>
         || !had_workspace_settings;
     document.insert("version".to_owned(), Value::from(SETTINGS_SCHEMA_VERSION));
     document.insert("revision".to_owned(), Value::from(revision));
-    document.insert(
-        "keyboard".to_owned(),
-        serde_json::to_value(&keyboard).expect("validated keyboard settings serialize"),
-    );
-    document.insert(
-        "mouse".to_owned(),
-        serde_json::to_value(&mouse).expect("validated mouse settings serialize"),
-    );
-    document.insert(
-        "touchpad".to_owned(),
-        serde_json::to_value(&touchpad).expect("validated touchpad settings serialize"),
-    );
-    document.insert(
-        "color".to_owned(),
-        serde_json::to_value(&color).expect("validated color settings serialize"),
-    );
+    write_native_sections(&mut document, &keyboard, &mouse, &touchpad, &color);
     let locked_sensor_rotation = parse_rotation_lock(&document)?;
     let (prediction_languages, active_prediction_language) =
         parse_prediction_languages(&document)?;
