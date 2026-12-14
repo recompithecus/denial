@@ -58,6 +58,12 @@ boundaries may change before 1.0.
 
 ### Fixed
 
+- A phone whose built-in panel is dark beside a monitor, because
+  `disabled=` turns it off or its lid is closed, shows the desktop shell on
+  the monitor; the monitor showed the phone's layout. The Desktop view tile
+  in Quick Settings and the Dashboard's Mobile view button hide there,
+  since they could change nothing. A single display on a machine without a
+  built-in panel, such as a virtual machine, keeps the view you chose.
 - A touch during the GPU driver's own short boost could leave the GPU's
   minimum frequency raised for good, at about twice its idle clock. Denial
   now clears the minimum after an interaction and when it starts, which
