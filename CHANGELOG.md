@@ -42,6 +42,13 @@ boundaries may change before 1.0.
   Device services can hold the built-in panels at one of those rates with
   `refresh.hold` and `refresh.release` on the control socket; a hold ends
   with the process that asked for it.
+- Two more screen rotation animations, from Settings, Display, Screen
+  rotation (`display.rotationAnimation`): `crossfade`, Android's, where the
+  old screen turns out at its own size and fades while the new layout turns
+  in already laid out, and `fade`, where the old screen fades out and the new
+  one fades in without turning. Both wait, at most 2 seconds, for the windows
+  on screen to redraw at their new size. `turn`, the stretching turn, stays
+  the default.
 - CPU floors for fullscreen games: for the focused fullscreen window,
   Denial measures the CPU cycles its busy threads spend per frame and
   sets a utilization floor (`sched_util_min`) on them. The floor rises at
