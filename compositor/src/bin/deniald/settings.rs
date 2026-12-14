@@ -1219,6 +1219,18 @@ impl SettingsManager {
         self.lock_screen_flag("fingerprintWhileDark")
     }
 
+    /// The phone app the on-screen keyboard types into gets shorter by the
+    /// keyboard's height while it shows, instead of the keyboard covering it
+    /// (`osk.resizeApps`). Off by default.
+    pub(super) fn resize_apps_for_keyboard(&self) -> bool {
+        self.document
+            .get("osk")
+            .and_then(Value::as_object)
+            .and_then(|osk| osk.get("resizeApps"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
     /// A live wallpaper pauses while an app shows over it, translucent or
     /// not (`appearance.pauseLiveWallpaperUnderApps`). Off by default.
     pub(super) fn pause_wallpaper_under_apps(&self) -> bool {

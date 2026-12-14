@@ -687,10 +687,13 @@ pub(crate) fn dispatch_shell_keyboard(
             duration_ms,
         } => {
             let frontend = state.frontend_mut();
-            frontend.set_keyboard_height(*height, *duration_ms);
+            let resized = frontend.set_keyboard_height(*height, *duration_ms);
             let shown =
                 frontend.software_keyboard_visible() && frontend.serves_external_input_method();
             state.fcitx_keyboard.set_shown(shown);
+            if resized {
+                state.scene_sync.mark_dirty();
+            }
             true
         }
         super::super::wire::KeyboardCommand::NextLayout => {
