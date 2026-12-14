@@ -297,6 +297,12 @@ class ReferenceShellState {
   /// and its strip only pulls the shade down from the top edge.
   bool get statusBarHidden => inputWindow?.fullscreen ?? false;
 
+  /// The app on screen asked for full screen and the keyboard is down: the
+  /// home pill steps aside too, as Android's navigation bar does in
+  /// immersive mode, and a swipe up from the bottom edge only brings it back
+  /// for a while (`immersiveGestureBarProvider`).
+  bool get immersive => statusBarHidden && !edgePanelEngaged;
+
   /// What the system Back action acts on, in Android's order: the keyboard
   /// first, then Denial's own dialog, then the shade, then recents, then the
   /// foreground app.
