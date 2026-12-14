@@ -13,6 +13,8 @@ use super::{RuntimeState, WaylandFrontend};
 pub(super) struct IdleInhibitors {
     _manager: IdleInhibitManagerState,
     surfaces: HashMap<ObjectId, InhibitingSurface>,
+    /// An app holds an `org.freedesktop.ScreenSaver` inhibit.
+    screen_saver: bool,
 }
 
 #[derive(Debug)]
@@ -26,6 +28,7 @@ impl IdleInhibitors {
         Self {
             _manager: IdleInhibitManagerState::new::<RuntimeState>(display),
             surfaces: HashMap::new(),
+            screen_saver: false,
         }
     }
 
@@ -94,14 +97,22 @@ impl WaylandFrontend {
         })
     }
 
+    /// Whether an app holds an `org.freedesktop.ScreenSaver` inhibit.
+    pub(crate) fn set_screen_saver_inhibited(&mut self, inhibited: bool) {
+        if std::mem::replace(&mut self.idle_inhibitors.screen_saver, inhibited) != inhibited {
+            self.invalidate_idle_inhibition();
+        }
+    }
+
     /// Whether a mapped, visible client surface currently asks Denial to keep
-    /// the displays awake. Hidden/minimized videos do not inhibit DPMS.
+    /// the displays awake. Hidden/minimized videos do not inhibit DPMS. A
+    /// screen saver inhibit belongs to no window and always holds.
     pub(crate) fn idle_inhibited(&mut self) -> bool {
         if !self.idle_inhibition_dirty {
             return self.idle_inhibition_cached;
         }
         self.idle_inhibitors.prune();
-        let inhibited = self.idle_inhibitors.surfaces.values().any(|entry| {
+        let window_inhibited = self.idle_inhibitors.surfaces.values().any(|entry| {
             let Some(root) = self.owning_toplevel_surface(&entry.surface) else {
                 return false;
             };
@@ -111,6 +122,7 @@ impl WaylandFrontend {
             self.surface_id(&root)
                 .is_some_and(|window_id| self.window_expects_sample(window_id))
         });
+        let inhibited = window_inhibited || self.idle_inhibitors.screen_saver;
         self.idle_inhibition_cached = inhibited;
         self.idle_inhibition_dirty = false;
         // Idle clients see the same inhibition as Denial's own display power.
