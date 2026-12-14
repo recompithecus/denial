@@ -198,6 +198,7 @@ class ShellAppearanceSettings {
     this.applicationThemingEnabled = true,
     this.liquidAnimations = true,
     this.appsRealGlass = true,
+    this.gestureHint = true,
     this.windowTransparencyAccepted = false,
     this.homeLabelSize = defaultHomeLabelSize,
     this.focusedWindowBorderEnabled = true,
@@ -239,6 +240,12 @@ class ShellAppearanceSettings {
   /// default.
   final bool appsRealGlass;
 
+  /// Whether a phone shows its gesture hints: the home pill and the pill
+  /// beside it where the keyboard's swipe starts (`appearance.gestureHint`).
+  /// Off, only the pills go; their gestures stay where they were. On by
+  /// default.
+  final bool gestureHint;
+
   /// Whether the user accepted, in Settings, that translucent windows are heavy
   /// on a machine with little memory. Until then the window opacity does not
   /// apply there (`appearance.windowTransparencyAccepted`).
@@ -278,6 +285,7 @@ class ShellAppearanceSettings {
     bool? applicationThemingEnabled,
     bool? liquidAnimations,
     bool? appsRealGlass,
+    bool? gestureHint,
     bool? windowTransparencyAccepted,
     double? homeLabelSize,
     bool? focusedWindowBorderEnabled,
@@ -309,6 +317,7 @@ class ShellAppearanceSettings {
           applicationThemingEnabled ?? this.applicationThemingEnabled,
       liquidAnimations: liquidAnimations ?? this.liquidAnimations,
       appsRealGlass: appsRealGlass ?? this.appsRealGlass,
+      gestureHint: gestureHint ?? this.gestureHint,
       windowTransparencyAccepted:
           windowTransparencyAccepted ?? this.windowTransparencyAccepted,
       homeLabelSize: homeLabelSize ?? this.homeLabelSize,
@@ -343,6 +352,7 @@ class ShellAppearanceSettings {
         other.applicationThemingEnabled == applicationThemingEnabled &&
         other.liquidAnimations == liquidAnimations &&
         other.appsRealGlass == appsRealGlass &&
+        other.gestureHint == gestureHint &&
         other.windowTransparencyAccepted == windowTransparencyAccepted &&
         other.homeLabelSize == homeLabelSize &&
         other.focusedWindowBorderEnabled == focusedWindowBorderEnabled &&
@@ -372,6 +382,7 @@ class ShellAppearanceSettings {
       applicationThemingEnabled,
       liquidAnimations,
       appsRealGlass,
+      gestureHint,
       windowTransparencyAccepted,
       homeLabelSize,
     ),
@@ -1718,6 +1729,9 @@ class ShellSettings {
       if (appearance.appsRealGlass != before.appsRealGlass) {
         section['appsRealGlass'] = appearance.appsRealGlass;
       }
+      if (appearance.gestureHint != before.gestureHint) {
+        section['gestureHint'] = appearance.gestureHint;
+      }
       if (appearance.windowTransparencyAccepted !=
           before.windowTransparencyAccepted) {
         section['windowTransparencyAccepted'] =
@@ -2029,6 +2043,7 @@ class ShellSettings {
         'applicationThemingEnabled': appearance.applicationThemingEnabled,
         'liquidAnimations': appearance.liquidAnimations,
         'appsRealGlass': appearance.appsRealGlass,
+        'gestureHint': appearance.gestureHint,
         'windowTransparencyAccepted': appearance.windowTransparencyAccepted,
         'homeLabelSize': appearance.homeLabelSize,
         'focusedWindowBorderEnabled': appearance.focusedWindowBorderEnabled,
@@ -2267,6 +2282,9 @@ class ShellSettings {
         appsRealGlass: appearanceJson['appsRealGlass'] is bool
             ? appearanceJson['appsRealGlass'] as bool
             : defaults.appearance.appsRealGlass,
+        gestureHint: appearanceJson['gestureHint'] is bool
+            ? appearanceJson['gestureHint'] as bool
+            : defaults.appearance.gestureHint,
         windowTransparencyAccepted:
             appearanceJson['windowTransparencyAccepted'] is bool
             ? appearanceJson['windowTransparencyAccepted'] as bool
