@@ -430,7 +430,9 @@ impl Session<'_, '_> {
         self.scheduler
             .prepare_reconfiguration(self.scanouts, &mut self.events)?;
         let transition = if transform_only {
-            flutter_runtime::OutputGeometryTransition::AnimatedRotation
+            flutter_runtime::OutputGeometryTransition::AnimatedRotation(
+                self.events.frontend().settings.rotation_animation(),
+            )
         } else {
             flutter_runtime::OutputGeometryTransition::Immediate
         };

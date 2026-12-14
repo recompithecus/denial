@@ -2879,6 +2879,9 @@ fn sync_parent(path: &Path) -> Result<(), SettingsError> {
     Ok(())
 }
 
+#[path = "settings/rotation_animation.rs"]
+mod rotation_animation;
+
 #[cfg(test)]
 #[path = "settings/tests.rs"]
 mod tests;

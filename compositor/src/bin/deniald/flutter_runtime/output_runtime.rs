@@ -77,21 +77,36 @@ impl FlutterRuntime {
             });
         }
 
+        self.end_layered_rotation();
+        if let OutputGeometryTransition::AnimatedRotation(animation) = transition
+            && self.begin_layered_rotation(animation, &runtime_outputs)
+        {
+            // The new layout lays out at once, under the snapshot.
+            self.host
+                .as_ref()
+                .ok_or("Flutter runtime is shutting down")?
+                .engine()
+                .set_render_outputs_reusing(&ffi_outputs, &mut self.render_output_ffi_scratch)?;
+            self.output_rotation_animation = None;
+            self.pending_output_geometry = None;
+            return self.publish_output_geometry(snapshot, atlas, ffi_outputs, runtime_outputs);
+        }
         let host = self
             .host
             .as_ref()
             .ok_or("Flutter runtime is shutting down")?;
-        let mut rotation_animation = (transition == OutputGeometryTransition::AnimatedRotation)
-            .then(|| {
-                OutputRotationAnimation::new(
-                    &self.render_outputs,
-                    &self.render_output_configuration,
-                    &runtime_outputs,
-                    &ffi_outputs,
-                    Instant::now(),
-                )
-            })
-            .flatten();
+        let mut rotation_animation =
+            matches!(transition, OutputGeometryTransition::AnimatedRotation(_))
+                .then(|| {
+                    OutputRotationAnimation::new(
+                        &self.render_outputs,
+                        &self.render_output_configuration,
+                        &runtime_outputs,
+                        &ffi_outputs,
+                        Instant::now(),
+                    )
+                })
+                .flatten();
         if let Some(animation) = rotation_animation.as_mut() {
             self.invalidate_retained_scenes();
             let (initial_outputs, sample) = animation.sample(animation.started_at);
@@ -163,7 +178,61 @@ impl FlutterRuntime {
     }
 
     pub fn output_rotation_animation_active(&self) -> bool {
-        self.output_rotation_animation.is_some()
+        self.output_rotation_animation.is_some() || self.layered_rotation.is_some()
+    }
+
+    /// Whether the new geometry waits for the turn to reach its resize point.
+    pub fn output_geometry_deferred(&self) -> bool {
+        self.pending_output_geometry.is_some()
+    }
+
+    /// Starts a layered rotation of every output whose transform changes,
+    /// when `animation` is layered and every such output can draw it.
+    fn begin_layered_rotation(
+        &mut self,
+        animation: RotationAnimation,
+        current: &[RuntimeRenderOutput],
+    ) -> bool {
+        let mut views = Vec::new();
+        for output in current {
+            let Some(previous) = self
+                .render_outputs
+                .iter()
+                .find(|previous| previous.output_id == output.output_id)
+            else {
+                continue;
+            };
+            let delta = renderer::shortest_rotation_delta(previous.transform, output.transform);
+            if delta == 0 {
+                continue;
+            }
+            let view_id = output.render_view_id.get();
+            let Some(rotation) = LayeredRotation::new(animation, delta) else {
+                return false;
+            };
+            if !self.handler.layered_rotation_supported(view_id) {
+                info!(
+                    ?animation,
+                    "this output cannot layer its rotation; it turns instead"
+                );
+                return false;
+            }
+            views.push((view_id, rotation));
+        }
+        let Some(duration) = views.iter().map(|(_, rotation)| rotation.duration()).max() else {
+            return false;
+        };
+        for (view_id, rotation) in views {
+            self.handler.begin_layered_rotation(view_id, rotation);
+        }
+        self.layered_rotation = Some(LayeredRotationRun::new(Instant::now(), duration));
+        true
+    }
+
+    fn end_layered_rotation(&mut self) {
+        if self.layered_rotation.take().is_some() {
+            self.handler.end_layered_rotations();
+        }
     }
 
     /// Whether Flutter needs the next output tick: it awaits a vsync, staged
@@ -177,10 +246,26 @@ impl FlutterRuntime {
     /// Advances only the synthetic output projection. The engine applies this
     /// to its retained layer tree, so the Dart scene, external textures, EGL
     /// targets and native scanout buffers remain untouched between samples.
+    /// A layered rotation instead holds its snapshot while `windows_resizing`,
+    /// then runs on the raster thread's clock; each sample only asks for a
+    /// frame.
     pub fn advance_output_rotation_animation(
         &mut self,
         now: Instant,
+        windows_resizing: bool,
     ) -> Result<OutputRotationAdvance, Box<dyn Error>> {
+        if let Some(run) = self.layered_rotation.as_mut() {
+            let frames = self.handler.layered_rotation_frames();
+            match run.step(now, frames, windows_resizing) {
+                LayeredRotationStep::Start => self.handler.start_layered_rotations(now),
+                LayeredRotationStep::Complete => self.end_layered_rotation(),
+                LayeredRotationStep::Hold | LayeredRotationStep::Run => {}
+            }
+            return Ok(OutputRotationAdvance {
+                advanced: true,
+                geometry_published: false,
+            });
+        }
         let Some(animation) = self.output_rotation_animation.as_mut() else {
             return Ok(OutputRotationAdvance::default());
         };
