@@ -1387,3 +1387,19 @@ fn prediction_languages_default_normalize_and_validate() {
         ));
     }
 }
+
+#[test]
+fn extra_dim_is_off_unless_the_document_turns_it_on() {
+    let temporary = TemporaryDirectory::new("settings-extra-dim");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    for (document, on) in [
+        (&br#"{"version":29}"#[..], false),
+        (br#"{"version":29,"appearance":{"extraDim":"on"}}"#, false),
+        (br#"{"version":29,"appearance":{"extraDim":true}}"#, true),
+    ] {
+        fs::write(&path, document).unwrap();
+        let manager = SettingsManager::load_path(path.clone()).unwrap();
+        assert_eq!(manager.extra_dim(), on);
+    }
+}
