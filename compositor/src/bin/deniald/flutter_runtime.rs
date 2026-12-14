@@ -115,10 +115,11 @@ use render_audit::{RenderAuditStage, RenderDamageAudit};
 pub use renderer::SampledBufferHoldBatch;
 pub(super) use renderer::{
     BufferDamage, ExternalTextureFrame, OutputGeometryTransition, OutputRotationAdvance,
-    ShmSnapshotPool, ShmTextureFrame, SyncedWaylandScene,
+    RotationAnimation, ShmSnapshotPool, ShmTextureFrame, SyncedWaylandScene,
 };
 use renderer::{
-    FlutterGlHandler, OutputRotationAnimation, PendingOutputGeometry, RuntimeRenderOutput,
+    FlutterGlHandler, LayeredRotation, LayeredRotationRun, LayeredRotationStep,
+    OutputRotationAnimation, PendingOutputGeometry, RuntimeRenderOutput,
 };
 
 const FLUTTER_KEY_EVENT_CHANNEL: &CStr = c"flutter/keyevent";
@@ -593,6 +594,7 @@ pub struct FlutterRuntime {
     render_outputs: Vec<RuntimeRenderOutput>,
     render_output_configuration: Vec<RenderOutput>,
     output_rotation_animation: Option<OutputRotationAnimation>,
+    layered_rotation: Option<LayeredRotationRun>,
     pending_output_geometry: Option<PendingOutputGeometry>,
     render_output_ffi_scratch: RenderOutputFfiScratch,
     texture_output_membership: HashMap<i64, TextureOutputMembership>,
@@ -844,8 +846,13 @@ impl FlutterRuntime {
         {
             return None;
         }
-        self.handler
-            .try_consume_direct_bypass(baseline, output_interval)
+        let candidate = self
+            .handler
+            .try_consume_direct_bypass(baseline, output_interval)?;
+        if let Some(view) = self.render_outputs.iter().find(|view| view.output_id == output) {
+            self.handler.forget_presented_frame(view.render_view_id.get());
+        }
+        Some(candidate)
     }
 
     /// Drops retained Stagecraft composed scenes so idle/asleep/reconfigured
