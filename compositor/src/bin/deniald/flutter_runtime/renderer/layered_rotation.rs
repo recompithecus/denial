@@ -185,24 +185,34 @@ impl LayeredRotation {
     }
 }
 
-/// Maps a panel pixel (Flutter's target coordinates, the first row at the
-/// top) to a coordinate in [0, 1] of a panel-sized layer turned by `angle`
-/// about the panel's centre. Column-major, for a GLSL `mat3`.
+/// Maps a panel pixel, as `gl_FragCoord` gives it, to a texture coordinate
+/// of a panel-sized layer turned by `angle` about the panel's centre.
+/// Column-major, for a GLSL `mat3`.
+///
+/// `angle` turns in Flutter's target coordinates, whose first row is the
+/// top. The GL targets are bottom-up (the engine inverts Y for them), so
+/// `gl_FragCoord` and the layer's texture rows count from the bottom: the
+/// map is the target-space one with both Y axes flipped.
 pub(crate) fn panel_to_layer(angle: f64, width: f64, height: f64) -> [f32; 9] {
-    // The inverse of the turn `rotated_render_transform` makes.
+    // The inverse of the turn `rotated_render_transform` makes, from a
+    // target pixel to a target coordinate in [0, 1].
     let (sin, cos) = (-angle).sin_cos();
     let (center_x, center_y) = (width * 0.5, height * 0.5);
     let translate_x = center_x - cos * center_x + sin * center_y;
     let translate_y = center_y - sin * center_x - cos * center_y;
+    let (u_x, u_y, u_1) = (cos / width, -sin / width, translate_x / width);
+    let (v_x, v_y, v_1) = (sin / height, cos / height, translate_y / height);
+    // The fragment's target row is `height - y`, and its texture row is
+    // `1 - v`.
     [
-        (cos / width) as f32,
-        (sin / height) as f32,
+        u_x as f32,
+        -v_x as f32,
         0.0,
-        (-sin / width) as f32,
-        (cos / height) as f32,
+        -u_y as f32,
+        v_y as f32,
         0.0,
-        (translate_x / width) as f32,
-        (translate_y / height) as f32,
+        (u_1 + u_y * height) as f32,
+        (1.0 - v_1 - v_y * height) as f32,
         1.0,
     ]
 }

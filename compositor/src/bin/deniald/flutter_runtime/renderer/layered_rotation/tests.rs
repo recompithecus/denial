@@ -1,3 +1,8 @@
+use super::super::output_projection::{
+    AnimatedOutputRotation, animated_rotation_transform, rotated_render_transform,
+    shortest_rotation_delta,
+};
+use super::super::{OutputTransform, RenderOutputTransform};
 use super::*;
 
 fn close(actual: f64, expected: f64) {
@@ -56,34 +61,97 @@ fn fade_goes_through_black_without_turning() {
     assert!(LayeredRotation::new(RotationAnimation::Turn, 1).is_none());
 }
 
+const PANEL: (f64, f64) = (1216.0, 2688.0);
+
+const IDENTITY: RenderOutputTransform = RenderOutputTransform {
+    scale_x: 1.0,
+    skew_x: 0.0,
+    translate_x: 0.0,
+    skew_y: 0.0,
+    scale_y: 1.0,
+    translate_y: 0.0,
+};
+
+/// Where the pass samples a layer for the panel pixel at `(x, y)` in
+/// Flutter's target coordinates, the first row at the top. The GL target is
+/// bottom-up, as the GL FBO the engine draws wraps: target row `y` is
+/// `gl_FragCoord.y` `height - y`, and texture row `v` is the layer's
+/// `1 - v`.
+fn sampled_at(panel_to_layer: [f32; 9], (x, y): (f64, f64)) -> (f64, f64) {
+    let matrix = panel_to_layer.map(f64::from);
+    let fragment_y = PANEL.1 - y;
+    let u = matrix[0] * x + matrix[3] * fragment_y + matrix[6];
+    let v = matrix[1] * x + matrix[4] * fragment_y + matrix[7];
+    (u, 1.0 - v)
+}
+
+/// The turn, clockwise on the panel, that the pass gives a layer: the
+/// direction on the panel of the layer's own first row.
+fn layer_turn(panel_to_layer: [f32; 9]) -> f64 {
+    let center = (PANEL.0 * 0.5, PANEL.1 * 0.5);
+    let (u, v) = sampled_at(panel_to_layer, center);
+    let (u_x, v_x) = sampled_at(panel_to_layer, (center.0 + 1.0, center.1));
+    let (u_y, v_y) = sampled_at(panel_to_layer, (center.0, center.1 + 1.0));
+    // The panel to layer map in pixels, and the first column of its inverse.
+    let (a, b) = ((u_x - u) * PANEL.0, (u_y - u) * PANEL.0);
+    let (c, d) = ((v_x - v) * PANEL.1, (v_y - v) * PANEL.1);
+    let determinant = a * d - b * c;
+    (-c / determinant).atan2(d / determinant)
+}
+
 #[test]
 fn layers_turn_the_way_the_output_projection_does() {
-    let (width, height) = (1216.0, 2688.0);
-    let identity = super::super::RenderOutputTransform {
-        scale_x: 1.0,
-        skew_x: 0.0,
-        translate_x: 0.0,
-        skew_y: 0.0,
-        scale_y: 1.0,
-        translate_y: 0.0,
-    };
+    let (width, height) = PANEL;
     let angle = 0.7;
-    let forward = super::super::output_projection::rotated_render_transform(
-        identity, width, height, angle, 1.0, 1.0,
-    );
+    let forward = rotated_render_transform(IDENTITY, width, height, angle, 1.0, 1.0);
     let inverse = panel_to_layer(angle, width, height);
     for (x, y) in [(0.0, 0.0), (100.0, 2000.0), (width, height)] {
         let panel_x = forward.scale_x * x + forward.skew_x * y + forward.translate_x;
         let panel_y = forward.skew_y * x + forward.scale_y * y + forward.translate_y;
-        let u = f64::from(inverse[0]) * panel_x
-            + f64::from(inverse[3]) * panel_y
-            + f64::from(inverse[6]);
-        let v = f64::from(inverse[1]) * panel_x
-            + f64::from(inverse[4]) * panel_y
-            + f64::from(inverse[7]);
+        let (u, v) = sampled_at(inverse, (panel_x, panel_y));
         close(u, x / width);
         close(v, y / height);
     }
+    close(layer_turn(inverse), angle);
+}
+
+#[test]
+fn crossfade_turns_left_up_counter_clockwise_as_the_turn_does() {
+    let (width, height) = PANEL;
+    let delta = shortest_rotation_delta(OutputTransform::Normal, OutputTransform::Rotate90);
+    // Upstream's turn: the old layout, turned back by the initial angle, then
+    // turned by the animation.
+    let turn = AnimatedOutputRotation {
+        frame_index: 0,
+        initial_angle: -f64::from(delta) * FRAC_PI_2,
+        initial_scale_x: width / height,
+        initial_scale_y: height / width,
+    };
+    let before = rotated_render_transform(
+        IDENTITY,
+        width,
+        height,
+        -turn.initial_angle,
+        turn.initial_scale_x,
+        turn.initial_scale_y,
+    );
+    let rotation = LayeredRotation::new(RotationAnimation::Crossfade, delta).unwrap();
+    let middle = rotation.duration() / 2;
+    let progress = rotation.turn.unwrap().progress(middle);
+    assert!(progress > 0.1 && progress < 0.9, "{progress}");
+    let turned = animated_rotation_transform(before, width, height, turn, progress);
+    // The old layout's first row on the panel, Y down: negative turns
+    // counter-clockwise, as the device shows for left-up.
+    let upstream = turned.skew_y.atan2(turned.scale_x);
+    assert!(upstream < -0.1, "{upstream}");
+
+    let sample = rotation.sample(middle);
+    let snapshot = layer_turn(panel_to_layer(sample.old.angle, width, height));
+    assert!(snapshot < -0.1, "{snapshot}");
+    close(snapshot, sample.old.angle);
+    // The new layout turns in from the old angle the same way.
+    let new = layer_turn(panel_to_layer(sample.new.angle, width, height));
+    close(new - snapshot, FRAC_PI_2);
 }
 
 #[test]
