@@ -614,7 +614,8 @@ impl Session<'_, '_> {
             }));
         }
         if let Some(sensor) = &self.sensors.light {
-            automatic_brightness::synchronize(sensor, &self.scanouts, &mut self.events);
+            let extra_dim = extra_dim::synchronize(&self.scanouts, &mut self.events);
+            automatic_brightness::synchronize(sensor, &self.scanouts, &mut self.events, extra_dim);
         }
         if let Some(sensor) = &self.sensors.proximity {
             call_proximity::synchronize(sensor, &self.scanouts, &mut self.events);

@@ -323,9 +323,16 @@ impl Session<'_, '_> {
             gamma_topology: known_topology,
             ..
         } = self;
-        let requests = flutter
+        let mut requests = flutter
             .drain_software_dimming_requests()
             .collect::<Vec<_>>();
+        // Extra dim's reset: the shell hears it as it hears its own change.
+        requests.extend(
+            events
+                .extra_dim
+                .take_reset()
+                .map(|output| gamma_control::SoftwareDimmingRequest::Set { output, level: 1.0 }),
+        );
         let topology_changed = gamma_topology_changed(
             known_topology.as_deref(),
             scanouts
