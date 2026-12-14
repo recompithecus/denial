@@ -26,10 +26,15 @@ import 'status_glyphs.dart';
 class _StatusGeometry {
   _StatusGeometry.of(BuildContext context)
     : topPadding = MediaQuery.paddingOf(context).top,
-      referenceScale = colorOsShadeScaleForViewport(MediaQuery.sizeOf(context));
+      referenceScale = colorOsShadeScaleForViewport(MediaQuery.sizeOf(context)),
+      clockCapCentre = capCentreOf(
+        DefaultTextStyle.of(context).style.merge(_StatusClock.style),
+        MediaQuery.textScalerOf(context),
+      );
 
   final double topPadding;
   final double referenceScale;
+  final double clockCapCentre;
 
   static const double collapsedHorizontalInset = 20;
 
@@ -42,8 +47,8 @@ class _StatusGeometry {
   double get expandedCenterY => expandedTop + expandedHeight / 2;
   double get expandedClusterInset => 35 * referenceScale;
 
-  double get clockStartTop =>
-      collapsedTop + (collapsedHeight - ShadeHeaderClock.fontSize) / 2;
+  /// The clock's capitals sit on the icons' centre line.
+  double get clockStartTop => collapsedCenterY - clockCapCentre;
   double get clockEndTop =>
       expandedTop +
       expandedHeight +
@@ -112,10 +117,11 @@ class _StatusGeometry {
   bool operator ==(Object other) =>
       other is _StatusGeometry &&
       other.topPadding == topPadding &&
-      other.referenceScale == referenceScale;
+      other.referenceScale == referenceScale &&
+      other.clockCapCentre == clockCapCentre;
 
   @override
-  int get hashCode => Object.hash(topPadding, referenceScale);
+  int get hashCode => Object.hash(topPadding, referenceScale, clockCapCentre);
 }
 
 /// The status foreground over the current app, or white over a dark scene.
@@ -603,17 +609,17 @@ class _StatusClock extends ConsumerStatefulWidget {
 
   final Color color;
 
-  @override
-  ConsumerState<_StatusClock> createState() => _StatusClockState();
-}
-
-class _StatusClockState extends ConsumerState<_StatusClock> {
-  static final TextStyle _baseStyle = ShellText.statusClock.copyWith(
+  static final TextStyle style = ShellText.statusClock.copyWith(
     fontSize: ShadeHeaderClock.fontSize,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.2,
   );
 
+  @override
+  ConsumerState<_StatusClock> createState() => _StatusClockState();
+}
+
+class _StatusClockState extends ConsumerState<_StatusClock> {
   _ClockFormatKey? _cachedKey;
   String? _cachedTime;
   String? _cachedPrefix;
@@ -656,7 +662,7 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
                 ),
               ],
       ),
-      style: _baseStyle.copyWith(color: widget.color),
+      style: _StatusClock.style.copyWith(color: widget.color),
     );
   }
 }
