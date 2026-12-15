@@ -1086,13 +1086,10 @@ class _QuickSettingsTilesSection extends ConsumerWidget {
     final flashlight = ref.watch(flashlightProvider);
     final airplaneMode = ref.watch(airplaneModeProvider);
     final presentation = ref.watch(referenceShellPresentationProvider);
-    final singleOutput =
-        (ref
-                .watch(sceneDisplayLayoutProvider(ShellPart.of(context)))
-                ?.outputs
-                .length ??
-            0) <=
-        1;
+    final offersSwitch = offersPresentationSwitch(
+      desktopForced: ref.watch(desktopForcedProvider),
+      layout: ref.watch(sceneDisplayLayoutProvider(ShellPart.of(context))),
+    );
     final triggersSupported = ref.watch(phoneTriggersAvailableProvider);
     // The shoulder triggers touch in the app in front: its spots are
     // placed over it.
@@ -1309,7 +1306,7 @@ class _QuickSettingsTilesSection extends ConsumerWidget {
         ),
       );
     }
-    if (singleOutput) {
+    if (offersSwitch) {
       addItem(
         QuickSettingsGridItem(
           id: MobileQuickTileIds.desktopMode,
