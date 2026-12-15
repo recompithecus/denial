@@ -85,11 +85,10 @@ class DenialShell extends ConsumerWidget {
     final displayLayout = ref.watch(displayLayoutProvider);
     // A phone with a monitor keeps the mobile shell on its panel and runs the
     // desktop shell on the monitor. Several outputs without a built-in panel
-    // (or with the built-in panel reserved as an input deck) run the desktop
-    // shell on all of them.
+    // (or with the built-in panel reserved as an input deck), or monitors
+    // alone, run the desktop shell on all of them.
     final split = ref.watch(phoneDeskProvider);
-    final forceDesktop =
-        split == null && (displayLayout?.outputs.length ?? 0) > 1;
+    final forceDesktop = ref.watch(desktopForcedProvider);
     final effectiveProfile = forceDesktop
         ? ReferenceShellProfile.desktop
         : profile;
