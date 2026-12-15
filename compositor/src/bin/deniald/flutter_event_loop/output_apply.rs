@@ -699,6 +699,40 @@ impl Session<'_, '_> {
         events.topology_dirty = true;
     }
 
+    /// Lets the display policy follow `power.phoneScreenWithMonitor` after
+    /// any settings commit: from the shell, Settings or an edit of the file.
+    /// As for the lid, a topology rescan then lights or turns off the
+    /// built-in panels, and nothing changes without a monitor.
+    pub(super) fn apply_phone_screen_setting(&mut self) {
+        let Self {
+            output_configuration,
+            active_output_confirmation,
+            events,
+            ..
+        } = self;
+        let Some(wanted) = events
+            .wayland
+            .as_ref()
+            .map(|frontend| frontend.settings.phone_screen_with_monitor())
+        else {
+            return;
+        };
+        if wanted == output_configuration.phone_screen_with_monitor {
+            return;
+        }
+        output_configuration.phone_screen_with_monitor = wanted;
+        // A rollback restores the user's output configuration, not an older
+        // value of this setting.
+        if let Some(pending) = active_output_confirmation.as_mut() {
+            pending.rollback_configuration.phone_screen_with_monitor = wanted;
+        }
+        info!(
+            phone_screen_with_monitor = wanted,
+            "the phone screen setting changed"
+        );
+        events.topology_dirty = true;
+    }
+
     pub(super) fn expire_output_confirmation(&mut self, now: Instant) {
         let Self {
             active_output_confirmation: active_confirmation,
@@ -782,5 +816,40 @@ impl Session<'_, '_> {
             }
         }
         Ok(snapshot)
+    }
+}
+
+/// Follows whether each monitor shows its frames, so that it covers the
+/// built-in panels only once it has shown one and stops when they stop
+/// (`output_policy::MonitorChecks`). A change rescans the topology while the
+/// phone's screen stays off beside a monitor.
+pub(super) fn follow_monitor_flips<'a>(
+    configuration: &mut RuntimeOutputConfiguration,
+    confirmation: &mut Option<ActiveOutputConfirmation>,
+    flips: impl IntoIterator<Item = (&'a str, output_policy::MonitorFlip)>,
+    events: &mut RuntimeState,
+) {
+    for (output, flip) in flips {
+        let Some(change) = configuration.monitor_checks.record(output, flip) else {
+            continue;
+        };
+        // A rollback restores the user's configuration, not an older check.
+        if let Some(pending) = confirmation.as_mut() {
+            pending.rollback_configuration.monitor_checks = configuration.monitor_checks.clone();
+        }
+        match change {
+            output_policy::MonitorChange::Shown => {
+                info!(output, "the monitor showed its first frame");
+            }
+            output_policy::MonitorChange::Failed => warn!(
+                output,
+                ?flip,
+                "the monitor is not showing frames; it leaves the built-in panel on \
+                 until it is connected again"
+            ),
+        }
+        if !configuration.phone_screen_with_monitor {
+            events.topology_dirty = true;
+        }
     }
 }

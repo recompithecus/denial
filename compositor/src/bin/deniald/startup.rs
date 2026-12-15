@@ -165,6 +165,10 @@ pub(super) fn run(options: Options) -> Result<(), Box<dyn Error>> {
             output_configuration.sensor_rotation = rotation;
         }
         settings.current_sensor_rotation = output_configuration.sensor_rotation;
+        // The policy follows the setting from the first topology. A session
+        // started while docked lights the phone's screen until the monitor
+        // has shown a frame.
+        output_configuration.phone_screen_with_monitor = settings.phone_screen_with_monitor();
     }
     let mut shortcuts = options.wayland.then(ShortcutManager::load).transpose()?;
     if let Some(settings) = settings.as_mut()
@@ -448,7 +452,7 @@ pub(super) fn run(options: Options) -> Result<(), Box<dyn Error>> {
         let event_loop = frame_event_loop
             .as_mut()
             .ok_or("Wayland frontend has no event loop")?;
-        let frontend = wayland_frontend::WaylandFrontend::new(
+        let mut frontend = wayland_frontend::WaylandFrontend::new(
             event_loop,
             &snapshot,
             session.clone(),
@@ -467,6 +471,7 @@ pub(super) fn run(options: Options) -> Result<(), Box<dyn Error>> {
                     .expect("Wayland shortcuts were loaded before frontend startup"),
             },
         )?;
+        frontend.set_connected_panels(configured.selection.connected_panels());
         let x11_display = frontend.xdisplay_name();
         info!(
             wayland_display = ?frontend.socket_name(),
