@@ -2,12 +2,14 @@
 //!
 //! `outputs.conf` records which outputs the user wants lit. This policy
 //! decides which connected outputs are lit right now. A closed lid covers the
-//! built-in panels, and unplugging every preferred output must not leave the
-//! desktop dark while another connected output could show it. These decisions
-//! are never saved: once a preferred output returns or the lid opens, the
-//! saved preferences apply again unchanged.
+//! built-in panels, and so does a connected monitor that has shown a frame
+//! when the user keeps the phone's screen off beside a monitor. Unplugging
+//! every preferred output must not leave the desktop dark while another
+//! connected output could show it. These decisions are never saved: once a
+//! preferred output returns, the lid opens or the monitor leaves, the saved
+//! preferences apply again unchanged.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tracing::{info, warn};
 
@@ -16,14 +18,191 @@ pub(super) fn is_internal_panel(name: &str) -> bool {
     name.starts_with("DSI-") || name.starts_with("eDP-") || name.starts_with("LVDS-")
 }
 
+/// Whether connecting `name` turns the built-in panels off when the user
+/// keeps the phone's screen off beside a monitor. This is the single
+/// predicate for it, and today every connector that is not a built-in panel
+/// counts as a monitor the user can work at. `select_outputs` only ever sees
+/// connected KMS connectors, so an output that reaches the topology another
+/// way never covers the panels. A connector that shows nothing to the user
+/// and must not darken the phone has to be left out here.
+pub(super) fn covers_internal_panels(name: &str) -> bool {
+    !is_internal_panel(name)
+}
+
+/// Whether the built-in panel `name`, unlit until now, waits before it lights
+/// in a topology that no longer shows a monitor. With the phone's screen kept
+/// off beside a monitor, the panel lights only because the monitor's
+/// connector went away, and a monitor the user turned off may drop its
+/// connector while it sleeps. The panel then waits, as the monitor does,
+/// until the monitor wakes or its removal is final.
+pub(super) fn panel_waits_for_monitor_removal(
+    name: &str,
+    phone_screen_with_monitor: bool,
+    lit: bool,
+) -> bool {
+    !phone_screen_with_monitor && is_internal_panel(name) && !lit
+}
+
+/// Whether a session that started with the mobile shell has built-in panels
+/// connected and none of them among the `lit` outputs. Its built-in panels
+/// are then dark by this policy, though the machine is still a phone.
+pub(super) fn phone_panel_unlit<'a>(
+    mobile_profile: bool,
+    connected_panels: &[String],
+    lit: impl IntoIterator<Item = &'a str>,
+) -> bool {
+    mobile_profile && !connected_panels.is_empty() && !lit.into_iter().any(is_internal_panel)
+}
+
+/// The transient state that can turn the built-in panels off.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct PanelCover<'a> {
+    pub(super) lid_closed: bool,
+    /// `power.phoneScreenWithMonitor`: whether the panels stay lit beside
+    /// an external output.
+    pub(super) phone_screen_with_monitor: bool,
+    /// Which monitors have shown a frame. Only those cover the panels.
+    pub(super) monitors: &'a MonitorChecks,
+}
+
+impl PanelCover<'_> {
+    /// What covers the panels among the `connected` outputs, if anything.
+    /// The lid comes first: a closed lid covers them with or without a
+    /// monitor. A monitor covers them once it has shown a frame.
+    fn reason(self, connected: &[&str]) -> Option<CoverReason> {
+        if self.lid_closed {
+            Some(CoverReason::Lid)
+        } else if !self.phone_screen_with_monitor
+            && connected
+                .iter()
+                .any(|name| covers_internal_panels(name) && self.monitors.shown(name))
+        {
+            Some(CoverReason::Monitor)
+        } else {
+            None
+        }
+    }
+}
+
+/// Page flips in a row without a scanout time after which a monitor counts
+/// as failed. A wake or a new mode can leave one such flip on a working
+/// link; a link that did not train leaves every flip without one.
+const UNTIMED_FLIPS_BEFORE_FAILURE: u32 = 8;
+
+/// How a page flip on a monitor went.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum MonitorFlip {
+    /// KMS gave the flip a physical scanout time: the frame reached the
+    /// monitor.
+    Timed,
+    /// The flip completed without a physical scanout time, as it does
+    /// when the link did not train and the monitor never shows the frame.
+    Untimed,
+    /// The flip never completed and presentation stalled.
+    Stalled,
+}
+
+/// What a monitor has shown since it connected.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum MonitorCheck {
+    /// No frame has shown yet.
+    Waiting { untimed: u32 },
+    /// A frame has shown.
+    Shown { untimed: u32 },
+    /// Its frames never showed or stopped showing. Only a reconnection
+    /// starts it again.
+    Failed,
+}
+
+/// A change in what a monitor shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum MonitorChange {
+    /// It showed its first frame.
+    Shown,
+    /// Its frames never showed or stopped showing.
+    Failed,
+}
+
+/// Which connected monitors have shown a frame since they connected.
+///
+/// Only such a monitor covers the built-in panels. A monitor whose link
+/// never trained, or whose frames stopped, must not leave the phone with no
+/// lit screen, so the panels stay lit until the monitor shows a frame, and
+/// light again when its frames stop. A monitor that failed covers nothing
+/// until it reconnects.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct MonitorChecks {
+    checks: BTreeMap<String, MonitorCheck>,
+}
+
+impl MonitorChecks {
+    /// Whether `name` has shown a frame and has not failed since.
+    pub(super) fn shown(&self, name: &str) -> bool {
+        matches!(self.checks.get(name), Some(MonitorCheck::Shown { .. }))
+    }
+
+    /// Records a page flip on `name`, and returns the change it made.
+    pub(super) fn record(&mut self, name: &str, flip: MonitorFlip) -> Option<MonitorChange> {
+        if !covers_internal_panels(name) {
+            return None;
+        }
+        let waiting = MonitorCheck::Waiting { untimed: 0 };
+        let previous = self.checks.get(name).copied().unwrap_or(waiting);
+        let next = match (previous, flip) {
+            (MonitorCheck::Failed, _) | (_, MonitorFlip::Stalled) => MonitorCheck::Failed,
+            (_, MonitorFlip::Timed) => MonitorCheck::Shown { untimed: 0 },
+            (
+                MonitorCheck::Waiting { untimed } | MonitorCheck::Shown { untimed },
+                MonitorFlip::Untimed,
+            ) if untimed + 1 >= UNTIMED_FLIPS_BEFORE_FAILURE => MonitorCheck::Failed,
+            (MonitorCheck::Waiting { untimed }, MonitorFlip::Untimed) => MonitorCheck::Waiting {
+                untimed: untimed + 1,
+            },
+            (MonitorCheck::Shown { untimed }, MonitorFlip::Untimed) => MonitorCheck::Shown {
+                untimed: untimed + 1,
+            },
+        };
+        if next == previous {
+            return None;
+        }
+        self.checks.insert(name.to_owned(), next);
+        match (previous, next) {
+            (MonitorCheck::Waiting { .. }, MonitorCheck::Shown { .. }) => {
+                Some(MonitorChange::Shown)
+            }
+            (_, MonitorCheck::Failed) => Some(MonitorChange::Failed),
+            _ => None,
+        }
+    }
+
+    /// Forgets the monitors that are no longer connected, so one that
+    /// connects again starts waiting for its first frame.
+    pub(super) fn retain_connected(&mut self, connected: impl Fn(&str) -> bool) {
+        self.checks.retain(|name, _| connected(name));
+    }
+}
+
+/// Why the built-in panels are off.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CoverReason {
+    /// The lid is closed.
+    Lid,
+    /// A monitor is connected and the user keeps the phone's screen off
+    /// beside it.
+    Monitor,
+}
+
 /// How the lit outputs relate to the saved preferences.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum OutputPolicy {
     /// The saved preferences decide every lit output.
     Preferred,
-    /// The closed lid covers these built-in panels while another preferred
-    /// output stays lit.
-    Clamshell { covered: Vec<String> },
+    /// The lid or a monitor covers these built-in panels while another
+    /// preferred output stays lit.
+    Clamshell {
+        covered: Vec<String>,
+        reason: CoverReason,
+    },
     /// The saved preferences disable every connected output, so this one
     /// stays lit until a preferred output returns.
     Fallback { output: String },
@@ -37,7 +216,7 @@ impl OutputPolicy {
     /// preferences, decides if `output` is lit.
     pub(super) fn overrides(&self, output: &str) -> bool {
         match self {
-            Self::Clamshell { covered } => covered.iter().any(|name| name == output),
+            Self::Clamshell { covered, .. } => covered.iter().any(|name| name == output),
             Self::Fallback { output: fallback } => fallback == output,
             Self::Preferred | Self::Covered => false,
         }
@@ -52,19 +231,36 @@ pub(super) struct OutputSelection {
     pub(super) policy: OutputPolicy,
 }
 
+impl OutputSelection {
+    /// The connected built-in panels, lit or not, in name order.
+    pub(super) fn connected_panels(&self) -> Vec<String> {
+        let mut panels = self
+            .lit
+            .iter()
+            .chain(&self.unlit)
+            .filter(|name| is_internal_panel(name))
+            .cloned()
+            .collect::<Vec<_>>();
+        panels.sort();
+        panels
+    }
+}
+
 /// Chooses which `connected` outputs are lit.
 ///
-/// Preferred outputs are lit, except built-in panels under a closed lid while
-/// another preferred output stays lit. When the preferences disable every
-/// connected output, one output is lit anyway. A built-in panel the user can
-/// see comes first, because a disabled external output may be a switched-off
-/// TV, a projector, or a capture device. Any external output comes next. A
-/// panel under a closed lid is never chosen; nothing is lit until the lid
+/// Preferred outputs are lit, except built-in panels that the lid or a
+/// monitor covers while another preferred output stays lit. A monitor
+/// covers them only while it is preferred and has shown a frame. When the
+/// preferences disable every connected output, one output is lit anyway. A
+/// built-in panel the user can see comes first, because a disabled external
+/// output may be a switched-off TV, a projector, or a capture device. Any
+/// external output comes next, and always first when the panels are covered.
+/// A panel under a closed lid is never chosen; nothing is lit until the lid
 /// opens or another output appears.
 pub(super) fn select_outputs<'a>(
     connected: impl IntoIterator<Item = &'a str>,
     disabled: &BTreeSet<String>,
-    lid_closed: bool,
+    cover: PanelCover<'_>,
 ) -> OutputSelection {
     let connected = connected.into_iter().collect::<Vec<_>>();
     let preferred = connected
@@ -74,9 +270,10 @@ pub(super) fn select_outputs<'a>(
         .collect::<Vec<_>>();
 
     let (lit, policy) = if preferred.is_empty() {
+        let reason = cover.reason(&connected);
         let visible_panel = connected
             .iter()
-            .find(|name| is_internal_panel(name) && !lid_closed);
+            .find(|name| is_internal_panel(name) && reason.is_none());
         let external = connected.iter().find(|name| !is_internal_panel(name));
         match visible_panel.or(external) {
             Some(output) => (
@@ -89,20 +286,23 @@ pub(super) fn select_outputs<'a>(
             None => (Vec::new(), OutputPolicy::Covered),
         }
     } else {
+        // Only a monitor that stays lit can take the panels' place.
+        let reason = cover.reason(&preferred);
         let covered = preferred
             .iter()
             .copied()
-            .filter(|name| lid_closed && is_internal_panel(name))
+            .filter(|name| reason.is_some() && is_internal_panel(name))
             .collect::<Vec<_>>();
-        if covered.is_empty() || covered.len() == preferred.len() {
-            (preferred, OutputPolicy::Preferred)
-        } else {
-            let lit = preferred
-                .into_iter()
-                .filter(|name| !covered.contains(name))
-                .collect();
-            let covered = covered.into_iter().map(str::to_owned).collect();
-            (lit, OutputPolicy::Clamshell { covered })
+        match reason {
+            Some(reason) if !covered.is_empty() && covered.len() < preferred.len() => {
+                let lit = preferred
+                    .into_iter()
+                    .filter(|name| !covered.contains(name))
+                    .collect();
+                let covered = covered.into_iter().map(str::to_owned).collect();
+                (lit, OutputPolicy::Clamshell { covered, reason })
+            }
+            _ => (preferred, OutputPolicy::Preferred),
         }
     };
 
@@ -122,19 +322,19 @@ pub(super) fn select_outputs<'a>(
 /// would save those transient states as preferences. A preference changes
 /// only where the current preferences would not light the submitted layout.
 /// The comparison repeats because one change can end a fallback or a
-/// clamshell. A panel under the closed lid stays unlit whatever its
-/// preference.
+/// clamshell. A panel that the closed lid or a monitor covers stays unlit
+/// whatever its preference.
 pub(super) fn reconcile_disabled_outputs(
     connected: &[&str],
     disabled: &BTreeSet<String>,
-    lid_closed: bool,
+    cover: PanelCover<'_>,
     requested: impl Fn(&str) -> bool,
 ) -> BTreeSet<String> {
     let mut disabled = disabled.clone();
     // Each pass only moves preferences to their requested value, so every
     // preference changes at most once and the loop ends.
     loop {
-        let lit = select_outputs(connected.iter().copied(), &disabled, lid_closed).lit;
+        let lit = select_outputs(connected.iter().copied(), &disabled, cover).lit;
         let mut changed = false;
         for &name in connected {
             let wanted = requested(name);
@@ -181,9 +381,20 @@ impl OutputPolicyJournal {
                     );
                 }
             }
-            OutputPolicy::Clamshell { covered } => info!(
+            OutputPolicy::Clamshell {
+                covered,
+                reason: CoverReason::Lid,
+            } => info!(
                 ?covered,
                 "the lid is closed; turning off the built-in panel while another display stays on"
+            ),
+            OutputPolicy::Clamshell {
+                covered,
+                reason: CoverReason::Monitor,
+            } => info!(
+                ?covered,
+                "a monitor is connected and the phone screen is set to stay off beside it; \
+                 turning off the built-in panel"
             ),
             OutputPolicy::Fallback { output } => warn!(
                 output,
