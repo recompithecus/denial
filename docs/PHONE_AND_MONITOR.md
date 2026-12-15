@@ -6,6 +6,9 @@ and keeps the mobile shell. Every other display is a **desk** and runs the
 desktop shell. Without a built-in panel, several displays all run the desktop
 shell, as before.
 
+A user who docks the phone to work at the monitor can turn the phone's
+screen off instead: see [Monitor only](#monitor-only).
+
 ## Windows
 
 - Plugging a monitor in changes nothing on the phone.
@@ -60,6 +63,10 @@ in. Its settings change only the desk:
 - **Windows** is `layout.windowLayout`: stacking, tiling (`dwindle`) or
   scrolling. The phone always fills its panel, so the setting only reaches
   the desk.
+- **Phone screen** chooses whether the phone's panel stays on beside the
+  monitor (the default) or turns off while the monitor is connected. It is
+  `power.phoneScreenWithMonitor` in the settings document, `true` unless
+  set. See [Monitor only](#monitor-only).
 - **Wallpaper** writes the monitor's own entries in the wallpaper file:
   `outputs`, `outputAlignments` and `outputZooms`, keyed by connector. A
   wallpaper picked for the phone replaces the built-in panel's entries and
@@ -68,6 +75,56 @@ in. Its settings change only the desk:
 The phone's part of the scene is clipped to its panel, so what it draws past
 its edges, such as recents cards and apps sliding in or out, never lands on
 the monitor.
+
+## Monitor only
+
+With **Phone screen** off, a docked phone works as a computer: the monitor
+is the only screen and runs the desktop shell, and the phone's panel is off.
+
+- Connecting a monitor turns the built-in panel off, as closing a laptop's
+  lid does, once the monitor has shown its first frame. Until then both
+  screens are on. The panel leaves the desktop; nothing is written to
+  `outputs.conf`, so the panel keeps its position, mode, scale and
+  rotation for later.
+- A monitor that never shows a frame, or stops showing them, never leaves
+  the phone without a screen: the panel stays on, or comes back on, and
+  that monitor does not turn it off again until it is unplugged and
+  connected again. A frame counts as shown when its page flip carries a
+  scanout time from the display hardware. A monitor link that does not
+  train still completes page flips, but without that time; eight such flips
+  in a row, or a flip that never completes, count as a failure. The journal
+  says `the monitor showed its first frame` or `the monitor is not showing
+  frames`.
+- Windows on the phone move to the monitor and take desktop placement. The
+  ones that were showing on the phone arrive minimized there, as the
+  windows showing on any display that leaves do.
+- The monitor runs the desktop shell. A mobile session whose lit displays
+  are all monitors always does, also when `disabled=` turns the panel off.
+- The panel's touchscreen does nothing while the panel is off. It is never
+  moved onto the monitor.
+- Idle and lock act as on the desktop. The power button acts as on the
+  phone: it turns the monitor off and locks, and never powers off or
+  suspends. Always-on display stays dark and rotation has no panel to turn.
+- Disconnecting the last monitor turns the panel on with the mobile shell.
+  Windows move to the phone and fill it. Connecting the monitor again moves
+  them back to the monitor with their desktop size, but not always to their
+  places: a window that did not fit on the phone's panel where it was comes
+  back nearer the monitor's top left corner.
+- A monitor that the saved preferences turn off (`disabled=`) does not turn
+  the panel off. When the preferences turn every connected display off,
+  Denial lights the monitor rather than the panel, once that monitor has
+  shown a frame.
+- A monitor that is asleep, off by the power button or the display timeout,
+  can drop its connection, and an unplugged monitor that was asleep looks
+  the same. The panel then stays dark until something wakes the session,
+  such as the power button, a key or the mouse, and lights a few seconds
+  later if the monitor does not come back. Touching the dark panel does not
+  wake it.
+- Starting Denial while docked lights the panel until the monitor shows
+  its first frame.
+
+With **Phone screen** on, the default, nothing above applies and the phone
+stays a phone beside the monitor.
 
 ## Overlays
 

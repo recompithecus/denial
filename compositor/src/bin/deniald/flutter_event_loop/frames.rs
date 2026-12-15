@@ -387,6 +387,8 @@ impl Session<'_, '_> {
             scheduler,
             frame_scheduler,
             bypass_tracker,
+            output_configuration,
+            active_output_confirmation,
             ..
         } = self;
         let (changed, power) = events.fingerprint.service(
@@ -449,6 +451,26 @@ impl Session<'_, '_> {
                 presented.observed_at,
             );
         }
+        let flips = scheduler
+            .presented_outputs()
+            .iter()
+            .filter_map(|presented| {
+                let scanout = scanouts
+                    .iter()
+                    .find(|scanout| scanout.output.id == presented.id)?;
+                let flip = if presented.presented_at.is_some() {
+                    output_policy::MonitorFlip::Timed
+                } else {
+                    output_policy::MonitorFlip::Untimed
+                };
+                Some((scanout.output.name.as_str(), flip))
+            });
+        output_apply::follow_monitor_flips(
+            output_configuration,
+            active_output_confirmation,
+            flips,
+            events,
+        );
         if !drm.is_active() {
             return Ok(false);
         }
@@ -466,6 +488,12 @@ impl Session<'_, '_> {
             pending_frames = stall.pending_frames,
             stalled_ms = stall.elapsed.as_millis(),
             "KMS presentation stopped making progress; rebuilding the DRM and render stack in this session"
+        );
+        output_apply::follow_monitor_flips(
+            output_configuration,
+            active_output_confirmation,
+            [(output, output_policy::MonitorFlip::Stalled)],
+            events,
         );
         // A DPMS wake can accept a commit while its link is still training and
         // then withhold the flip event. Recover synchronously without ending the
