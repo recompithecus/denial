@@ -7,9 +7,12 @@
 //! every preferred output must not leave the desktop dark while another
 //! connected output could show it. These decisions are never saved: once a
 //! preferred output returns, the lid opens or the monitor leaves, the saved
-//! preferences apply again unchanged.
+//! preferences apply again unchanged. A monitor that does not show its
+//! frames is left off, and lit again a few times after a pause, because a
+//! link that did not train at the plug can train on a later try.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
@@ -89,6 +92,15 @@ impl PanelCover<'_> {
 /// link; a link that did not train leaves every flip without one.
 const UNTIMED_FLIPS_BEFORE_FAILURE: u32 = 8;
 
+/// How long a monitor that does not show its frames stays off before it is
+/// lit again. A retimer in a dock can still be starting when the monitor
+/// connects; a link that did not train then can train a few seconds later.
+pub(super) const MONITOR_RETRY_DELAY: Duration = Duration::from_secs(3);
+
+/// How many times a monitor that does not show its frames is lit again
+/// before it stays off until it is connected again.
+const MONITOR_RETRIES: u32 = 2;
+
 /// How a page flip on a monitor went.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum MonitorFlip {
@@ -105,12 +117,15 @@ pub(super) enum MonitorFlip {
 /// What a monitor has shown since it connected.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum MonitorCheck {
-    /// No frame has shown yet.
-    Waiting { untimed: u32 },
+    /// No frame has shown yet, after `retries` earlier tries.
+    Waiting { untimed: u32, retries: u32 },
     /// A frame has shown.
     Shown { untimed: u32 },
-    /// Its frames never showed or stopped showing. Only a reconnection
-    /// starts it again.
+    /// Its frames never showed or stopped showing. It stays off until
+    /// `until`, then is lit again.
+    Resting { retries: u32, until: Instant },
+    /// Its frames did not show after the last retry either. It stays off
+    /// until it is connected again.
     Failed,
 }
 
@@ -119,7 +134,11 @@ enum MonitorCheck {
 pub(super) enum MonitorChange {
     /// It showed its first frame.
     Shown,
-    /// Its frames never showed or stopped showing.
+    /// Its frames never showed or stopped showing. It is off until
+    /// `MONITOR_RETRY_DELAY` has passed.
+    Resting,
+    /// Its frames did not show after the last retry. It is off until it is
+    /// connected again.
     Failed,
 }
 
@@ -128,8 +147,10 @@ pub(super) enum MonitorChange {
 /// Only such a monitor covers the built-in panels. A monitor whose link
 /// never trained, or whose frames stopped, must not leave the phone with no
 /// lit screen, so the panels stay lit until the monitor shows a frame, and
-/// light again when its frames stop. A monitor that failed covers nothing
-/// until it reconnects.
+/// light again when its frames stop. Such a monitor is also left off, so no
+/// more frames go to a link that does not carry them, and lit again after
+/// `MONITOR_RETRY_DELAY`, at most `MONITOR_RETRIES` times. After that it
+/// stays off and covers nothing until it reconnects.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct MonitorChecks {
     checks: BTreeMap<String, MonitorCheck>,
@@ -141,26 +162,65 @@ impl MonitorChecks {
         matches!(self.checks.get(name), Some(MonitorCheck::Shown { .. }))
     }
 
-    /// Records a page flip on `name`, and returns the change it made.
-    pub(super) fn record(&mut self, name: &str, flip: MonitorFlip) -> Option<MonitorChange> {
+    /// Whether `name` is left off because its frames do not show.
+    pub(super) fn dark(&self, name: &str) -> bool {
+        matches!(
+            self.checks.get(name),
+            Some(MonitorCheck::Resting { .. } | MonitorCheck::Failed)
+        )
+    }
+
+    /// Records a page flip on `name` at `now`, and returns the change it
+    /// made. Flips that complete on a monitor already left off change
+    /// nothing.
+    pub(super) fn record(
+        &mut self,
+        name: &str,
+        flip: MonitorFlip,
+        now: Instant,
+    ) -> Option<MonitorChange> {
         if !covers_internal_panels(name) {
             return None;
         }
-        let waiting = MonitorCheck::Waiting { untimed: 0 };
+        let waiting = MonitorCheck::Waiting {
+            untimed: 0,
+            retries: 0,
+        };
         let previous = self.checks.get(name).copied().unwrap_or(waiting);
+        let failed = |retries: u32| {
+            if retries < MONITOR_RETRIES {
+                MonitorCheck::Resting {
+                    retries,
+                    until: now + MONITOR_RETRY_DELAY,
+                }
+            } else {
+                MonitorCheck::Failed
+            }
+        };
         let next = match (previous, flip) {
-            (MonitorCheck::Failed, _) | (_, MonitorFlip::Stalled) => MonitorCheck::Failed,
+            (MonitorCheck::Resting { .. } | MonitorCheck::Failed, _) => previous,
+            (MonitorCheck::Waiting { retries, .. }, MonitorFlip::Stalled) => failed(retries),
+            (MonitorCheck::Shown { .. }, MonitorFlip::Stalled) => failed(0),
             (_, MonitorFlip::Timed) => MonitorCheck::Shown { untimed: 0 },
-            (
-                MonitorCheck::Waiting { untimed } | MonitorCheck::Shown { untimed },
-                MonitorFlip::Untimed,
-            ) if untimed + 1 >= UNTIMED_FLIPS_BEFORE_FAILURE => MonitorCheck::Failed,
-            (MonitorCheck::Waiting { untimed }, MonitorFlip::Untimed) => MonitorCheck::Waiting {
-                untimed: untimed + 1,
-            },
-            (MonitorCheck::Shown { untimed }, MonitorFlip::Untimed) => MonitorCheck::Shown {
-                untimed: untimed + 1,
-            },
+            (MonitorCheck::Waiting { untimed, retries }, MonitorFlip::Untimed) => {
+                if untimed + 1 >= UNTIMED_FLIPS_BEFORE_FAILURE {
+                    failed(retries)
+                } else {
+                    MonitorCheck::Waiting {
+                        untimed: untimed + 1,
+                        retries,
+                    }
+                }
+            }
+            (MonitorCheck::Shown { untimed }, MonitorFlip::Untimed) => {
+                if untimed + 1 >= UNTIMED_FLIPS_BEFORE_FAILURE {
+                    failed(0)
+                } else {
+                    MonitorCheck::Shown {
+                        untimed: untimed + 1,
+                    }
+                }
+            }
         };
         if next == previous {
             return None;
@@ -170,9 +230,43 @@ impl MonitorChecks {
             (MonitorCheck::Waiting { .. }, MonitorCheck::Shown { .. }) => {
                 Some(MonitorChange::Shown)
             }
+            (_, MonitorCheck::Resting { .. }) => Some(MonitorChange::Resting),
             (_, MonitorCheck::Failed) => Some(MonitorChange::Failed),
             _ => None,
         }
+    }
+
+    /// Lights again the monitors whose pause ended by `now`: they wait for
+    /// their first frame once more. Returns their names.
+    pub(super) fn retry_due(&mut self, now: Instant) -> Vec<String> {
+        let mut retried = Vec::new();
+        for (name, check) in &mut self.checks {
+            let MonitorCheck::Resting { retries, until } = *check else {
+                continue;
+            };
+            if now >= until {
+                *check = MonitorCheck::Waiting {
+                    untimed: 0,
+                    retries: retries + 1,
+                };
+                retried.push(name.clone());
+            }
+        }
+        retried
+    }
+
+    /// Shortens `timeout` so the event loop wakes when the next pause ends.
+    pub(super) fn limit_dispatch_timeout(&self, now: Instant, timeout: Duration) -> Duration {
+        self.checks
+            .values()
+            .filter_map(|check| match check {
+                MonitorCheck::Resting { until, .. } => Some(*until),
+                _ => None,
+            })
+            .min()
+            .map_or(timeout, |until| {
+                timeout.min(until.saturating_duration_since(now))
+            })
     }
 
     /// Forgets the monitors that are no longer connected, so one that
@@ -248,7 +342,8 @@ impl OutputSelection {
 
 /// Chooses which `connected` outputs are lit.
 ///
-/// Preferred outputs are lit, except built-in panels that the lid or a
+/// Preferred outputs are lit, except monitors left off because their frames
+/// do not show (`MonitorChecks::dark`), and built-in panels that the lid or a
 /// monitor covers while another preferred output stays lit. A monitor
 /// covers them only while it is preferred and has shown a frame. When the
 /// preferences disable every connected output, one output is lit anyway. A
@@ -266,7 +361,7 @@ pub(super) fn select_outputs<'a>(
     let preferred = connected
         .iter()
         .copied()
-        .filter(|name| !disabled.contains(*name))
+        .filter(|name| !disabled.contains(*name) && !cover.monitors.dark(name))
         .collect::<Vec<_>>();
 
     let (lit, policy) = if preferred.is_empty() {
@@ -274,7 +369,9 @@ pub(super) fn select_outputs<'a>(
         let visible_panel = connected
             .iter()
             .find(|name| is_internal_panel(name) && reason.is_none());
-        let external = connected.iter().find(|name| !is_internal_panel(name));
+        let external = connected
+            .iter()
+            .find(|name| !is_internal_panel(name) && !cover.monitors.dark(name));
         match visible_panel.or(external) {
             Some(output) => (
                 vec![*output],
