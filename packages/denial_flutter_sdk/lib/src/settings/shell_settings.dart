@@ -207,6 +207,7 @@ class ShellAppearanceSettings {
     this.cursorSize = shellCursorDefaultSize,
     this.cursorThemeId = 'bibata_modern_ice',
     this.allowClientCursorSurfaces = true,
+    this.extraDim = false,
     this.shellScales = const <String, double>{},
   });
 
@@ -264,6 +265,12 @@ class ShellAppearanceSettings {
   final String cursorThemeId;
   final bool allowClientCursorSurfaces;
 
+  /// Whether the phone shade's brightness slider goes on below the
+  /// backlight's lowest level into software dimming, with a stop where one
+  /// ends and the other begins (`appearance.extraDim`). Off by default: the
+  /// slider is the backlight alone, as Settings' dimming is its own.
+  final bool extraDim;
+
   /// How much larger than its screen's scale the desktop shell draws itself
   /// on each screen, by output name: the system bar, panels, menus and window
   /// frames, not the windows. A screen missing here takes
@@ -295,6 +302,7 @@ class ShellAppearanceSettings {
     double? cursorSize,
     String? cursorThemeId,
     bool? allowClientCursorSurfaces,
+    bool? extraDim,
     Map<String, double>? shellScales,
   }) {
     return ShellAppearanceSettings(
@@ -331,6 +339,7 @@ class ShellAppearanceSettings {
       cursorThemeId: cursorThemeId ?? this.cursorThemeId,
       allowClientCursorSurfaces:
           allowClientCursorSurfaces ?? this.allowClientCursorSurfaces,
+      extraDim: extraDim ?? this.extraDim,
       shellScales: shellScales ?? this.shellScales,
     );
   }
@@ -362,6 +371,7 @@ class ShellAppearanceSettings {
         other.cursorSize == cursorSize &&
         other.cursorThemeId == cursorThemeId &&
         other.allowClientCursorSurfaces == allowClientCursorSurfaces &&
+        other.extraDim == extraDim &&
         mapEquals(other.shellScales, shellScales);
   }
 
@@ -392,7 +402,7 @@ class ShellAppearanceSettings {
     unfocusedWindowOpacity,
     cursorSize,
     cursorThemeId,
-    allowClientCursorSurfaces,
+    Object.hash(allowClientCursorSurfaces, extraDim),
     Object.hashAllUnordered(
       shellScales.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
@@ -1779,6 +1789,9 @@ class ShellSettings {
         section['allowClientCursorSurfaces'] =
             appearance.allowClientCursorSurfaces;
       }
+      if (appearance.extraDim != before.extraDim) {
+        section['extraDim'] = appearance.extraDim;
+      }
       if (!mapEquals(appearance.shellScales, before.shellScales)) {
         section['shellScales'] = appearance.shellScales;
       }
@@ -2066,6 +2079,7 @@ class ShellSettings {
         'cursorSize': appearance.cursorSize,
         'cursorThemeId': appearance.cursorThemeId,
         'allowClientCursorSurfaces': appearance.allowClientCursorSurfaces,
+        'extraDim': appearance.extraDim,
         'shellScales': appearance.shellScales,
       },
       'layout': <String, Object?>{
@@ -2339,6 +2353,9 @@ class ShellSettings {
             appearanceJson['allowClientCursorSurfaces'] is bool
             ? appearanceJson['allowClientCursorSurfaces'] as bool
             : defaults.appearance.allowClientCursorSurfaces,
+        extraDim: appearanceJson['extraDim'] is bool
+            ? appearanceJson['extraDim'] as bool
+            : defaults.appearance.extraDim,
         shellScales: _shellScales(appearanceJson['shellScales']),
       ),
       layout: ShellLayoutSettings(
