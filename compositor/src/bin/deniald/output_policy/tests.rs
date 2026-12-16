@@ -1,14 +1,18 @@
 use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
 use super::*;
 
 /// The monitors in these tests have shown a frame unless a test says not.
 static SHOWN: LazyLock<MonitorChecks> = LazyLock::new(|| shown(&["DP-1", "HDMI-A-1"]));
 
+/// When the flips in these tests complete.
+static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+
 fn shown(names: &[&str]) -> MonitorChecks {
     let mut checks = MonitorChecks::default();
     for name in names {
-        checks.record(name, MonitorFlip::Timed);
+        checks.record(name, MonitorFlip::Timed, *START);
     }
     checks
 }
@@ -331,7 +335,7 @@ fn monitor_only_with(monitors: &MonitorChecks) -> PanelCover<'_> {
 
 fn record_untimed(checks: &mut MonitorChecks, name: &str, flips: u32) -> Vec<MonitorChange> {
     (0..flips)
-        .filter_map(|_| checks.record(name, MonitorFlip::Untimed))
+        .filter_map(|_| checks.record(name, MonitorFlip::Untimed, *START))
         .collect()
 }
 
@@ -343,10 +347,10 @@ fn a_monitor_covers_the_panel_only_after_it_has_shown_a_frame() {
     assert_eq!(docked.policy, OutputPolicy::Preferred);
 
     assert_eq!(
-        checks.record("DP-1", MonitorFlip::Timed),
+        checks.record("DP-1", MonitorFlip::Timed, *START),
         Some(MonitorChange::Shown)
     );
-    assert_eq!(checks.record("DP-1", MonitorFlip::Timed), None);
+    assert_eq!(checks.record("DP-1", MonitorFlip::Timed, *START), None);
     let shown = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
     assert_eq!(shown.lit, names(&["DP-1"]));
     assert_eq!(
@@ -358,26 +362,77 @@ fn a_monitor_covers_the_panel_only_after_it_has_shown_a_frame() {
     );
 }
 
+/// Records the flips after which a monitor that shows nothing fails.
+fn fail(checks: &mut MonitorChecks, name: &str) -> Vec<MonitorChange> {
+    record_untimed(checks, name, UNTIMED_FLIPS_BEFORE_FAILURE)
+}
+
 #[test]
-fn a_monitor_that_never_shows_a_frame_leaves_the_panel_lit_until_it_reconnects() {
+fn a_monitor_that_shows_no_frame_is_turned_off_and_tried_again() {
     // A link that does not train completes its flips without a scanout time.
     let mut checks = MonitorChecks::default();
     assert!(record_untimed(&mut checks, "DP-1", UNTIMED_FLIPS_BEFORE_FAILURE - 1).is_empty());
     assert_eq!(
         record_untimed(&mut checks, "DP-1", 1),
-        [MonitorChange::Failed]
+        [MonitorChange::Resting]
     );
 
-    // A frame that shows later does not bring the cover back.
-    assert_eq!(checks.record("DP-1", MonitorFlip::Timed), None);
+    // Off, with the panel lit, until the pause ends.
+    let resting = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
+    assert_eq!(resting.lit, names(&["DSI-1"]));
+    assert_eq!(resting.unlit, ["DP-1"]);
+    assert_eq!(resting.policy, OutputPolicy::Preferred);
+    // Flips still in flight when it was turned off change nothing.
+    assert_eq!(checks.record("DP-1", MonitorFlip::Untimed, *START), None);
+    assert!(checks.dark("DP-1"));
+
+    // The event loop wakes when the pause ends, and not before it lights
+    // the monitor again.
+    let long = Duration::from_secs(60);
+    assert_eq!(
+        checks.limit_dispatch_timeout(*START, long),
+        MONITOR_RETRY_DELAY
+    );
+    let almost = *START + MONITOR_RETRY_DELAY - Duration::from_millis(1);
+    assert!(checks.retry_due(almost).is_empty());
+    assert_eq!(checks.retry_due(*START + MONITOR_RETRY_DELAY), ["DP-1"]);
+    let retried = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
+    assert_eq!(retried.lit, names(&["DP-1", "DSI-1"]));
+
+    // The link trained on the retry: the monitor covers the panel.
+    assert_eq!(
+        checks.record("DP-1", MonitorFlip::Timed, *START),
+        Some(MonitorChange::Shown)
+    );
+    let shown = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
+    assert_eq!(shown.lit, names(&["DP-1"]));
+}
+
+#[test]
+fn a_monitor_that_shows_nothing_after_its_retries_stays_off_until_it_reconnects() {
+    let mut checks = MonitorChecks::default();
+    for _ in 0..MONITOR_RETRIES {
+        assert_eq!(fail(&mut checks, "DP-1"), [MonitorChange::Resting]);
+        assert_eq!(checks.retry_due(*START + MONITOR_RETRY_DELAY), ["DP-1"]);
+    }
+    assert_eq!(fail(&mut checks, "DP-1"), [MonitorChange::Failed]);
+
+    // No pause ends and no later flip lights it again.
+    let later = *START + MONITOR_RETRY_DELAY * 100;
+    assert!(checks.retry_due(later).is_empty());
+    assert_eq!(checks.record("DP-1", MonitorFlip::Timed, later), None);
+    assert_eq!(
+        checks.limit_dispatch_timeout(*START, Duration::from_secs(60)),
+        Duration::from_secs(60)
+    );
     let selection = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
-    assert_eq!(selection.lit, names(&["DP-1", "DSI-1"]));
-    assert_eq!(selection.policy, OutputPolicy::Preferred);
+    assert_eq!(selection.lit, names(&["DSI-1"]));
+    assert_eq!(selection.unlit, ["DP-1"]);
 
     // Unplugged and connected again, it gets a new chance.
     checks.retain_connected(|name| name == "DSI-1");
     assert_eq!(
-        checks.record("DP-1", MonitorFlip::Timed),
+        checks.record("DP-1", MonitorFlip::Timed, later),
         Some(MonitorChange::Shown)
     );
     let reconnected = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
@@ -393,24 +448,54 @@ fn a_monitor_whose_frames_stop_showing_lights_the_panel_again() {
 
     assert_eq!(
         record_untimed(&mut checks, "DP-1", 1),
-        [MonitorChange::Failed]
+        [MonitorChange::Resting]
     );
     let uncovered = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
-    assert_eq!(uncovered.lit, names(&["DP-1", "DSI-1"]));
+    assert_eq!(uncovered.lit, names(&["DSI-1"]));
     assert_eq!(uncovered.policy, OutputPolicy::Preferred);
 }
 
 #[test]
-fn a_stalled_monitor_lights_the_panel_at_once() {
+fn a_monitor_that_showed_frames_gets_its_retries_again() {
+    let mut checks = MonitorChecks::default();
+    for _ in 0..MONITOR_RETRIES {
+        fail(&mut checks, "DP-1");
+        checks.retry_due(*START + MONITOR_RETRY_DELAY);
+    }
+    checks.record("DP-1", MonitorFlip::Timed, *START);
+    assert_eq!(fail(&mut checks, "DP-1"), [MonitorChange::Resting]);
+}
+
+#[test]
+fn a_stalled_monitor_is_turned_off_and_lights_the_panel_at_once() {
     for mut checks in [MonitorChecks::default(), shown(&["DP-1"])] {
         assert_eq!(
-            checks.record("DP-1", MonitorFlip::Stalled),
-            Some(MonitorChange::Failed)
+            checks.record("DP-1", MonitorFlip::Stalled, *START),
+            Some(MonitorChange::Resting)
         );
-        assert_eq!(checks.record("DP-1", MonitorFlip::Stalled), None);
+        assert_eq!(checks.record("DP-1", MonitorFlip::Stalled, *START), None);
         let selection = select_outputs(["DP-1", "DSI-1"], &names(&[]), monitor_only_with(&checks));
-        assert_eq!(selection.lit, names(&["DP-1", "DSI-1"]));
+        assert_eq!(selection.lit, names(&["DSI-1"]));
     }
+}
+
+#[test]
+fn a_monitor_left_off_is_never_the_fallback() {
+    // The preferences turn the panel off; the lid is open.
+    let mut checks = MonitorChecks::default();
+    fail(&mut checks, "DP-1");
+    let selection = select_outputs(
+        ["DP-1", "DSI-1"],
+        &names(&["DSI-1"]),
+        monitor_only_with(&checks),
+    );
+    assert_eq!(selection.lit, names(&["DSI-1"]));
+    assert_eq!(
+        selection.policy,
+        OutputPolicy::Fallback {
+            output: "DSI-1".to_owned()
+        }
+    );
 }
 
 #[test]
@@ -419,7 +504,7 @@ fn a_shown_frame_ends_a_run_of_flips_without_a_scanout_time() {
     let mut checks = shown(&["DP-1"]);
     for _ in 0..3 {
         assert!(record_untimed(&mut checks, "DP-1", UNTIMED_FLIPS_BEFORE_FAILURE - 1).is_empty());
-        assert_eq!(checks.record("DP-1", MonitorFlip::Timed), None);
+        assert_eq!(checks.record("DP-1", MonitorFlip::Timed, *START), None);
     }
     assert!(checks.shown("DP-1"));
 }
@@ -461,7 +546,7 @@ fn the_lid_covers_the_panel_whatever_the_monitor_shows() {
 #[test]
 fn built_in_panels_are_never_checked() {
     let mut checks = MonitorChecks::default();
-    assert_eq!(checks.record("DSI-1", MonitorFlip::Timed), None);
-    assert_eq!(checks.record("eDP-1", MonitorFlip::Stalled), None);
+    assert_eq!(checks.record("DSI-1", MonitorFlip::Timed, *START), None);
+    assert_eq!(checks.record("eDP-1", MonitorFlip::Stalled, *START), None);
     assert!(!checks.shown("DSI-1"));
 }

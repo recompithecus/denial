@@ -497,6 +497,7 @@ impl Session<'_, '_> {
             output_configuration,
             active_output_confirmation,
             flips,
+            iteration_now,
             events,
         );
         if !drm.is_active() {
@@ -521,6 +522,7 @@ impl Session<'_, '_> {
             output_configuration,
             active_output_confirmation,
             [(output, output_policy::MonitorFlip::Stalled)],
+            iteration_now,
             events,
         );
         // A DPMS wake can accept a commit while its link is still training and
