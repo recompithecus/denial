@@ -23,12 +23,21 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
     required this.bytes,
     required this.thumbnail,
     required this.radius,
+    required this.widest,
+    required this.pixelWidth,
     super.key,
   });
 
   final Uint8List bytes;
   final ScreenshotThumbnail thumbnail;
   final double radius;
+
+  /// The widest the slot is drawn, in logical pixels: the thumbnail flies
+  /// in from what was captured, larger than its slot.
+  final double widest;
+
+  /// The capture's own width, which decoding never exceeds.
+  final double pixelWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +46,11 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final boxed = thumbnail.fit == ScreenshotThumbnailFit.boxed;
     final image = thumbnail.image;
-    // Decoded at the size it is drawn, not the capture's.
-    final decodeWidth = (image.width * pixelRatio).ceil().clamp(1, 4096);
+    // Decoded at the largest size it is drawn, not the capture's.
+    final grow = slot.width > 0 ? widest / slot.width : 1.0;
+    final decodeWidth = (image.width * (grow < 1 ? 1 : grow) * pixelRatio)
+        .ceil()
+        .clamp(1, pixelWidth.ceil().clamp(1, 8192));
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: DecoratedBox(

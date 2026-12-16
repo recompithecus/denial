@@ -136,8 +136,11 @@ void main() {
       final deleted = ScreenshotPreviewMachine.deleted(shown, s(1));
       expect(ScreenshotPreviewMachine.cleared(deleted).visible, isFalse);
       final editing = ScreenshotPreviewMachine.editing(shown);
-      expect(editing.visible, isFalse);
-      expect(ScreenshotPreviewMachine.cleared(editing), same(editing));
+      expect(editing.visible, isTrue);
+      final waiting = ScreenshotPreviewMachine.cleared(editing);
+      expect(waiting, isA<ScreenshotPreviewEditing>());
+      expect(waiting.visible, isFalse);
+      expect(ScreenshotPreviewMachine.cleared(waiting), same(waiting));
     });
   });
 
@@ -167,6 +170,18 @@ void main() {
       expect(back.timer.deadline, s(25));
       expect(back.capture.fresh, isTrue);
       expect(back.capture.clipboardItemId, original.clipboardItemId);
+    });
+
+    test('the card marks the image\'s place until the editor shows', () {
+      final editing = ScreenshotPreviewMachine.editing(
+        ScreenshotPreviewMachine.captured(original, s(0)),
+      );
+      expect(editing, isA<ScreenshotPreviewEditing>());
+      expect((editing as ScreenshotPreviewEditing).handingOff, isTrue);
+      final waiting = ScreenshotPreviewMachine.handedOff(editing);
+      expect(waiting.visible, isFalse);
+      expect((waiting as ScreenshotPreviewEditing).capture.serial, 1);
+      expect(ScreenshotPreviewMachine.handedOff(waiting), same(waiting));
     });
 
     test('closing without saving leaves no card', () {

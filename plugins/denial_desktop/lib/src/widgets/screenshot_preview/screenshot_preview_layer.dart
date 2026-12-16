@@ -168,6 +168,9 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
       rect: layout.card,
       child: ShellInputRegion(
         debugLabel: 'Screenshot preview',
+        // Handing off to the editor: the card only marks where its image
+        // grows from.
+        active: preview is! ScreenshotPreviewEditing,
         child: ScreenshotPreviewCard(
           // A new capture, or the same one edited, enters afresh.
           key: ValueKey<int>(capture.serial),
