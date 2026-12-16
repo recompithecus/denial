@@ -1,11 +1,9 @@
-//! Finds the evdev nodes libinput leaves to Denial (joysticks) when
-//! `/dev/input` changes or the seat session returns, instead of polling the
-//! directory.
+//! Finds the evdev nodes libinput leaves to Denial (joysticks) when udev
+//! reports an input device or the seat session returns, instead of polling
+//! `/dev/input`.
 
 use std::cell::RefCell;
 use std::error::Error;
-use std::mem::MaybeUninit;
-use std::os::fd::AsFd;
 
 use smithay::backend::session::libseat::LibSeatSession;
 use smithay::reexports::calloop::{
@@ -13,10 +11,7 @@ use smithay::reexports::calloop::{
     generic::Generic,
     ping::{Ping, make_ping},
 };
-use smithay::reexports::rustix::{
-    fs::inotify::{self, CreateFlags, WatchFlags},
-    io::Errno,
-};
+use smithay::reexports::udev;
 use tracing::warn;
 
 use super::super::RuntimeState;
@@ -51,33 +46,26 @@ pub(super) fn init(
     handle.insert_source(source, move |_, _, _| run())?;
     let rescan = InputRescan(ping.clone());
 
-    // Device nodes appear on creation; udev's later permission change gives
-    // a node that could not be opened yet a second chance.
-    let watcher = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)?;
-    if let Err(error) = inotify::add_watch(
-        &watcher,
-        "/dev/input",
-        WatchFlags::CREATE | WatchFlags::MOVED_TO | WatchFlags::ATTRIB,
-    ) {
-        warn!(%error, "cannot watch /dev/input; input devices added later stay unwatched");
-        return Ok(rescan);
-    }
+    // udev announces a device once its rules have run: the properties that
+    // pick out a joystick are in its database then. A node's own creation
+    // comes before that, so watching `/dev/input` would miss them.
+    let monitor = match udev::MonitorBuilder::new()
+        .and_then(|builder| builder.match_subsystem("input"))
+        .and_then(|builder| builder.listen())
+    {
+        Ok(monitor) => monitor,
+        Err(error) => {
+            warn!(%error, "cannot follow udev input events; input devices added later stay unwatched");
+            return Ok(rescan);
+        }
+    };
     handle.insert_source(
-        Generic::new(watcher, Interest::READ, Mode::Level),
-        move |_, watcher, _| {
-            let mut buffer = [MaybeUninit::uninit(); 4096];
-            let mut reader = inotify::Reader::new(watcher.as_fd(), &mut buffer);
-            loop {
-                match reader.next() {
-                    Ok(_) => ping.ping(),
-                    Err(Errno::AGAIN) => return Ok(PostAction::Continue),
-                    Err(Errno::INTR) => {}
-                    Err(error) => {
-                        warn!(%error, "/dev/input watch failed");
-                        return Ok(PostAction::Remove);
-                    }
-                }
+        Generic::new(monitor, Interest::READ, Mode::Level),
+        move |_, monitor, _| {
+            if monitor.iter().count() > 0 {
+                ping.ping();
             }
+            Ok(PostAction::Continue)
         },
     )?;
     Ok(rescan)
