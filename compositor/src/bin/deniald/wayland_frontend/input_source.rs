@@ -295,6 +295,9 @@ impl EventSource for LibinputBatchSource {
 const INPUT_EVENT_BYTES: usize = std::mem::size_of::<libc::input_event>();
 const EV_KEY: u16 = 0x01;
 const EV_ABS: u16 = 0x03;
+/// The home (guide) button, the one a `home` `power.gamepadWakesDisplay`
+/// lets light a dark screen.
+const BTN_MODE: u16 = 0x13c;
 const ABS_CNT: usize = 0x40;
 /// Of joydev's ±32767 axis scale; `JoystickAxis::new` scales it to evdev's
 /// per-axis range.
@@ -404,6 +407,7 @@ fn watch_joystick(
         |_, device, state| {
             let mut buffer = [0u8; INPUT_EVENT_BYTES * 64];
             let mut activity = false;
+            let mut home = false;
             loop {
                 match rustix_io::read(device.as_fd(), &mut buffer) {
                     Ok(0) => return Ok(PostAction::Remove),
@@ -412,6 +416,7 @@ fn watch_joystick(
                             &buffer[..read],
                             &mut device.as_ref().axes.borrow_mut(),
                         );
+                        home |= joystick_events_press_home(&buffer[..read]);
                     }
                     Err(rustix_io::Errno::AGAIN) => break,
                     // Unplugged, or revoked by a session pause; the session's
@@ -423,8 +428,14 @@ fn watch_joystick(
                     }
                 }
             }
+            // Gamepad input keeps a lit screen lit; only what
+            // `power.gamepadWakesDisplay` allows lights a dark one.
             if activity {
-                state.note_user_activity();
+                if state.frontend().settings.gamepad_wakes_display().wakes(home) {
+                    state.note_user_activity();
+                } else {
+                    state.note_user_activity_keeping_dark();
+                }
             }
             Ok(PostAction::Continue)
         },
@@ -525,17 +536,11 @@ impl Default for JoystickAxes {
 /// from the position that last counted. Other events (sync, misc) never count.
 fn joystick_events_have_activity(bytes: &[u8], axes: &mut JoystickAxes) -> bool {
     let mut activity = false;
-    for event in bytes.as_chunks::<INPUT_EVENT_BYTES>().0 {
-        // struct input_event ends with __u16 type, __u16 code, __s32 value,
-        // after a timestamp whose size depends on the architecture.
-        let tail = &event[INPUT_EVENT_BYTES - 8..];
-        let kind = u16::from_ne_bytes([tail[0], tail[1]]);
-        let code = usize::from(u16::from_ne_bytes([tail[2], tail[3]]));
-        let value = i32::from_ne_bytes([tail[4], tail[5], tail[6], tail[7]]);
+    for (kind, code, value) in input_events(bytes) {
         match kind {
             EV_KEY => activity = true,
             EV_ABS => {
-                if let Some(axis) = axes.0.get_mut(code)
+                if let Some(axis) = axes.0.get_mut(usize::from(code))
                     && value.abs_diff(axis.value) >= axis.threshold
                 {
                     axis.value = value;
@@ -546,6 +551,26 @@ fn joystick_events_have_activity(bytes: &[u8], axes: &mut JoystickAxes) -> bool 
         }
     }
     activity
+}
+
+/// Whether the events press the home button. Its release and repeats do
+/// not count: a press already lit the screen.
+fn joystick_events_press_home(bytes: &[u8]) -> bool {
+    input_events(bytes).any(|event| event == (EV_KEY, BTN_MODE, 1))
+}
+
+/// Each whole `struct input_event` as its type, code and value. It ends
+/// with __u16 type, __u16 code, __s32 value, after a timestamp whose size
+/// depends on the architecture.
+fn input_events(bytes: &[u8]) -> impl Iterator<Item = (u16, u16, i32)> {
+    bytes.as_chunks::<INPUT_EVENT_BYTES>().0.iter().map(|event| {
+        let tail = &event[INPUT_EVENT_BYTES - 8..];
+        (
+            u16::from_ne_bytes([tail[0], tail[1]]),
+            u16::from_ne_bytes([tail[2], tail[3]]),
+            i32::from_ne_bytes([tail[4], tail[5], tail[6], tail[7]]),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -594,6 +619,22 @@ mod joystick_activity_tests {
             &events(&[(EV_KEY, BTN_SOUTH, 0), (EV_SYN, 0, 0)]),
             &mut axes
         ));
+    }
+
+    #[test]
+    fn only_a_home_button_press_presses_home() {
+        let mut axes = pad_axes();
+        let home = events(&[(EV_KEY, BTN_SOUTH, 1), (EV_KEY, BTN_MODE, 1), (EV_SYN, 0, 0)]);
+
+        assert!(joystick_events_have_activity(&home, &mut axes));
+        assert!(joystick_events_press_home(&home));
+        // Its release or repeat, and other buttons, may not wake.
+        assert!(!joystick_events_press_home(&events(&[
+            (EV_KEY, BTN_MODE, 0),
+            (EV_KEY, BTN_MODE, 2),
+            (EV_KEY, BTN_SOUTH, 1),
+            (EV_SYN, 0, 0)
+        ])));
     }
 
     #[test]

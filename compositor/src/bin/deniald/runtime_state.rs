@@ -505,6 +505,29 @@ impl RuntimeState {
         }
     }
 
+    /// Input that keeps lit screens lit but never lights a dark one, such as
+    /// a gamepad button that `power.gamepadWakesDisplay` does not let wake
+    /// the display. While a screen is dark it changes nothing: the idle
+    /// timers, the lock and sleep, the interaction boost and idle-notify
+    /// clients all go on as if no input came.
+    pub(super) fn note_user_activity_keeping_dark(&mut self) {
+        let now = Instant::now();
+        if self
+            .last_user_activity
+            .is_some_and(|last| now.saturating_duration_since(last) < Self::USER_ACTIVITY_THROTTLE)
+        {
+            return;
+        }
+        if !self.idle_policy.note_activity_keeping_dark(now) {
+            return;
+        }
+        self.last_user_activity = Some(now);
+        crate::cpu_scheduling::note_interaction();
+        if let Some(frontend) = self.wayland.as_mut() {
+            frontend.note_idle_activity();
+        }
+    }
+
     /// What every app holding an inhibitor through the portal asks for
     /// together, `INHIBIT_*` bits.
     pub(super) fn set_portal_inhibits(&mut self, inhibits: u32) {
