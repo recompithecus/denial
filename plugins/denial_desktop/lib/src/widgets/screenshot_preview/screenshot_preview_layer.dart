@@ -161,7 +161,9 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
         ),
       );
     }
-    final returning = preview is ScreenshotPreviewShown && preview.returning;
+    final entry = preview is ScreenshotPreviewShown
+        ? preview.entry
+        : ScreenshotPreviewEntry.captured;
     final thumbnailOnOutput = layout.thumbnailSlot.shift(layout.card.topLeft);
     final editable = controller.editor != null;
     return Positioned.fromRect(
@@ -176,7 +178,11 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
           key: ValueKey<int>(capture.serial),
           capture: capture,
           layout: layout,
-          from: returning ? _screenFit(capture, output) : shown,
+          from: switch (entry) {
+            ScreenshotPreviewEntry.captured => shown,
+            ScreenshotPreviewEntry.edited => _screenFit(capture, output),
+            ScreenshotPreviewEntry.undone => thumbnailOnOutput,
+          },
           output: output,
           leaving: preview is ScreenshotPreviewLeaving,
           onEdit: editable

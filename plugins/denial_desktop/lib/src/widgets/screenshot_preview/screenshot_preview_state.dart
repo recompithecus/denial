@@ -64,6 +64,18 @@ class ScreenshotCapture {
   );
 }
 
+/// Where the card's thumbnail comes from when it appears.
+enum ScreenshotPreviewEntry {
+  /// From what was captured.
+  captured,
+
+  /// From the editor's image, after a saved edit.
+  edited,
+
+  /// From its own slot: Undo brings the card back where it was.
+  undone,
+}
+
 /// What the card is doing.
 sealed class ScreenshotPreviewState {
   const ScreenshotPreviewState();
@@ -86,14 +98,13 @@ final class ScreenshotPreviewShown extends ScreenshotPreviewState {
   const ScreenshotPreviewShown(
     this.capture,
     this.timer, {
-    this.returning = false,
+    this.entry = ScreenshotPreviewEntry.captured,
   });
 
   final ScreenshotCapture capture;
   final ScreenshotPreviewTimer timer;
 
-  /// Back after the editor saved, rather than new from a capture.
-  final bool returning;
+  final ScreenshotPreviewEntry entry;
 
   @override
   bool get visible => true;
@@ -154,8 +165,8 @@ abstract final class ScreenshotPreviewMachine {
     ScreenshotPreviewState state,
     Duration now,
   ) => switch (state) {
-    ScreenshotPreviewShown(:final capture, :final timer, :final returning) =>
-      ScreenshotPreviewShown(capture, timer.hold(now), returning: returning),
+    ScreenshotPreviewShown(:final capture, :final timer, :final entry) =>
+      ScreenshotPreviewShown(capture, timer.hold(now), entry: entry),
     _ => state,
   };
 
@@ -163,8 +174,8 @@ abstract final class ScreenshotPreviewMachine {
     ScreenshotPreviewState state,
     Duration now,
   ) => switch (state) {
-    ScreenshotPreviewShown(:final capture, :final timer, :final returning) =>
-      ScreenshotPreviewShown(capture, timer.release(now), returning: returning),
+    ScreenshotPreviewShown(:final capture, :final timer, :final entry) =>
+      ScreenshotPreviewShown(capture, timer.release(now), entry: entry),
     _ => state,
   };
 
@@ -215,6 +226,7 @@ abstract final class ScreenshotPreviewMachine {
     ScreenshotPreviewDeleted(:final capture) => ScreenshotPreviewShown(
       capture,
       ScreenshotPreviewTimer.start(now),
+      entry: ScreenshotPreviewEntry.undone,
     ),
     _ => state,
   };
@@ -254,7 +266,7 @@ abstract final class ScreenshotPreviewMachine {
     return ScreenshotPreviewShown(
       result,
       ScreenshotPreviewTimer.start(now),
-      returning: true,
+      entry: ScreenshotPreviewEntry.edited,
     );
   }
 

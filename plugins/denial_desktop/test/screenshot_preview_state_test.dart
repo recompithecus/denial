@@ -119,6 +119,7 @@ void main() {
       expect(back, isA<ScreenshotPreviewShown>());
       expect((back as ScreenshotPreviewShown).timer.deadline, s(10));
       expect(back.capture.serial, 1);
+      expect(back.entry, ScreenshotPreviewEntry.undone);
     });
 
     test('Undo after the strip is gone does nothing', () {
@@ -165,7 +166,7 @@ void main() {
       );
       expect(back, isA<ScreenshotPreviewShown>());
       back as ScreenshotPreviewShown;
-      expect(back.returning, isTrue);
+      expect(back.entry, ScreenshotPreviewEntry.edited);
       expect(back.capture.serial, 2);
       expect(back.timer.deadline, s(25));
       expect(back.capture.fresh, isTrue);
