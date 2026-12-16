@@ -1864,6 +1864,9 @@ class ShellSettings {
       if (osk.resizeApps != previous.osk.resizeApps) {
         section['resizeApps'] = osk.resizeApps;
       }
+      if (osk.clusterPreset != previous.osk.clusterPreset) {
+        section['clusterPreset'] = osk.clusterPreset.name;
+      }
       patch['osk'] = section;
     }
 

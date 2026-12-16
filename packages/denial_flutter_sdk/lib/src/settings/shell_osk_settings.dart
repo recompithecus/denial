@@ -1,5 +1,21 @@
 part of 'shell_settings.dart';
 
+/// The keys a split keyboard shows between its halves.
+enum ShellOskClusterPreset {
+  /// Arrows, Ctrl and Alt, Esc and Tab, Home and End, Delete, Page Up and
+  /// Down, Super and the language key.
+  dpad,
+
+  /// Digits with the arrows beside them.
+  numpad,
+
+  /// Arrows with cut, copy, paste, undo, redo and select all.
+  editing;
+
+  /// The preset after this one, back to the first after the last.
+  ShellOskClusterPreset get next => values[(index + 1) % values.length];
+}
+
 @immutable
 class ShellOskSettings {
   const ShellOskSettings({
@@ -8,6 +24,7 @@ class ShellOskSettings {
     this.predictionLanguages = const <String>['en'],
     this.activePredictionLanguage,
     this.resizeApps = false,
+    this.clusterPreset = ShellOskClusterPreset.dpad,
   });
 
   final bool autocorrect;
@@ -16,6 +33,9 @@ class ShellOskSettings {
   /// deniald resizes the phone app the keyboard types into to the space
   /// above it, once per keyboard motion, instead of the keyboard covering it.
   final bool resizeApps;
+
+  /// The keys between a split keyboard's halves.
+  final ShellOskClusterPreset clusterPreset;
   final List<String> predictionLanguages;
   final String? activePredictionLanguage;
 
@@ -62,6 +82,7 @@ class ShellOskSettings {
     String? activePredictionLanguage,
     bool clearActivePredictionLanguage = false,
     bool? resizeApps,
+    ShellOskClusterPreset? clusterPreset,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -71,6 +92,7 @@ class ShellOskSettings {
           ? null
           : activePredictionLanguage ?? this.activePredictionLanguage,
       resizeApps: resizeApps ?? this.resizeApps,
+      clusterPreset: clusterPreset ?? this.clusterPreset,
     );
   }
 
@@ -80,6 +102,7 @@ class ShellOskSettings {
     'predictionLanguages': predictionLanguages,
     'activePredictionLanguage': activePredictionLanguage,
     'resizeApps': resizeApps,
+    'clusterPreset': clusterPreset.name,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -122,6 +145,11 @@ class ShellOskSettings {
       resizeApps: json['resizeApps'] is bool
           ? json['resizeApps'] as bool
           : defaults.resizeApps,
+      clusterPreset: _enumValue(
+        ShellOskClusterPreset.values,
+        json['clusterPreset'],
+        defaults.clusterPreset,
+      ),
     );
   }
 
@@ -132,7 +160,8 @@ class ShellOskSettings {
         other.keyPopup == keyPopup &&
         listEquals(other.predictionLanguages, predictionLanguages) &&
         other.activePredictionLanguage == activePredictionLanguage &&
-        other.resizeApps == resizeApps;
+        other.resizeApps == resizeApps &&
+        other.clusterPreset == clusterPreset;
   }
 
   @override
@@ -142,5 +171,6 @@ class ShellOskSettings {
     Object.hashAll(predictionLanguages),
     activePredictionLanguage,
     resizeApps,
+    clusterPreset,
   );
 }

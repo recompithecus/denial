@@ -731,6 +731,10 @@ class ShellSettingsController extends Notifier<ShellSettings> {
     _update(state.copyWith(osk: state.osk.cyclePredictionLanguage()));
   }
 
+  void setOskClusterPreset(ShellOskClusterPreset value) {
+    _update(state.copyWith(osk: state.osk.copyWith(clusterPreset: value)));
+  }
+
   void resetAppearance() {
     _update(state.copyWith(appearance: const ShellAppearanceSettings()));
   }
