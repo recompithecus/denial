@@ -269,7 +269,9 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
   Widget build(BuildContext context) {
     final layout = widget.layout;
     final card = layout.card;
-    final radius = context.shellTheme.scaledRadius(8);
+    final radius = context.shellTheme.scaledRadius(
+      ScreenshotPreviewMetrics.thumbnailRadius,
+    );
     final from = widget.from.shift(-card.topLeft);
     return AnimatedBuilder(
       animation: Listenable.merge([_enter, _leave]),
@@ -279,7 +281,10 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
         );
         final body = ScreenshotPreviewMotion.body.transform(_enter.value);
         final leave = _leave.value;
-        final away = _toward * (card.width + 16) * leave;
+        final away =
+            _toward *
+            (card.width + ScreenshotPreviewMetrics.phoneMargin) *
+            leave;
         return Transform.translate(
           offset: _offset + Offset(away, 0),
           child: Opacity(
