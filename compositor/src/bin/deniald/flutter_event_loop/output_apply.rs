@@ -821,35 +821,67 @@ impl Session<'_, '_> {
 
 /// Follows whether each monitor shows its frames, so that it covers the
 /// built-in panels only once it has shown one and stops when they stop
-/// (`output_policy::MonitorChecks`). A change rescans the topology while the
-/// phone's screen stays off beside a monitor.
+/// (`output_policy::MonitorChecks`). A monitor whose frames do not show is
+/// turned off and tried again later. A change rescans the topology.
 pub(super) fn follow_monitor_flips<'a>(
     configuration: &mut RuntimeOutputConfiguration,
     confirmation: &mut Option<ActiveOutputConfirmation>,
     flips: impl IntoIterator<Item = (&'a str, output_policy::MonitorFlip)>,
+    now: Instant,
     events: &mut RuntimeState,
 ) {
     for (output, flip) in flips {
-        let Some(change) = configuration.monitor_checks.record(output, flip) else {
+        let Some(change) = configuration.monitor_checks.record(output, flip, now) else {
             continue;
         };
-        // A rollback restores the user's configuration, not an older check.
-        if let Some(pending) = confirmation.as_mut() {
-            pending.rollback_configuration.monitor_checks = configuration.monitor_checks.clone();
-        }
+        sync_rollback_monitor_checks(configuration, confirmation);
         match change {
             output_policy::MonitorChange::Shown => {
                 info!(output, "the monitor showed its first frame");
+                if configuration.phone_screen_with_monitor {
+                    continue;
+                }
             }
+            output_policy::MonitorChange::Resting => warn!(
+                output,
+                ?flip,
+                retry_ms = output_policy::MONITOR_RETRY_DELAY.as_millis(),
+                "the monitor is not showing frames; turning it off and trying it again later"
+            ),
             output_policy::MonitorChange::Failed => warn!(
                 output,
                 ?flip,
-                "the monitor is not showing frames; it leaves the built-in panel on \
-                 until it is connected again"
+                "the monitor is still not showing frames; leaving it off until it is \
+                 connected again"
             ),
         }
-        if !configuration.phone_screen_with_monitor {
-            events.topology_dirty = true;
-        }
+        events.topology_dirty = true;
+    }
+}
+
+/// Lights again the monitors that were turned off because their frames did
+/// not show, once their pause has ended.
+pub(super) fn retry_dark_monitors(
+    configuration: &mut RuntimeOutputConfiguration,
+    confirmation: &mut Option<ActiveOutputConfirmation>,
+    now: Instant,
+    events: &mut RuntimeState,
+) {
+    let retried = configuration.monitor_checks.retry_due(now);
+    if retried.is_empty() {
+        return;
+    }
+    sync_rollback_monitor_checks(configuration, confirmation);
+    info!(outputs = ?retried, "trying the monitor again");
+    events.topology_dirty = true;
+}
+
+/// A rollback restores the user's configuration, not an older check.
+fn sync_rollback_monitor_checks(
+    configuration: &RuntimeOutputConfiguration,
+    confirmation: &mut Option<ActiveOutputConfirmation>,
+) {
+    if let Some(pending) = confirmation.as_mut() {
+        pending.rollback_configuration.monitor_checks = configuration.monitor_checks.clone();
     }
 }

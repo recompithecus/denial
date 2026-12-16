@@ -87,14 +87,20 @@ is the only screen and runs the desktop shell, and the phone's panel is off.
   `outputs.conf`, so the panel keeps its position, mode, scale and
   rotation for later.
 - A monitor that never shows a frame, or stops showing them, never leaves
-  the phone without a screen: the panel stays on, or comes back on, and
-  that monitor does not turn it off again until it is unplugged and
-  connected again. A frame counts as shown when its page flip carries a
-  scanout time from the display hardware. A monitor link that does not
-  train still completes page flips, but without that time; eight such flips
-  in a row, or a flip that never completes, count as a failure. The journal
-  says `the monitor showed its first frame` or `the monitor is not showing
-  frames`.
+  the phone without a screen: the panel stays on, or comes back on. A frame
+  counts as shown when its page flip carries a scanout time from the
+  display hardware. A monitor link that does not train still completes
+  page flips, but without that time; eight such flips in a row, or a flip
+  that never completes, count as a failure.
+- Denial then turns that monitor off, so no more frames go to a link that
+  does not carry them, and turns it on again after 3 seconds: a dock that
+  was still starting when it was plugged in often trains its link on a
+  later try. After two such tries the monitor stays off until it is
+  unplugged and connected again. The journal says `the monitor showed its
+  first frame`, `the monitor is not showing frames; turning it off and
+  trying it again later`, `trying the monitor again`, or `the monitor is
+  still not showing frames`. This holds whatever the **Phone screen**
+  setting.
 - Windows on the phone move to the monitor and take desktop placement. The
   ones that were showing on the phone arrive minimized there, as the
   windows showing on any display that leaves do.
