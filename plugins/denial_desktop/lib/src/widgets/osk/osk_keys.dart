@@ -31,6 +31,15 @@ enum OskControl {
   arrowLeft,
   arrowRight,
   language,
+
+  /// The split keyboard's cluster: the next preset, or a list of them.
+  clusterSwitch,
+  cut,
+  copy,
+  paste,
+  undo,
+  redo,
+  selectAll,
 }
 
 class OskRowData {
@@ -52,19 +61,28 @@ class OskRowData {
 }
 
 class OskKeySpec {
-  const OskKeySpec.text(this.value, {this.flex = 10, this.capital})
-    : control = null,
-      icon = null;
+  const OskKeySpec.text(
+    this.value, {
+    this.flex = 10,
+    this.capital,
+    this.copy = 0,
+  }) : control = null,
+       icon = null;
 
-  const OskKeySpec.control(this.control, {this.icon, this.flex = 14})
-    : value = null,
-      capital = null;
+  const OskKeySpec.control(
+    this.control, {
+    this.icon,
+    this.flex = 14,
+    this.copy = 0,
+  }) : value = null,
+       capital = null;
 
   const OskKeySpec.functionKey(this.value)
     : control = OskControl.functionKey,
       icon = null,
       flex = 10,
-      capital = null;
+      capital = null,
+      copy = 0;
 
   final String? value;
   final OskControl? control;
@@ -73,6 +91,11 @@ class OskKeySpec {
 
   /// The capital where it is not the letter's `toUpperCase`.
   final String? capital;
+
+  /// Tells apart two keys that act alike on screen at once, such as a
+  /// split keyboard's two space bars, or a digit in the rows and in the
+  /// cluster's number pad: each lights and pops up on its own.
+  final int copy;
 
   /// A letter of a script with capitals.
   bool get isLetter {
@@ -111,7 +134,13 @@ class OskKeySpec {
     OskControl.arrowUp ||
     OskControl.arrowDown ||
     OskControl.arrowLeft ||
-    OskControl.arrowRight => true,
+    OskControl.arrowRight ||
+    OskControl.cut ||
+    OskControl.copy ||
+    OskControl.paste ||
+    OskControl.undo ||
+    OskControl.redo ||
+    OskControl.selectAll => true,
     _ => false,
   };
 
@@ -163,6 +192,20 @@ class OskKeySpec {
         return 'PGDN';
       case OskControl.functionKey:
         return value ?? '';
+      case OskControl.cut:
+        return 'CUT';
+      case OskControl.copy:
+        return 'COPY';
+      case OskControl.paste:
+        return 'PASTE';
+      case OskControl.undo:
+        return 'UNDO';
+      case OskControl.redo:
+        return 'REDO';
+      case OskControl.selectAll:
+        return 'ALL';
+      case OskControl.clusterSwitch:
+        return '';
       default:
         break;
     }
@@ -198,6 +241,13 @@ class OskKeySpec {
       OskControl.arrowLeft => l10n.oskArrowLeft,
       OskControl.arrowRight => l10n.oskArrowRight,
       OskControl.language => l10n.settingsShortcutActionNextKeyboardLayout,
+      OskControl.clusterSwitch => 'Cluster',
+      OskControl.cut => 'Cut',
+      OskControl.copy => 'Copy',
+      OskControl.paste => 'Paste',
+      OskControl.undo => 'Undo',
+      OskControl.redo => 'Redo',
+      OskControl.selectAll => 'Select all',
       null => labelText(
         capital: shift != OskShift.off,
         ctrlArmed: false,

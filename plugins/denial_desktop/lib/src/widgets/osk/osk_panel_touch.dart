@@ -18,6 +18,10 @@ class _Touch {
   List<String>? accents;
   int accent = 0;
 
+  /// The cluster presets a long press on the switch listed; [accent] is
+  /// the one under the finger.
+  List<ShellOskClusterPreset>? presets;
+
   /// Where the finger went and when, while it may still swipe.
   List<({Offset position, Duration time})>? path;
 
@@ -121,6 +125,8 @@ extension _OskTouches on _ShellOskPanelState {
         _pressSuper(pointer);
       case OskControl.symbols:
         touch.longPress = Timer(_longPress, () => _armCtrl(touch));
+      case OskControl.clusterSwitch:
+        touch.longPress = Timer(_longPress, () => _openPresets(touch));
       default:
         break;
     }
@@ -140,7 +146,8 @@ extension _OskTouches on _ShellOskPanelState {
       final under = geometry.keyAt(position)?.spec;
       if (under != null && under != touch.swipeKey) {
         touch.swipeKey = under;
-        widget.onSwipeKey?.call();
+        // Only a letter is part of the word.
+        if (under.isLetter) widget.onSwipeKey?.call();
       }
       return;
     }
@@ -153,20 +160,24 @@ extension _OskTouches on _ShellOskPanelState {
       return;
     }
     final accents = touch.accents;
-    if (accents != null) {
-      final bubble = _Bubble(touch.key, accents, 0);
-      final cell = bubble.cellWidth;
-      final left = bubble.left(geometry.size.width);
-      final index = ((position.dx - left) / cell).floor().clamp(
-        0,
-        accents.length - 1,
-      );
+    final presets = touch.presets;
+    if (accents != null || presets != null) {
+      final bubble = _popup.value;
+      if (bubble == null) return;
+      final index = _bubbleShape(
+        bubble,
+        width: geometry.size.width,
+        refined: _refined,
+        inset: _capInset,
+      ).choiceAt(position);
       if (index != touch.accent) {
         touch.accent = index;
-        _popup.value = _Bubble(touch.key, accents, index);
+        _popup.value = bubble.choose(index);
       }
       return;
     }
+    // The switch keeps its finger for its list.
+    if (touch.key.spec.control == OskControl.clusterSwitch) return;
     touch.position = position;
     if (touch.key.hit.inflate(geometry.slideMargin).contains(position)) return;
     final next = geometry.keyAt(position);
@@ -191,8 +202,23 @@ extension _OskTouches on _ShellOskPanelState {
     if (touch.done || accents.isEmpty) return;
     touch.accents = accents;
     touch.accent = 0;
-    widget.onKeyDown?.call();
+    (widget.onLongPress ?? widget.onKeyDown)?.call();
     _popup.value = _Bubble(touch.key, accents, 0);
+  }
+
+  /// The presets by name over the switch, the active one under the
+  /// finger: a slide picks another, and lifting the finger takes it.
+  void _openPresets(_Touch touch) {
+    touch.longPress = null;
+    if (touch.done) return;
+    const presets = ShellOskClusterPreset.values;
+    touch.presets = presets;
+    touch.accent = presets.indexOf(widget.clusterPreset);
+    touch.path = null;
+    (widget.onLongPress ?? widget.onKeyDown)?.call();
+    _popup.value = _Bubble.list(touch.key, [
+      for (final preset in presets) oskClusterPresetName(preset),
+    ], touch.accent);
   }
 
   void _touchUp(int pointer) {
@@ -202,6 +228,15 @@ extension _OskTouches on _ShellOskPanelState {
       _trail.end();
       widget.onKeyDown?.call();
       _sendSwipe(touch.path!);
+    } else if (touch.presets case final presets?) {
+      final preset = presets[touch.accent];
+      if (preset != widget.clusterPreset) {
+        widget.onKeyDown?.call();
+        _switchPreset(
+          preset,
+          touch.accent > presets.indexOf(widget.clusterPreset) ? 1 : -1,
+        );
+      }
     } else if (!touch.done) {
       _commit(touch.key.spec, touch: touch);
     } else if (touch.repeated) {

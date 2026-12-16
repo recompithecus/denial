@@ -41,9 +41,11 @@ extension _OskSwipe on _ShellOskPanelState {
     onSwipe(
       ShellOskSwipe(
         serial: serial,
+        // A split keyboard's path as on the unsplit board the decoder
+        // knows: the gap between the halves is one key gap there.
         x: [
           for (final sample in path)
-            (sample.position.dx - origin.dx) / geometry.pitch,
+            (geometry.toUnsplit(sample.position) - origin.dx) / geometry.pitch,
         ],
         y: [
           for (final sample in path)

@@ -148,6 +148,21 @@ extension _OskKeyActions on _ShellOskPanelState {
         _sendCursorKey(_modifiedKey('Right'));
       case OskControl.language:
         _onNextLayout?.call();
+      case OskControl.clusterSwitch:
+        _switchPreset(widget.clusterPreset.next, 1);
+      case OskControl.cut:
+        _sendCursorKey(const ShellOskKeyIntent.key('x', ctrl: true));
+      case OskControl.copy:
+        _sendCursorKey(const ShellOskKeyIntent.key('c', ctrl: true));
+      case OskControl.paste:
+        _sendCursorKey(const ShellOskKeyIntent.key('v', ctrl: true));
+      case OskControl.undo:
+        _sendCursorKey(const ShellOskKeyIntent.key('z', ctrl: true));
+      case OskControl.redo:
+        // A capital is the letter with Shift: Ctrl+Shift+Z.
+        _sendCursorKey(const ShellOskKeyIntent.key('Z', ctrl: true));
+      case OskControl.selectAll:
+        _sendCursorKey(const ShellOskKeyIntent.key('a', ctrl: true));
     }
   }
 
@@ -229,11 +244,19 @@ extension _OskKeyActions on _ShellOskPanelState {
     });
   }
 
+  /// Asks for the cluster's [preset]; its keys slide in from [direction]'s
+  /// side when it comes.
+  void _switchPreset(ShellOskClusterPreset preset, int direction) {
+    _switchTarget = preset;
+    _switchDirection = direction;
+    widget.onClusterPreset?.call(preset);
+  }
+
   void _armCtrl(_Touch touch) {
     touch.longPress = null;
     if (touch.done) return;
     touch.done = true;
-    widget.onKeyDown?.call();
+    (widget.onLongPress ?? widget.onKeyDown)?.call();
     _rebuild(() {
       _ctrlArmed = true;
       _shift = OskShift.off;

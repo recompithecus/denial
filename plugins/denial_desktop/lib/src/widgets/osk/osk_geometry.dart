@@ -3,14 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_desktop/src/widgets/osk/osk_keys.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_plan.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_rows.dart';
 
-/// Every row but the bottom one is this much taller than it.
-const oskTallRow = 1.067;
+part 'osk_split_geometry.dart';
 
 /// A key where it is drawn and where a touch reaches it.
 class OskPlacedKey {
-  const OskPlacedKey(this.spec, this.rect, this.hit);
+  const OskPlacedKey(this.spec, this.rect, this.hit, {this.inCluster = false});
 
   final OskKeySpec spec;
 
@@ -20,6 +20,20 @@ class OskPlacedKey {
   /// Where a touch reaches it: the key with half of each gap around it,
   /// out to the panel's edges for the outer keys.
   final Rect hit;
+
+  /// A key of a split keyboard's cluster.
+  final bool inCluster;
+}
+
+/// Where a split row's halves end: its left half at [left], its right half
+/// from [right], for touches from [top] to [bottom].
+class OskSeam {
+  const OskSeam(this.top, this.bottom, this.left, this.right);
+
+  final double top;
+  final double bottom;
+  final double left;
+  final double right;
 }
 
 class OskGeometry {
@@ -29,14 +43,14 @@ class OskGeometry {
     this.slideMargin,
     this.size,
     this.pitch,
-    this.rowPitch,
-  );
+    this.rowPitch, {
+    this.seams = const [],
+    this.shift = 0,
+  });
 
   /// [topRow] goes [topRowHeight] tall above the rows. With [sides] the
-  /// rows are [sides].keys wide in the middle, and the shortcut keys stand
-  /// in blocks three [sides].side keys wide at the edges, beside the two
-  /// bottom rows: Esc and Tab over Ctrl and Alt on the left, the arrows as
-  /// an inverted T on the right.
+  /// rows are [sides].keys wide in the middle, and the deck's shortcut keys
+  /// stand in blocks three [sides].side keys wide at the edges.
   factory OskGeometry.layout(
     List<OskRowData> data, {
     required Size size,
@@ -83,7 +97,6 @@ class OskGeometry {
             block: block,
             leftEdge: leftEdge,
             rightEdge: rightEdge,
-            deck: deckSides,
           );
 
     final rows = <List<OskPlacedKey>>[];
@@ -114,7 +127,6 @@ class OskGeometry {
         shortcuts.addAll(
           blocks.beside(
             index,
-            count,
             y: y,
             height: height,
             hitTop: hitTop,
@@ -206,6 +218,12 @@ class OskGeometry {
 
   final List<List<OskPlacedKey>> rows;
 
+  /// A split keyboard's rows' seams, top to bottom; empty when unsplit.
+  final List<OskSeam> seams;
+
+  /// How far a split keyboard's right half moved right.
+  final double shift;
+
   /// The shortcut keys, in their row or at the sides.
   final List<OskPlacedKey> shortcuts;
   final double slideMargin;
@@ -219,6 +237,29 @@ class OskGeometry {
     ...rows.expand((row) => row),
     ...shortcuts,
   ];
+
+  /// Where [position] is across the unsplit board that swipes are decoded
+  /// on: the right half moves back by [shift], and the gap between the
+  /// halves, the cluster with it, narrows to the one key gap it was.
+  double toUnsplit(Offset position) {
+    if (seams.isEmpty) return position.dx;
+    var seam = seams.last;
+    if (position.dy < seams.first.top) {
+      seam = seams.first;
+    } else {
+      for (final row in seams) {
+        if (position.dy >= row.top && position.dy < row.bottom) {
+          seam = row;
+          break;
+        }
+      }
+    }
+    final x = position.dx;
+    if (x <= seam.left) return x;
+    if (x >= seam.right) return x - shift;
+    final gap = seam.right - shift - seam.left;
+    return seam.left + (x - seam.left) / (seam.right - seam.left) * gap;
+  }
 
   OskPlacedKey? keyAt(Offset position) {
     for (final key in shortcuts) {
@@ -238,8 +279,8 @@ class OskGeometry {
   }
 }
 
-/// The shortcut keys in blocks at a panel's sides, [block] wide, beside the
-/// rows that end at [leftEdge] and start at [rightEdge].
+/// The deck's wings: shortcut keys in blocks at its sides, [block] wide,
+/// beside the rows that end at [leftEdge] and start at [rightEdge].
 class _SideBlocks {
   const _SideBlocks({
     required this.size,
@@ -249,7 +290,6 @@ class _SideBlocks {
     required this.block,
     required this.leftEdge,
     required this.rightEdge,
-    required this.deck,
   });
 
   final Size size;
@@ -262,47 +302,26 @@ class _SideBlocks {
   final double leftEdge;
   final double rightEdge;
 
-  /// The deck's wings, beside every row; else only beside the bottom two.
-  final bool deck;
-
-  /// The side keys of row [index] of [count].
+  /// The side keys of row [index].
   List<OskPlacedKey> beside(
-    int index,
-    int count, {
+    int index, {
     required double y,
     required double height,
     required double hitTop,
     required double hitBottom,
   }) {
-    final List<OskKeySpec> leftKeys;
-    final List<OskKeySpec> rightKeys;
-    var rightInset = 0.0;
-    if (deck) {
-      leftKeys = switch (index) {
-        0 => const [OskKeys.tab],
-        1 => const [OskKeys.ctrl],
-        2 => const [OskKeys.alt],
-        _ => const [OskKeys.superKey],
-      };
-      (rightKeys, rightInset) = switch (index) {
-        0 => (const [OskKeys.home, OskKeys.end], 0.0),
-        1 => (const [OskKeys.pageUp, OskKeys.pageDown], 0.0),
-        2 => (const [OskKeys.up], side + keyGap),
-        _ => (const [OskKeys.left, OskKeys.down, OskKeys.right], 0.0),
-      };
-    } else if (index >= count - 2) {
-      final upper = index == count - 2;
-      leftKeys = upper
-          ? const [OskKeys.escape, OskKeys.tab]
-          : const [OskKeys.ctrl, OskKeys.alt];
-      rightKeys = upper
-          ? const [OskKeys.up]
-          : const [OskKeys.left, OskKeys.down, OskKeys.right];
-      // Up stands over Down, its touches across the block.
-      rightInset = upper ? side + keyGap : 0;
-    } else {
-      return const [];
-    }
+    final leftKeys = switch (index) {
+      0 => const [OskKeys.tab],
+      1 => const [OskKeys.ctrl],
+      2 => const [OskKeys.alt],
+      _ => const [OskKeys.superKey],
+    };
+    final (rightKeys, rightInset) = switch (index) {
+      0 => (const [OskKeys.home, OskKeys.end], 0.0),
+      1 => (const [OskKeys.pageUp, OskKeys.pageDown], 0.0),
+      2 => (const [OskKeys.up], side + keyGap),
+      _ => (const [OskKeys.left, OskKeys.down, OskKeys.right], 0.0),
+    };
     return [
       ...OskGeometry._placeRow(
         leftKeys,

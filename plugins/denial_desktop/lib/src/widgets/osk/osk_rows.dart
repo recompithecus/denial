@@ -5,6 +5,9 @@ import 'package:flutter/material.dart' show Icons;
 import 'package:denial_desktop/src/widgets/osk/osk_keys.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
 
+/// Every row but the bottom one is this much taller than it.
+const oskTallRow = 1.067;
+
 /// The letters layer: [layout]'s three rows, every letter as wide as in
 /// its longest row, and the bottom row, with the language key when
 /// [languageKey].
@@ -45,6 +48,44 @@ List<OskRowData> oskLetterRows(
   ];
 }
 
+final _splitBottomRows =
+    Expando<({List<OskKeySpec> left, List<OskKeySpec> right})>();
+
+/// [row], a bottom row, as a split keyboard's two: the keys before the
+/// space bar and a space bar on the left, and a space bar and the keys
+/// after it on the right, each half fifty units wide. Null for a row
+/// without a space bar. The same row gives the same keys each time.
+({List<OskKeySpec> left, List<OskKeySpec> right})? oskSplitBottomRow(
+  OskRowData row,
+) {
+  final known = _splitBottomRows[row];
+  if (known != null) return known;
+  final at = row.keys.indexWhere((key) => key.control == OskControl.space);
+  if (at < 0) return null;
+  final space = row.keys[at];
+  final before = row.keys.sublist(0, at);
+  final after = row.keys.sublist(at + 1);
+  int rest(List<OskKeySpec> keys) =>
+      50 - keys.fold<int>(0, (sum, key) => sum + key.flex);
+  final halves = (
+    left: [
+      ...before,
+      OskKeySpec.control(space.control, icon: space.icon, flex: rest(before)),
+    ],
+    right: [
+      OskKeySpec.control(
+        space.control,
+        icon: space.icon,
+        flex: rest(after),
+        copy: 1,
+      ),
+      ...after,
+    ],
+  );
+  _splitBottomRows[row] = halves;
+  return halves;
+}
+
 /// The keys that stand outside the letter rows.
 abstract final class OskKeys {
   static const escape = OskKeySpec.control(OskControl.escape, flex: 10);
@@ -81,6 +122,42 @@ abstract final class OskKeys {
     icon: Icons.keyboard_arrow_right_rounded,
     flex: 10,
   );
+}
+
+/// The keys a split keyboard's cluster adds to [OskKeys].
+abstract final class OskClusterKeys {
+  static const clusterSwitch = OskKeySpec.control(
+    OskControl.clusterSwitch,
+    flex: 10,
+  );
+  static const language = OskKeySpec.control(
+    OskControl.language,
+    icon: Icons.language_rounded,
+    flex: 10,
+  );
+  static const cut = OskKeySpec.control(OskControl.cut, flex: 10);
+  static const copy = OskKeySpec.control(OskControl.copy, flex: 10);
+  static const paste = OskKeySpec.control(OskControl.paste, flex: 10);
+  static const undo = OskKeySpec.control(OskControl.undo, flex: 10);
+  static const redo = OskKeySpec.control(OskControl.redo, flex: 10);
+  static const selectAll = OskKeySpec.control(OskControl.selectAll, flex: 10);
+
+  /// The number pad's keys: twins of the number row's, see
+  /// [OskKeySpec.copy].
+  static const digits = [
+    OskKeySpec.text('0', copy: 1),
+    OskKeySpec.text('1', copy: 1),
+    OskKeySpec.text('2', copy: 1),
+    OskKeySpec.text('3', copy: 1),
+    OskKeySpec.text('4', copy: 1),
+    OskKeySpec.text('5', copy: 1),
+    OskKeySpec.text('6', copy: 1),
+    OskKeySpec.text('7', copy: 1),
+    OskKeySpec.text('8', copy: 1),
+    OskKeySpec.text('9', copy: 1),
+  ];
+  static const comma = OskKeySpec.text(',', copy: 1);
+  static const period = OskKeySpec.text('.', copy: 1);
 }
 
 /// The rows of every layer but the letters, and the shortcut rows.

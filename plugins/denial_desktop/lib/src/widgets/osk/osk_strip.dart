@@ -10,6 +10,7 @@ class _SuggestionStrip extends StatelessWidget {
     required this.onSelected,
     required this.shortcuts,
     required this.onShortcuts,
+    this.refined = false,
   });
 
   final List<String> words;
@@ -18,24 +19,39 @@ class _SuggestionStrip extends StatelessWidget {
   final bool? shortcuts;
   final VoidCallback onShortcuts;
 
+  /// The sheet's look: smaller words, and a divider only between two.
+  final bool refined;
+
   static const double _toggleWidth = 56;
 
   @override
   Widget build(BuildContext context) {
     String? at(int index) => index < words.length ? words[index] : null;
     final slots = [at(1), at(0), at(2)];
-    final divider = SizedBox(
-      width: 1,
-      height: 26,
-      child: ColoredBox(color: context.shellColors.hairline),
-    );
+    Widget divider(bool shown) => refined
+        ? Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SizedBox(
+              width: 1,
+              height: 20,
+              child: shown
+                  ? ColoredBox(color: context.shellColors.hairlineSoft)
+                  : null,
+            ),
+          )
+        : SizedBox(
+            width: 1,
+            height: 26,
+            child: ColoredBox(color: context.shellColors.hairline),
+          );
     final shortcuts = this.shortcuts;
     return Row(
       children: [
         // The middle suggestion stays over the space bar.
         if (shortcuts != null) const SizedBox(width: _toggleWidth),
         for (var index = 0; index < slots.length; index++) ...[
-          if (index > 0) divider,
+          if (index > 0)
+            divider(slots[index] != null && slots[index - 1] != null),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -44,7 +60,7 @@ class _SuggestionStrip extends StatelessWidget {
                   : () => onSelected!(slots[index]!),
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: EdgeInsets.fromLTRB(6, refined ? 6 : 0, 6, 0),
                   child: Text(
                     slots[index] ?? '',
                     maxLines: 1,
@@ -52,10 +68,11 @@ class _SuggestionStrip extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.cardTitle.copyWith(
                       color: context.shellColors.panelText,
-                      // The letter keys' label size.
-                      fontSize: 25,
+                      // The letter keys' label size, or smaller than
+                      // the refined letters.
+                      fontSize: refined ? 19 : 25,
                       fontWeight: index == 1 && autoCommit
-                          ? FontWeight.w600
+                          ? (refined ? FontWeight.w500 : FontWeight.w600)
                           : FontWeight.w400,
                       height: 1,
                     ),
@@ -70,6 +87,7 @@ class _SuggestionStrip extends StatelessWidget {
             width: _toggleWidth,
             shown: shortcuts,
             onTap: onShortcuts,
+            refined: refined,
           ),
       ],
     );
@@ -85,6 +103,7 @@ class _CandidateStrip extends StatelessWidget {
     required this.onPage,
     required this.shortcuts,
     required this.onShortcuts,
+    this.refined = false,
   });
 
   final DenialInputMethodPanel panel;
@@ -92,6 +111,7 @@ class _CandidateStrip extends StatelessWidget {
   final ValueChanged<bool> onPage;
   final bool? shortcuts;
   final VoidCallback onShortcuts;
+  final bool refined;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +183,7 @@ class _CandidateStrip extends StatelessWidget {
             width: _SuggestionStrip._toggleWidth,
             shown: shortcuts,
             onTap: onShortcuts,
+            refined: refined,
           ),
       ],
     );
@@ -174,11 +195,15 @@ class _ShortcutsToggle extends StatelessWidget {
     required this.width,
     required this.shown,
     required this.onTap,
+    this.refined = false,
   });
 
   final double width;
   final bool shown;
   final VoidCallback onTap;
+
+  /// Lit by a light veil, not the accent.
+  final bool refined;
 
   @override
   Widget build(BuildContext context) {
@@ -193,23 +218,41 @@ class _ShortcutsToggle extends StatelessWidget {
         child: SizedBox(
           width: width,
           child: Center(
-            child: Container(
-              width: 44,
-              height: 40,
-              decoration: BoxDecoration(
-                color: shown ? accent.container : null,
-                borderRadius: context.shellTheme.borderRadius(12),
-              ),
-              child: Icon(
-                Icons.terminal_rounded,
-                size: 24,
-                color: shown
-                    ? accent.onContainer
-                    : context.shellColors.textSecondary,
-              ),
-            ),
+            child: refined ? _refined(context) : _classic(context, accent),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _classic(BuildContext context, ShellAccentPalette accent) => Container(
+    width: 44,
+    height: 40,
+    decoration: BoxDecoration(
+      color: shown ? accent.container : null,
+      borderRadius: context.shellTheme.borderRadius(12),
+    ),
+    child: Icon(
+      Icons.terminal_rounded,
+      size: 24,
+      color: shown ? accent.onContainer : context.shellColors.textSecondary,
+    ),
+  );
+
+  Widget _refined(BuildContext context) {
+    final colors = context.shellColors;
+    return Container(
+      width: 40,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: shown ? colors.panelText.withValues(alpha: 0.12) : null,
+        borderRadius: context.shellTheme.borderRadius(8),
+      ),
+      child: _Glyph(
+        _GlyphShape.terminal,
+        size: _RefinedLook.iconSize,
+        color: shown ? colors.panelText : colors.textSecondary,
       ),
     );
   }

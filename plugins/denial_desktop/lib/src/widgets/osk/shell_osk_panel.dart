@@ -10,15 +10,19 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart' show ShellOskClusterPreset;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_cluster.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_geometry.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_keys.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_plan.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_rows.dart';
 
+part 'osk_glyphs.dart';
 part 'osk_key_cap.dart';
 part 'osk_key_popup.dart';
 part 'osk_panel_editor.dart';
@@ -148,10 +152,18 @@ class ShellOskSwipe {
 /// neighbours swipes instead of typing: it leaves a trail in the accent
 /// color, and its path goes to [onSwipe] when it lifts.
 ///
-/// Esc, Tab, Ctrl, Alt and the four arrows sit at the sides of a landscape
-/// panel, and in a row above the keys of a portrait one while [shortcuts];
-/// a key at the strip's right end shows and hides that row. Ctrl and Alt
-/// hold for the next key; Backspace and the arrows repeat while held.
+/// A sheet splits into two halves at its edges when a thumb at one edge
+/// cannot reach the middle, or when full-width keys would be flat slabs
+/// (see [oskPlan]). The halves hold the keys of the [clusterPreset]
+/// between them where they fit; its first key switches the preset, by a
+/// tap to the next or by a list a long press opens, through
+/// [onClusterPreset].
+///
+/// Esc, Tab, Ctrl, Alt and the four arrows sit in a row above the keys of
+/// a full-width sheet while [shortcuts]; a split sheet's row holds the
+/// cluster keys that did not fit. A key at the strip's right end shows and
+/// hides that row. Ctrl and Alt hold for the next key; Backspace and the
+/// arrows repeat while held.
 ///
 /// The letters follow [layout]. With [onNextLayout] a language key beside
 /// the numbers key switches to the next layout, and the space bar names
@@ -185,6 +197,9 @@ class ShellOskPanel extends StatefulWidget {
     this.onStripDragUpdate,
     this.onStripDragEnd,
     this.onStripDragCancel,
+    this.clusterPreset = ShellOskClusterPreset.dpad,
+    this.onClusterPreset,
+    this.onLongPress,
   });
 
   final ShellOskPresentation presentation;
@@ -203,8 +218,12 @@ class ShellOskPanel extends StatefulWidget {
   /// A finger landed on a key.
   final VoidCallback? onKeyDown;
 
-  /// A swiping finger crossed onto another key.
+  /// A swiping finger crossed onto another letter.
   final VoidCallback? onSwipeKey;
+
+  /// A held key opened its accents or the preset list, or armed Ctrl;
+  /// [onKeyDown] without it.
+  final VoidCallback? onLongPress;
 
   /// Replaces a mistyped word with its top correction on space or punctuation.
   final bool autocorrect;
@@ -242,7 +261,7 @@ class ShellOskPanel extends StatefulWidget {
   /// names the active one, and the letters follow its layout.
   final ValueChanged<String>? onInputMethod;
 
-  /// A portrait panel shows its row of shortcut keys.
+  /// The panel shows its row of shortcut keys.
   final bool shortcuts;
   final ValueChanged<bool>? onShortcutsChanged;
 
@@ -252,6 +271,10 @@ class ShellOskPanel extends StatefulWidget {
   final ValueChanged<double>? onStripDragUpdate;
   final ValueChanged<double>? onStripDragEnd;
   final VoidCallback? onStripDragCancel;
+
+  /// The keys a split sheet shows between its halves.
+  final ShellOskClusterPreset clusterPreset;
+  final ValueChanged<ShellOskClusterPreset>? onClusterPreset;
 
   @override
   State<ShellOskPanel> createState() => _ShellOskPanelState();
@@ -364,6 +387,15 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   Duration? _lastShiftDown;
   Timer? _repeat;
 
+  /// The sheet's refined caps, drawn [_capInset] in from their rows.
+  bool _refined = false;
+  double _capInset = 0;
+
+  /// The preset the switch asked for, and the way the cluster's keys slide
+  /// in when it comes: 1 forward, -1 back.
+  ShellOskClusterPreset? _switchTarget;
+  int _switchDirection = 0;
+
   StreamSubscription<DenialTextInputState>? _inputSubscription;
   DenialTextInputState? _input;
 
@@ -474,10 +506,19 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         widget.predictions == null && widget.inputMethodPanels == null
         ? null
         : _strip;
-    final view = MediaQuery.sizeOf(context);
-    final atSides = !deck && ReferenceShellMetrics.oskShortcutsAtSides(view);
-    final shortcutRow = !deck && widget.shortcuts && !atSides;
-    _ctrlOnSymbols = !deck && !atSides && !shortcutRow;
+    _refined = !deck;
+    final family = deck
+        ? null
+        : ReferenceShellMetrics.oskSheet(
+            MediaQuery.sizeOf(context),
+            shortcuts: widget.shortcuts,
+            preset: widget.clusterPreset,
+          ).family;
+    final switched = widget.clusterPreset == _switchTarget;
+    final switchDirection = switched ? _switchDirection : 0;
+    if (switched) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _switchTarget = null);
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -492,22 +533,35 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           constraints.maxWidth,
           math.max(0, constraints.maxHeight - stripHeight),
         );
-        final geometry = _geometry = _layoutKeys(
-          constraints,
+        final OskGeometry geometry;
+        bool? stripShortcuts;
+        if (family == null) {
+          geometry = _layoutDeck(constraints, size, strip: suggestions != null);
+          _capInset = 0;
+        } else {
+          final plan = _plan(constraints.biggest, family, stripHeight);
+          geometry = _layoutSheet(plan, size);
+          _capInset = plan.inset;
+          stripShortcuts = plan.toggle ? widget.shortcuts : null;
+        }
+        _geometry = geometry;
+        // Ctrl shows on the symbols key while no Ctrl key is on screen.
+        _ctrlOnSymbols = !geometry.keys.any(
+          (key) => key.spec.control == OskControl.ctrl,
+        );
+        final keys = _keysLayer(
+          geometry,
           size,
           deck: deck,
-          strip: suggestions != null,
-          atSides: atSides,
-          shortcutRow: shortcutRow,
+          switchDirection: switchDirection,
         );
-        final keys = _keysLayer(geometry, size, deck: deck);
         if (suggestions == null) return keys;
         return Column(
           children: [
             _stripLayer(
               suggestions,
               stripHeight,
-              shortcuts: (deck || atSides) ? null : widget.shortcuts,
+              shortcuts: stripShortcuts,
               deck: deck,
             ),
             keys,
