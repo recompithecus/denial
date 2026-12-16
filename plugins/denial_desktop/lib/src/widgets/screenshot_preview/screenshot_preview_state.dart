@@ -125,12 +125,19 @@ final class ScreenshotPreviewDeleted extends ScreenshotPreviewState {
 
 /// The editor is open on [capture]; the card waits for its result.
 final class ScreenshotPreviewEditing extends ScreenshotPreviewState {
-  const ScreenshotPreviewEditing(this.capture);
+  const ScreenshotPreviewEditing(this.capture, {required this.handingOff});
 
   final ScreenshotCapture capture;
 
+  /// The card stays where it is until the editor's window shows, which
+  /// grows the image from the thumbnail's place (`--from`).
+  final bool handingOff;
+
+  /// How long the card waits for the editor's window at most.
+  static const Duration handOffTime = Duration(milliseconds: 1500);
+
   @override
-  bool get visible => false;
+  bool get visible => handingOff;
 }
 
 /// The card's transitions. Pure: the controller does the file, clipboard
@@ -216,7 +223,16 @@ abstract final class ScreenshotPreviewMachine {
       switch (state) {
         ScreenshotPreviewShown(:final capture) => ScreenshotPreviewEditing(
           capture,
+          handingOff: true,
         ),
+        _ => state,
+      };
+
+  /// The editor's window is up, or did not come in time: the card goes.
+  static ScreenshotPreviewState handedOff(ScreenshotPreviewState state) =>
+      switch (state) {
+        ScreenshotPreviewEditing(:final capture, handingOff: true) =>
+          ScreenshotPreviewEditing(capture, handingOff: false),
         _ => state,
       };
 
@@ -249,6 +265,7 @@ abstract final class ScreenshotPreviewMachine {
         ScreenshotPreviewShown() ||
         ScreenshotPreviewLeaving() ||
         ScreenshotPreviewDeleted() => const ScreenshotPreviewHidden(),
+        ScreenshotPreviewEditing() => handedOff(state),
         _ => state,
       };
 }

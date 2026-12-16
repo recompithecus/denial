@@ -31,6 +31,7 @@ ScreenshotCapture? shownCapture(ScreenshotPreviewState state) =>
       ScreenshotPreviewShown(:final capture) ||
       ScreenshotPreviewLeaving(:final capture) ||
       ScreenshotPreviewDeleted(:final capture) => capture,
+      ScreenshotPreviewEditing(:final capture, handingOff: true) => capture,
       _ => null,
     };
 
