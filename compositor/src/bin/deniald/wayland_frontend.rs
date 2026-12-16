@@ -680,8 +680,15 @@ pub(super) struct WaylandFrontend {
     pets: pet::Pets,
     ambient: ambient::AmbientSurfaces,
     mobile_shell: bool,
+    /// The session started with the mobile shell: the machine is a phone or
+    /// a tablet, whichever shell it shows now.
+    mobile_profile: bool,
     /// The output under the last touch down or button press.
     last_press_output: Option<OutputId>,
+    /// Built-in panels connected now, lit or not. A panel in this list and
+    /// missing from `outputs` is dark by the display policy, and its
+    /// touchscreen does nothing.
+    connected_panels: Vec<String>,
     idle_inhibitors: IdleInhibitors,
     idle_inhibition_dirty: bool,
     /// Windows were shown, hidden, opened or closed since bypass charging

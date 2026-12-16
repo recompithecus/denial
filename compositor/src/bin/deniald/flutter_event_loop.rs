@@ -492,6 +492,10 @@ impl Session<'_, '_> {
         timeout = events.dpms_topology.limit_dispatch_timeout(now, timeout);
         timeout = events.ambient_display.limit_dispatch_timeout(now, timeout);
         timeout = self.heap_trim.limit_dispatch_timeout(now, timeout);
+        timeout = self
+            .output_configuration
+            .monitor_checks
+            .limit_dispatch_timeout(now, timeout);
         if let Some(release) = events.frontend().capture_snapshots_release_at() {
             timeout = timeout.min(release.saturating_duration_since(now));
         }
@@ -547,6 +551,12 @@ impl Session<'_, '_> {
                 self.events.topology_dirty = true;
                 info!("DPMS wake topology grace expired; applying the observed connector state");
             }
+            output_apply::retry_dark_monitors(
+                &mut self.output_configuration,
+                &mut self.active_output_confirmation,
+                iteration_now,
+                &mut self.events,
+            );
             let flutter_background_event = self
                 .events
                 .flutter_events
@@ -589,6 +599,7 @@ impl Session<'_, '_> {
             );
             self.synchronize_sensors();
             self.apply_pending_lid_position();
+            self.apply_phone_screen_setting();
             self.expire_output_confirmation(iteration_now);
             let current_output_snapshot = self.publish_output_control_updates()?;
             if let Some(reason) = self.events.lifecycle.shutdown_reason() {
