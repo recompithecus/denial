@@ -99,7 +99,7 @@ void main() {
 
   test('the shortcut row takes the items the cluster had no room for', () {
     final plan = oskPlan(
-      const Size(850, 262),
+      _panel,
       items: oskClusterItems(ShellOskClusterPreset.dpad),
       shortcuts: true,
       family: OskFamily.split,
@@ -107,6 +107,31 @@ void main() {
     expect(plan.cluster, isNotNull);
     expect(plan.rowItems, isNotEmpty);
     expect(plan.shortcutRow, isTrue);
+  });
+
+  test('the halves keep the edge inset, and the inset still takes touches', () {
+    const rules = OskSplitRules();
+    for (final view in const [Size(896, 405), Size(1904, 1061)]) {
+      final items = oskClusterItems(ShellOskClusterPreset.dpad);
+      final sheet = oskSheetSize(view, items: items, handle: 24, keysMax: 338);
+      final plan = oskPlan(
+        Size(view.width, sheet.height),
+        items: items,
+        family: sheet.family,
+      );
+      final size = Size(view.width, plan.keysHeight);
+      final geometry = oskSplitLayout(_letters, plan: plan, size: size);
+      final halves = geometry.rows.expand((row) => row).toList();
+      final left = halves.map((k) => k.rect.left).reduce(_min);
+      final right = halves.map((k) => k.rect.right).reduce(_max);
+      expect(left, closeTo(rules.edgeInset, 0.01), reason: '$view');
+      expect(right, closeTo(view.width - rules.edgeInset, 0.01));
+      for (final row in geometry.rows) {
+        final y = row.first.rect.center.dy;
+        expect(geometry.keyAt(Offset(0, y)), same(row.first), reason: '$view');
+        expect(geometry.keyAt(Offset(view.width - 0.5, y)), same(row.last));
+      }
+    }
   });
 
   group('swipe seam', () {

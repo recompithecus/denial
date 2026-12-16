@@ -22,9 +22,11 @@ class OskSplitRules {
     this.clusterMargin = 12,
     this.floor = 36,
     this.maxShare = 0.65,
+    this.edgeInset = 32,
   });
 
-  /// How far one thumb reaches in from its own edge of the panel.
+  /// How far one thumb reaches in from the outer edge of its half: the
+  /// [edgeInset] edge when split, the panel's padding when whole.
   final double reach;
 
   /// A full-width key wider than this many times its height splits anyway.
@@ -57,6 +59,15 @@ class OskSplitRules {
   /// The keyboard's share of the view it grows to before only the floor
   /// may take more.
   final double maxShare;
+
+  /// The space between each split half's outer edge and the panel's edge.
+  /// A thumb that holds the phone bends badly to a key at the very edge;
+  /// 32 lp (5.7 mm on Simon's phone) puts the outer key centres about
+  /// 11 mm in. It is space, so it yields after the gap between the halves
+  /// and before the keys: down to the panel's side padding, never below.
+  /// A whole keyboard keeps the side padding. There is no user setting:
+  /// phase 2's per-family width resizing will give the user control.
+  final double edgeInset;
 }
 
 /// A full-width keyboard, or two halves at the panel's edges.
@@ -212,7 +223,8 @@ OskPlan oskPlan(
   final wantSplit =
       inner / 2 > rules.reach ||
       (plain > 0 ? fullKey / plain : double.infinity) > rules.maxAspect;
-  // The widest split: the halves' outer bounds keep minGap between them.
+  // The widest split: the halves' outer bounds keep minGap between them,
+  // with the edge inset given way down to the side padding.
   final maxPitch = (inner + 2 * keyGap - rules.minGap) / 10.5;
   final canSplit = maxPitch >= rules.minPitch;
   var chosen = family ?? (wantSplit && canSplit ? OskFamily.split : null);
@@ -299,9 +311,11 @@ class _PlanContext {
     final inset = math.max(0.0, (2 * keyGap - rowGap) / 2);
     var pitch = (inner + keyGap) / 10;
     var shift = 0.0;
+    var edge = side;
     OskCluster? cluster;
     if (family == OskFamily.split) {
       final unshared = _rowHeight(keysHeight, top, bottom, 0, rowGap, compact);
+      // The reach counts from the half's outer edge, the inset edge.
       final reachPitch = (rules.reach + keyGap) / 5.5;
       pitch = math.min(
         (unshared * rules.keyAspect + keyGap).clamp(
@@ -310,8 +324,9 @@ class _PlanContext {
         ),
         maxPitch,
       );
-      shift = inner - (10 * pitch - keyGap);
-      cluster = _cluster(pitch, shift);
+      edge = _edge(pitch);
+      shift = width - 2 * edge - (10 * pitch - keyGap);
+      cluster = _cluster(pitch, shift, edge);
     }
     final rowItems = family == OskFamily.full
         ? const <OskClusterItem>[]
@@ -332,7 +347,7 @@ class _PlanContext {
       compact: compact,
       keyGap: keyGap,
       rowGap: rowGap,
-      padding: EdgeInsets.fromLTRB(side, top, side, bottom),
+      padding: EdgeInsets.fromLTRB(edge, top, edge, bottom),
       keysHeight: keysHeight,
       rowHeight: rowHeight,
       inset: inset,
@@ -346,10 +361,19 @@ class _PlanContext {
     );
   }
 
+  /// The space outside each half at [pitch]: [OskSplitRules.edgeInset]
+  /// while the halves keep [OskSplitRules.minGap] between their outer
+  /// bounds, then less, down to the side padding. The gap and the cluster
+  /// give way first, the inset next, and the keys last.
+  double _edge(double pitch) {
+    final room = (width + 2 * keyGap - rules.minGap - 10.5 * pitch) / 2;
+    return room.clamp(side, math.max(side, rules.edgeInset)).toDouble();
+  }
+
   /// What fits between the halves, aligned to their rows.
-  OskCluster? _cluster(double pitch, double shift) {
-    final gapLeft = side + 5.5 * pitch - keyGap;
-    final gapRight = side + 5 * pitch + shift;
+  OskCluster? _cluster(double pitch, double shift, double edge) {
+    final gapLeft = edge + 5.5 * pitch - keyGap;
+    final gapRight = edge + 5 * pitch + shift;
     final room = gapRight - gapLeft - 2 * rules.clusterMargin;
     final columns = math.min(
       rules.clusterMaxColumns,

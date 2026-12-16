@@ -17,9 +17,17 @@ class _Keyboard {
   var swipeKeys = 0;
 }
 
-Future<_Keyboard> _show(WidgetTester tester, Size view) async {
-  tester.view.physicalSize = view;
-  tester.view.devicePixelRatio = 1;
+/// A desktop screen, 2856 x 1592 pixels at 1.5.
+const _desktop = Size(1904, 1061);
+
+/// [view] is in logical pixels; the screen has [ratio] pixels to each.
+Future<_Keyboard> _show(
+  WidgetTester tester,
+  Size view, {
+  double ratio = 1,
+}) async {
+  tester.view.physicalSize = view * ratio;
+  tester.view.devicePixelRatio = ratio;
   addTearDown(tester.view.reset);
   final keyboard = _Keyboard();
   final height = ReferenceShellMetrics.oskSheet(
@@ -80,6 +88,21 @@ void main() {
     expect(_labelled('q'), findsOneWidget);
   });
 
+  testWidgets('the halves stand the edge inset in from the screen', (
+    tester,
+  ) async {
+    for (final (view, ratio) in [(_landscape, 1.0), (_desktop, 1.5)]) {
+      await _show(tester, view, ratio: ratio);
+      // Q and P are the outer keys of the halves' top row.
+      expect(tester.getRect(_labelled('q').first).left, closeTo(32, 0.01));
+      expect(
+        tester.getRect(_labelled('p').first).right,
+        closeTo(view.width - 32, 0.01),
+        reason: '$view at $ratio',
+      );
+    }
+  });
+
   testWidgets('both halves type, and the cluster holds the arrows', (
     tester,
   ) async {
@@ -95,7 +118,10 @@ void main() {
   });
 
   testWidgets('a tap on the switch moves to the next preset', (tester) async {
-    final keyboard = await _show(tester, _landscape);
+    // A desktop's cluster has room for the whole number pad; on Simon's
+    // landscape the edge inset leaves three columns, and it goes to the
+    // shortcut row.
+    final keyboard = await _show(tester, _desktop, ratio: 1.5);
     expect(_labelled('D-pad, 1 of 3'), findsOneWidget);
     await tester.tapAt(tester.getCenter(_switch()));
     await tester.pumpAndSettle();

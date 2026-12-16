@@ -94,6 +94,67 @@ void main() {
     });
   });
 
+  group('edge inset', () {
+    // Simon's landscape sheet: compact, 64 lp keys, 5 lp key gaps.
+    const height = 262.0;
+    OskPlan split(double width) =>
+        _plan(width, height, family: OskFamily.split);
+
+    test("the halves keep the inset on Simon's phone and a desktop", () {
+      for (final view in const [Size(896, 405), Size(1904, 1061)]) {
+        final plan = _sheetPlan(view);
+        expect(plan.split, isTrue, reason: '$view');
+        expect(plan.padding.left, _rules.edgeInset, reason: '$view');
+        expect(plan.padding.right, _rules.edgeInset, reason: '$view');
+        // The right half's outer edge is the inset in from the panel's.
+        final rightEdge = plan.padding.left + 10 * plan.pitch - plan.keyGap;
+        expect(
+          rightEdge + plan.shift,
+          closeTo(view.width - _rules.edgeInset, 0.01),
+          reason: '$view',
+        );
+      }
+    });
+
+    test('a whole keyboard keeps the side padding', () {
+      final portrait = _sheetPlan(const Size(405, 896));
+      expect(portrait.split, isFalse);
+      expect((portrait.padding.left, portrait.padding.right), (8, 8));
+      expect(_plan(744, 400).padding.left, 12);
+    });
+
+    test('the inset gives way one lp past where the halves keep minGap', () {
+      // 10.5 keys of 64 lp, less two key gaps, plus minGap and two insets.
+      expect(split(750).padding.left, 32);
+      expect(split(750).pitch, closeTo(64, 0.01));
+      expect(split(749).padding.left, closeTo(31.5, 0.01));
+      expect(split(749).pitch, closeTo(64, 0.01));
+    });
+
+    test('the keys shrink only once the inset is down to the side', () {
+      expect(split(702).padding.left, closeTo(8, 0.01));
+      expect(split(702).pitch, closeTo(64, 0.01));
+      expect(split(701).padding.left, closeTo(8, 0.01));
+      expect(split(701).pitch, lessThan(64));
+    });
+
+    test('the cluster columns move 48 lp wider with the inset', () {
+      // Room between the halves: width - 2 x 32 - 10.5 x 64 + 2 x 5,
+      // less two 12 lp margins; a column takes 45 lp.
+      expect(split(879).cluster, isNull);
+      expect(split(880).cluster?.columns, 3);
+      expect(split(924).cluster?.columns, 3);
+      expect(split(925).cluster?.columns, 4);
+    });
+
+    test('the inset never takes a split away', () {
+      // The narrowest split of the minPitch test keeps the side padding.
+      final plan = _plan(387, 150);
+      expect(plan.split, isTrue);
+      expect(plan.padding.left, closeTo(8, 0.01));
+    });
+  });
+
   group('cluster', () {
     test('nothing in a preset is out of reach', () {
       for (final preset in ShellOskClusterPreset.values) {
@@ -164,11 +225,13 @@ void main() {
       expect(withRow.height, closeTo(896 * 0.3 + 52 + 52, 0.01));
     });
 
-    test("Simon's landscape splits, with the whole D-pad, above the floor", () {
+    test("Simon's landscape splits, with a cluster, above the floor", () {
       final plan = _sheetPlan(const Size(896, 405));
       expect(plan.split, isTrue);
       expect(plan.cluster, isNotNull);
-      expect(plan.cluster!.overflow, isEmpty);
+      // The edge inset takes the D-pad's fourth column: its last items go
+      // to the shortcut row.
+      expect(plan.cluster!.overflow, isNotEmpty);
       expect(plan.belowFloor, isFalse);
       expect(plan.drawn, greaterThanOrEqualTo(_rules.floor - 0.01));
     });
@@ -177,7 +240,7 @@ void main() {
       final landscape = _sheetPlan(const Size(896, 405));
       expect(_sheet(const Size(896, 405)).height, 262);
       expect(landscape.pitch, closeTo(64, 0.01));
-      expect((landscape.cluster!.columns, landscape.cluster!.rows), (4, 4));
+      expect((landscape.cluster!.columns, landscape.cluster!.rows), (3, 4));
       final desktop = _sheetPlan(const Size(1904, 1061));
       expect(_sheet(const Size(1904, 1061)).height, closeTo(390, 0.01));
       expect(desktop.cluster!.columns, 5);
