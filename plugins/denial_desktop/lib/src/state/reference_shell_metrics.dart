@@ -2,6 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:denial_flutter_sdk/settings.dart' show ShellOskClusterPreset;
+
+import 'package:denial_desktop/src/widgets/osk/osk_cluster.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_plan.dart';
+
 class ReferenceShellMetrics {
   const ReferenceShellMetrics._();
 
@@ -28,12 +33,12 @@ class ReferenceShellMetrics {
   static const double oskHandleHeight = 24.0;
 
   /// The keyboard's suggestion strip, under the handle, on top of the keys.
-  static const double oskSuggestionStripHeight = 52.0;
+  static const double oskSuggestionStripHeight = oskStripHeight;
   static const double edgePanelKeysMaxHeight = 338.0;
 
   /// The row of shortcut keys a portrait keyboard can show above its keys,
   /// with the gap under it.
-  static const double oskShortcutRowExtent = 52.0;
+  static const double oskShortcutRowExtent = oskShortcutRowSpace;
   static const double edgePanelMaxHeight =
       edgePanelKeysMaxHeight + oskHandleHeight + oskSuggestionStripHeight;
   static const double edgePanelOpenDistance = 86.0;
@@ -104,33 +109,51 @@ class ReferenceShellMetrics {
     );
   }
 
-  /// A landscape keyboard has its shortcut keys at its sides.
-  static bool oskShortcutsAtSides(Size viewSize) =>
-      viewSize.width > viewSize.height;
+  static ({Size view, bool shortcuts, ShellOskClusterPreset preset})? _sheetFor;
+  static OskSheetSize _sheet = const OskSheetSize(OskFamily.full, 0);
 
-  /// [shortcuts]: a portrait keyboard shows its row of shortcut keys.
-  static double edgePanelHeight(Size viewSize, {required bool shortcuts}) {
+  /// The keyboard sheet's family and height, less the handle, in
+  /// [viewSize]: see [oskSheetSize]. [shortcuts]: the shortcut row shows;
+  /// [preset]: the split keyboard's cluster.
+  static OskSheetSize oskSheet(
+    Size viewSize, {
+    required bool shortcuts,
+    required ShellOskClusterPreset preset,
+  }) {
+    final key = (view: viewSize, shortcuts: shortcuts, preset: preset);
+    if (key == _sheetFor) return _sheet;
+    _sheetFor = key;
+    return _sheet = oskSheetSize(
+      viewSize,
+      items: oskClusterItems(preset),
+      anchors: oskClusterAnchors(preset),
+      handle: oskHandleHeight,
+      keysMax: edgePanelKeysMaxHeight,
+      shortcuts: shortcuts,
+    );
+  }
+
+  /// The keyboard sheet with its handle: see [oskSheet].
+  static double edgePanelHeight(
+    Size viewSize, {
+    required bool shortcuts,
+    required ShellOskClusterPreset preset,
+  }) {
     if (viewSize.height <= 0.0) {
       return 0.0;
     }
-    // The keys take 30% of the view, 40% of a landscape one; the shortcut
-    // row, the suggestion strip and the handle add to that.
-    final landscape = oskShortcutsAtSides(viewSize);
-    final share = landscape ? 0.40 : 0.30;
-    final keys = (viewSize.height * share).clamp(0.0, edgePanelKeysMaxHeight);
-    final row = shortcuts && !landscape ? oskShortcutRowExtent : 0.0;
-    return (keys + row + oskSuggestionStripHeight + oskHandleHeight)
-        .clamp(0.0, viewSize.height)
-        .toDouble();
+    final keys = oskSheet(viewSize, shortcuts: shortcuts, preset: preset);
+    return (keys.height + oskHandleHeight).clamp(0.0, viewSize.height);
   }
 
   static Rect edgePanelRect(
     Size viewSize,
     double progress, {
     required bool shortcuts,
+    required ShellOskClusterPreset preset,
   }) {
     final height =
-        edgePanelHeight(viewSize, shortcuts: shortcuts) *
+        edgePanelHeight(viewSize, shortcuts: shortcuts, preset: preset) *
         progress.clamp(0.0, 1.0);
     return Rect.fromLTWH(0, viewSize.height - height, viewSize.width, height);
   }
@@ -138,9 +161,14 @@ class ReferenceShellMetrics {
   static Rect edgePanelScrollStripRect(
     Size viewSize, {
     required bool shortcuts,
+    required ShellOskClusterPreset preset,
   }) {
     final width = edgePanelScrollStripWidth.clamp(0.0, viewSize.width);
-    final panelHeight = edgePanelHeight(viewSize, shortcuts: shortcuts);
+    final panelHeight = edgePanelHeight(
+      viewSize,
+      shortcuts: shortcuts,
+      preset: preset,
+    );
     return Rect.fromLTWH(
       viewSize.width - width,
       0,
@@ -154,8 +182,14 @@ class ReferenceShellMetrics {
     required double progress,
     required bool scrollStripVisible,
     required bool shortcuts,
+    required ShellOskClusterPreset preset,
   }) {
-    final panel = edgePanelRect(viewSize, progress, shortcuts: shortcuts);
+    final panel = edgePanelRect(
+      viewSize,
+      progress,
+      shortcuts: shortcuts,
+      preset: preset,
+    );
     return <Rect>[
       // The opening swipe belongs to the keyboard too: keep the current
       // editor focused before any part of the keyboard is on screen.
@@ -163,7 +197,11 @@ class ReferenceShellMetrics {
         edgePanelGestureRect(viewSize).intersect(Offset.zero & viewSize),
       if (panel.height > 0.0) panel,
       if (scrollStripVisible)
-        edgePanelScrollStripRect(viewSize, shortcuts: shortcuts),
+        edgePanelScrollStripRect(
+          viewSize,
+          shortcuts: shortcuts,
+          preset: preset,
+        ),
     ];
   }
 
@@ -204,11 +242,13 @@ class ReferenceShellMetrics {
     Size surface,
     double keyboardProgress, {
     required bool shortcuts,
+    required ShellOskClusterPreset preset,
   }) {
     final bottom = edgePanelRect(
       viewSize,
       keyboardProgress,
       shortcuts: shortcuts,
+      preset: preset,
     ).top;
     final top = statusBarHeight.clamp(0.0, bottom).toDouble();
     return Rect.fromLTWH(
