@@ -1003,10 +1003,10 @@ impl flatbuffers::SimpleToVerifyInSlice for WindowActionKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_SHELL_ACTION_KIND: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_SHELL_ACTION_KIND: u8 = 19;
+pub const ENUM_MAX_SHELL_ACTION_KIND: u8 = 21;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 20] = [
+pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 22] = [
   ShellActionKind::Applications,
   ShellActionKind::Overview,
   ShellActionKind::WindowSwitcherNext,
@@ -1027,6 +1027,8 @@ pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 20] = [
   ShellActionKind::FocusDown,
   ShellActionKind::ScreenshotCaptured,
   ShellActionKind::LockScreenEditor,
+  ShellActionKind::ScreenshotPending,
+  ShellActionKind::ScreenshotSaved,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1054,9 +1056,11 @@ impl ShellActionKind {
   pub const FocusDown: Self = Self(17);
   pub const ScreenshotCaptured: Self = Self(18);
   pub const LockScreenEditor: Self = Self(19);
+  pub const ScreenshotPending: Self = Self(20);
+  pub const ScreenshotSaved: Self = Self(21);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 19;
+  pub const ENUM_MAX: u8 = 21;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Applications,
     Self::Overview,
@@ -1078,6 +1082,8 @@ impl ShellActionKind {
     Self::FocusDown,
     Self::ScreenshotCaptured,
     Self::LockScreenEditor,
+    Self::ScreenshotPending,
+    Self::ScreenshotSaved,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -1102,6 +1108,8 @@ impl ShellActionKind {
       Self::FocusDown => Some("FocusDown"),
       Self::ScreenshotCaptured => Some("ScreenshotCaptured"),
       Self::LockScreenEditor => Some("LockScreenEditor"),
+      Self::ScreenshotPending => Some("ScreenshotPending"),
+      Self::ScreenshotSaved => Some("ScreenshotSaved"),
       _ => None,
     }
   }
@@ -7739,6 +7747,205 @@ impl core::fmt::Debug for WindowEvent<'_> {
       ds.finish()
   }
 }
+pub enum SavedScreenshotOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+pub struct SavedScreenshot<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for SavedScreenshot<'a> {
+  type Inner = SavedScreenshot<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> SavedScreenshot<'a> {
+  pub const VT_PATH: flatbuffers::VOffsetT = 4;
+  pub const VT_RECT: flatbuffers::VOffsetT = 6;
+  pub const VT_SCALE: flatbuffers::VOffsetT = 8;
+  pub const VT_PIXEL_WIDTH: flatbuffers::VOffsetT = 10;
+  pub const VT_PIXEL_HEIGHT: flatbuffers::VOffsetT = 12;
+  pub const VT_CLIPBOARD_ITEM_ID: flatbuffers::VOffsetT = 14;
+  pub const VT_REGION: flatbuffers::VOffsetT = 16;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    SavedScreenshot { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args SavedScreenshotArgs<'args>
+  ) -> flatbuffers::WIPOffset<SavedScreenshot<'bldr>> {
+    let mut builder = SavedScreenshotBuilder::new(_fbb);
+    builder.add_clipboard_item_id(args.clipboard_item_id);
+    builder.add_scale(args.scale);
+    builder.add_pixel_height(args.pixel_height);
+    builder.add_pixel_width(args.pixel_width);
+    if let Some(x) = args.rect { builder.add_rect(x); }
+    if let Some(x) = args.path { builder.add_path(x); }
+    builder.add_region(args.region);
+    builder.finish()
+  }
+
+
+  #[inline]
+  pub fn path(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(SavedScreenshot::VT_PATH, None)}
+  }
+  #[inline]
+  pub fn rect(&self) -> Option<&'a WireRect> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<WireRect>(SavedScreenshot::VT_RECT, None)}
+  }
+  #[inline]
+  pub fn scale(&self) -> f64 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<f64>(SavedScreenshot::VT_SCALE, Some(1.0)).unwrap()}
+  }
+  #[inline]
+  pub fn pixel_width(&self) -> u32 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u32>(SavedScreenshot::VT_PIXEL_WIDTH, Some(0)).unwrap()}
+  }
+  #[inline]
+  pub fn pixel_height(&self) -> u32 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u32>(SavedScreenshot::VT_PIXEL_HEIGHT, Some(0)).unwrap()}
+  }
+  #[inline]
+  pub fn clipboard_item_id(&self) -> u64 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u64>(SavedScreenshot::VT_CLIPBOARD_ITEM_ID, Some(0)).unwrap()}
+  }
+  #[inline]
+  pub fn region(&self) -> bool {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<bool>(SavedScreenshot::VT_REGION, Some(false)).unwrap()}
+  }
+}
+
+impl flatbuffers::Verifiable for SavedScreenshot<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("path", Self::VT_PATH, false)?
+     .visit_field::<WireRect>("rect", Self::VT_RECT, false)?
+     .visit_field::<f64>("scale", Self::VT_SCALE, false)?
+     .visit_field::<u32>("pixel_width", Self::VT_PIXEL_WIDTH, false)?
+     .visit_field::<u32>("pixel_height", Self::VT_PIXEL_HEIGHT, false)?
+     .visit_field::<u64>("clipboard_item_id", Self::VT_CLIPBOARD_ITEM_ID, false)?
+     .visit_field::<bool>("region", Self::VT_REGION, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct SavedScreenshotArgs<'a> {
+    pub path: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub rect: Option<&'a WireRect>,
+    pub scale: f64,
+    pub pixel_width: u32,
+    pub pixel_height: u32,
+    pub clipboard_item_id: u64,
+    pub region: bool,
+}
+impl<'a> Default for SavedScreenshotArgs<'a> {
+  #[inline]
+  fn default() -> Self {
+    SavedScreenshotArgs {
+      path: None,
+      rect: None,
+      scale: 1.0,
+      pixel_width: 0,
+      pixel_height: 0,
+      clipboard_item_id: 0,
+      region: false,
+    }
+  }
+}
+
+pub struct SavedScreenshotBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> SavedScreenshotBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_path(&mut self, path: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(SavedScreenshot::VT_PATH, path);
+  }
+  #[inline]
+  pub fn add_rect(&mut self, rect: &WireRect) {
+    self.fbb_.push_slot_always::<&WireRect>(SavedScreenshot::VT_RECT, rect);
+  }
+  #[inline]
+  pub fn add_scale(&mut self, scale: f64) {
+    self.fbb_.push_slot::<f64>(SavedScreenshot::VT_SCALE, scale, 1.0);
+  }
+  #[inline]
+  pub fn add_pixel_width(&mut self, pixel_width: u32) {
+    self.fbb_.push_slot::<u32>(SavedScreenshot::VT_PIXEL_WIDTH, pixel_width, 0);
+  }
+  #[inline]
+  pub fn add_pixel_height(&mut self, pixel_height: u32) {
+    self.fbb_.push_slot::<u32>(SavedScreenshot::VT_PIXEL_HEIGHT, pixel_height, 0);
+  }
+  #[inline]
+  pub fn add_clipboard_item_id(&mut self, clipboard_item_id: u64) {
+    self.fbb_.push_slot::<u64>(SavedScreenshot::VT_CLIPBOARD_ITEM_ID, clipboard_item_id, 0);
+  }
+  #[inline]
+  pub fn add_region(&mut self, region: bool) {
+    self.fbb_.push_slot::<bool>(SavedScreenshot::VT_REGION, region, false);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> SavedScreenshotBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    SavedScreenshotBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<SavedScreenshot<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for SavedScreenshot<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("SavedScreenshot");
+      ds.field("path", &self.path());
+      ds.field("rect", &self.rect());
+      ds.field("scale", &self.scale());
+      ds.field("pixel_width", &self.pixel_width());
+      ds.field("pixel_height", &self.pixel_height());
+      ds.field("clipboard_item_id", &self.clipboard_item_id());
+      ds.field("region", &self.region());
+      ds.finish()
+  }
+}
 pub enum ShellActionOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
@@ -7760,6 +7967,7 @@ impl<'a> ShellAction<'a> {
   pub const VT_HAS_MONITOR_ID: flatbuffers::VOffsetT = 8;
   pub const VT_TEXTURE_ID: flatbuffers::VOffsetT = 10;
   pub const VT_WORKSPACE_ID: flatbuffers::VOffsetT = 12;
+  pub const VT_SCREENSHOT: flatbuffers::VOffsetT = 14;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -7768,11 +7976,12 @@ impl<'a> ShellAction<'a> {
   #[allow(unused_mut)]
   pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
     _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
-    args: &'args ShellActionArgs
+    args: &'args ShellActionArgs<'args>
   ) -> flatbuffers::WIPOffset<ShellAction<'bldr>> {
     let mut builder = ShellActionBuilder::new(_fbb);
     builder.add_texture_id(args.texture_id);
     builder.add_monitor_id(args.monitor_id);
+    if let Some(x) = args.screenshot { builder.add_screenshot(x); }
     builder.add_workspace_id(args.workspace_id);
     builder.add_has_monitor_id(args.has_monitor_id);
     builder.add_action(args.action);
@@ -7815,6 +8024,13 @@ impl<'a> ShellAction<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<u32>(ShellAction::VT_WORKSPACE_ID, Some(1)).unwrap()}
   }
+  #[inline]
+  pub fn screenshot(&self) -> Option<SavedScreenshot<'a>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<SavedScreenshot>>(ShellAction::VT_SCREENSHOT, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for ShellAction<'_> {
@@ -7829,18 +8045,20 @@ impl flatbuffers::Verifiable for ShellAction<'_> {
      .visit_field::<bool>("has_monitor_id", Self::VT_HAS_MONITOR_ID, false)?
      .visit_field::<i64>("texture_id", Self::VT_TEXTURE_ID, false)?
      .visit_field::<u32>("workspace_id", Self::VT_WORKSPACE_ID, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<SavedScreenshot>>("screenshot", Self::VT_SCREENSHOT, false)?
      .finish();
     Ok(())
   }
 }
-pub struct ShellActionArgs {
+pub struct ShellActionArgs<'a> {
     pub action: ShellActionKind,
     pub monitor_id: i64,
     pub has_monitor_id: bool,
     pub texture_id: i64,
     pub workspace_id: u32,
+    pub screenshot: Option<flatbuffers::WIPOffset<SavedScreenshot<'a>>>,
 }
-impl<'a> Default for ShellActionArgs {
+impl<'a> Default for ShellActionArgs<'a> {
   #[inline]
   fn default() -> Self {
     ShellActionArgs {
@@ -7849,6 +8067,7 @@ impl<'a> Default for ShellActionArgs {
       has_monitor_id: false,
       texture_id: 0,
       workspace_id: 1,
+      screenshot: None,
     }
   }
 }
@@ -7879,6 +8098,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> ShellActionBuilder<'a, 'b, A> {
     self.fbb_.push_slot::<u32>(ShellAction::VT_WORKSPACE_ID, workspace_id, 1);
   }
   #[inline]
+  pub fn add_screenshot(&mut self, screenshot: flatbuffers::WIPOffset<SavedScreenshot<'b >>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<SavedScreenshot>>(ShellAction::VT_SCREENSHOT, screenshot);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> ShellActionBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     ShellActionBuilder {
@@ -7901,6 +8124,7 @@ impl core::fmt::Debug for ShellAction<'_> {
       ds.field("has_monitor_id", &self.has_monitor_id());
       ds.field("texture_id", &self.texture_id());
       ds.field("workspace_id", &self.workspace_id());
+      ds.field("screenshot", &self.screenshot());
       ds.finish()
   }
 }
