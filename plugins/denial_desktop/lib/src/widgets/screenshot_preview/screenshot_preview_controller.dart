@@ -1,0 +1,307 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' show ImageDescriptor, ImmutableBuffer, Rect, Size;
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/state.dart';
+import 'package:denial_flutter_sdk/system_services.dart';
+
+import 'markup_editor.dart';
+import 'markup_launch.dart';
+import 'screenshot_preview_state.dart';
+
+/// The post-capture preview card's state, and the work its buttons do.
+final screenshotPreviewProvider =
+    NotifierProvider<ScreenshotPreviewController, ScreenshotPreviewState>(
+      ScreenshotPreviewController.new,
+    );
+
+class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
+  final Stopwatch _clock = Stopwatch()..start();
+  Timer? _timer;
+  int _serial = 0;
+  late final String? _editor = resolveMarkupEditor(
+    Platform.environment['PATH'],
+    _isExecutable,
+  );
+
+  Duration get _now => _clock.elapsed;
+
+  /// The editor, or null when it is not installed: the card then offers
+  /// only Delete.
+  String? get editor => _editor;
+
+  @override
+  ScreenshotPreviewState build() {
+    final bridge = ref.watch(denialBridgeProvider);
+    final events = bridge.screenshotEvents.listen(_screenshotEvent);
+    final actions = bridge.shellActions.listen((event) {
+      // A region selection is about to freeze the screen.
+      if (event.action == DenialShellAction.screenshotPrepare &&
+          event.requestId > 0) {
+        unawaited(_clearFor(event.requestId));
+      }
+    });
+    ref.onDispose(() {
+      _timer?.cancel();
+      unawaited(events.cancel());
+      unawaited(actions.cancel());
+    });
+    return const ScreenshotPreviewHidden();
+  }
+
+  /// Every change goes through here, so the card's clock follows it.
+  void _set(ScreenshotPreviewState value) {
+    state = value;
+    _armTimer();
+  }
+
+  void _screenshotEvent(DenialScreenshotEvent event) {
+    switch (event) {
+      case DenialScreenshotPending(:final requestId):
+        unawaited(_clearFor(requestId));
+      case DenialScreenshotSaved():
+        unawaited(_show(event));
+    }
+  }
+
+  Future<void> _show(DenialScreenshotSaved saved) async {
+    final Uint8List bytes;
+    try {
+      bytes = await File(saved.path).readAsBytes();
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: cannot read ${saved.path}: $error');
+      return;
+    }
+    final capture = ScreenshotCapture(
+      serial: ++_serial,
+      path: saved.path,
+      bytes: bytes,
+      shown: Rect.fromLTWH(saved.left, saved.top, saved.width, saved.height),
+      scale: saved.scale,
+      pixelSize: Size(
+        saved.pixelWidth.toDouble(),
+        saved.pixelHeight.toDouble(),
+      ),
+      clipboardItemId: saved.clipboardItemId,
+      monitorId: saved.monitorId,
+      region: saved.region,
+      fresh: true,
+    );
+    _set(ScreenshotPreviewMachine.captured(capture, _now));
+  }
+
+  /// Takes the card off screen for screenshot [requestId], then tells
+  /// deniald once a frame without it is drawn.
+  Future<void> _clearFor(int requestId) async {
+    if (state.visible) {
+      _set(ScreenshotPreviewMachine.cleared(state));
+      // The frame that drops the card, then one more: the first may still
+      // be rasterising when deniald composes the screenshot.
+      for (var frame = 0; frame < 2; frame++) {
+        SchedulerBinding.instance.scheduleFrame();
+        await SchedulerBinding.instance.endOfFrame;
+      }
+    }
+    ref.read(denialBridgeProvider).screenshotPrepared(requestId);
+  }
+
+  /// The card's current state while it still shows [capture].
+  ScreenshotPreviewShown? _showing(ScreenshotCapture capture) =>
+      switch (state) {
+        final ScreenshotPreviewShown shown
+            when shown.capture.serial == capture.serial =>
+          shown,
+        _ => null,
+      };
+
+  void hold() => _set(ScreenshotPreviewMachine.hold(state, _now));
+
+  void release() => _set(ScreenshotPreviewMachine.release(state, _now));
+
+  /// Swiped away, or Undo's time cut short by a swipe; the file stays.
+  void dismiss() => _set(ScreenshotPreviewMachine.swiped(state));
+
+  /// The leaving card's motion has ended.
+  void left() => _set(ScreenshotPreviewMachine.left(state));
+
+  /// Deletes the file at once, and its copy in the clipboard history; the
+  /// bytes stay for Undo.
+  Future<void> delete() async {
+    final current = state;
+    if (current is! ScreenshotPreviewShown) return;
+    final capture = current.capture;
+    try {
+      await File(capture.path).delete();
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: cannot delete ${capture.path}: $error');
+      return;
+    }
+    unawaited(_forgetClipboardItem(capture.clipboardItemId));
+    final shown = _showing(capture);
+    if (shown != null) _set(ScreenshotPreviewMachine.deleted(shown, _now));
+  }
+
+  /// Writes the kept bytes back. The clipboard item stays gone.
+  Future<void> undo() async {
+    final current = state;
+    if (current is! ScreenshotPreviewDeleted) return;
+    final capture = current.capture;
+    try {
+      await File(capture.path).writeAsBytes(capture.bytes, flush: true);
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: cannot restore ${capture.path}: $error');
+      return;
+    }
+    if (state case ScreenshotPreviewDeleted(:final capture)
+        when capture.serial == current.capture.serial) {
+      _set(ScreenshotPreviewMachine.undone(state, _now));
+    }
+  }
+
+  /// Opens the editor on the card's capture; [from] is the thumbnail's rect
+  /// on its output, where the editor's image grows from.
+  Future<void> edit({required bool share, required Rect from}) async {
+    final current = state;
+    final editor = _editor;
+    if (current is! ScreenshotPreviewShown || editor == null) return;
+    final capture = current.capture;
+    final result = await _resultPath(capture.serial);
+    if (result == null) return;
+    final launched = ref
+        .read(denialBridgeProvider)
+        .launchApplication(
+          markupLaunchArguments(
+            editor: editor,
+            arguments: markupArguments(
+              file: capture.path,
+              share: share,
+              fresh: capture.fresh,
+              scale: capture.scale,
+              from: from,
+            ),
+            resultPath: result.path,
+          ),
+        );
+    if (!launched) {
+      debugPrint('screenshot preview: deniald refused to start $editor');
+      return;
+    }
+    final shown = _showing(capture);
+    if (shown != null) _set(ScreenshotPreviewMachine.editing(shown));
+    unawaited(_awaitEditor(capture, result));
+  }
+
+  Future<File?> _resultPath(int serial) async {
+    final runtime = Platform.environment['XDG_RUNTIME_DIR'];
+    final base = runtime == null || runtime.isEmpty
+        ? Directory.systemTemp.path
+        : runtime;
+    try {
+      final directory = await Directory('$base/denial').create(recursive: true);
+      return File('${directory.path}/markup-$pid-$serial.result');
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: no place for the editor result: $error');
+      return null;
+    }
+  }
+
+  /// Waits for the wrapper's result file; the editor may stay open for as
+  /// long as the person works in it.
+  Future<void> _awaitEditor(ScreenshotCapture capture, File result) async {
+    while (!await result.exists()) {
+      if (!ref.mounted) return;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    final String contents;
+    try {
+      contents = await result.readAsString();
+      await result.delete();
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: cannot read the editor result: $error');
+      return;
+    }
+    if (!ref.mounted) return;
+    final ended = readMarkupResultFile(contents);
+    final outcome = ended == null
+        ? const MarkupFailed(null)
+        : parseMarkupResult(ended.exitCode, ended.stdout);
+    ScreenshotCapture? edited;
+    if (outcome case MarkupSaved()) {
+      if (outcome.redacted) {
+        // The unredacted capture must not stay one paste away.
+        unawaited(_forgetClipboardItem(capture.clipboardItemId));
+      }
+      edited = await _editedCapture(capture, outcome);
+    } else if (outcome case MarkupFailed(:final exitCode)) {
+      debugPrint('screenshot preview: the editor failed ($exitCode)');
+    }
+    if (!ref.mounted) return;
+    _set(ScreenshotPreviewMachine.edited(state, capture, edited, _now));
+  }
+
+  Future<ScreenshotCapture?> _editedCapture(
+    ScreenshotCapture capture,
+    MarkupSaved saved,
+  ) async {
+    try {
+      final bytes = await File(saved.path).readAsBytes();
+      final buffer = await ImmutableBuffer.fromUint8List(bytes);
+      final descriptor = await ImageDescriptor.encoded(buffer);
+      final size = Size(
+        descriptor.width.toDouble(),
+        descriptor.height.toDouble(),
+      );
+      descriptor.dispose();
+      buffer.dispose();
+      return capture.edited(
+        saved,
+        serial: ++_serial,
+        bytes: bytes,
+        pixelSize: size,
+      );
+    } on Object catch (error) {
+      debugPrint('screenshot preview: cannot read the edit: $error');
+      return null;
+    }
+  }
+
+  Future<void> _forgetClipboardItem(int? itemId) async {
+    if (itemId == null) return;
+    try {
+      await ref.read(clipboardHistoryServiceProvider).delete(itemId);
+    } on Object catch (error) {
+      // Already gone, or replaced and dropped from the history.
+      debugPrint('screenshot preview: clipboard item $itemId: $error');
+    }
+  }
+
+  void _armTimer() {
+    _timer?.cancel();
+    _timer = null;
+    final until = switch (state) {
+      ScreenshotPreviewShown(:final timer) => timer.deadline,
+      ScreenshotPreviewDeleted(:final until) => until,
+      _ => null,
+    };
+    if (until == null) return;
+    final wait = until - _now;
+    _timer = Timer(wait.isNegative ? Duration.zero : wait, () {
+      if (ref.mounted) _set(ScreenshotPreviewMachine.tick(state, _now));
+    });
+  }
+}
+
+bool _isExecutable(String path) {
+  try {
+    final stat = FileStat.statSync(path);
+    return stat.type == FileSystemEntityType.file && stat.mode & 0x49 != 0;
+  } on FileSystemException {
+    return false;
+  }
+}
