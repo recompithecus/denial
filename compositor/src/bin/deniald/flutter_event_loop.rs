@@ -471,9 +471,9 @@ impl Session<'_, '_> {
             || runtime.wants_output_ticks()
             || events.scene_sync.pending_metadata_revision().is_some()
             || events.scene_sync.pending_buffer_revision().is_some()
-            || screenshot_manager
-                .as_ref()
-                .is_some_and(|manager| manager.request_id().is_some())
+            || screenshot_manager.as_ref().is_some_and(|manager| {
+                manager.request_id().is_some() || manager.waits_for_shell(Instant::now())
+            })
             || events.frontend().wants_frame_ticks()
     }
 
@@ -808,6 +808,7 @@ impl Session<'_, '_> {
                 continue;
             }
             let screenshot_cancelled = self.flutter.take_screenshot_cancelled();
+            let screenshot_prepared = self.flutter.take_screenshot_prepared();
             let screenshot_request = self.flutter.take_screenshot_requested().or_else(|| {
                 std::mem::take(&mut self.events.screenshot_requested).then_some(
                     flutter_runtime::system_command::ScreenshotRequest {
@@ -860,6 +861,8 @@ impl Session<'_, '_> {
             }
             self.handle_cancelled_screenshot(screenshot_cancelled)?;
             self.handle_screenshot_request(screenshot_request)?;
+            self.handle_prepared_screenshot(screenshot_prepared);
+            self.announce_saved_screenshots()?;
 
             let frames_wanted = self.output_ticks_wanted();
             self.frame_scheduler.idle_ticks(!frames_wanted);
