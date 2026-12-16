@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../mobile_ui_metrics.dart';
 import '../notification_banner.dart' show mobileCardDecoration;
 import 'screenshot_preview_plan.dart';
 
@@ -59,15 +61,12 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(
-            color: colors.panelText.withValues(alpha: 0.1),
-            width: 0.5,
-          ),
+          border: Border.all(color: colors.hairlineSoft),
         ),
         child: ColoredBox(
           color: thumbnail.fit == ScreenshotThumbnailFit.fill
-              ? const Color(0x00000000)
-              : colors.panelText.withValues(alpha: 0.08),
+              ? ShellMediaColors.transparentDark
+              : colors.surfaceContainer,
           child: FittedBox(
             fit: BoxFit.fill,
             alignment: Alignment.topLeft,
@@ -100,9 +99,73 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
   }
 }
 
-/// One of Edit, Share and Delete: a 48 lp row, an icon in the secondary
-/// ink and a label. Nothing is filled until it is pressed.
-class ScreenshotPreviewRow extends StatefulWidget {
+/// What a finger or a pointer presses on the card: the fill the phone
+/// card's own buttons take, on the corners of a notification's action.
+class _Pressable extends StatefulWidget {
+  const _Pressable({
+    required this.label,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<_Pressable> {
+  bool _pressed = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.shellColors;
+    final theme = context.shellTheme;
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTap: widget.onTap,
+          child: Container(
+            height: ScreenshotPreviewMetrics.rowHeight,
+            constraints: const BoxConstraints(
+              minWidth: MobileNotificationMetrics.actionMinimumWidth,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: MobileNotificationMetrics.actionHorizontalInset,
+            ),
+            decoration: BoxDecoration(
+              color: _pressed || _hovered
+                  ? colors.surfaceContainerHighest
+                  : null,
+              borderRadius: theme.borderRadius(
+                MobileNotificationMetrics.actionRadius,
+              ),
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of Edit, Share and Delete: a row as tall as a notification's action,
+/// an icon in the secondary ink and a label. Nothing is filled until it is
+/// pressed or under the pointer.
+class ScreenshotPreviewRow extends StatelessWidget {
   const ScreenshotPreviewRow({
     required this.icon,
     required this.label,
@@ -115,48 +178,35 @@ class ScreenshotPreviewRow extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<ScreenshotPreviewRow> createState() => _ScreenshotPreviewRowState();
-}
-
-class _ScreenshotPreviewRowState extends State<ScreenshotPreviewRow> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
+    assert(
+      ScreenshotPreviewMetrics.rowHeight ==
+          MobileNotificationMetrics.actionHeight,
+    );
     final colors = context.shellColors;
-    final theme = context.shellTheme;
-    return Semantics(
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: Container(
-          height: ScreenshotPreviewMetrics.rowHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: _pressed ? colors.surfaceContainerHighest : null,
-            borderRadius: BorderRadius.circular(theme.scaledRadius(10)),
+    return _Pressable(
+      label: label,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: ScreenshotPreviewMetrics.rowIcon,
+            color: colors.textSecondary,
           ),
-          child: Row(
-            children: [
-              Icon(widget.icon, size: 20, color: colors.textSecondary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, color: colors.panelText),
-                ),
+          const SizedBox(width: MobileNotificationMetrics.contentGap),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ShellText.base.copyWith(
+                fontSize: ScreenshotPreviewMetrics.labelFontSize,
+                color: colors.panelText,
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -187,18 +237,18 @@ class ScreenshotPreviewActions extends StatelessWidget {
       children: [
         if (onEdit != null)
           ScreenshotPreviewRow(
-            icon: Icons.edit_outlined,
+            icon: Icons.edit_rounded,
             label: l10n.screenshotPreviewEdit,
             onTap: onEdit,
           ),
         if (onShare != null)
           ScreenshotPreviewRow(
-            icon: Icons.share_outlined,
+            icon: Icons.share_rounded,
             label: l10n.screenshotPreviewShare,
             onTap: onShare,
           ),
         ScreenshotPreviewRow(
-          icon: Icons.delete_outline,
+          icon: Icons.delete_outline_rounded,
           label: l10n.screenshotPreviewDelete,
           onTap: onDelete,
         ),
@@ -220,7 +270,12 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
     return DecoratedBox(
       decoration: screenshotPreviewDecoration(context),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+        // The text keeps a notification's inset; Undo sits as far from the
+        // strip's end as the rows from the card's.
+        padding: const EdgeInsets.only(
+          left: MobileNotificationMetrics.horizontalContentInset,
+          right: ScreenshotPreviewMetrics.columnEndPadding,
+        ),
         child: Row(
           children: [
             Expanded(
@@ -228,31 +283,20 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
                 l10n.screenshotPreviewDeleted,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: colors.panelText),
+                style: ShellText.base.copyWith(color: colors.panelText),
               ),
             ),
-            Semantics(
-              button: true,
+            const SizedBox(width: MobileNotificationMetrics.contentGap),
+            _Pressable(
               label: l10n.screenshotPreviewUndo,
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onUndo,
-                child: SizedBox(
-                  height: 44,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text(
-                        l10n.screenshotPreviewUndo,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: colors.panelText,
-                        ),
-                      ),
-                    ),
+              onTap: onUndo,
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  l10n.screenshotPreviewUndo,
+                  style: ShellText.cardTitle.copyWith(
+                    fontSize: ShellText.base.fontSize,
+                    color: colors.panelText,
                   ),
                 ),
               ),

@@ -21,22 +21,35 @@ abstract final class ScreenshotPreviewMetrics {
   static const double tinyBox = 64;
   static const double tinyMaximumZoom = 2;
 
+  /// The thumbnail's corner before the interface roundness, as the region
+  /// selection's (`screenshot_selection_layer.dart`).
+  static const double thumbnailRadius = 8;
+
   static const double padding = 12;
   static const double thumbnailGap = 4;
   static const double columnWidth = 108;
   static const double columnEndPadding = 4;
+
+  /// A row is as tall as a notification's action
+  /// (`MobileNotificationMetrics.actionHeight`); the widgets assert it.
   static const double rowHeight = 48;
   static const int rows = 3;
   static const double columnHeight = rowHeight * rows;
 
-  /// From the phone's left edge, and above its gesture area.
+  /// A row's icon and its label's size.
+  static const double rowIcon = 20;
+  static const double labelFontSize = 15;
+
+  /// From the phone's left edge, and above its gesture area: a banner's
+  /// margin (`MobileNotificationMetrics.horizontalMargin`).
   static const double phoneMargin = 16;
 
   /// The phone's bottom gesture area the card keeps clear of.
   static const double phoneGestureArea = 24;
 
-  /// "Screenshot deleted" with Undo, aligned to the card's bottom corner.
-  static const Size deletedSize = Size(260, 56);
+  /// "Screenshot deleted" with Undo, aligned to the card's bottom corner:
+  /// a row and [columnEndPadding] above and below it.
+  static const Size deletedSize = Size(260, rowHeight + 2 * columnEndPadding);
 }
 
 /// Which way the card leaves: toward the side it is anchored to.
