@@ -25,6 +25,15 @@ boundaries may change before 1.0.
   composed for the rest of the session, and eight refused arrangements in
   a row turn direct scanout off until Denial restarts. It is on by
   default; `DENIAL_PLANES=observe` or `off` composes every frame.
+- Two more things can keep the screen on, each off by default. With
+  `power.inhibitWhileMediaPlays`, any media player that says it is playing
+  through MPRIS holds off the display-off, lock and sleep timeouts, as a
+  visible idle inhibitor does; paused and stopped players and players that
+  leave the session bus do not count. Playback needs no screen: a screen
+  already off stays off, and the system does not sleep under the music.
+  With `power.inhibitWhileFullscreen`, the window with keyboard focus holds
+  them off while it is full screen, shown and on a screen that is on, not
+  minimized or under the lock screen.
 - Refresh rate switching without a modeset: where the driver switches an
   output between refresh rates of its mode on an ordinary flip, a
   fullscreen window whose content names its frame rate gets that rate, or

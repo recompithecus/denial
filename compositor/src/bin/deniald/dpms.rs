@@ -326,14 +326,14 @@ pub(super) fn synchronize_idle_dpms(scanouts: &[Scanout], events: &mut RuntimeSt
             info!("turned the phone's idle panel off beside the desk");
         }
     }
-    let inhibited = events.frontend_mut().idle_inhibited();
+    let inhibition = events.frontend_mut().idle_inhibition();
     let idle_policy::IdlePolicyActions {
         power_requests,
         lock,
         suspend,
     } = events.idle_policy.evaluate(
         now,
-        inhibited,
+        inhibition,
         scanouts
             .iter()
             .map(|scanout| (scanout.output.id, scanout.powered)),
