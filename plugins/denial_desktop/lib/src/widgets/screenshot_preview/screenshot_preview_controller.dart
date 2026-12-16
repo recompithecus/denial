@@ -25,6 +25,11 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   final Stopwatch _clock = Stopwatch()..start();
   Timer? _timer;
   int _serial = 0;
+
+  /// The windows deniald last listed, and those open when the editor
+  /// started: a window not among them is the editor's.
+  Set<int> _windowIds = const {};
+  Set<int>? _beforeEditor;
   late final String? _editor = resolveMarkupEditor(
     Platform.environment['PATH'],
     _isExecutable,
@@ -47,10 +52,20 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
         unawaited(_clearFor(event.requestId));
       }
     });
+    final windows = bridge.windowSnapshots.listen((snapshot) {
+      final ids = {for (final window in snapshot.windows) window.windowId};
+      final before = _beforeEditor;
+      if (before != null && ids.any((id) => !before.contains(id))) {
+        _beforeEditor = null;
+        _set(ScreenshotPreviewMachine.handedOff(state));
+      }
+      _windowIds = ids;
+    });
     ref.onDispose(() {
       _timer?.cancel();
       unawaited(events.cancel());
       unawaited(actions.cancel());
+      unawaited(windows.cancel());
     });
     return const ScreenshotPreviewHidden();
   }
@@ -193,7 +208,10 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
       return;
     }
     final shown = _showing(capture);
-    if (shown != null) _set(ScreenshotPreviewMachine.editing(shown));
+    if (shown != null) {
+      _beforeEditor = _windowIds;
+      _set(ScreenshotPreviewMachine.editing(shown));
+    }
     unawaited(_awaitEditor(capture, result));
   }
 
@@ -284,6 +302,13 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   void _armTimer() {
     _timer?.cancel();
     _timer = null;
+    if (state case ScreenshotPreviewEditing(handingOff: true)) {
+      _timer = Timer(ScreenshotPreviewEditing.handOffTime, () {
+        _beforeEditor = null;
+        if (ref.mounted) _set(ScreenshotPreviewMachine.handedOff(state));
+      });
+      return;
+    }
     final until = switch (state) {
       ScreenshotPreviewShown(:final timer) => timer.deadline,
       ScreenshotPreviewDeleted(:final until) => until,
