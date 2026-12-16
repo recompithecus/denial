@@ -114,18 +114,25 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
   double get _toward =>
       widget.layout.side == ScreenshotPreviewSide.left ? -1 : 1;
 
+  bool _entered = false;
+
   @override
   void initState() {
     super.initState();
     _drag.addListener(() => setState(() {}));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_reduced) {
-        _enter.value = 1;
-      } else {
-        _enter.forward();
-      }
-    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_entered) return;
+    _entered = true;
+    // With reduced motion the first frame already shows the card in place.
+    if (_reduced) {
+      _enter.value = 1;
+    } else {
+      _enter.forward();
+    }
   }
 
   @override
@@ -341,6 +348,8 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
       bytes: widget.capture.bytes,
       thumbnail: widget.layout.thumbnail,
       radius: radius,
+      widest: math.max(widget.from.width, widget.layout.thumbnailSlot.width),
+      pixelWidth: widget.capture.pixelSize.width,
     );
     final onEdit = widget.onEdit;
     if (onEdit == null) return thumbnail;
