@@ -70,6 +70,11 @@ boundaries may change before 1.0.
 
 ### Changed
 
+- Gamepad input keeps a lit screen on, but only the home (guide) button
+  turns on a screen that went dark, by idling or the power button. Other
+  gamepad input on a dark screen does nothing, so the screen still locks
+  and the system still sleeps on time. `power.gamepadWakesDisplay` chooses:
+  `home` (the default), `never`, or `any` for any gamepad input.
 - A focused fullscreen window that paces its frames to its own rate no
   longer gets the interaction CPU floor on its threads or the GPU floor
   from input.
