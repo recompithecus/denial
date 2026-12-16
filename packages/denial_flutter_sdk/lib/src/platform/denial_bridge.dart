@@ -49,6 +49,7 @@ export 'bridge/user_verification_client.dart'
         DenialUserVerificationClosed;
 import 'bridge/windows_client.dart';
 import 'denial_bridge_models.dart';
+import 'denial_screenshot_event.dart';
 import 'denial_wire.dart' as wire;
 import 'ui_development_protocol.dart';
 
@@ -144,6 +145,10 @@ class DenialBridge with _DenialBridgeSoundAndLight {
   Stream<int> get windowActivations => _windows.windowActivations;
 
   Stream<DenialShellActionEvent> get shellActions => _events.shellActions;
+
+  /// Screenshots waiting for the shell, and screenshots saved to disk.
+  Stream<DenialScreenshotEvent> get screenshotEvents =>
+      _events.screenshotEvents;
 
   ShellWeatherSnapshot get currentWeather => _weather.current;
   Stream<ShellWeatherSnapshot> get weatherStates => _weather.states;
