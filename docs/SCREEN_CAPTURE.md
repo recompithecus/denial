@@ -45,6 +45,65 @@ stream and takes frames as they come: holding the cursor back for every frame
 would hide it from the screen. The built-in screenshot waits for frames
 without cursor on every output that is on, for at most one second.
 
+## The preview card
+
+After every built-in screenshot, the whole screen and a region alike, the
+shell shows a card with the capture's thumbnail and the rows Edit, Share
+and Delete.
+
+- On the phone it sits bottom-left, 16 lp from the edge and 16 lp above
+  the gesture area. On a desk it takes the corner of the notification
+  column (`overlays.notifications`: anchor and margin), on the output a
+  region came from, and banners stack above it. A region under the card
+  sends it to the other bottom corner.
+- It leaves after 5 s. A finger or the pointer on it holds the time; let
+  go, it has at least 2 s left. A swipe toward its side or down takes it
+  away and keeps the file. A new screenshot replaces it. It never takes
+  keyboard focus.
+- The thumbnail and Edit open the file in `denial-markup`; Share opens it
+  at the editor's Share sheet. Without the editor, the card has Delete
+  alone.
+- Delete deletes the file at once and its item in the clipboard history.
+  "Screenshot deleted" offers Undo for 4 s, which writes the file back;
+  the clipboard item stays gone.
+
+### What deniald tells the shell
+
+- `ScreenshotPending` (with a request id) before a screenshot without
+  selection, and `ScreenshotRegion` before a region selection freezes the
+  screen. The shell takes the card off screen, waits two frames and
+  answers with the `ScreenshotPrepared` system command. The screenshot
+  waits for that answer, 250 ms at most, then for frames without cursor
+  as above. A shell that never answers costs each screenshot 250 ms.
+- `ScreenshotSaved` once the writer has saved the PNG and put it on the
+  clipboard: the path, what it shows (the rectangle in scene logical
+  pixels, the scale, the pixel size), the clipboard history item and,
+  for a region, the output. `ScreenshotCaptured` still marks the moment
+  the pixels are copied, for the phone's flash.
+
+### The editor
+
+The shell runs, through deniald's application launcher,
+
+```sh
+denial-markup [--share] [--fresh] [--scale S] [--from X,Y,W,H] PATH
+```
+
+found on `PATH`, else at `/usr/lib/denial-apps/denial-markup`. `--fresh`
+marks a capture the card was made for, which the editor may overwrite;
+`--scale` is the capture's image pixels per logical pixel; `--from` is the
+thumbnail's rectangle on its output, in the shell's logical pixels, where
+the editor's image grows from. The card stays in place until a new
+window appears, 1.5 s at most.
+
+On Done with a saved result the editor prints `saved <absolute path>`,
+then optionally `redacted`, and exits 0; closing without saving prints
+nothing. The launcher reports neither the exit nor the output, so the
+shell starts the editor inside a `/bin/sh` wrapper that writes both to
+`$XDG_RUNTIME_DIR/denial/markup-<pid>-<n>.result`. When the result is a
+save, the card comes back with the edit for 5 s; `redacted` also removes
+the unedited capture from the clipboard history.
+
 ## Direct capture
 
 Tools such as `grim` and `wf-recorder` can connect directly to the Denial
