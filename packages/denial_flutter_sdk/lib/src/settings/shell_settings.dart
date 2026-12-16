@@ -1861,6 +1861,9 @@ class ShellSettings {
           previous.osk.activePredictionLanguage) {
         section['activePredictionLanguage'] = osk.activePredictionLanguage;
       }
+      if (osk.resizeApps != previous.osk.resizeApps) {
+        section['resizeApps'] = osk.resizeApps;
+      }
       patch['osk'] = section;
     }
 
