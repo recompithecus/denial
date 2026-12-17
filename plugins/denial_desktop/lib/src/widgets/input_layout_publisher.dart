@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 
 import '../state/over_lock_window.dart';
 import '../state/phone_desk.dart';
@@ -69,6 +70,8 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
         ),
       ),
     );
+    // The cluster preset can change the keyboard's height.
+    ref.watch(shellSettingsProvider.select((s) => s.osk.clusterPreset));
     ref.watch(shellInteractionRegistryProvider);
     ref.watch(overLockWindowProvider);
     ref.watch(mobilePresentationTopInsetProvider);

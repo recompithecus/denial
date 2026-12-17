@@ -4,6 +4,7 @@ import 'package:denial_flutter_sdk/input.dart';
 
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/settings.dart' show ShellOskClusterPreset;
 
 import 'phone_desk_input.dart';
 import 'reference_shell_state.dart';
@@ -35,6 +36,7 @@ class ReferenceInputLayoutCoordinator {
     double topInset = 0.0,
     bool appsMoving = false,
     bool resizeApps = false,
+    ShellOskClusterPreset clusterPreset = ShellOskClusterPreset.dpad,
     DenialWindow? overLockWindow,
     Offset sceneOrigin = Offset.zero,
     PhoneDeskInputComposer? composer,
@@ -56,6 +58,7 @@ class ReferenceInputLayoutCoordinator {
       viewSize,
       resolvedEdgePanelProgress,
       shortcuts: shortcuts,
+      preset: clusterPreset,
     );
     List<Rect> softwareKeyboardRegions({required bool scrollStripVisible}) =>
         ReferenceShellMetrics.softwareKeyboardRegions(
@@ -63,6 +66,7 @@ class ReferenceInputLayoutCoordinator {
           progress: resolvedEdgePanelProgress,
           scrollStripVisible: scrollStripVisible,
           shortcuts: shortcuts,
+          preset: clusterPreset,
         );
     // The calls app's window over the lock screen takes its touches; the
     // keyboard stays with the lock screen.
@@ -117,6 +121,7 @@ class ReferenceInputLayoutCoordinator {
           overlay.geometry!.size,
           resolvedEdgePanelProgress,
           shortcuts: shortcuts,
+          preset: clusterPreset,
         ),
       );
       _publishInputLayout(
@@ -182,6 +187,7 @@ class ReferenceInputLayoutCoordinator {
           ReferenceShellMetrics.edgePanelScrollStripRect(
             viewSize,
             shortcuts: shortcuts,
+            preset: clusterPreset,
           ),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),
