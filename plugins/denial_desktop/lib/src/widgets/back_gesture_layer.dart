@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart' show InputEdge;
 import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 /// Android's edge Back gesture.
@@ -79,6 +80,9 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         ),
       ),
     );
+    final preset = ref.watch(
+      shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
+    );
     final size = MediaQuery.sizeOf(context);
     final strips = ReferenceShellMetrics.backGestureRects(
       size,
@@ -87,6 +91,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
                 ReferenceShellMetrics.edgePanelHeight(
                   size,
                   shortcuts: shell.shortcuts,
+                  preset: preset,
                 )
           : null,
     );
