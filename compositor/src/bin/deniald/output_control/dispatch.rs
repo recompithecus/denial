@@ -38,6 +38,7 @@ pub(super) fn handle_connection(
     }
 
     let response = match request.method.as_str() {
+        "windows.get" => windows::response(request, events),
         "outputs.get" => success_response(request.id, publisher.snapshot()),
         "wallpaper.status" => success_response(request.id, publisher.wallpaper_status()),
         method if method.starts_with("color.") => color::response(request, events),

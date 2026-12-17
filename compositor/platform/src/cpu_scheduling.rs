@@ -308,6 +308,12 @@ pub fn game_frame(
     hints::game_frame(key, at, refresh, rate);
 }
 
+/// Read current native or remote floors without consuming the client's changes.
+/// Wait for the answer only on a control socket worker, never the display loop.
+pub fn read_game_floors(key: u64) -> std::sync::mpsc::Receiver<Vec<Clamp>> {
+    hints::read_floors(key)
+}
+
 /// The clamps of game `key`'s handed-over threads that changed since the
 /// last call; a released thread has floor 0 and ceiling 1024.
 pub fn game_floors(key: u64) -> Option<Vec<Clamp>> {

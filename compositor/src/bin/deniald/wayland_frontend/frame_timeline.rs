@@ -247,6 +247,10 @@ struct GameWindow {
 const CONTENT_SPAN: Duration = Duration::from_secs(1);
 
 impl FrameTimelineManager {
+    pub(super) fn current_game(&self) -> Option<(&WlSurface, u64)> {
+        self.game.as_ref().map(|game| (&game.surface, game.key))
+    }
+
     pub(super) fn new(display: &DisplayHandle) -> Self {
         Self {
             _global: display.create_global::<RuntimeState, DenialFrameTimelineManagerV1, _>(4, ()),
