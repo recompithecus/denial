@@ -1481,7 +1481,7 @@ class _ScreenRecordingQuickTile extends ConsumerWidget {
           : Icons.radio_button_checked_rounded,
       title: recording.recording
           ? l10n.quickSettingsRecording
-          : l10n.quickSettingsScreenRecording,
+          : l10n.quickSettingsRecordScreen,
       active: recording.recording,
       enabled: !recording.busy,
       busy: recording.busy,
