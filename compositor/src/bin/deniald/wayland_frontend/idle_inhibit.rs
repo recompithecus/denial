@@ -62,6 +62,13 @@ impl IdleInhibitors {
         self.surfaces.remove(&surface.id());
     }
 
+    pub(super) fn live_surfaces(&self) -> impl Iterator<Item = (&WlSurface, usize)> {
+        self.surfaces
+            .values()
+            .filter(|entry| entry.surface.is_alive())
+            .map(|entry| (&entry.surface, entry.count))
+    }
+
     fn prune(&mut self) {
         self.surfaces
             .retain(|_, entry| entry.count > 0 && entry.surface.is_alive());
