@@ -190,6 +190,7 @@ impl RuntimeState {
     pub(super) fn receive_control(&mut self, event: ControlEvent) {
         let control = &mut self.control;
         match event {
+            ControlEvent::Windows(reply) => self.reply_windows(reply),
             ControlEvent::OutputApply(request) => control.output_applies.push_back(request),
             ControlEvent::OutputConfirmation(request) => {
                 control.output_confirmations.push_back(request);
