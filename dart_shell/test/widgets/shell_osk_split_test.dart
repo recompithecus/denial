@@ -3,7 +3,7 @@ import 'package:denial_desktop/src/widgets/osk/shell_osk_panel.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/settings.dart' show ShellOskClusterPreset;
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Simon's phone, as Denial lays it out.
