@@ -109,6 +109,117 @@ shell starts the editor inside a `/bin/sh` wrapper that writes both to
 save, the card comes back with the edit for 5 s; `redacted` also removes
 the unedited capture from the clipboard history.
 
+## Screen recording
+
+The shell records the screen with the optional `screen-record` program
+(Phonewave's `services/screen/screen-record`) and `ffmpeg`. Without
+`screen-record` on `PATH` there is nothing to record with: the shade has no
+tile, the notification centre no button, and the chord does nothing.
+
+- **Start and stop.** The shade's Record screen tile, the notification
+  centre's button on a desk, and in the mobile shell Power plus Volume Up,
+  the sibling of the screenshot's Power plus Volume Down: the keys join in
+  either order, and Volume Up waits 150 ms for Power before it changes the
+  volume. deniald sends the shell `ScreenRecordingToggle`; the shell owns
+  the recording. There is no countdown. The same three, and a tap on the
+  pill, stop it.
+- **The pill.** While the screen is recorded, the phone's status strip
+  shows a red pill in the clock's place: a stop square and the elapsed
+  time, 28 lp high in a 48 lp target. Nothing else marks a recording. Over
+  a full-screen app the strip, and so the pill, is out of sight; the chord
+  still stops. A desk's bar has no pill yet; the notification centre's
+  button shows that a recording runs.
+- **The file.** `$XDG_VIDEOS_DIR/Screen recordings/`, else
+  `~/Videos/Screen recordings/`, named `Recording-YYYYMMDD-HHMMSS.mp4`:
+  H.264 at the output's own pixel size and 60 frames a second, with the
+  system's sound as AAC. The sound is the monitor of the default sink
+  (PulseAudio's `@DEFAULT_MONITOR@`, which pipewire-pulse answers), never
+  the microphone; without a PulseAudio socket the recording has no sound.
+- **The card.** When a recording ends, the preview card slides in with
+  the recording's first frame and its length, and Edit, Share and Delete
+  as after a screenshot. Edit and Share open `denial-clip`; Delete sets
+  the file aside under a hidden name and deletes it when Undo's four
+  seconds are over. A recording that did not start, or left no video,
+  says "Could not record the screen" in the card's place.
+
+### The recorder
+
+The shell runs, through deniald's application launcher,
+
+```sh
+screen-record capture --size SHORTER_SIDE --fps 60 -- \
+  [-f pulse -i @DEFAULT_MONITOR@] -map 0:v [-map 1:a -c:a aac -b:a 160k \
+  -shortest -shortest_buf_duration 0.5] -c:v libx264 -preset ultrafast \
+  -crf 20 -g 60 -pix_fmt yuv420p -threads 2 \
+  -movflags +hybrid_fragmented -n PATH
+```
+
+`screen-record` takes the first output's frames through
+`ext-image-copy-capture-v1` in DMA-BUFs and pipes them to ffmpeg at a
+constant rate; `--size` is the output's shorter side in pixels, so nothing
+is scaled. It needs a render node at `/dev/dri/renderD128`, and an ffmpeg
+with libx264, AAC and the `pulse` input.
+
+- The encoder is x264 in software, because a hardware encoder is not there
+  on every device and `screen-record capture` uses none. On a Ryzen 5 7600X
+  a 1216x2688 recording at 60 frames a second takes about 1.2 cores and
+  writes about 24 Mbit/s (180 MB a minute) of a scrolling terminal;
+  `superfast` would take about 1.7 cores and write a third of that. The
+  phone's cost is not measured.
+- `hybrid_fragmented` writes the file in fragments and makes it an
+  ordinary MP4 when the recording ends properly. If the recorder or the
+  session is killed, the file stays fragmented and plays up to its last
+  whole second.
+- The launcher reports neither the process nor its exit, so a `/bin/sh`
+  wrapper keeps `screen-record`'s own state file,
+  `$XDG_RUNTIME_DIR/screen-record` (the recorder's process ID and the
+  file, on two lines, while it records), and writes the exit status to
+  `$XDG_RUNTIME_DIR/screen-record.exit` when it has ended. The shell stops
+  the recorder with SIGINT, as `screen-record stop` does.
+- The shell follows the state file, not its own child: a recording goes on
+  through a shell reload and keeps its time, and a recording the plain
+  `screen-record` started (1080 pixels, no sound, `Screen recording
+  DATE.mp4` in the same folder) shows the pill, stops and gets its card the
+  same way.
+- When any recording ends, the shell asks ffmpeg for the file's first
+  frame, length and size (`ffmpeg -i PATH -frames:v 1 …`, about 0.1 s).
+  Without ffmpeg the card shows a camera and no length.
+
+### The editor
+
+```sh
+denial-clip --fresh --from X,Y,W,H PATH    # Edit, and a tap on the thumbnail
+denial-clip --fresh --share PATH           # Share
+```
+
+found and run as `denial-markup` is, with result files named
+`clip-<pid>-<n>.result`. On `saved <absolute path>` the card comes back
+with the edit's first frame and length. Without `denial-clip` the card has
+Delete alone; an editor that does not start, or ends with an error, says
+"Could not open the editor" in the card's place, for `denial-markup` too.
+
+### What is in a recording
+
+The card is never in a recording: when one starts, the card leaves the
+screen and the recorder is started two frames later, and the next card
+shows only after the recorder has ended.
+
+The pill is in the recording. Flutter draws the whole shell into each
+output's buffer and a capture copies that finished buffer, so deniald
+cannot leave one shell element out; a screenshot is free of its card only
+because the shell hides the card first. `RecordingPillMetrics.shownWhileRecording`
+is the switch for a strip without the pill.
+
+Leaving the pill out for real would mean composing in two steps: the
+engine marks the pill's slice (a cut in `flow/embedded_views.h` and
+`embedder_external_view_embedder.cc` of the Flutter fork, with a Dart
+widget that asks for it), Stagecraft draws marked slices after everything
+else (`compositor/stagecraft/src/device.rs`, `record.rs`, and the GLES
+composition in the engine), and output capture copies the buffer between
+the two steps instead of the presented one
+(`wayland_frontend/screencopy.rs`, `submit_screencopy`). That costs one
+more copy of the output per captured frame.
+
 ## Direct capture
 
 Tools such as `grim` and `wf-recorder` can connect directly to the Denial
@@ -153,5 +264,14 @@ chooser can create a circular wait and time out OBS capture-session setup.
 
 ## Current limitations
 
+- A client that draws apps larger (`apps.scale` above 1) sees the output
+  that many times smaller, and `zwlr-screencopy-unstable-v1` reads the
+  region of `capture_output_region` in the compositor's logical pixels, not
+  the client's. `wf-recorder -o OUTPUT` asks for the region xdg-output
+  gave it, so at `apps.scale` 1.25 it records the top-left 80 % of the
+  output (972x2150 of 1216x2688). `capture_output` and the ext output
+  source, which `screen-record` uses, take the whole output.
+- `screen-record` records the first output only, and opens
+  `/dev/dri/renderD128`.
 - Foreign-toplevel capture contains the client-owned toplevel surface tree,
   without Flutter-owned server decorations or the shell cursor.
