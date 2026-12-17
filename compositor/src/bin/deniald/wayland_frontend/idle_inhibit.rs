@@ -94,6 +94,22 @@ impl WaylandFrontend {
         })
     }
 
+    pub(super) fn active_idle_windows(&self) -> impl Iterator<Item = u64> + '_ {
+        self.idle_inhibitors
+            .surfaces
+            .values()
+            .filter_map(|entry| {
+                if !entry.surface.is_alive() {
+                    return None;
+                }
+                let root = self.owning_toplevel_surface(&entry.surface)?;
+                let id = self.surface_id(&root)?;
+                (!self.surface_is_minimized(&root.id()) && self.window_expects_sample(id))
+                    .then_some(std::iter::repeat_n(id, entry.count))
+            })
+            .flatten()
+    }
+
     /// Whether a mapped, visible client surface, or an app through D-Bus,
     /// currently asks Denial to keep the displays awake. Hidden/minimized
     /// videos do not inhibit DPMS; D-Bus inhibitors name no window.
@@ -102,17 +118,7 @@ impl WaylandFrontend {
             return self.idle_inhibition_cached;
         }
         self.idle_inhibitors.prune();
-        let inhibited = self.portal_idle_inhibit
-            || self.idle_inhibitors.surfaces.values().any(|entry| {
-                let Some(root) = self.owning_toplevel_surface(&entry.surface) else {
-                    return false;
-                };
-                if self.surface_is_minimized(&root.id()) {
-                    return false;
-                }
-                self.surface_id(&root)
-                    .is_some_and(|window_id| self.window_expects_sample(window_id))
-            });
+        let inhibited = self.portal_idle_inhibit || self.active_idle_windows().next().is_some();
         self.idle_inhibition_cached = inhibited;
         self.idle_inhibition_dirty = false;
         // Idle clients see the same inhibition as Denial's own display power.

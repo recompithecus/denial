@@ -144,6 +144,7 @@ enum Command {
     Version,
     Status,
     Outputs,
+    Windows,
     Color,
     ColorCorrection(Option<bool>),
     /// Switch an output, or `None` for the state.
@@ -219,7 +220,12 @@ impl Options {
             }
         }
 
-        let command = parse_command(arguments.collect())?;
+        let mut arguments: Vec<_> = arguments.collect();
+        if arguments == ["windows", "--json"] {
+            arguments.pop();
+            json = true;
+        }
+        let command = parse_command(arguments)?;
         Ok(Self {
             json,
             wait,
@@ -239,6 +245,7 @@ fn parse_command(arguments: Vec<OsString>) -> Result<Command, CliError> {
         [] => Err(CliError::usage("a command is required")),
         ["help"] => Ok(Command::Help),
         ["version"] => Ok(Command::Version),
+        ["windows"] => Ok(Command::Windows),
         ["status"] => Ok(Command::Status),
         ["outputs"] | ["output", "status"] => Ok(Command::Outputs),
         ["color"] | ["color", "status"] => Ok(Command::Color),
@@ -358,6 +365,14 @@ fn execute(client: &mut ControlClient, options: &Options) -> Result<(), CliError
                 let ui_state = decode_ui_state(&ui.result)?;
                 let output_state = decode_output_state(&outputs.result)?;
                 print_status(&ui_state, &output_state);
+            }
+        }
+        Command::Windows => {
+            let response = client.request("windows.get", Value::Null)?;
+            if options.json {
+                print_json(&response.result)?;
+            } else {
+                print_windows(&response.result);
             }
         }
         Command::Outputs => {
@@ -1309,6 +1324,7 @@ Usage: denialctl [--json] [--no-wait] [--socket PATH] COMMAND
 Commands:
   status                         Show compositor, Flutter UI and output status
   outputs                        List the current output state
+  windows [--json]               List windows, idle inhibitors and game CPU floors
   color                          Show the display color state
   color correction [on|off]      Show or switch each display's gamut correction
   color hdr                      List HDR displays and whether they show HDR
@@ -1355,4 +1371,60 @@ cooperation; 'denialctl ui restore' is the native recovery path.
 revision recorded by denial-ui-development, and never overwrites an existing
 tree."
     );
+}
+
+fn print_windows(result: &Value) {
+    println!("ID\tPID\tOUTPUT\tAPP ID\tTITLE\tSTATE");
+    for window in result["windows"].as_array().into_iter().flatten() {
+        let state = ["focused", "fullscreen", "minimized", "paused"]
+            .into_iter()
+            .filter(|flag| window[*flag] == true)
+            .collect::<Vec<_>>()
+            .join(", ");
+        // Titles and app ids are client input, not terminal control sequences.
+        println!(
+            "{}\t{}\t{}\t{}\t{}\t{}",
+            window["id"].as_str().unwrap_or("-"),
+            window["pid"],
+            window["output"],
+            window["app_id"],
+            window["title"],
+            state
+        );
+    }
+    println!("Idle inhibitors:");
+    for holder in result["idle_inhibitors"].as_array().into_iter().flatten() {
+        println!(
+            "  {}  PID {}  window {}",
+            holder["why"], holder["pid"], holder["window"]
+        );
+    }
+    let game = &result["game"];
+    if game.is_null() {
+        println!("Game: none");
+    } else {
+        println!("Game: window {}  PID {}", game["window"], game["pid"]);
+        for floor in game["floors"].as_array().into_iter().flatten() {
+            println!(
+                "  thread {}  CPU floor {}/1024",
+                floor["tid"], floor["util_min"]
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+
+    #[test]
+    fn accepts_json_before_or_after_windows() {
+        for words in [["windows", "--json"], ["--json", "windows"]] {
+            let options = Options::parse(words.map(OsString::from)).unwrap();
+            assert!(options.json);
+            assert!(matches!(options.command, Command::Windows));
+        }
+        assert!(!Options::parse(["windows".into()]).unwrap().json);
+        assert!(Options::parse(["windows".into(), "extra".into()]).is_err());
+    }
 }

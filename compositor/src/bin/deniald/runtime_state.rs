@@ -188,6 +188,13 @@ impl RuntimeState {
     pub(super) fn receive_control(&mut self, event: ControlEvent) {
         let control = &mut self.control;
         match event {
+            ControlEvent::Windows(reply) => {
+                if let Some(frontend) = &self.wayland {
+                    let _ = reply.try_send(
+                        frontend.window_snapshot(self.idle_policy.automatic_power_off_disabled()),
+                    );
+                }
+            }
             ControlEvent::OutputApply(request) => control.output_applies.push_back(request),
             ControlEvent::OutputConfirmation(request) => {
                 control.output_confirmations.push_back(request);

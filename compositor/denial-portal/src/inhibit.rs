@@ -158,6 +158,52 @@ fn caller(header: &Header<'_>) -> zbus::fdo::Result<OwnedUniqueName> {
         .ok_or_else(|| zbus::fdo::Error::Failed("the call has no sender".to_owned()))
 }
 
+// The portal frontend owns the request, but its standard request path
+// identifies the original caller. Never attribute playback to the frontend.
+fn request_sender(path: &str) -> Option<OwnedUniqueName> {
+    let (sender, _) = path
+        .strip_prefix("/org/freedesktop/portal/desktop/request/")?
+        .split_once('/')?;
+    OwnedUniqueName::try_from(format!(":{}", sender.replace('_', "."))).ok()
+}
+
+/// The compositor asks only while the aggregate idle flag is set. Keep
+/// diagnostics off the socket that carries power policy and EIS requests.
+pub(crate) struct IdleOwners(pub(crate) Arc<Inhibitors>);
+
+#[zbus::interface(name = "org.denialwm.IdleOwners", introspection_docs = false)]
+impl IdleOwners {
+    async fn list(
+        &self,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> zbus::fdo::Result<Vec<u32>> {
+        let names: Vec<_> = self
+            .0
+            .state()
+            .held
+            .iter()
+            .filter(|(_, holder)| holder.inhibits & INHIBIT_IDLE != 0)
+            .map(|(key, holder)| match key {
+                Key::Cookie(_) => Some(holder.owner.clone()),
+                Key::Request(handle) => request_sender(handle.as_str()),
+            })
+            .collect();
+        let bus = zbus::fdo::DBusProxy::new(connection).await?;
+        let mut pids = Vec::with_capacity(names.len());
+        for name in names {
+            let pid = match name {
+                Some(name) => bus
+                    .get_connection_unix_process_id(name.as_ref().into())
+                    .await
+                    .unwrap_or_default(),
+                None => 0,
+            };
+            pids.push(pid);
+        }
+        Ok(pids)
+    }
+}
+
 /// `org.freedesktop.ScreenSaver`, the part apps use.
 pub(crate) struct ScreenSaverInterface {
     pub(crate) inhibitors: Arc<Inhibitors>,
@@ -430,6 +476,9 @@ mod tests {
         let server = ConnectionBuilder::session()
             .and_then(|builder| builder.name(SCREEN_SAVER_NAME))
             .and_then(|builder| {
+                builder.serve_at(crate::OBJECT_PATH, IdleOwners(inhibitors.clone()))
+            })
+            .and_then(|builder| {
                 builder.serve_at(
                     SCREEN_SAVER_PATHS[0],
                     ScreenSaverInterface {
@@ -463,6 +512,21 @@ mod tests {
             })
         );
         let second_cookie = second_saver.inhibit("video", "playing").expect("inhibit");
+        let owners = || {
+            first
+                .call_method(
+                    Some(SCREEN_SAVER_NAME),
+                    crate::OBJECT_PATH,
+                    Some("org.denialwm.IdleOwners"),
+                    "List",
+                    &(),
+                )
+                .unwrap()
+                .body()
+                .deserialize::<Vec<u32>>()
+                .unwrap()
+        };
+        assert_eq!(owners(), vec![std::process::id(); 2]);
         // Nothing changed together, so deniald hears nothing.
         assert_eq!(next_message(&deniald), None);
 
@@ -471,6 +535,7 @@ mod tests {
         second_saver.un_inhibit(second_cookie).expect("uninhibit");
         assert_eq!(next_message(&deniald), None);
 
+        assert_eq!(owners(), vec![std::process::id()]);
         second_saver.simulate_user_activity().expect("activity");
         assert_eq!(next_message(&deniald), Some(ClientMessage::UserActivity));
 

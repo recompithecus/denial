@@ -105,6 +105,7 @@ enum Event {
         pid: Option<libc::pid_t>,
     },
     GameStop(u64),
+    ReadFloors(u64, Sender<Vec<Clamp>>),
     GameThread {
         key: u64,
         tid: u32,
@@ -143,6 +144,12 @@ pub(super) fn game_frame(key: u64, at: Instant, refresh: Duration, rate: Option<
         refresh,
         rate,
     });
+}
+
+pub(super) fn read_floors(key: u64) -> Receiver<Vec<Clamp>> {
+    let (reply, receiver) = mpsc::channel();
+    send(Event::ReadFloors(key, reply));
+    receiver
 }
 
 pub(super) fn game_floors(key: u64) -> Option<Vec<Clamp>> {
@@ -534,6 +541,15 @@ impl Worker {
                 Ok(Event::Interaction) => self.interaction_started(),
                 Ok(Event::Animation(active)) => self.animation(active),
                 Ok(Event::GameStart { key, pid }) => self.game_start(key, pid),
+                Ok(Event::ReadFloors(key, reply)) => {
+                    let floors = self
+                        .game
+                        .as_ref()
+                        .filter(|game| game.key() == key)
+                        .map(Game::floors)
+                        .unwrap_or_default();
+                    let _ = reply.send(floors);
+                }
                 Ok(Event::GameStop(key)) => self.game_stop(key),
                 Ok(Event::GameThread { key, tid, counter }) => {
                     if let Some(game) = self.game.as_mut().filter(|game| game.key() == key) {

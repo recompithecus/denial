@@ -772,6 +772,7 @@ impl PendingSystemControlWait {
 
 #[derive(Debug)]
 pub(super) enum ControlEvent {
+    Windows(mpsc::SyncSender<windows::Snapshot>),
     OutputApply(PendingOutputApply),
     OutputConfirmation(PendingOutputConfirmation),
     Shell(PendingShellControl),
@@ -1247,6 +1248,8 @@ fn peer_pidfd(stream: &UnixStream) -> Option<std::os::fd::OwnedFd> {
 
 #[path = "output_control/dispatch.rs"]
 mod dispatch;
+#[path = "output_control/windows.rs"]
+pub(crate) mod windows;
 use dispatch::handle_connection;
 
 fn read_request(stream: &UnixStream) -> io::Result<RequestEnvelope> {
