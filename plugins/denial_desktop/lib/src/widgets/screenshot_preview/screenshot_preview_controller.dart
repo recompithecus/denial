@@ -12,6 +12,7 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../state/opened_over.dart';
+import 'capture_removal.dart';
 import 'markup_editor.dart';
 import 'markup_launch.dart';
 import 'screenshot_preview_state.dart';
@@ -73,7 +74,12 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
 
   /// Every change goes through here, so the card's clock follows it.
   void _set(ScreenshotPreviewState value) {
+    final previous = state;
     state = value;
+    if (previous case ScreenshotPreviewDeleted(:final capture)
+        when !_keeps(value, capture)) {
+      unawaited(_forget(capture));
+    }
     _armTimer();
   }
 
@@ -127,6 +133,28 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
     ref.read(denialBridgeProvider).screenshotPrepared(requestId);
   }
 
+  /// Whether [value] still shows [capture], deleted or brought back.
+  static bool _keeps(ScreenshotPreviewState value, ScreenshotCapture capture) =>
+      switch (value) {
+        ScreenshotPreviewDeleted(capture: final kept) ||
+        ScreenshotPreviewShown(
+          capture: final kept,
+        ) => kept.serial == capture.serial,
+        _ => false,
+      };
+
+  /// How [capture]'s file goes at Delete and comes back at Undo.
+  CaptureRemoval _removalOf(ScreenshotCapture capture) =>
+      const RewrittenRemoval();
+
+  Future<void> _forget(ScreenshotCapture capture) async {
+    try {
+      await _removalOf(capture).forget(capture);
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: cannot forget ${capture.path}: $error');
+    }
+  }
+
   /// The card's current state while it still shows [capture].
   ScreenshotPreviewShown? _showing(ScreenshotCapture capture) =>
       switch (state) {
@@ -146,14 +174,14 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   /// The leaving card's motion has ended.
   void left() => _set(ScreenshotPreviewMachine.left(state));
 
-  /// Deletes the file at once, and its copy in the clipboard history; the
-  /// bytes stay for Undo.
+  /// Takes the file away at once, and its copy in the clipboard history;
+  /// Undo can still bring the file back.
   Future<void> delete() async {
     final current = state;
     if (current is! ScreenshotPreviewShown) return;
     final capture = current.capture;
     try {
-      await File(capture.path).delete();
+      await _removalOf(capture).remove(capture);
     } on FileSystemException catch (error) {
       debugPrint('screenshot preview: cannot delete ${capture.path}: $error');
       return;
@@ -163,13 +191,13 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
     if (shown != null) _set(ScreenshotPreviewMachine.deleted(shown, _now));
   }
 
-  /// Writes the kept bytes back. The clipboard item stays gone.
+  /// Brings the file back. The clipboard item stays gone.
   Future<void> undo() async {
     final current = state;
     if (current is! ScreenshotPreviewDeleted) return;
     final capture = current.capture;
     try {
-      await File(capture.path).writeAsBytes(capture.bytes, flush: true);
+      await _removalOf(capture).restore(capture);
     } on FileSystemException catch (error) {
       debugPrint('screenshot preview: cannot restore ${capture.path}: $error');
       return;
