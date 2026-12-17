@@ -1852,6 +1852,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       topInset: topInset,
       appsMoving: _deck.presenting.value,
       resizeApps: ref.read(shellSettingsProvider).osk.resizeApps,
+      clusterPreset: ref.read(shellSettingsProvider).osk.clusterPreset,
       overLockWindow: ref.read(overLockWindowProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,
       composer: split == null ? null : ref.read(phoneDeskInputComposerProvider),
