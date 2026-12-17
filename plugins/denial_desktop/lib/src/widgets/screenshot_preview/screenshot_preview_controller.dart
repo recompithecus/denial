@@ -11,6 +11,7 @@ import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import '../../state/opened_over.dart';
 import 'markup_editor.dart';
 import 'markup_launch.dart';
 import 'screenshot_preview_state.dart';
@@ -188,6 +189,9 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
     final capture = current.capture;
     final result = await _resultPath(capture.serial);
     if (result == null) return;
+    // The editor opens over the app in front, as its dialog would: the
+    // phone keeps that app, and closing the editor goes back to it.
+    final over = ref.read(openedOverProvider.notifier)..openOverFront();
     final launched = ref
         .read(denialBridgeProvider)
         .launchApplication(
@@ -204,6 +208,7 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
           ),
         );
     if (!launched) {
+      over.clear();
       debugPrint('screenshot preview: deniald refused to start $editor');
       return;
     }
@@ -245,6 +250,8 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
       return;
     }
     if (!ref.mounted) return;
+    // Its process has ended, window and all.
+    ref.read(openedOverProvider.notifier).clear();
     final ended = readMarkupResultFile(contents);
     final outcome = ended == null
         ? const MarkupFailed(null)
