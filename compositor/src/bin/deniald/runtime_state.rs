@@ -180,6 +180,7 @@ pub(super) struct RuntimeState {
     pub(super) power_button: idle_policy::PowerButton,
     /// KEY_WAKEUP was pressed since the last frame.
     pub(super) wake_key_pressed: bool,
+    pub(super) media_playback: Option<media_playback::MediaPlayback>,
 }
 
 impl RuntimeState {

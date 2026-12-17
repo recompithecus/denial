@@ -986,6 +986,36 @@ fn keyboard_resize_step_defaults_and_validates_on_load_and_update() {
 }
 
 #[test]
+fn idle_inhibit_switches_default_off_and_follow_the_document() {
+    let temporary = TemporaryDirectory::new("settings-idle-inhibit");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, br#"{"version":29}"#).unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(!manager.inhibit_idle_while_media_plays());
+    assert!(!manager.inhibit_idle_while_fullscreen());
+
+    fs::write(
+        &path,
+        br#"{"version":29,"power":{"inhibitWhileMediaPlays":true,"inhibitWhileFullscreen":true}}"#,
+    )
+    .unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(manager.inhibit_idle_while_media_plays());
+    assert!(manager.inhibit_idle_while_fullscreen());
+
+    // Only an explicit `true` turns one on.
+    fs::write(
+        &path,
+        br#"{"version":29,"power":{"inhibitWhileMediaPlays":"true","inhibitWhileFullscreen":1}}"#,
+    )
+    .unwrap();
+    let manager = SettingsManager::load_path(path).unwrap();
+    assert!(!manager.inhibit_idle_while_media_plays());
+    assert!(!manager.inhibit_idle_while_fullscreen());
+}
+
+#[test]
 fn scrolling_column_width_defaults_and_validates_on_load_and_update() {
     let temporary = TemporaryDirectory::new("scrolling-column-width");
     let path = temporary.settings_path();
