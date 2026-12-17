@@ -56,6 +56,8 @@ export 'src/state/desktop_window_close_effect.dart'
 export 'src/state/display_brightness.dart'
     show DisplayBrightnessController, displayBrightnessProvider;
 export 'src/state/display_brightness_model.dart' show DisplayBrightnessState;
+export 'src/state/display_software_dimming.dart'
+    show DisplaySoftwareDimmingController, displaySoftwareDimmingProvider;
 export 'src/state/display_layout.dart'
     show DisplayLayoutController, ShellEdgeReservation, displayLayoutProvider;
 export 'src/state/fingerprint_scene.dart'
