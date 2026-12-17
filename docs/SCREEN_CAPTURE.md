@@ -96,6 +96,11 @@ thumbnail's rectangle on its output, in the shell's logical pixels, where
 the editor's image grows from. The card stays in place until a new
 window appears, 1.5 s at most.
 
+The editor's window opens over the app in front, as that app's dialog
+would: on the phone the app is not minimized behind it, and it is in
+front again when the editor closes, unless another window came to front
+meanwhile.
+
 On Done with a saved result the editor prints `saved <absolute path>`,
 then optionally `redacted`, and exits 0; closing without saving prints
 nothing. The launcher reports neither the exit nor the output, so the
