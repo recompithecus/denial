@@ -113,6 +113,59 @@ first `denialctl` version intentionally inspects that state but does not
 provide a partial per-field mutation syntax which could bypass the existing
 all-output validation and rollback model.
 
+## Windows, idle inhibitors and the current game
+
+```sh
+denialctl windows
+denialctl windows --json
+```
+
+`--json` before the command also works. It prints just `result` from the
+following [v1](protocol/control-v1.md) exchange. Send one UTF-8 JSON line to
+`DENIAL_SOCKET` and read one JSON line back (wrapped here for clarity).
+Omit `params` or use `null` or `{}`. Older compositors return `unknown_method`.
+
+```json
+{"version":1,"id":7,"method":"windows.get"}
+```
+
+```json
+{
+  "version":1,"id":7,"ok":true,
+  "result":{
+    "windows":[{"id":"17","pid":42,"app_id":"org.game","title":"Game",
+                "output":"DSI-1","focused":true,"fullscreen":true,
+                "minimized":false,"paused":false}],
+    "idle_inhibitors":[{"pid":42,"window":"17","why":"wayland"}],
+    "game":{"window":"17","pid":42,"floors":[{"tid":55,"util_min":512}]}
+  }
+}
+```
+
+- `windows` lists mapped toplevels, including minimized windows. Treat `id`
+  as an opaque string stable for the surface lifetime. `output` is the
+  connector or null. `pid` comes from Wayland client credentials or the X11
+  window's reported PID (not verified); it is null if unknown. Do not use
+  this information to authorize actions. `paused` means Denial withholds
+  frame callbacks for a minimized phone window, not that the process stopped.
+- `idle_inhibitors` lists active holds. `wayland` names the visible owning
+  window. `portal` covers ScreenSaver and XDG portal requests, which name
+  no Denial window. The owner PID can be null. With an older or unavailable
+  portal, one anonymous record represents the aggregate idle hold. `caffeine`
+  means automatic screen power-off is disabled in Denial's idle policy;
+  it has no PID or window. Media players appear under the mechanism they
+  use: playback alone does not inhibit idle. Suspend-only requests do not
+  keep the display on.
+- `game` is null unless Denial tracks a focused fullscreen game. Denial sets
+  per-thread Linux utilization floors (`util_min`, 0–1024), not frequencies
+  per CPU. `floors` lists positive targets; it is empty if none are set or
+  the scheduling worker is unavailable. Remote game thread IDs can belong
+  to another process. The snapshot does not consume pending client updates.
+
+This method is read-only. It does not add a close command: all applications
+with access to the session socket can inspect windows, and inspection does
+not need to let them dismiss another application's windows.
+
 ## Color correction
 
 Show whether displays get their gamut correction, or switch it off and on to

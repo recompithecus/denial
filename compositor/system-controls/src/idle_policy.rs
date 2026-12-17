@@ -703,6 +703,10 @@ impl Default for IdlePolicy {
 }
 
 impl IdlePolicy {
+    pub fn automatic_power_off_disabled(&self) -> bool {
+        self.configuration.dpms_timeout.is_none()
+    }
+
     /// What the idle timeout puts the system into.
     pub fn idle_sleep(&self) -> IdleSleep {
         self.configuration.idle_sleep
