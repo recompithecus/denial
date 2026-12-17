@@ -82,6 +82,7 @@ class _DesktopInputLayoutPublisherState
           settings.layout.workspacesEnabled,
           settings.layout.workspaceCount,
           settings.layout.windowLayout,
+          settings.osk.clusterPreset,
         ),
       ),
     );
@@ -197,6 +198,7 @@ class _DesktopInputLayoutPublisherState
               ? 0.0
               : ref.read(referenceShellProvider.notifier).edgePanelProgress,
           shortcuts: shell.oskShortcuts,
+          preset: ref.read(shellSettingsProvider).osk.clusterPreset,
         ),
         panelSwipes: panelSwipes,
       );
@@ -230,6 +232,7 @@ class _DesktopInputLayoutPublisherState
             progress: source.softwareKeyboard.progress,
             scrollStripVisible: source.softwareKeyboard.visible,
             shortcuts: source.softwareKeyboard.shortcuts,
+            preset: source.softwareKeyboard.preset,
           )
         : const <Rect>[];
 
@@ -779,7 +782,13 @@ class _DesktopInputLayoutSource {
   final DisplayLayout? displayLayout;
   final Rect? phoneRect;
   final DesktopWindowLayout windowLayout;
-  final ({bool enabled, bool visible, double progress, bool shortcuts})
+  final ({
+    bool enabled,
+    bool visible,
+    double progress,
+    bool shortcuts,
+    ShellOskClusterPreset preset,
+  })
   softwareKeyboard;
   final ({DesktopPanelSwipe? launcher, DesktopPanelSwipe? dashboard})
   panelSwipes;
