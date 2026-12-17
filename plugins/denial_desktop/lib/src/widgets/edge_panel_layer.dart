@@ -124,11 +124,15 @@ class _MobileKeyboardViewportState
     final shortcuts = ref.watch(
       referenceShellProvider.select((state) => state.oskShortcuts),
     );
+    final preset = ref.watch(
+      shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         _panelHeight = ReferenceShellMetrics.edgePanelHeight(
           constraints.biggest,
           shortcuts: shortcuts,
+          preset: preset,
         );
         _syncTranslation();
         return CompositedTranslation(
@@ -198,6 +202,9 @@ class _KeyboardRideState extends ConsumerState<KeyboardRide> {
       shortcuts: ref.watch(
         referenceShellProvider.select((state) => state.oskShortcuts),
       ),
+      preset: ref.watch(
+        shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
+      ),
     );
     _sync();
     return CompositedTranslation(
@@ -263,6 +270,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
     _panelHeight = ReferenceShellMetrics.edgePanelHeight(
       MediaQuery.sizeOf(context),
       shortcuts: state.oskShortcuts,
+      preset: ref.read(shellSettingsProvider).osk.clusterPreset,
     );
     _updateTranslation();
     _reportMotion(state.edgePanelVisible);
@@ -340,6 +348,10 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
     );
     ref.listen(
       referenceShellProvider.select((state) => state.oskShortcuts),
+      (_, _) => _measure(),
+    );
+    ref.listen(
+      shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
       (_, _) => _measure(),
     );
 
@@ -533,6 +545,9 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
     final panelHeight = ReferenceShellMetrics.edgePanelHeight(
       size,
       shortcuts: shortcuts,
+      preset: ref.watch(
+        shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
+      ),
     );
 
     return Positioned(
@@ -674,6 +689,9 @@ class _EdgePanelSheet extends ConsumerWidget {
     final panelHeight = ReferenceShellMetrics.edgePanelHeight(
       size,
       shortcuts: shortcuts,
+      preset: ref.watch(
+        shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
+      ),
     );
 
     return Align(
