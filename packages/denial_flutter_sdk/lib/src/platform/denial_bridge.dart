@@ -150,6 +150,9 @@ class DenialBridge with _DenialBridgeSoundAndLight {
   Stream<DenialScreenshotEvent> get screenshotEvents =>
       _events.screenshotEvents;
 
+  /// Power plus Volume Up: start a screen recording, or stop the one running.
+  Stream<void> get screenRecordingToggles => _events.screenRecordingToggles;
+
   ShellWeatherSnapshot get currentWeather => _weather.current;
   Stream<ShellWeatherSnapshot> get weatherStates => _weather.states;
 

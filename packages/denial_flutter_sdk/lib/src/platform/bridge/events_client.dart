@@ -33,6 +33,8 @@ final class BridgeEventsClient {
       StreamController<DenialShellActionEvent>.broadcast(sync: true);
   final StreamController<DenialScreenshotEvent> _screenshotEvents =
       StreamController<DenialScreenshotEvent>.broadcast(sync: true);
+  final StreamController<void> _screenRecordingToggles =
+      StreamController<void>.broadcast(sync: true);
   final _pluginActions =
       StreamController<({int generation, String id, int? monitorId})>.broadcast(
         sync: true,
@@ -131,9 +133,14 @@ final class BridgeEventsClient {
           wire.ShellActionKind.LockScreenEditor =>
             DenialShellAction.lockScreenEditor,
           wire.ShellActionKind.ScreenshotPending ||
-          wire.ShellActionKind.ScreenshotSaved => null,
+          wire.ShellActionKind.ScreenshotSaved ||
+          wire.ShellActionKind.ScreenRecordingToggle => null,
         };
-        if (action == null) {
+        if (payload.action == wire.ShellActionKind.ScreenRecordingToggle) {
+          if (!_screenRecordingToggles.isClosed) {
+            _screenRecordingToggles.add(null);
+          }
+        } else if (action == null) {
           final event = decodeScreenshotEvent(decoded.requestId, payload);
           if (event != null && !_screenshotEvents.isClosed) {
             _screenshotEvents.add(event);
@@ -354,6 +361,8 @@ final class BridgeEventsClient {
   Stream<DenialScreenshotEvent> get screenshotEvents =>
       _screenshotEvents.stream;
 
+  Stream<void> get screenRecordingToggles => _screenRecordingToggles.stream;
+
   Stream<({int generation, String id, int? monitorId})> get pluginActions =>
       _pluginActions.stream;
 
@@ -381,6 +390,7 @@ final class BridgeEventsClient {
   void dispose() {
     unawaited(_shellActions.close());
     unawaited(_screenshotEvents.close());
+    unawaited(_screenRecordingToggles.close());
     unawaited(_pluginActions.close());
     unawaited(_cursorShapes.close());
     unawaited(_cursorStates.close());
