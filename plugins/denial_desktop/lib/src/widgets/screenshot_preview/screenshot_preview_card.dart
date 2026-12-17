@@ -57,6 +57,7 @@ class ScreenshotPreviewCard extends StatefulWidget {
     required this.from,
     required this.output,
     required this.leaving,
+    this.slides = false,
     required this.onEdit,
     required this.onShare,
     required this.onDelete,
@@ -81,6 +82,10 @@ class ScreenshotPreviewCard extends StatefulWidget {
 
   /// Its time ran out: it slides out toward its side.
   final bool leaving;
+
+  /// The whole card slides in from its side, thumbnail in place, instead
+  /// of the thumbnail flying in from [from]: a recording's card.
+  final bool slides;
 
   /// Null without the editor; [onShare] likewise.
   final VoidCallback? onEdit;
@@ -111,6 +116,9 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
   late final Animation<double> _surfaceFade = _SurfaceFade(
     first: _enter,
     next: _leave,
+    entrance: widget.slides
+        ? ScreenshotPreviewMotion.enterCurve
+        : ScreenshotPreviewMotion.body,
   );
 
   /// The card's offset under a finger and while it springs; one axis.
@@ -292,12 +300,16 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
         final flight = ScreenshotPreviewMotion.enterCurve.transform(
           _enter.value,
         );
-        final body = ScreenshotPreviewMotion.body.transform(_enter.value);
+        final slides = widget.slides;
+        // A sliding card comes in whole: nothing follows the thumbnail.
+        final body = slides
+            ? flight
+            : ScreenshotPreviewMotion.body.transform(_enter.value);
         final leave = _leave.value;
         final away =
             _toward *
             (card.width + ScreenshotPreviewMetrics.phoneMargin) *
-            leave;
+            (leave + (slides ? 1 - flight : 0));
         // The glass fades with the surface; an opacity group around it
         // would leave its blur nothing to blur.
         return Transform.translate(
@@ -331,8 +343,10 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
                           opacity: body * (1 - leave),
                           child: Transform.translate(
                             offset: Offset(
-                              -ScreenshotPreviewMotion.actionsTravel *
-                                  (1 - body),
+                              slides
+                                  ? 0
+                                  : -ScreenshotPreviewMotion.actionsTravel *
+                                        (1 - body),
                               0,
                             ),
                             child: ScreenshotPreviewActions(
@@ -344,10 +358,15 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
                         ),
                       ),
                       Positioned.fromRect(
-                        rect: Rect.lerp(from, layout.thumbnailSlot, flight)!,
+                        rect: slides
+                            ? layout.thumbnailSlot
+                            : Rect.lerp(from, layout.thumbnailSlot, flight)!,
                         child: Opacity(
-                          opacity: 1 - leave,
-                          child: _thumbnail(context, radius * flight),
+                          opacity: (slides ? flight : 1) * (1 - leave),
+                          child: _thumbnail(
+                            context,
+                            slides ? radius : radius * flight,
+                          ),
                         ),
                       ),
                     ],
@@ -366,25 +385,36 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
       bytes: widget.capture.bytes,
       thumbnail: widget.layout.thumbnail,
       radius: radius,
-      widest: math.max(widget.from.width, widget.layout.thumbnailSlot.width),
+      widest: widget.slides
+          ? widget.layout.thumbnailSlot.width
+          : math.max(widget.from.width, widget.layout.thumbnailSlot.width),
       pixelWidth: widget.capture.pixelSize.width,
+      length: widget.capture.length,
     );
     final onEdit = widget.onEdit;
     if (onEdit == null) return thumbnail;
     return Semantics(
       button: true,
-      label: context.l10n.screenshotPreviewEditThumbnail,
+      label: switch (widget.capture.kind) {
+        CaptureKind.screenshot => context.l10n.screenshotPreviewEditThumbnail,
+        CaptureKind.recording => context.l10n.recordingPreviewEditThumbnail,
+      },
       excludeSemantics: true,
       child: GestureDetector(onTap: onEdit, child: thumbnail),
     );
   }
 }
 
-/// [ScreenshotPreviewMotion.body]'s share of [first], faded out by [next].
+/// [entrance]'s share of [first], faded out by [next].
 class _SurfaceFade extends CompoundAnimation<double> {
-  _SurfaceFade({required super.first, required super.next});
+  _SurfaceFade({
+    required super.first,
+    required super.next,
+    required this.entrance,
+  });
+
+  final Curve entrance;
 
   @override
-  double get value =>
-      ScreenshotPreviewMotion.body.transform(first.value) * (1 - next.value);
+  double get value => entrance.transform(first.value) * (1 - next.value);
 }

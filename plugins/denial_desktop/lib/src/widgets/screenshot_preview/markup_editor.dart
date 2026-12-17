@@ -64,13 +64,7 @@ List<String> markupArguments({
   required double scale,
   required Rect from,
 }) {
-  String number(double value) {
-    final rounded = (value * 100).round() / 100;
-    return rounded == rounded.truncateToDouble()
-        ? rounded.toInt().toString()
-        : rounded.toString();
-  }
-
+  const number = captureArgumentNumber;
   return [
     if (share) '--share',
     if (fresh) '--fresh',
@@ -86,6 +80,14 @@ List<String> markupArguments({
     ],
     file,
   ];
+}
+
+/// [value] as an editor's argument: two decimals at most, none when whole.
+String captureArgumentNumber(double value) {
+  final rounded = (value * 100).round() / 100;
+  return rounded == rounded.truncateToDouble()
+      ? rounded.toInt().toString()
+      : rounded.toString();
 }
 
 /// How the editor ended.

@@ -13,6 +13,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../state/opened_over.dart';
 import 'capture_removal.dart';
+import 'clip_editor.dart';
 import 'markup_editor.dart';
 import 'markup_launch.dart';
 import 'screenshot_preview_state.dart';
@@ -32,16 +33,22 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   /// started: a window not among them is the editor's.
   Set<int> _windowIds = const {};
   Set<int>? _beforeEditor;
-  late final String? _editor = MarkupEditor.editor.resolve(
-    Platform.environment['PATH'],
-    _isExecutable,
-  );
+  late final Map<CaptureKind, String?> _editors = {
+    for (final kind in CaptureKind.values)
+      kind: _editorOf(kind)
+          .resolve(Platform.environment['PATH'], _isExecutable),
+  };
 
   Duration get _now => _clock.elapsed;
 
-  /// The editor, or null when it is not installed: the card then offers
-  /// only Delete.
-  String? get editor => _editor;
+  static CaptureEditor _editorOf(CaptureKind kind) => switch (kind) {
+    CaptureKind.screenshot => MarkupEditor.editor,
+    CaptureKind.recording => ClipEditor.editor,
+  };
+
+  /// The editor for [capture], or null when it is not installed: the card
+  /// then offers only Delete.
+  String? editorFor(ScreenshotCapture capture) => _editors[capture.kind];
 
   @override
   ScreenshotPreviewState build() {
@@ -63,8 +70,13 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
       }
       _windowIds = ids;
     });
+    final recordings = ref
+        .watch(screenRecordingProvider.notifier)
+        .events
+        .listen(_recordingEvent);
     ref.onDispose(() {
       _timer?.cancel();
+      unawaited(recordings.cancel());
       unawaited(events.cancel());
       unawaited(actions.cancel());
       unawaited(windows.cancel());
@@ -90,6 +102,46 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
       case DenialScreenshotSaved():
         unawaited(_show(event));
     }
+  }
+
+  void _recordingEvent(ScreenRecordingEvent event) {
+    switch (event) {
+      case ScreenRecordingStarting():
+        // The recorder waits two frames for this to leave the screen.
+        if (state.visible) _set(ScreenshotPreviewMachine.cleared(state));
+      case ScreenRecordingSaved(:final file):
+        _showRecording(file);
+      case ScreenRecordingFailed():
+        _notice(PreviewNotice.recordingFailed);
+    }
+  }
+
+  void _notice(PreviewNotice notice) =>
+      _set(ScreenshotPreviewMachine.noticed(state, notice, _now));
+
+  /// The card for a recording that has just ended, on the screen it shows:
+  /// `screen-record` records the first output.
+  void _showRecording(ScreenRecordingFile file) {
+    final output = ref.read(displayLayoutProvider)?.mainOutput;
+    final pixelSize =
+        file.pixelSize ?? output?.pixelSize ?? const Size(1080, 1920);
+    final shown = output?.logicalRect ?? Offset.zero & pixelSize;
+    final capture = ScreenshotCapture(
+      serial: ++_serial,
+      kind: CaptureKind.recording,
+      path: file.path,
+      bytes: file.firstFrame ?? Uint8List(0),
+      length: file.length,
+      shown: shown,
+      // The recording may be smaller than the screen it shows.
+      scale: shown.width > 0 ? pixelSize.width / shown.width : 1,
+      pixelSize: pixelSize,
+      clipboardItemId: null,
+      monitorId: null,
+      region: false,
+      fresh: true,
+    );
+    _set(ScreenshotPreviewMachine.captured(capture, _now));
   }
 
   Future<void> _show(DenialScreenshotSaved saved) async {
@@ -145,7 +197,10 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
 
   /// How [capture]'s file goes at Delete and comes back at Undo.
   CaptureRemoval _removalOf(ScreenshotCapture capture) =>
-      const RewrittenRemoval();
+      switch (capture.kind) {
+        CaptureKind.screenshot => const RewrittenRemoval(),
+        CaptureKind.recording => const SetAsideRemoval(),
+      };
 
   Future<void> _forget(ScreenshotCapture capture) async {
     try {
@@ -212,11 +267,15 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   /// on its output, where the editor's image grows from.
   Future<void> edit({required bool share, required Rect from}) async {
     final current = state;
-    final editor = _editor;
-    if (current is! ScreenshotPreviewShown || editor == null) return;
+    if (current is! ScreenshotPreviewShown) return;
     final capture = current.capture;
-    final result = await _resultPath(capture.serial);
-    if (result == null) return;
+    final editor = editorFor(capture);
+    if (editor == null) return;
+    final result = await _resultPath(capture);
+    if (result == null) {
+      _notice(PreviewNotice.editorFailed);
+      return;
+    }
     // The editor opens over the app in front, as its dialog would: the
     // phone keeps that app, and closing the editor goes back to it.
     final over = ref.read(openedOverProvider.notifier)..openOverFront();
@@ -225,19 +284,28 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
         .launchApplication(
           markupLaunchArguments(
             editor: editor,
-            arguments: markupArguments(
-              file: capture.path,
-              share: share,
-              fresh: capture.fresh,
-              scale: capture.scale,
-              from: from,
-            ),
+            arguments: switch (capture.kind) {
+              CaptureKind.screenshot => markupArguments(
+                file: capture.path,
+                share: share,
+                fresh: capture.fresh,
+                scale: capture.scale,
+                from: from,
+              ),
+              CaptureKind.recording => clipArguments(
+                file: capture.path,
+                share: share,
+                fresh: capture.fresh,
+                from: from,
+              ),
+            },
             resultPath: result.path,
           ),
         );
     if (!launched) {
       over.clear();
       debugPrint('screenshot preview: deniald refused to start $editor');
+      _notice(PreviewNotice.editorFailed);
       return;
     }
     final shown = _showing(capture);
@@ -248,16 +316,16 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
     unawaited(_awaitEditor(capture, result));
   }
 
-  Future<File?> _resultPath(int serial) async {
+  Future<File?> _resultPath(ScreenshotCapture capture) async {
+    final serial = capture.serial;
+    final name = _editorOf(capture.kind).resultName;
     final runtime = Platform.environment['XDG_RUNTIME_DIR'];
     final base = runtime == null || runtime.isEmpty
         ? Directory.systemTemp.path
         : runtime;
     try {
       final directory = await Directory('$base/denial').create(recursive: true);
-      return File(
-        '${directory.path}/${MarkupEditor.editor.resultName}-$pid-$serial.result',
-      );
+      return File('${directory.path}/$name-$pid-$serial.result');
     } on FileSystemException catch (error) {
       debugPrint('screenshot preview: no place for the editor result: $error');
       return null;
@@ -298,12 +366,31 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
     }
     if (!ref.mounted) return;
     _set(ScreenshotPreviewMachine.edited(state, capture, edited, _now));
+    // An editor that could not run must not look like one that was closed;
+    // a newer capture's card stays.
+    if (outcome is MarkupFailed && state is ScreenshotPreviewHidden) {
+      _notice(PreviewNotice.editorFailed);
+    }
   }
 
   Future<ScreenshotCapture?> _editedCapture(
     ScreenshotCapture capture,
     MarkupSaved saved,
   ) async {
+    if (capture.kind == CaptureKind.recording) {
+      final file = await readScreenRecording(
+        saved.path,
+        environment: Platform.environment,
+      );
+      if (file == null) return null;
+      return capture.editedRecording(
+        serial: ++_serial,
+        path: file.path,
+        bytes: file.firstFrame ?? Uint8List(0),
+        pixelSize: file.pixelSize ?? capture.pixelSize,
+        length: file.length,
+      );
+    }
     try {
       final bytes = await File(saved.path).readAsBytes();
       final buffer = await ImmutableBuffer.fromUint8List(bytes);
@@ -348,7 +435,8 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
     }
     final until = switch (state) {
       ScreenshotPreviewShown(:final timer) => timer.deadline,
-      ScreenshotPreviewDeleted(:final until) => until,
+      ScreenshotPreviewDeleted(:final until) ||
+      ScreenshotPreviewNoticed(:final until) => until,
       _ => null,
     };
     if (until == null) return;

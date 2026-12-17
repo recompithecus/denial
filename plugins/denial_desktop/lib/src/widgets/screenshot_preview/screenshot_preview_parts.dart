@@ -8,6 +8,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../mobile_ui_metrics.dart';
+import 'recording_time.dart';
 import 'screenshot_preview_plan.dart';
 import 'screenshot_preview_surface.dart';
 
@@ -19,10 +20,17 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
     required this.radius,
     required this.widest,
     required this.pixelWidth,
+    this.length,
     super.key,
   });
 
+  /// The image; empty for a recording whose first frame could not be read,
+  /// which shows the slot's fill and a camera.
   final Uint8List bytes;
+
+  /// A recording's length, written on the lower start corner: it says the
+  /// capture is a recording, and how long.
+  final Duration? length;
   final ScreenshotThumbnail thumbnail;
   final double radius;
 
@@ -35,7 +43,6 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
     final slot = thumbnail.size;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final boxed = thumbnail.fit == ScreenshotThumbnailFit.boxed;
@@ -45,6 +52,27 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
     final decodeWidth = (image.width * (grow < 1 ? 1 : grow) * pixelRatio)
         .ceil()
         .clamp(1, pixelWidth.ceil().clamp(1, 8192));
+    final length = this.length;
+    final picture = _picture(context, decodeWidth, boxed);
+    return length == null
+        ? picture
+        : Stack(
+            fit: StackFit.passthrough,
+            children: [
+              picture,
+              PositionedDirectional(
+                start: ScreenshotPreviewMetrics.lengthInset,
+                bottom: ScreenshotPreviewMetrics.lengthInset,
+                child: _RecordingLength(length),
+              ),
+            ],
+          );
+  }
+
+  Widget _picture(BuildContext context, int decodeWidth, bool boxed) {
+    final colors = context.shellColors;
+    final slot = thumbnail.size;
+    final image = thumbnail.image;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: DecoratedBox(
@@ -70,20 +98,62 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
                 children: [
                   Positioned.fromRect(
                     rect: image,
-                    child: Image.memory(
-                      bytes,
-                      fit: BoxFit.fill,
-                      cacheWidth: decodeWidth,
-                      gaplessPlayback: true,
-                      // A small capture shows its pixels, not a blur.
-                      filterQuality: boxed
-                          ? FilterQuality.none
-                          : FilterQuality.medium,
-                    ),
+                    child: bytes.isEmpty
+                        ? ColoredBox(
+                            color: colors.surfaceContainer,
+                            child: Icon(
+                              Icons.videocam_rounded,
+                              size: ScreenshotPreviewMetrics.rowIcon,
+                              color: colors.textSecondary,
+                            ),
+                          )
+                        : Image.memory(
+                            bytes,
+                            fit: BoxFit.fill,
+                            cacheWidth: decodeWidth,
+                            gaplessPlayback: true,
+                            // A small capture shows its pixels, not a blur.
+                            filterQuality: boxed
+                                ? FilterQuality.none
+                                : FilterQuality.medium,
+                          ),
                   ),
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A recording's length on its thumbnail: light figures on a scrim, as a
+/// video's length is written on its poster.
+class _RecordingLength extends StatelessWidget {
+  const _RecordingLength(this.length);
+
+  final Duration length;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ShellMediaColors.shadow,
+        borderRadius: BorderRadius.circular(
+          ScreenshotPreviewMetrics.lengthRadius,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text(
+          recordingTimeLabel(length),
+          maxLines: 1,
+          style: ShellText.base.copyWith(
+            fontSize: ScreenshotPreviewMetrics.lengthFontSize,
+            height: 1.2,
+            color: ShellMediaColors.contrastLight,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),
@@ -249,22 +319,28 @@ class ScreenshotPreviewActions extends StatelessWidget {
   }
 }
 
-/// "Screenshot deleted" with Undo, where the card was.
+/// One line where the card was: "Screenshot deleted" with Undo, or what
+/// went wrong, without.
 class ScreenshotPreviewDeletedStrip extends StatelessWidget {
   const ScreenshotPreviewDeletedStrip({
     required this.mobile,
+    required this.message,
     required this.onUndo,
     super.key,
   });
 
   /// On the phone's screen: the surface is the phone banner's.
   final bool mobile;
-  final VoidCallback onUndo;
+  final String message;
+
+  /// Null for a line that only says something.
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
     final l10n = context.l10n;
+    final onUndo = this.onUndo;
     return ScreenshotPreviewSurface(
       mobile: mobile,
       child: Padding(
@@ -278,27 +354,29 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                l10n.screenshotPreviewDeleted,
+                message,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ShellText.base.copyWith(color: colors.panelText),
               ),
             ),
-            const SizedBox(width: MobileNotificationMetrics.contentGap),
-            _Pressable(
-              label: l10n.screenshotPreviewUndo,
-              onTap: onUndo,
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  l10n.screenshotPreviewUndo,
-                  style: ShellText.cardTitle.copyWith(
-                    fontSize: ShellText.base.fontSize,
-                    color: colors.panelText,
+            if (onUndo != null) ...[
+              const SizedBox(width: MobileNotificationMetrics.contentGap),
+              _Pressable(
+                label: l10n.screenshotPreviewUndo,
+                onTap: onUndo,
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    l10n.screenshotPreviewUndo,
+                    style: ShellText.cardTitle.copyWith(
+                      fontSize: ShellText.base.fontSize,
+                      color: colors.panelText,
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
