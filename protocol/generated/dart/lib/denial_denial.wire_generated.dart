@@ -431,7 +431,8 @@ enum ShellActionKind {
   ScreenshotCaptured(18),
   LockScreenEditor(19),
   ScreenshotPending(20),
-  ScreenshotSaved(21);
+  ScreenshotSaved(21),
+  ScreenRecordingToggle(22);
 
   final int value;
   const ShellActionKind(this.value);
@@ -460,6 +461,7 @@ enum ShellActionKind {
       case 19: return ShellActionKind.LockScreenEditor;
       case 20: return ShellActionKind.ScreenshotPending;
       case 21: return ShellActionKind.ScreenshotSaved;
+      case 22: return ShellActionKind.ScreenRecordingToggle;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -468,7 +470,7 @@ enum ShellActionKind {
       value == null ? null : ShellActionKind.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 21;
+  static const int maxValue = 22;
   static const fb.Reader<ShellActionKind> reader = _ShellActionKindReader();
 }
 

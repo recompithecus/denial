@@ -493,6 +493,7 @@ pub enum ShellAction {
     FocusDown,
     ScreenshotCaptured,
     LockScreenEditor,
+    ScreenRecordingToggle,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -532,6 +533,7 @@ impl ShellAction {
             Self::FocusDown => fb::ShellActionKind::FocusDown,
             Self::ScreenshotCaptured => fb::ShellActionKind::ScreenshotCaptured,
             Self::LockScreenEditor => fb::ShellActionKind::LockScreenEditor,
+            Self::ScreenRecordingToggle => fb::ShellActionKind::ScreenRecordingToggle,
         }
     }
 }
