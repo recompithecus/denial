@@ -31,7 +31,7 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   /// started: a window not among them is the editor's.
   Set<int> _windowIds = const {};
   Set<int>? _beforeEditor;
-  late final String? _editor = resolveMarkupEditor(
+  late final String? _editor = MarkupEditor.editor.resolve(
     Platform.environment['PATH'],
     _isExecutable,
   );
@@ -227,7 +227,9 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
         : runtime;
     try {
       final directory = await Directory('$base/denial').create(recursive: true);
-      return File('${directory.path}/markup-$pid-$serial.result');
+      return File(
+        '${directory.path}/${MarkupEditor.editor.resultName}-$pid-$serial.result',
+      );
     } on FileSystemException catch (error) {
       debugPrint('screenshot preview: no place for the editor result: $error');
       return null;

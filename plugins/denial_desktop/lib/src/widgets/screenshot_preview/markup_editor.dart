@@ -10,24 +10,51 @@ abstract final class MarkupEditor {
 
   /// Where denial-apps installs it when it is not on PATH.
   static const String installed = '/usr/lib/denial-apps/denial-markup';
+
+  static const CaptureEditor editor = CaptureEditor(
+    program: program,
+    installed: installed,
+    resultName: 'markup',
+  );
 }
 
-/// The editor to run: [MarkupEditor.program] in [path] (the session's PATH),
-/// else [MarkupEditor.installed]; null when neither exists, and the card
-/// then offers only Delete.
+/// An editor the preview card opens a capture in.
+class CaptureEditor {
+  const CaptureEditor({
+    required this.program,
+    required this.installed,
+    required this.resultName,
+  });
+
+  /// Its name on PATH.
+  final String program;
+
+  /// Where denial-apps installs it when it is not on PATH.
+  final String installed;
+
+  /// What its result files are called: `<resultName>-<pid>-<n>.result`.
+  final String resultName;
+
+  /// The editor to run: [program] in [path] (the session's PATH), else
+  /// [installed]; null when neither exists, and the card then offers only
+  /// Delete.
+  String? resolve(String? path, bool Function(String candidate) isExecutable) {
+    for (final directory in (path ?? '').split(':')) {
+      if (!directory.startsWith('/')) continue;
+      final candidate = directory.endsWith('/')
+          ? '$directory$program'
+          : '$directory/$program';
+      if (isExecutable(candidate)) return candidate;
+    }
+    return isExecutable(installed) ? installed : null;
+  }
+}
+
+/// [MarkupEditor.editor], resolved.
 String? resolveMarkupEditor(
   String? path,
   bool Function(String candidate) isExecutable,
-) {
-  for (final directory in (path ?? '').split(':')) {
-    if (!directory.startsWith('/')) continue;
-    final candidate = directory.endsWith('/')
-        ? '$directory${MarkupEditor.program}'
-        : '$directory/${MarkupEditor.program}';
-    if (isExecutable(candidate)) return candidate;
-  }
-  return isExecutable(MarkupEditor.installed) ? MarkupEditor.installed : null;
-}
+) => MarkupEditor.editor.resolve(path, isExecutable);
 
 /// The editor's arguments for [file].
 List<String> markupArguments({
