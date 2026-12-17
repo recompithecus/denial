@@ -1,10 +1,34 @@
-use super::{WaylandFrontend, managed_window::ManagedWindow};
-use crate::output_control::windows::{Snapshot, WindowInfo};
+use super::{RuntimeState, WaylandFrontend, managed_window::ManagedWindow};
+use crate::output_control::windows::{CurrentGame, Snapshot, WindowInfo};
 use smithay::reexports::wayland_server::Resource;
 use smithay::wayland::seat::WaylandFocus;
 
+impl RuntimeState {
+    pub(crate) fn reply_windows(&self, reply: std::sync::mpsc::SyncSender<Snapshot>) {
+        if let Some(frontend) = &self.wayland {
+            let _ = reply.try_send(
+                frontend.window_snapshot(self.idle_policy.automatic_power_off_disabled()),
+            );
+        }
+    }
+}
+
 impl WaylandFrontend {
-    pub(crate) fn window_snapshot(&self, power_off_disabled: bool) -> Snapshot {
+    // Follow the visibility rules for explicit Wayland inhibitors without
+    // evaluating idle policy or changing the idle notifier on a read.
+    fn active_idle_windows(&self) -> impl Iterator<Item = u64> + '_ {
+        self.idle_inhibitors
+            .live_surfaces()
+            .filter_map(|(surface, count)| {
+                let root = self.owning_toplevel_surface(surface)?;
+                let id = self.surface_id(&root)?;
+                (!self.surface_is_minimized(&root.id()) && self.window_expects_sample(id))
+                    .then_some(std::iter::repeat_n(id, count))
+            })
+            .flatten()
+    }
+
+    fn window_snapshot(&self, power_off_disabled: bool) -> Snapshot {
         let focus = self
             .seat
             .get_keyboard()
@@ -46,10 +70,12 @@ impl WaylandFrontend {
                 })
             })
             .collect();
-        let game = self
-            .frame_timeline
-            .current_game()
-            .and_then(|(root, key)| Some((self.surface_id(root)?, key)));
+        let game = self.frame_timeline.current_game().and_then(|(root, key)| {
+            Some(CurrentGame {
+                window_id: self.surface_id(root)?,
+                scheduler_key: key,
+            })
+        });
         Snapshot::new(
             windows,
             self.active_idle_windows(),

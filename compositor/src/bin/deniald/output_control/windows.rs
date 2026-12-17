@@ -29,6 +29,11 @@ pub(crate) struct Snapshot {
     game: Option<Game>,
 }
 
+pub(crate) struct CurrentGame {
+    pub window_id: u64,
+    pub scheduler_key: u64,
+}
+
 #[derive(Debug)]
 struct Game {
     window: String,
@@ -42,7 +47,7 @@ impl Snapshot {
         active: impl Iterator<Item = u64>,
         portal: bool,
         power_off_disabled: bool,
-        game: Option<(u64, u64)>,
+        game: Option<CurrentGame>,
     ) -> Self {
         let find = |id: u64| {
             let id = id.to_string();
@@ -63,12 +68,13 @@ impl Snapshot {
                 why: "caffeine",
             });
         }
-        let game = game.and_then(|(id, key)| {
-            let window = find(id).filter(|window| window.focused && window.fullscreen)?;
+        let game = game.and_then(|current| {
+            let window =
+                find(current.window_id).filter(|window| window.focused && window.fullscreen)?;
             Some(Game {
                 window: window.id.clone(),
                 pid: window.pid,
-                floors: cpu_scheduling::read_game_floors(key),
+                floors: cpu_scheduling::read_game_floors(current.scheduler_key),
             })
         });
         Self {
@@ -190,8 +196,16 @@ mod tests {
 
     #[test]
     fn maps_owners_and_thread_floors_to_stable_ids() {
-        let mut snapshot =
-            Snapshot::new(vec![window()], [17].into_iter(), true, true, Some((17, 3)));
+        let mut snapshot = Snapshot::new(
+            vec![window()],
+            [17].into_iter(),
+            true,
+            true,
+            Some(CurrentGame {
+                window_id: 17,
+                scheduler_key: 3,
+            }),
+        );
         let (sender, receiver) = mpsc::channel();
         sender
             .send(vec![Clamp {
@@ -222,7 +236,10 @@ mod tests {
             std::iter::empty(),
             false,
             false,
-            Some((17, 3)),
+            Some(CurrentGame {
+                window_id: 17,
+                scheduler_key: 3,
+            }),
         )
         .result(vec![]);
         assert_eq!(result["game"], Value::Null);
