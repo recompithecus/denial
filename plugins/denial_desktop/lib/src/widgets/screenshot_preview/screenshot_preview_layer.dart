@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
+import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/surfaces.dart' show ShellScaleViewport;
@@ -16,23 +17,34 @@ import 'screenshot_preview_plan.dart';
 import 'screenshot_preview_slot.dart';
 import 'screenshot_preview_state.dart';
 
-/// The post-capture preview card, on the screen the capture came from: the
-/// phone's bottom-left corner, or a desk's notification corner.
+/// The preview card of a screenshot or a screen recording, on the screen
+/// the capture came from: the phone's bottom-left corner, or a desk's
+/// notification corner. A line that says what went wrong takes the same
+/// place.
 class ScreenshotPreviewLayer extends ConsumerWidget {
   const ScreenshotPreviewLayer({super.key, this.mobile = false});
 
   /// The mobile shell's copy; otherwise the desktop shell's.
   final bool mobile;
 
+  /// What the place of a line without a capture is planned from: only the
+  /// card's corner matters to it.
+  static final ScreenshotThumbnail _noThumbnail = ScreenshotThumbnail.of(
+    const Size(9, 16),
+    1,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preview = ref.watch(screenshotPreviewProvider);
     final capture = shownCapture(preview);
-    if (capture == null) return const SizedBox.shrink();
+    if (capture == null && preview is! ScreenshotPreviewNoticed) {
+      return const SizedBox.shrink();
+    }
     final part = ShellPart.of(context);
     final split = ref.watch(phoneDeskProvider);
     final active = ref.watch(activeShellPartProvider);
-    if (!_showsHere(part, capture.monitorId, split, active)) {
+    if (!_showsHere(part, capture?.monitorId, split, active)) {
       return const SizedBox.shrink();
     }
     return mobile
@@ -40,8 +52,8 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
         : _desk(context, ref, preview, capture, part);
   }
 
-  /// A region shows where it was taken; a whole-screen capture shows in the
-  /// part used last, as a banner does.
+  /// A region shows where it was taken; a whole-screen capture, a recording
+  /// and a line show in the part used last, as a banner does.
   static bool _showsHere(
     ShellPart part,
     int? monitorId,
@@ -55,17 +67,22 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
         : split.isDeskMonitor(monitorId);
   }
 
+  static ScreenshotThumbnail _thumbnailOf(ScreenshotCapture? capture) =>
+      capture == null
+      ? _noThumbnail
+      : ScreenshotThumbnail.of(capture.pixelSize, capture.scale);
+
   Widget _phone(
     BuildContext context,
     WidgetRef ref,
     ScreenshotPreviewState preview,
-    ScreenshotCapture capture,
+    ScreenshotCapture? capture,
     PhoneDeskLayout? split,
   ) {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final layout = planScreenshotPreview(
-      ScreenshotThumbnail.of(capture.pixelSize, capture.scale),
+      _thumbnailOf(capture),
       ScreenshotPreviewPlace.phone(
         output: size,
         safeArea: ScreenshotPreviewInsets(
@@ -74,7 +91,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
         ),
       ),
     );
-    final shown = capture.shown.shift(
+    final shown = (capture?.shown ?? Rect.zero).shift(
       -(split?.phoneRect.topLeft ?? Offset.zero),
     );
     return Stack(
@@ -87,7 +104,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ScreenshotPreviewState preview,
-    ScreenshotCapture capture,
+    ScreenshotCapture? capture,
     ShellPart part,
   ) {
     final display = ref.watch(sceneDisplayLayoutProvider(part));
@@ -99,7 +116,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     final outputs = display?.outputs ?? const <DisplayOutput>[];
     final output =
         outputs
-            .where((output) => output.monitorId == capture.monitorId)
+            .where((output) => output.monitorId == capture?.monitorId)
             .firstOrNull ??
         display?.mainOutput;
     if (output == null) return const SizedBox.shrink();
@@ -107,14 +124,16 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     final rect = output.logicalRect;
     final size = rect.size / shellScale;
     final layout = planScreenshotPreview(
-      ScreenshotThumbnail.of(capture.pixelSize, capture.scale),
+      _thumbnailOf(capture),
       deskPreviewPlace(
         placement,
         size,
-        region: regionOnOutput(capture, rect, shellScale),
+        region: capture == null
+            ? null
+            : regionOnOutput(capture, rect, shellScale),
       ),
     );
-    final local = capture.shown.shift(-rect.topLeft);
+    final local = (capture?.shown ?? Rect.zero).shift(-rect.topLeft);
     final shown = Rect.fromLTRB(
       local.left / shellScale,
       local.top / shellScale,
@@ -144,29 +163,40 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ScreenshotPreviewState preview,
-    ScreenshotCapture capture,
+    ScreenshotCapture? capture,
     ScreenshotPreviewLayout layout,
     Size output,
     Rect shown,
   ) {
     final controller = ref.read(screenshotPreviewProvider.notifier);
+    final l10n = context.l10n;
+    if (preview is ScreenshotPreviewNoticed) {
+      return _strip(
+        layout,
+        label: 'Capture notice',
+        message: switch (preview.notice) {
+          PreviewNotice.recordingFailed => l10n.recordingPreviewFailed,
+          PreviewNotice.editorFailed => l10n.capturePreviewEditorFailed,
+        },
+      );
+    }
+    if (capture == null) return const SizedBox.shrink();
     if (preview is ScreenshotPreviewDeleted) {
-      return Positioned.fromRect(
-        rect: layout.deleted,
-        child: ShellInputRegion(
-          debugLabel: 'Screenshot deleted',
-          child: ScreenshotPreviewDeletedStrip(
-            mobile: mobile,
-            onUndo: () => unawaited(controller.undo()),
-          ),
-        ),
+      return _strip(
+        layout,
+        label: 'Screenshot deleted',
+        message: switch (capture.kind) {
+          CaptureKind.screenshot => l10n.screenshotPreviewDeleted,
+          CaptureKind.recording => l10n.recordingPreviewDeleted,
+        },
+        onUndo: () => unawaited(controller.undo()),
       );
     }
     final entry = preview is ScreenshotPreviewShown
         ? preview.entry
         : ScreenshotPreviewEntry.captured;
     final thumbnailOnOutput = layout.thumbnailSlot.shift(layout.card.topLeft);
-    final editable = controller.editor != null;
+    final editable = controller.editorFor(capture) != null;
     return Positioned.fromRect(
       rect: layout.card,
       child: ShellInputRegion(
@@ -183,8 +213,10 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
           from: switch (entry) {
             ScreenshotPreviewEntry.captured => shown,
             ScreenshotPreviewEntry.edited => _screenFit(capture, output),
-            ScreenshotPreviewEntry.undone => thumbnailOnOutput,
+            ScreenshotPreviewEntry.undone ||
+            ScreenshotPreviewEntry.slid => thumbnailOnOutput,
           },
+          slides: entry == ScreenshotPreviewEntry.slid,
           output: output,
           leaving: preview is ScreenshotPreviewLeaving,
           onEdit: editable
@@ -206,6 +238,23 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _strip(
+    ScreenshotPreviewLayout layout, {
+    required String label,
+    required String message,
+    VoidCallback? onUndo,
+  }) => Positioned.fromRect(
+    rect: layout.deleted,
+    child: ShellInputRegion(
+      debugLabel: label,
+      child: ScreenshotPreviewDeletedStrip(
+        mobile: mobile,
+        message: message,
+        onUndo: onUndo,
+      ),
+    ),
+  );
 
   /// The edited image fitted to the screen and centred, where the closing
   /// editor showed it, near enough.

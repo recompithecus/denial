@@ -36,6 +36,12 @@ abstract final class ScreenshotPreviewMetrics {
   static const int rows = 3;
   static const double columnHeight = rowHeight * rows;
 
+  /// A recording's length on its thumbnail: this far from the corner, in
+  /// figures a notification's time would use.
+  static const double lengthInset = 4;
+  static const double lengthRadius = 4;
+  static const double lengthFontSize = 11;
+
   /// A row's icon and its label's size.
   static const double rowIcon = 20;
   static const double labelFontSize = 15;

@@ -4,7 +4,10 @@ import 'dart:ui' show Rect, Size;
 import 'markup_editor.dart';
 import 'screenshot_preview_timer.dart';
 
-/// One screenshot the card shows.
+/// What a capture is: a still, or a recording of the screen.
+enum CaptureKind { screenshot, recording }
+
+/// One capture the card shows: a screenshot, or a screen recording.
 class ScreenshotCapture {
   const ScreenshotCapture({
     required this.serial,
@@ -17,14 +20,23 @@ class ScreenshotCapture {
     required this.monitorId,
     required this.region,
     required this.fresh,
+    this.kind = CaptureKind.screenshot,
+    this.length,
   });
 
   /// Tells captures apart, an edit of one included.
   final int serial;
 
-  /// Absolute path of the PNG, and its bytes as last read or kept.
+  final CaptureKind kind;
+
+  /// Absolute path of the file. [bytes] is the image the card draws: a
+  /// screenshot's own PNG as last read or kept, or a recording's first
+  /// frame, empty when none could be read.
   final String path;
   final Uint8List bytes;
+
+  /// How long a recording plays, when known.
+  final Duration? length;
 
   /// What it shows, in scene logical pixels.
   final Rect shown;
@@ -61,6 +73,31 @@ class ScreenshotCapture {
     monitorId: monitorId,
     region: region,
     fresh: fresh && saved.path == path,
+    kind: kind,
+    length: length,
+  );
+
+  /// The recording after the editor saved it as [path], with its new first
+  /// frame and length.
+  ScreenshotCapture editedRecording({
+    required int serial,
+    required String path,
+    required Uint8List bytes,
+    required Size pixelSize,
+    required Duration? length,
+  }) => ScreenshotCapture(
+    serial: serial,
+    path: path,
+    bytes: bytes,
+    shown: shown,
+    scale: scale,
+    pixelSize: pixelSize,
+    clipboardItemId: null,
+    monitorId: monitorId,
+    region: region,
+    fresh: fresh && path == this.path,
+    kind: kind,
+    length: length,
   );
 }
 
@@ -74,6 +111,19 @@ enum ScreenshotPreviewEntry {
 
   /// From its own slot: Undo brings the card back where it was.
   undone,
+
+  /// The whole card slides in from its side: a recording is a span of time,
+  /// and the screen at the moment it stops is not it.
+  slid,
+}
+
+/// Something that went wrong, said where the card would be.
+enum PreviewNotice {
+  /// A recording did not start, or ended without a video.
+  recordingFailed,
+
+  /// The editor did not start, or ended with an error.
+  editorFailed,
 }
 
 /// What the card is doing.
@@ -134,6 +184,20 @@ final class ScreenshotPreviewDeleted extends ScreenshotPreviewState {
   bool get visible => true;
 }
 
+/// A line that says what went wrong, for a few seconds.
+final class ScreenshotPreviewNoticed extends ScreenshotPreviewState {
+  const ScreenshotPreviewNoticed(this.notice, {required this.until});
+
+  final PreviewNotice notice;
+  final Duration until;
+
+  /// How long the line stays: as long as Undo.
+  static const Duration time = ScreenshotPreviewDeleted.undoTime;
+
+  @override
+  bool get visible => true;
+}
+
 /// The editor is open on [capture]; the card waits for its result.
 final class ScreenshotPreviewEditing extends ScreenshotPreviewState {
   const ScreenshotPreviewEditing(this.capture, {required this.handingOff});
@@ -154,11 +218,33 @@ final class ScreenshotPreviewEditing extends ScreenshotPreviewState {
 /// The card's transitions. Pure: the controller does the file, clipboard
 /// and editor work and feeds its outcome in here.
 abstract final class ScreenshotPreviewMachine {
-  /// A new capture replaces whatever the card showed.
+  /// A new capture replaces whatever the card showed. A screenshot's
+  /// thumbnail flies in from what was captured; a recording's card slides
+  /// in.
   static ScreenshotPreviewState captured(
     ScreenshotCapture capture,
     Duration now,
-  ) => ScreenshotPreviewShown(capture, ScreenshotPreviewTimer.start(now));
+  ) => ScreenshotPreviewShown(
+    capture,
+    ScreenshotPreviewTimer.start(now),
+    entry: switch (capture.kind) {
+      CaptureKind.screenshot => ScreenshotPreviewEntry.captured,
+      CaptureKind.recording => ScreenshotPreviewEntry.slid,
+    },
+  );
+
+  /// Something went wrong: the line takes the card's place, unless the
+  /// editor is open on a capture, whose result the card still waits for.
+  static ScreenshotPreviewState noticed(
+    ScreenshotPreviewState state,
+    PreviewNotice notice,
+    Duration now,
+  ) => state is ScreenshotPreviewEditing && !state.handingOff
+      ? state
+      : ScreenshotPreviewNoticed(
+          notice,
+          until: now + ScreenshotPreviewNoticed.time,
+        );
 
   /// A finger or the pointer is on the card.
   static ScreenshotPreviewState hold(
@@ -187,8 +273,10 @@ abstract final class ScreenshotPreviewMachine {
     ScreenshotPreviewShown(:final capture, :final timer)
         when !timer.held && timer.remaining(now) == Duration.zero =>
       ScreenshotPreviewLeaving(capture),
-    ScreenshotPreviewDeleted(:final until) when now >= until =>
-      const ScreenshotPreviewHidden(),
+    ScreenshotPreviewDeleted(:final until) ||
+    ScreenshotPreviewNoticed(
+      :final until,
+    ) when now >= until => const ScreenshotPreviewHidden(),
     _ => state,
   };
 
@@ -196,7 +284,8 @@ abstract final class ScreenshotPreviewMachine {
   static ScreenshotPreviewState swiped(ScreenshotPreviewState state) =>
       switch (state) {
         ScreenshotPreviewShown() ||
-        ScreenshotPreviewDeleted() => const ScreenshotPreviewHidden(),
+        ScreenshotPreviewDeleted() ||
+        ScreenshotPreviewNoticed() => const ScreenshotPreviewHidden(),
         _ => state,
       };
 
@@ -270,13 +359,14 @@ abstract final class ScreenshotPreviewMachine {
     );
   }
 
-  /// A screenshot is about to be taken: the card leaves the screen at
-  /// once, and a deleted capture stays deleted.
+  /// A screenshot is about to be taken, or a recording to start: the card
+  /// leaves the screen at once, and a deleted capture stays deleted.
   static ScreenshotPreviewState cleared(ScreenshotPreviewState state) =>
       switch (state) {
         ScreenshotPreviewShown() ||
         ScreenshotPreviewLeaving() ||
-        ScreenshotPreviewDeleted() => const ScreenshotPreviewHidden(),
+        ScreenshotPreviewDeleted() ||
+        ScreenshotPreviewNoticed() => const ScreenshotPreviewHidden(),
         ScreenshotPreviewEditing() => handedOff(state),
         _ => state,
       };
