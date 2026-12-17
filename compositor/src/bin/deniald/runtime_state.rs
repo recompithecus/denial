@@ -165,6 +165,8 @@ pub(super) struct RuntimeState {
     pub(super) call_proximity: call_proximity::CallProximity,
     /// Power plus Volume Down asked for a full-screen screenshot.
     pub(super) screenshot_requested: bool,
+    /// Power plus Volume Up asked to start or stop a screen recording.
+    pub(super) screen_recording_toggle_requested: bool,
     /// The power button was held: the shell opens its power menu.
     pub(super) power_menu_requested: bool,
     pub(super) text_prediction: Option<text_prediction::TextPredictionService>,

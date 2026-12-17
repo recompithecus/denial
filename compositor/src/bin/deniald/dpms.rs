@@ -190,6 +190,9 @@ pub(super) fn synchronize_power_button(scanouts: &[Scanout], events: &mut Runtim
     if events.power_button.take_screenshot() {
         events.screenshot_requested = true;
     }
+    if events.power_button.take_recording_toggle() {
+        events.screen_recording_toggle_requested = true;
+    }
     synchronize_phone_with_desk(events, Instant::now());
     let phone = events.idle_policy.phone_output();
     // In the mobile shell a lit screen goes dark on release, so Volume Down

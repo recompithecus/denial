@@ -1157,3 +1157,41 @@ fn a_suspend_inhibitor_lets_the_screen_go_dark_but_holds_sleep() {
             .suspend
     );
 }
+
+#[test]
+fn power_and_volume_up_toggle_a_recording_in_either_order() {
+    let mut button = PowerButton::default();
+    button.note_key("pmic", true, true, Instant::now());
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, true, true),
+        VolumeRoute::Take
+    );
+    assert!(button.take_recording_toggle());
+    assert!(!button.take_screenshot());
+    button.note_key("pmic", false, true, Instant::now());
+    assert!(!button.take_toggle(true), "the chord cancels Power's toggle");
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, false, true),
+        VolumeRoute::Take
+    );
+
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, true, true),
+        VolumeRoute::HoldBack
+    );
+    button.note_key("pmic", true, true, Instant::now());
+    assert!(button.take_recording_toggle());
+    assert!(
+        !button.take_held_volume(VolumeKey::Up),
+        "the press never reaches the seat"
+    );
+
+    // Without chords Volume Up is only volume.
+    let mut button = PowerButton::default();
+    button.note_key("pmic", true, false, Instant::now());
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, true, false),
+        VolumeRoute::Deliver
+    );
+    assert!(!button.take_recording_toggle());
+}
