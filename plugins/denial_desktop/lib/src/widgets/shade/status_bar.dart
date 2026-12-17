@@ -17,6 +17,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../burn_in_shift.dart';
+import 'recording_pill.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_reference_geometry.dart';
 import 'status_glyphs.dart';
@@ -104,7 +105,13 @@ class _StatusGeometry {
     PositionedDirectional(
       start: collapsedHorizontalInset,
       top: clockStartTop,
-      child: _StatusClock(color: foreground),
+      child: RecordingPillClock(child: _StatusClock(color: foreground)),
+    ),
+    // While the screen is recorded the pill has the clock's place.
+    PositionedDirectional(
+      start: collapsedHorizontalInset,
+      top: topPadding,
+      child: RecordingPillSlot(centerY: collapsedCenterY - topPadding),
     ),
   ];
 
