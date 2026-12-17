@@ -817,6 +817,13 @@ impl Session<'_, '_> {
                     },
                 )
             });
+            if std::mem::take(&mut self.events.screen_recording_toggle_requested)
+                && let Err(error) =
+                    self.flutter
+                        .send_shell_action(wire::ShellAction::ScreenRecordingToggle, None, None)
+            {
+                warn!(%error, "could not ask the shell to start or stop a screen recording");
+            }
             if std::mem::take(&mut self.events.power_menu_requested)
                 && let Err(error) = self.flutter.send_power_menu()
             {
