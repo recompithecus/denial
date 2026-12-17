@@ -150,7 +150,10 @@ enum ShellActionKind : ubyte {
   // envelope's request_id. Region selections ask with ScreenshotRegion.
   ScreenshotPending = 20,
   // A screenshot was written to disk; `screenshot` says where and what.
-  ScreenshotSaved = 21
+  ScreenshotSaved = 21,
+  // Power plus Volume Up: the shell starts a screen recording, or stops the
+  // one running.
+  ScreenRecordingToggle = 22
 }
 
 enum KeyboardCommandKind : ubyte {
