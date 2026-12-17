@@ -389,7 +389,8 @@ class _EdgePanelGestureTarget extends ConsumerStatefulWidget {
   const _EdgePanelGestureTarget({required this.pill});
 
   /// A pill like the home pill, on the same line, marks where the swipe
-  /// starts: between the home pill's area and the right edge.
+  /// starts: only on the pill, between the home pill's area and the right
+  /// edge.
   final bool pill;
 
   @override
@@ -399,8 +400,6 @@ class _EdgePanelGestureTarget extends ConsumerStatefulWidget {
 
 class _EdgePanelGestureTargetState
     extends ConsumerState<_EdgePanelGestureTarget> {
-  static const double _pillWidth = 48;
-
   /// The swipe started while the pills were tucked away for a full-screen
   /// app: it only brings them back.
   bool _revealing = false;
@@ -426,7 +425,7 @@ class _EdgePanelGestureTargetState
     final size = MediaQuery.sizeOf(context);
     final target = ReferenceShellMetrics.edgePanelGestureRect(size);
     return Positioned(
-      right: 0,
+      left: target.left,
       bottom: ReferenceShellMetrics.gestureBottomInset,
       width: target.width,
       height: ReferenceShellMetrics.edgePanelGestureHeight,
@@ -472,12 +471,12 @@ class _EdgePanelGestureTargetState
                   : Stack(
                       children: [
                         Positioned(
-                          left: target.width / 2 - _pillWidth / 2,
+                          left: 0,
                           bottom:
                               ReferenceShellMetrics.gesturePillCentre -
                               ReferenceShellMetrics.gestureBottomInset -
                               PillLiquid.restThickness / 2,
-                          width: _pillWidth,
+                          width: target.width,
                           height: PillLiquid.restThickness,
                           child: GesturePillTuck(
                             tucked: tucked,
@@ -532,12 +531,12 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (edgePanelVisible, shortcuts) = ref.watch(
+    final (stripVisible, shortcuts) = ref.watch(
       referenceShellProvider.select(
-        (state) => (state.edgePanelVisible, state.oskShortcuts),
+        (state) => (state.keyboardScrollStripVisible, state.oskShortcuts),
       ),
     );
-    if (!edgePanelVisible || !enabled) {
+    if (!stripVisible || !enabled) {
       return const SizedBox.expand();
     }
 
@@ -557,7 +556,10 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
       bottom: panelHeight,
       width: ReferenceShellMetrics.edgePanelScrollStripWidth,
       child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+        // The Back strip under the keyboard lies along the same edge: both
+        // see the touch, and a swipe inward goes back while one up or down
+        // scrolls.
+        behavior: HitTestBehavior.translucent,
         // The content follows the finger: up lifts it from under the
         // keyboard.
         onVerticalDragStart: (_) {
@@ -572,7 +574,9 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
         },
         onVerticalDragEnd: (_) => controller.endEdgePanelViewportScroll(),
         onVerticalDragCancel: () => controller.endEdgePanelViewportScroll(),
-        child: thumb ? const _ScrollThumb() : const SizedBox.expand(),
+        child: thumb
+            ? const IgnorePointer(child: _ScrollThumb())
+            : const SizedBox.expand(),
       ),
     );
   }

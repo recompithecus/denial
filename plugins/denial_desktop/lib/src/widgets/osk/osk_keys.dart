@@ -60,6 +60,7 @@ class OskRowData {
   final int columns;
 }
 
+@immutable
 class OskKeySpec {
   const OskKeySpec.text(
     this.value, {
@@ -319,4 +320,18 @@ class OskKeySpec {
       _ => false,
     };
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OskKeySpec &&
+          other.value == value &&
+          other.control == control &&
+          other.icon == icon &&
+          other.flex == flex &&
+          other.capital == capital &&
+          other.copy == copy;
+
+  @override
+  int get hashCode => Object.hash(value, control, icon, flex, capital, copy);
 }

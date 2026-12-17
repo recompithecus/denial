@@ -163,21 +163,18 @@ extension _OskLayout on _ShellOskPanelState {
           children: [
             Positioned.fill(
               child: RepaintBoundary(
-                child: ListenableBuilder(
-                  listenable: _pressed,
-                  builder: (context, _) => Stack(
-                    children: [
-                      for (final key in geometry.keys)
-                        _placedCap(
-                          key,
-                          deck: deck,
-                          spaceLabel: identical(key, labelled)
-                              ? spaceLabel
-                              : null,
-                          switchDirection: switchDirection,
-                        ),
-                    ],
-                  ),
+                child: Stack(
+                  children: [
+                    for (final key in geometry.keys)
+                      _placedCap(
+                        key,
+                        deck: deck,
+                        spaceLabel: identical(key, labelled)
+                            ? spaceLabel
+                            : null,
+                        switchDirection: switchDirection,
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -220,22 +217,26 @@ extension _OskLayout on _ShellOskPanelState {
       rect.right,
       rect.bottom - _capInset,
     );
-    Widget cap = _OskKeyCap(
-      spec: key.spec,
-      deck: deck,
-      refined: _refined,
-      keyHeight: drawn.height,
-      keyWidth: drawn.width,
-      spaceLabel: spaceLabel,
-      shift: _shift,
-      ctrlArmed: _ctrlArmed,
-      altArmed: _altArmed,
-      superHeld: _superHeld,
-      ctrlOnSymbols: _ctrlOnSymbols,
-      enterAction: _enterAction,
-      pressed: _pressed.contains(key.spec),
-      preset: widget.clusterPreset,
-      onActivate: () => _commit(key.spec),
+    // Only this key rebuilds when it is pressed or let go.
+    Widget cap = ValueListenableBuilder<bool>(
+      valueListenable: _pressed.listenableFor(key.spec),
+      builder: (context, pressed, _) => _OskKeyCap(
+        spec: key.spec,
+        deck: deck,
+        refined: _refined,
+        keyHeight: drawn.height,
+        keyWidth: drawn.width,
+        spaceLabel: spaceLabel,
+        shift: _shift,
+        ctrlArmed: _ctrlArmed,
+        altArmed: _altArmed,
+        superHeld: _superHeld,
+        ctrlOnSymbols: _ctrlOnSymbols,
+        enterAction: _enterAction,
+        pressed: pressed,
+        preset: widget.clusterPreset,
+        onActivate: () => _commit(key.spec),
+      ),
     );
     if (key.inCluster && key.spec.control != OskControl.clusterSwitch) {
       cap = _ClusterKeyEntrance(direction: switchDirection, child: cap);

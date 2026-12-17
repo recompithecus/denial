@@ -330,19 +330,23 @@ class _OskTouchRecognizer extends OneSequenceGestureRecognizer {
 
 /// Keys under a finger, and keys just released that stay lit a moment so
 /// a quick tap still shows.
-class _PressedKeys extends ChangeNotifier {
+class _PressedKeys {
   static const minimum = Duration(milliseconds: 90);
 
   final _held = <OskKeySpec, int>{};
   final _lingering = <OskKeySpec, Timer>{};
+  final _notifiers = <OskKeySpec, ValueNotifier<bool>>{};
 
   bool contains(OskKeySpec spec) =>
       _held.containsKey(spec) || _lingering.containsKey(spec);
 
+  ValueListenable<bool> listenableFor(OskKeySpec spec) =>
+      _notifiers.putIfAbsent(spec, () => ValueNotifier<bool>(contains(spec)));
+
   void press(OskKeySpec spec) {
     _lingering.remove(spec)?.cancel();
     _held.update(spec, (count) => count + 1, ifAbsent: () => 1);
-    notifyListeners();
+    _notifiers[spec]?.value = true;
   }
 
   void lift(OskKeySpec spec, {required Duration heldFor}) {
@@ -357,27 +361,36 @@ class _PressedKeys extends ChangeNotifier {
     if (remaining > Duration.zero) {
       _lingering[spec] = Timer(remaining, () {
         _lingering.remove(spec);
-        notifyListeners();
+        _notifiers[spec]?.value = _held.containsKey(spec);
       });
     } else {
-      notifyListeners();
+      _notifiers[spec]?.value = false;
     }
   }
 
   void clear() {
+    if (_held.isEmpty && _lingering.isEmpty) return;
     for (final timer in _lingering.values) {
       timer.cancel();
     }
     _lingering.clear();
     _held.clear();
-    notifyListeners();
+    // Reset in place without disposing: the mobile sheet stays mounted while
+    // hidden and reuses these notifiers when shown again.
+    for (final notifier in _notifiers.values) {
+      notifier.value = false;
+    }
   }
 
-  @override
   void dispose() {
     for (final timer in _lingering.values) {
       timer.cancel();
     }
-    super.dispose();
+    _lingering.clear();
+    _held.clear();
+    for (final notifier in _notifiers.values) {
+      notifier.dispose();
+    }
+    _notifiers.clear();
   }
 }

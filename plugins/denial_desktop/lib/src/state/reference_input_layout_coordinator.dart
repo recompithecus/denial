@@ -114,12 +114,15 @@ class ReferenceInputLayoutCoordinator {
     // canvas, the shell those around it, and the app none.
     final overlay = state.systemOverlay;
     if (overlay != null) {
-      final rect = ReferenceShellMetrics.systemOverlayRect(
+      final rect = ReferenceShellMetrics.systemOverlayInputRect(
         viewSize,
-        overlay.geometry!.size,
-        resolvedEdgePanelProgress,
-        shortcuts: shortcuts,
-        preset: clusterPreset,
+        ReferenceShellMetrics.systemOverlayRect(
+          viewSize,
+          overlay.geometry!.size,
+          resolvedEdgePanelProgress,
+          shortcuts: shortcuts,
+          preset: clusterPreset,
+        ),
       );
       _publishInputLayout(
         viewSize: viewSize,
@@ -139,7 +142,7 @@ class ReferenceInputLayoutCoordinator {
           ),
         ],
         softwareKeyboardRegions: softwareKeyboardRegions(
-          scrollStripVisible: state.edgePanelVisible,
+          scrollStripVisible: state.keyboardScrollStripVisible,
         ),
       );
       return;
@@ -165,8 +168,7 @@ class ReferenceInputLayoutCoordinator {
         state.launchTransitionActive ||
         quickSettingsActive ||
         interactions.capturesFullScene;
-    final scrollStripVisible =
-        state.edgePanelVisible && (shellOwnsCanvas || appLifted);
+    final scrollStripVisible = state.keyboardScrollStripVisible;
     // Over a full-screen app the status strip lets touches through and
     // claims only a pull down from the top edge; the tucked gesture pills'
     // strip only a swipe up from the bottom edge, which brings them back.

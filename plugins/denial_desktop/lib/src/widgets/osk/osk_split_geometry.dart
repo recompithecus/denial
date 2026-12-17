@@ -97,6 +97,7 @@ OskGeometry oskSplitLayout(
   return OskGeometry._(
     rows,
     shortcuts,
+    <OskPlacedKey>[for (final row in rows) ...row, ...shortcuts],
     // A finger must leave its key by a quarter key before it slides on.
     first.first.rect.width * 0.25,
     size,

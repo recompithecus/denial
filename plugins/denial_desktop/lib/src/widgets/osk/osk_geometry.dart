@@ -40,6 +40,7 @@ class OskGeometry {
   const OskGeometry._(
     this.rows,
     this.shortcuts,
+    this.keys,
     this.slideMargin,
     this.size,
     this.pitch,
@@ -177,7 +178,16 @@ class OskGeometry {
     final rowPitch = rows.length < 2 || rows[1].isEmpty || rows[0].isEmpty
         ? rowHeight + rowGap
         : rows[1].first.rect.top - rows[0].first.rect.top;
-    return OskGeometry._(rows, shortcuts, slideMargin, size, pitch, rowPitch);
+    final keys = <OskPlacedKey>[for (final row in rows) ...row, ...shortcuts];
+    return OskGeometry._(
+      rows,
+      shortcuts,
+      keys,
+      slideMargin,
+      size,
+      pitch,
+      rowPitch,
+    );
   }
 
   /// One row of [keys] across [width] from [left], less [inset] each side;
@@ -226,17 +236,13 @@ class OskGeometry {
 
   /// The shortcut keys, in their row or at the sides.
   final List<OskPlacedKey> shortcuts;
+  final List<OskPlacedKey> keys;
   final double slideMargin;
   final Size size;
 
   /// From one letter's center to the next, and from row to row.
   final double pitch;
   final double rowPitch;
-
-  Iterable<OskPlacedKey> get keys => [
-    ...rows.expand((row) => row),
-    ...shortcuts,
-  ];
 
   /// Where [position] is across the unsplit board that swipes are decoded
   /// on: the right half moves back by [shift], and the gap between the
