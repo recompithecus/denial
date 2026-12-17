@@ -101,6 +101,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag to select an area · Esc to cancel';
 
   @override
+  String get screenshotPreviewEdit => 'Edit';
+
+  @override
+  String get screenshotPreviewShare => 'Share';
+
+  @override
+  String get screenshotPreviewDelete => 'Delete';
+
+  @override
+  String get screenshotPreviewDeleted => 'Screenshot deleted';
+
+  @override
+  String get screenshotPreviewUndo => 'Undo';
+
+  @override
+  String get screenshotPreviewEditThumbnail => 'Edit screenshot';
+
+  @override
   String get anchorBottomCenter => 'Bottom center';
 
   @override
