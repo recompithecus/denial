@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "denial_apps": {
-    "repository": "https://github.com/denialwm/denial-apps.git",
+    "repository": "https://github.com/recompithecus/nutus.git",
     "branch": "main",
-    "revision": "4a9576d516845b69e3a1618e9f42bd7b1f3e3ae0"
+    "revision": "e433699e152a38c32a98a3f919920ae3d9a9acf9"
   },
   "gpui": {
     "repository": "https://github.com/denialwm/gpui.git",
     "branch": "main",
-    "revision": "47e020d4be8b5e015a4564ac9ad4afd7c0ad6929"
+    "revision": "f81e0d23052e3ed1448949299afc8da5ac9549f0"
   }
 }
