@@ -1345,6 +1345,28 @@ impl SettingsManager {
         }
     }
 
+    /// A media player that plays holds idling off, as a visible inhibitor
+    /// does (`power.inhibitWhileMediaPlays`). Off by default.
+    pub(super) fn inhibit_idle_while_media_plays(&self) -> bool {
+        self.power_flag("inhibitWhileMediaPlays")
+    }
+
+    /// The focused full-screen window holds idling off while it shows
+    /// (`power.inhibitWhileFullscreen`). Off by default.
+    pub(super) fn inhibit_idle_while_fullscreen(&self) -> bool {
+        self.power_flag("inhibitWhileFullscreen")
+    }
+
+    /// Only an explicit `true` turns a `power` switch on.
+    fn power_flag(&self, key: &str) -> bool {
+        self.document
+            .get("power")
+            .and_then(Value::as_object)
+            .and_then(|power| power.get(key))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
     /// Weather provider configuration (`weather.mode`, `weather.country`,
     /// `weather.city`). Off by default.
     pub(super) fn weather(&self) -> super::weather::WeatherSettings {
