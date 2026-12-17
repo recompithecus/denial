@@ -223,6 +223,8 @@ mod window_layout_adapter;
 pub(crate) use window_layout_adapter::LayoutDropTarget;
 #[path = "wayland_frontend/session_apps.rs"]
 mod session_apps;
+#[path = "wayland_frontend/window_info.rs"]
+mod window_info;
 #[path = "wayland_frontend/shortcuts_inhibit.rs"]
 mod shortcuts_inhibit;
 #[path = "wayland_frontend/window_management.rs"]
