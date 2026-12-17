@@ -156,6 +156,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
         child: ShellInputRegion(
           debugLabel: 'Screenshot deleted',
           child: ScreenshotPreviewDeletedStrip(
+            mobile: mobile,
             onUndo: () => unawaited(controller.undo()),
           ),
         ),
@@ -178,6 +179,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
           key: ValueKey<int>(capture.serial),
           capture: capture,
           layout: layout,
+          mobile: mobile,
           from: switch (entry) {
             ScreenshotPreviewEntry.captured => shown,
             ScreenshotPreviewEntry.edited => _screenFit(capture, output),

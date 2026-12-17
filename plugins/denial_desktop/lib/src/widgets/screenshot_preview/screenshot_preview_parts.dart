@@ -8,16 +8,8 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../mobile_ui_metrics.dart';
-import '../notification_banner.dart' show mobileCardDecoration;
 import 'screenshot_preview_plan.dart';
-
-/// The card's surface: the phone card's fill and edge, which follow the
-/// theme and its transparency mode.
-BoxDecoration screenshotPreviewDecoration(BuildContext context) =>
-    mobileCardDecoration(
-      context,
-      BorderRadius.circular(context.shellTheme.panelRadius),
-    );
+import 'screenshot_preview_surface.dart';
 
 /// The capture in its slot: the subject of the card, and a tap on it is Edit.
 class ScreenshotPreviewThumbnail extends StatelessWidget {
@@ -259,16 +251,22 @@ class ScreenshotPreviewActions extends StatelessWidget {
 
 /// "Screenshot deleted" with Undo, where the card was.
 class ScreenshotPreviewDeletedStrip extends StatelessWidget {
-  const ScreenshotPreviewDeletedStrip({required this.onUndo, super.key});
+  const ScreenshotPreviewDeletedStrip({
+    required this.mobile,
+    required this.onUndo,
+    super.key,
+  });
 
+  /// On the phone's screen: the surface is the phone banner's.
+  final bool mobile;
   final VoidCallback onUndo;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
     final l10n = context.l10n;
-    return DecoratedBox(
-      decoration: screenshotPreviewDecoration(context),
+    return ScreenshotPreviewSurface(
+      mobile: mobile,
       child: Padding(
         // The text keeps a notification's inset; Undo sits as far from the
         // strip's end as the rows from the card's.
