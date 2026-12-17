@@ -198,6 +198,40 @@ impl SuspendMode {
     }
 }
 
+/// Which gamepad input lights a screen that idling or the power button
+/// turned off (`power.gamepadWakesDisplay`). Gamepad input keeps a lit
+/// screen lit whichever it is.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum GamepadWake {
+    /// The home (guide) button alone, `BTN_MODE`.
+    #[default]
+    Home,
+    Never,
+    Any,
+}
+
+impl GamepadWake {
+    /// The setting's value: `home`, `never` or `any`.
+    pub fn from_setting(value: &str) -> Option<Self> {
+        match value {
+            "home" => Some(Self::Home),
+            "never" => Some(Self::Never),
+            "any" => Some(Self::Any),
+            _ => None,
+        }
+    }
+
+    /// Whether gamepad input that pressed the home button (`home`) or not
+    /// lights a dark screen.
+    pub fn wakes(self, home: bool) -> bool {
+        match self {
+            Self::Home => home,
+            Self::Never => false,
+            Self::Any => true,
+        }
+    }
+}
+
 #[derive(Debug, Default, Eq, PartialEq)]
 pub struct IdlePolicyActions {
     pub power_requests: Vec<IdlePowerRequest>,
@@ -882,6 +916,25 @@ impl IdlePolicy {
             output,
             powered: true,
         }
+    }
+
+    /// Activity that keeps lit screens lit but never lights a dark one, such
+    /// as gamepad input that `GamepadWake` does not let wake the display.
+    /// While a screen that `note_activity` would light is dark, it changes
+    /// nothing and returns false: the dark screen's lock and sleep keep
+    /// their time. Otherwise the idle timers start again, as with
+    /// `note_activity`, and it returns true.
+    pub fn note_activity_keeping_dark(&mut self, now: Instant) -> bool {
+        let phone = self.phone_output();
+        if self
+            .blanked_outputs
+            .iter()
+            .any(|output| Some(*output) != phone)
+        {
+            return false;
+        }
+        self.reset_idle_interval(now);
+        true
     }
 
     /// How long the user has not touched any input device.
