@@ -10,6 +10,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'screenshot_preview_parts.dart';
 import 'screenshot_preview_plan.dart';
 import 'screenshot_preview_state.dart';
+import 'screenshot_preview_surface.dart';
 
 /// The card's motion and gestures (DIRECTION.md §8): the thumbnail flies
 /// in from what was captured, the card follows a finger 1:1, springs back
@@ -51,6 +52,7 @@ class ScreenshotPreviewCard extends StatefulWidget {
   const ScreenshotPreviewCard({
     required this.capture,
     required this.layout,
+    required this.mobile,
     required this.from,
     required this.output,
     required this.leaving,
@@ -66,6 +68,9 @@ class ScreenshotPreviewCard extends StatefulWidget {
 
   final ScreenshotCapture capture;
   final ScreenshotPreviewLayout layout;
+
+  /// On the phone's screen: the surface is the phone banner's.
+  final bool mobile;
 
   /// Where the thumbnail flies in from, relative to the output.
   final Rect from;
@@ -98,6 +103,13 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
   late final AnimationController _leave = AnimationController(
     vsync: this,
     duration: ScreenshotPreviewMotion.enter,
+  );
+
+  /// The surface's opacity, glass included: the body's entrance, then the
+  /// leaving fade.
+  late final Animation<double> _surfaceFade = _SurfaceFade(
+    first: _enter,
+    next: _leave,
   );
 
   /// The card's offset under a finger and while it springs; one axis.
@@ -285,59 +297,59 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
             _toward *
             (card.width + ScreenshotPreviewMetrics.phoneMargin) *
             leave;
+        // The glass fades with the surface; an opacity group around it
+        // would leave its blur nothing to blur.
         return Transform.translate(
           offset: _offset + Offset(away, 0),
-          child: Opacity(
-            opacity: 1 - leave,
-            child: MouseRegion(
-              onEnter: (_) => _hover(true),
-              onExit: (_) => _hover(false),
-              child: Listener(
-                onPointerDown: (_) => _down(),
-                onPointerUp: (_) => _up(),
-                onPointerCancel: (_) => _up(),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: _panStart,
-                  onPanUpdate: _panUpdate,
-                  onPanEnd: _panEnd,
-                  child: SizedBox.fromSize(
-                    size: card.size,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: Opacity(
-                            opacity: body,
-                            child: DecoratedBox(
-                              decoration: screenshotPreviewDecoration(context),
+          child: MouseRegion(
+            onEnter: (_) => _hover(true),
+            onExit: (_) => _hover(false),
+            child: Listener(
+              onPointerDown: (_) => _down(),
+              onPointerUp: (_) => _up(),
+              onPointerCancel: (_) => _up(),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: _panStart,
+                onPanUpdate: _panUpdate,
+                onPanEnd: _panEnd,
+                child: SizedBox.fromSize(
+                  size: card.size,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: ScreenshotPreviewSurface(
+                          mobile: widget.mobile,
+                          fade: _surfaceFade,
+                        ),
+                      ),
+                      Positioned.fromRect(
+                        rect: layout.column,
+                        child: Opacity(
+                          opacity: body * (1 - leave),
+                          child: Transform.translate(
+                            offset: Offset(
+                              -ScreenshotPreviewMotion.actionsTravel *
+                                  (1 - body),
+                              0,
+                            ),
+                            child: ScreenshotPreviewActions(
+                              onEdit: widget.onEdit,
+                              onShare: widget.onShare,
+                              onDelete: widget.onDelete,
                             ),
                           ),
                         ),
-                        Positioned.fromRect(
-                          rect: layout.column,
-                          child: Opacity(
-                            opacity: body,
-                            child: Transform.translate(
-                              offset: Offset(
-                                -ScreenshotPreviewMotion.actionsTravel *
-                                    (1 - body),
-                                0,
-                              ),
-                              child: ScreenshotPreviewActions(
-                                onEdit: widget.onEdit,
-                                onShare: widget.onShare,
-                                onDelete: widget.onDelete,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned.fromRect(
-                          rect: Rect.lerp(from, layout.thumbnailSlot, flight)!,
+                      ),
+                      Positioned.fromRect(
+                        rect: Rect.lerp(from, layout.thumbnailSlot, flight)!,
+                        child: Opacity(
+                          opacity: 1 - leave,
                           child: _thumbnail(context, radius * flight),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -365,4 +377,13 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
       child: GestureDetector(onTap: onEdit, child: thumbnail),
     );
   }
+}
+
+/// [ScreenshotPreviewMotion.body]'s share of [first], faded out by [next].
+class _SurfaceFade extends CompoundAnimation<double> {
+  _SurfaceFade({required super.first, required super.next});
+
+  @override
+  double get value =>
+      ScreenshotPreviewMotion.body.transform(first.value) * (1 - next.value);
 }
