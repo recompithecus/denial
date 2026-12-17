@@ -33,3 +33,34 @@ final class RewrittenRemoval implements CaptureRemoval {
   @override
   Future<void> forget(ScreenshotCapture capture) async {}
 }
+
+/// A recording, too large to hold in memory: the file is renamed to a
+/// hidden name beside itself, renamed back by Undo, and deleted once
+/// Undo's time is over.
+final class SetAsideRemoval implements CaptureRemoval {
+  const SetAsideRemoval();
+
+  /// Where [path] waits while Undo can still bring it back: hidden, and
+  /// without a video's extension, so no gallery lists it.
+  static String asideOf(String path) {
+    final slash = path.lastIndexOf('/');
+    return '${path.substring(0, slash + 1)}'
+        '.${path.substring(slash + 1)}.deleted';
+  }
+
+  @override
+  Future<void> remove(ScreenshotCapture capture) async {
+    await File(capture.path).rename(asideOf(capture.path));
+  }
+
+  @override
+  Future<void> restore(ScreenshotCapture capture) async {
+    await File(asideOf(capture.path)).rename(capture.path);
+  }
+
+  @override
+  Future<void> forget(ScreenshotCapture capture) async {
+    final aside = File(asideOf(capture.path));
+    if (await aside.exists()) await aside.delete();
+  }
+}
