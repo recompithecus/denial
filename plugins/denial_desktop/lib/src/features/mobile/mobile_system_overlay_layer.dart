@@ -2,6 +2,7 @@ import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
+import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,9 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
         (state) => (state.edgePanelVisible, state.oskShortcuts),
       ),
     );
+    final preset = ref.watch(
+      shellSettingsProvider.select((settings) => settings.osk.clusterPreset),
+    );
     final edgePanelDrag = ref
         .read(referenceShellProvider.notifier)
         .edgePanelDrag;
@@ -81,6 +85,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     overlay.geometry!.size,
                     keyboard,
                     shortcuts: shortcuts,
+                    preset: preset,
                   );
                   return TweenAnimationBuilder<double>(
                     key: ValueKey<String>(
