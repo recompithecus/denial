@@ -5,7 +5,9 @@ import 'package:path/path.dart' as p;
 
 import '../runtime_paths.dart';
 import '../models/desktop_app.dart';
+import '../models/desktop_app_details.dart';
 
+part 'desktop_app_details_reader.dart';
 part 'desktop_entry_fields.dart';
 part 'desktop_icon_search.dart';
 
@@ -187,6 +189,10 @@ class DesktopAppsRepository {
     }
     return null;
   }
+
+  /// [app]'s shortcuts and installer, read from its desktop entry now.
+  Future<DesktopAppDetails> loadDetails(DesktopApp app) =>
+      _readDesktopAppDetails(this, app);
 
   Future<DesktopApp?> _parseDesktopFile(
     String id,
