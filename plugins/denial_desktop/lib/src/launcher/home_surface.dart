@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/system_services.dart'
 
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
+import 'home_app_menu_controller.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
 import 'home_icon_locator.dart';
@@ -23,7 +24,9 @@ import 'home_interactions.dart';
 import 'home_launch.dart';
 import 'home_pager.dart';
 import 'home_resize_controller.dart';
+import 'widgets/app_undo_bar.dart';
 import 'widgets/home_app_drawer.dart';
+import 'widgets/home_app_menu_layer.dart';
 import 'widgets/home_backdrop.dart';
 import 'widgets/home_drag_layer.dart';
 import 'widgets/home_folder_panel.dart';
@@ -61,7 +64,7 @@ class HomeSurface extends ConsumerStatefulWidget {
 }
 
 class _HomeSurfaceState extends ConsumerState<HomeSurface>
-    implements HomeGridHost, HomeInteractions {
+    implements HomeGridHost, HomeInteractions, HomeAppMenuHost {
   static const EdgeInsets _contentPadding = EdgeInsets.fromLTRB(0, 66, 0, 4);
 
   /// A widget held in its resize frame starts moving past this distance.
@@ -79,6 +82,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   late final drag = HomeDragController(this);
   @override
   late final resize = HomeResizeController(this);
+  late final _menu = HomeAppMenuController(this);
 
   HomeGridGeometry? _geometry;
   int? _pointer;
@@ -143,6 +147,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     _locator.detach(_iconFor);
     _backgroundHold?.dispose();
     _drawer.dispose();
+    _menu.dispose();
     drag.dispose();
     resize.dispose();
     folders.dispose();
@@ -165,6 +170,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     }
     if (_editing) setState(() => _editing = false);
     resize.exit();
+    _menu.cancel();
     drag.abandon();
   }
 
@@ -227,6 +233,9 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   ValueListenable<Set<String>> get hiddenItems => _locator.hidden;
 
   @override
+  ValueListenable<Set<String>> get leavingItems => _menu.leaving;
+
+  @override
   void launch(HomeGridItem app, Rect iconRect) {
     if (_swallowTap || drag.active) return;
     unawaited(launchHomeApp(context, ref, app, iconRect));
@@ -258,6 +267,10 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       return;
     }
     resize.exit();
+    if (item.isApp) {
+      _menu.hold(item, index, tileRect, pointer, inFolder: inFolder);
+      return;
+    }
     drag.start(
       item: item,
       source: index,
@@ -303,6 +316,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void _pointerMove(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
     _taps.move(event);
+    if (_menu.move(event.position)) return;
     final held = _heldWidget;
     if (held != null &&
         !drag.active &&
@@ -324,7 +338,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     if (event.pointer != _pointer) return;
     _pointer = null;
     _heldWidget = null;
-    if (drag.active) {
+    _menu.up(cancelled: event is PointerCancelEvent);
+    if (drag.active && !drag.held) {
       drag.move(event.position);
       drag.end(cancelled: event is PointerCancelEvent);
     }
@@ -654,6 +669,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
               ),
             ),
             const Positioned.fill(child: HomeFolderPanel()),
+            Positioned.fill(child: HomeAppMenuScrim(dimmed: _menu.dimmed)),
             const Positioned.fill(child: HomeDragLayer()),
           ],
         ),
@@ -740,6 +756,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                         )
                       : const SizedBox.shrink(),
                 ),
+                AppUndoBar(undo: _menu.undo),
               ],
             ),
           ),
