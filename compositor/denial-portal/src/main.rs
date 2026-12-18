@@ -213,6 +213,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cache = Arc::new(RwLock::new(Cache { snapshot: initial }));
     let connection = ConnectionBuilder::session()?
         .name(SERVICE_NAME)?
+        .serve_at(OBJECT_PATH, inhibit::IdleOwners(Arc::clone(&inhibitors)))?
         .serve_at(
             OBJECT_PATH,
             SettingsInterface {
