@@ -70,6 +70,19 @@ fn shell_document(value: Value) -> String {
 }
 
 #[test]
+fn recents_stats_action_leaves_default_to_shell_and_preserves_user_choice() {
+    let key = "denial_desktop.recents_stats_action";
+    let (mut document, _, _) = default_document(true);
+    // No override: the shell can resolve Tasks against the live app catalog.
+    assert!(document["plugins"].get(key).is_none());
+    for action in ["org.denialwm.Tasks", "org.example.Monitor", "none"] {
+        document.get_mut("plugins").unwrap()[key] = Value::from(action);
+        let parsed = parse_document(&render_document(&document).unwrap()).unwrap();
+        assert_eq!(parsed.document["plugins"][key], action);
+    }
+}
+
+#[test]
 fn migrates_idle_timeouts_from_minutes_to_seconds() {
     let temporary = TemporaryDirectory::new("settings-idle-seconds");
     let path = temporary.settings_path();
