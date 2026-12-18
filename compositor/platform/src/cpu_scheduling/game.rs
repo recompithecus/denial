@@ -146,6 +146,14 @@ impl Game {
         self.key
     }
 
+    pub(super) fn floors(&self) -> Vec<Clamp> {
+        self.applied
+            .iter()
+            .copied()
+            .filter(|clamp| clamp.floor > 0)
+            .collect()
+    }
+
     pub(super) fn source(&self) -> Source {
         self.source
     }

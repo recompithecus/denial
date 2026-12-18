@@ -118,6 +118,10 @@ pub(super) struct MinimizedWindows {
 }
 
 impl WaylandFrontend {
+    pub(super) fn callbacks_paused(&self, root: &ObjectId) -> bool {
+        self.frame_pace(root) == FramePace::Paused
+    }
+
     fn frame_pace(&self, root: &ObjectId) -> FramePace {
         if self.surface_is_minimized(root) && self.root_on_phone(root) {
             FramePace::Paused
