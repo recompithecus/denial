@@ -110,6 +110,7 @@
   "bluetoothTrustServiceDevice": "仅在你信任 {deviceName} 时继续。",
   "bluetoothWaitingForDevice": "{code} · 正在等待另一台设备。",
   "brightnessTitle": "亮度",
+  "brightnessExtraDim": "超暗 {percent}%",
   "celsiusUnit": "°C",
   "chargeProtocolFast": "快速",
   "chargeProtocolPowerDelivery": "PD",
