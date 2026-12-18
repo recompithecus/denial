@@ -146,7 +146,11 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
     _look?.removeListener(_previewChanged);
     _look?.dispose();
     _look = SelectedListenable<_TileLook>(
-      Listenable.merge([interactions.drag.drag, interactions.hiddenItems]),
+      Listenable.merge([
+        interactions.drag.drag,
+        interactions.hiddenItems,
+        interactions.leavingItems,
+      ]),
       _lookNow,
     )..addListener(_previewChanged);
     _previewChanged();
@@ -156,9 +160,13 @@ class _HomeSlidingTileState extends State<HomeSlidingTile>
     final interactions = _interactions!;
     final drag = interactions.drag.drag.value;
     final id = widget.item.id;
+    // A tile held for its menu keeps its label; its icon is lifted.
+    final held = drag?.item.id == id && drag!.held && drag.landing == null;
     return (
-      hidden: drag?.item.id == id,
-      iconHidden: interactions.hiddenItems.value.contains(id),
+      hidden:
+          (drag?.item.id == id && !held) ||
+          interactions.leavingItems.value.contains(id),
+      iconHidden: held || interactions.hiddenItems.value.contains(id),
       merging:
           !widget.inFolder &&
           drag != null &&

@@ -100,6 +100,88 @@
       }
     }
   },
+  "homeAppMenuAppInfo": "App info",
+  "@homeAppMenuAppInfo": {
+    "description": "Home and launcher app menu: opens Settings at the app's page."
+  },
+  "homeAppMenuRemoveFromFolder": "Remove from folder",
+  "@homeAppMenuRemoveFromFolder": {
+    "description": "Home app menu, in a folder: moves the app out of the folder onto home."
+  },
+  "homeAppMenuHide": "Hide from home",
+  "@homeAppMenuHide": {
+    "description": "Home and launcher app menu: hides the app from home and the launcher."
+  },
+  "homeAppMenuUninstall": "Uninstall",
+  "@homeAppMenuUninstall": {
+    "description": "Home and launcher app menu: removes the app through its installer."
+  },
+  "homeAppMenuTapToUninstall": "Tap again to uninstall",
+  "@homeAppMenuTapToUninstall": {
+    "description": "Home app menu: the Uninstall row after its first tap, asking for a second."
+  },
+  "homeAppMenuClickToUninstall": "Click again to uninstall",
+  "@homeAppMenuClickToUninstall": {
+    "description": "Launcher app menu: the Uninstall row after its first click, asking for a second."
+  },
+  "homeAppMenuHidden": "{name} hidden from home",
+  "@homeAppMenuHidden": {
+    "description": "Message after hiding an app from its menu, with Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuHideFailed": "Couldn’t hide {name}",
+  "@homeAppMenuHideFailed": {
+    "description": "Message when hiding an app from its menu failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstalling": "Uninstalling {name}…",
+  "@homeAppMenuUninstalling": {
+    "description": "Message while an app is being uninstalled from its menu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstalled": "{name} uninstalled",
+  "@homeAppMenuUninstalled": {
+    "description": "Message after an app was uninstalled from its menu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstallFailed": "Couldn’t uninstall {name}",
+  "@homeAppMenuUninstallFailed": {
+    "description": "Message when uninstalling an app from its menu failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUndo": "Undo",
+  "@homeAppMenuUndo": {
+    "description": "Button on the message after hiding an app: shows it again where it was."
+  },
+  "homeAppMenuSemantics": "{name} options",
+  "@homeAppMenuSemantics": {
+    "description": "Accessible label of an app's long-press or right-click menu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "actionCancel": "Cancel",
   "@actionCancel": {
     "description": "English UI text for actionCancel."
