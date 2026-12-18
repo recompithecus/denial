@@ -31,6 +31,8 @@ import 'widgets/home_grid_page.dart';
 import 'widgets/home_page_editor.dart';
 import 'widgets/home_resize_frame.dart';
 
+part 'home_surface_helpers.dart';
+
 /// The mobile home screen: paged apps, folders and widgets over the
 /// wallpaper.
 class HomeSurface extends ConsumerStatefulWidget {
@@ -216,37 +218,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   }
 
   @override
-  String folderNameFor(List<HomeGridItem> apps) {
-    final l10n = context.l10n;
-    Set<String> categoriesOf(HomeGridItem app) => {
-      for (final category in [
-        ...?app.app?.categories,
-        ...?app.localApp?.categories,
-      ])
-        category.toLowerCase(),
-    };
-    final shared = apps.map(categoriesOf).reduce((a, b) => a.intersection(b));
-    // Freedesktop main categories, most specific first.
-    final names = <String, String>{
-      'game': l10n.homeFolderGames,
-      'development': l10n.homeFolderDevelopment,
-      'graphics': l10n.homeFolderGraphics,
-      'audiovideo': l10n.homeFolderMedia,
-      'audio': l10n.homeFolderMedia,
-      'video': l10n.homeFolderMedia,
-      'office': l10n.homeFolderOffice,
-      'network': l10n.homeFolderInternet,
-      'education': l10n.homeFolderEducation,
-      'science': l10n.homeFolderScience,
-      'settings': l10n.homeFolderSettings,
-      'system': l10n.homeFolderSystem,
-      'utility': l10n.homeFolderUtilities,
-    };
-    for (final MapEntry(key: category, value: name) in names.entries) {
-      if (shared.contains(category)) return name;
-    }
-    return l10n.homeFolderDefaultName;
-  }
+  String folderNameFor(List<HomeGridItem> apps) =>
+      _folderNameFor(context.l10n, apps);
 
   // HomeInteractions ---------------------------------------------------------
 
@@ -773,85 +746,5 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
         ),
       ),
     );
-  }
-}
-
-/// Tickers that run whatever [TickerMode] says.
-class _UnmutedTickers implements TickerProvider {
-  const _UnmutedTickers();
-
-  @override
-  Ticker createTicker(TickerCallback onTick) => Ticker(onTick);
-}
-
-/// A double tap on home's empty background locks the device and blanks the
-/// screen.
-class _BackgroundTaps {
-  _BackgroundTaps({required this.onDoubleTap});
-
-  final VoidCallback onDoubleTap;
-
-  static const Duration _maxTapDuration = Duration(milliseconds: 260);
-  static const Duration _maxInterval = Duration(milliseconds: 360);
-  static const double _moveTolerance = 18;
-  static const double _distanceTolerance = 72;
-
-  Offset? _start;
-  Duration? _startTime;
-  bool _valid = false;
-  Offset? _lastTap;
-  Duration? _lastTapTime;
-  DateTime _lastFired = DateTime.fromMillisecondsSinceEpoch(0);
-
-  void down(PointerDownEvent event, {required bool onBackground}) {
-    _start = event.position;
-    _startTime = event.timeStamp;
-    _valid = onBackground;
-  }
-
-  void move(PointerMoveEvent event) {
-    final start = _start;
-    if (start != null && (event.position - start).distance > _moveTolerance) {
-      _valid = false;
-    }
-  }
-
-  void up(PointerUpEvent event) {
-    final startTime = _startTime;
-    final isTap =
-        _valid &&
-        startTime != null &&
-        event.timeStamp - startTime <= _maxTapDuration;
-    _start = null;
-    _startTime = null;
-    _valid = false;
-    if (!isTap) {
-      _lastTap = null;
-      _lastTapTime = null;
-      return;
-    }
-    final lastTap = _lastTap;
-    final lastTime = _lastTapTime;
-    if (lastTap != null &&
-        lastTime != null &&
-        event.timeStamp - lastTime <= _maxInterval &&
-        (event.position - lastTap).distance <= _distanceTolerance) {
-      _lastTap = null;
-      _lastTapTime = null;
-      final now = DateTime.now();
-      if (now.difference(_lastFired) >= const Duration(seconds: 1)) {
-        _lastFired = now;
-        onDoubleTap();
-      }
-      return;
-    }
-    _lastTap = event.position;
-    _lastTapTime = event.timeStamp;
-  }
-
-  void reset() {
-    _start = null;
-    _startTime = null;
-    _valid = false;
   }
 }
