@@ -233,6 +233,84 @@ abstract class AppLocalizations {
   /// **'{name}, {count, plural, =1{1 app} other{{count} apps}}'**
   String homeFolderApps(String name, int count);
 
+  /// Home and launcher app menu: opens Settings at the app's page.
+  ///
+  /// In en, this message translates to:
+  /// **'App info'**
+  String get homeAppMenuAppInfo;
+
+  /// Home app menu, in a folder: moves the app out of the folder onto home.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from folder'**
+  String get homeAppMenuRemoveFromFolder;
+
+  /// Home and launcher app menu: hides the app from home and the launcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from home'**
+  String get homeAppMenuHide;
+
+  /// Home and launcher app menu: removes the app through its installer.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall'**
+  String get homeAppMenuUninstall;
+
+  /// Home app menu: the Uninstall row after its first tap, asking for a second.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap again to uninstall'**
+  String get homeAppMenuTapToUninstall;
+
+  /// Launcher app menu: the Uninstall row after its first click, asking for a second.
+  ///
+  /// In en, this message translates to:
+  /// **'Click again to uninstall'**
+  String get homeAppMenuClickToUninstall;
+
+  /// Message after hiding an app from its menu, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} hidden from home'**
+  String homeAppMenuHidden(String name);
+
+  /// Message when hiding an app from its menu failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t hide {name}'**
+  String homeAppMenuHideFailed(String name);
+
+  /// Message while an app is being uninstalled from its menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstalling {name}…'**
+  String homeAppMenuUninstalling(String name);
+
+  /// Message after an app was uninstalled from its menu.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} uninstalled'**
+  String homeAppMenuUninstalled(String name);
+
+  /// Message when uninstalling an app from its menu failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t uninstall {name}'**
+  String homeAppMenuUninstallFailed(String name);
+
+  /// Button on the message after hiding an app: shows it again where it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get homeAppMenuUndo;
+
+  /// Accessible label of an app's long-press or right-click menu.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} options'**
+  String homeAppMenuSemantics(String name);
+
   /// English UI text for actionCancel.
   ///
   /// In en, this message translates to:
