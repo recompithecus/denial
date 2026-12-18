@@ -50,6 +50,26 @@ pub struct IdlePowerRequest {
     pub powered: bool,
 }
 
+/// What holds the idle timeouts off.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum IdleInhibition {
+    /// Nothing: the timeouts run.
+    #[default]
+    None,
+    /// Something that needs no screen, such as music playing: lock, display
+    /// off and sleep hold, and a screen already off stays off.
+    Hold,
+    /// A visible window or an app that asks: the timeouts hold, and a screen
+    /// the display-off timeout turned off lights again.
+    Wake,
+}
+
+impl From<bool> for IdleInhibition {
+    fn from(inhibited: bool) -> Self {
+        if inhibited { Self::Wake } else { Self::None }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct IdlePolicyConfiguration {
     pub lock_timeout: Option<Duration>,
@@ -862,18 +882,24 @@ impl IdlePolicy {
         self.wake_blanked_outputs()
     }
 
-    pub fn evaluate<I>(&mut self, now: Instant, inhibited: bool, outputs: I) -> IdlePolicyActions
+    pub fn evaluate<I>(
+        &mut self,
+        now: Instant,
+        inhibition: impl Into<IdleInhibition>,
+        outputs: I,
+    ) -> IdlePolicyActions
     where
         I: IntoIterator<Item = (OutputId, bool)>,
         I::IntoIter: Clone,
     {
+        let inhibition = inhibition.into();
         // The dark screen locks on time even while playback holds idling
         // off: the user chose to turn it off.
         let screen_off_lock = self.screen_off_lock_at.is_some_and(|at| now >= at);
         if screen_off_lock {
             self.screen_off_lock_at = None;
         }
-        if inhibited {
+        if inhibition != IdleInhibition::None {
             if !std::mem::replace(&mut self.inhibited, true) {
                 self.reset_idle_interval(now);
             }
@@ -882,8 +908,9 @@ impl IdlePolicy {
             // separate physical input event.
             return IdlePolicyActions {
                 // Inhibitors prevent automatic sleep; they cannot undo the
-                // user's power button or explicit screen-off request.
-                power_requests: if self.manually_blanked {
+                // user's power button or explicit screen-off request, and
+                // one that needs no screen lights none.
+                power_requests: if self.manually_blanked || inhibition == IdleInhibition::Hold {
                     Vec::new()
                 } else {
                     self.wake_blanked_outputs()

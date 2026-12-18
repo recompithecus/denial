@@ -141,3 +141,29 @@ pub(super) fn start_text_prediction(
         }
     }
 }
+
+/// Follows whether a media player plays; `power.inhibitWhileMediaPlays`
+/// decides whether that holds idling off.
+pub(super) fn start_media_playback(
+    event_loop: &mut EventLoop<'_, RuntimeState>,
+) -> Result<Option<media_playback::MediaPlayback>, Box<dyn Error>> {
+    let (playing_sender, playing_source) = channel();
+    event_loop
+        .handle()
+        .insert_source(playing_source, |event, _, state: &mut RuntimeState| {
+            if let ChannelEvent::Msg(playing) = event
+                && let Some(frontend) = state.wayland.as_mut()
+            {
+                frontend.set_media_playing(playing);
+            }
+        })?;
+    match media_playback::MediaPlayback::start(move |playing| {
+        let _ = playing_sender.send(playing);
+    }) {
+        Ok(playback) => Ok(Some(playback)),
+        Err(error) => {
+            warn!(%error, "could not follow media players");
+            Ok(None)
+        }
+    }
+}
