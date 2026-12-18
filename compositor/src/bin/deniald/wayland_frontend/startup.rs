@@ -261,6 +261,8 @@ impl WaylandFrontend {
         }
         let libinput = init_libinput(event_loop, session.clone(), seat_name)?;
         let input_rescan = super::input_hotplug::init(event_loop, &session)?;
+        let mobile_profile =
+            denial_core::environment::var("DENIAL_SHELL_PROFILE").as_deref() == Ok("mobile");
         let mut frontend = Self {
             output_metadata_device: display_device,
             socket_name,
@@ -411,9 +413,10 @@ impl WaylandFrontend {
             frame_timeline,
             pets: Default::default(),
             ambient: Default::default(),
-            mobile_shell: denial_core::environment::var("DENIAL_SHELL_PROFILE").as_deref()
-                == Ok("mobile"),
+            mobile_shell: mobile_profile,
+            mobile_profile,
             last_press_output: None,
+            connected_panels: Vec::new(),
             idle_inhibitors,
             idle_inhibition_dirty: true,
             charge_hold_dirty: true,
