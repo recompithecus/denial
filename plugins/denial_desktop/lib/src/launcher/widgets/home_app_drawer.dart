@@ -16,7 +16,8 @@ import 'home_tiles.dart';
 /// Every app in the catalog, on home or not, by name, in a full-screen glass sheet
 /// that rises from the bottom as [openness] goes from 0 to 1. Pulled down
 /// from the top of its list, it follows the finger up and down until the
-/// finger lifts, and [onDrag] and [onDragEnd] report it.
+/// finger lifts, and [onDrag] and [onDragEnd] report it. A hold on an app
+/// opens its menu ([onMenu]).
 class HomeAppDrawer extends StatefulWidget {
   const HomeAppDrawer({
     super.key,
@@ -24,6 +25,7 @@ class HomeAppDrawer extends StatefulWidget {
     required this.apps,
     required this.columns,
     required this.onLaunch,
+    required this.onMenu,
     required this.onDrag,
     required this.onDragEnd,
   });
@@ -36,6 +38,9 @@ class HomeAppDrawer extends StatefulWidget {
 
   /// Opens an app from its icon, in global coordinates.
   final void Function(HomeGridItem app, Rect iconRect) onLaunch;
+
+  /// Opens an app's menu at a position in global coordinates.
+  final void Function(HomeGridItem app, Offset position) onMenu;
 
   /// Downward travel, in logical pixels.
   final ValueChanged<double> onDrag;
@@ -226,6 +231,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                                     key: ValueKey(apps[index].id),
                                     app: apps[index],
                                     onLaunch: widget.onLaunch,
+                                    onMenu: widget.onMenu,
                                   ),
                                   childCount: apps.length,
                                   addRepaintBoundaries: false,
@@ -277,10 +283,16 @@ class _SheetPullPhysics extends ClampingScrollPhysics {
 }
 
 class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({super.key, required this.app, required this.onLaunch});
+  const _DrawerTile({
+    super.key,
+    required this.app,
+    required this.onLaunch,
+    required this.onMenu,
+  });
 
   final HomeGridItem app;
   final void Function(HomeGridItem app, Rect iconRect) onLaunch;
+  final void Function(HomeGridItem app, Offset position) onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +307,7 @@ class _DrawerTile extends StatelessWidget {
         );
         onLaunch(app, HomeTileMetrics.iconRectIn(rect));
       },
+      onLongPressStart: (details) => onMenu(app, details.globalPosition),
       child: HomeGridItemCard(item: app, allowMerge: false),
     );
   }

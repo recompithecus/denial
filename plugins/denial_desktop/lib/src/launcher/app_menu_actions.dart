@@ -10,7 +10,20 @@ import 'app_menu_style.dart';
 
 /// What an app menu offers, in its order: the app's own shortcuts, then
 /// the system's.
-enum AppMenuOptionKind { shortcut, info, removeFromFolder, hide, uninstall }
+enum AppMenuOptionKind {
+  shortcut,
+  info,
+  removeFromFolder,
+  addToHome,
+  removeFromHome,
+  hide,
+  uninstall,
+}
+
+/// Where a menu opens. On home its rows act on home: Remove from home takes
+/// the app off home only. Over the catalog (the drawer, the desk launcher)
+/// they act on the app: Hide app hides it everywhere.
+enum AppMenuPlace { home, catalog }
 
 @immutable
 class AppMenuOption {
@@ -33,19 +46,26 @@ class AppMenuOption {
 }
 
 /// The options for [app] (null for an app with no desktop entry) with the
-/// [details] its entry gives. Hiding needs a desktop entry; uninstalling
-/// needs an installer that can remove the app.
+/// [details] its entry gives, at [place]. Add to home shows over the catalog
+/// when [canAddToHome]; hiding needs a desktop entry; uninstalling needs an
+/// installer that can remove the app.
 List<AppMenuOption> appMenuOptions({
   required DesktopApp? app,
   required DesktopAppDetails details,
+  AppMenuPlace place = AppMenuPlace.catalog,
   bool inFolder = false,
+  bool canAddToHome = false,
 }) {
+  final home = place == AppMenuPlace.home;
   return List.unmodifiable([
     for (final action in details.actions.take(AppMenuMetrics.maxShortcuts))
       AppMenuOption(AppMenuOptionKind.shortcut, action: action),
     const AppMenuOption(AppMenuOptionKind.info),
-    if (inFolder) const AppMenuOption(AppMenuOptionKind.removeFromFolder),
-    if (app != null) const AppMenuOption(AppMenuOptionKind.hide),
+    if (home && inFolder)
+      const AppMenuOption(AppMenuOptionKind.removeFromFolder),
+    if (home) const AppMenuOption(AppMenuOptionKind.removeFromHome),
+    if (!home && canAddToHome) const AppMenuOption(AppMenuOptionKind.addToHome),
+    if (!home && app != null) const AppMenuOption(AppMenuOptionKind.hide),
     if (app != null && details.installer != null)
       const AppMenuOption(AppMenuOptionKind.uninstall),
   ]);
@@ -77,29 +97,55 @@ void openAppInfo(WidgetRef ref, DesktopAppDetails details) {
   );
 }
 
-/// Hides [app] from home and the launcher; null when its entry could not
-/// be written.
-Future<DesktopAppHiding?> hideApp(WidgetRef ref, DesktopApp app) async {
+/// A hidden app: how to show it again, and where home had it.
+typedef AppHidden = ({DesktopAppHiding hiding, HomeRemoval? homePlace});
+
+/// Hides [app] everywhere: home, the drawer and the launcher's search. Null
+/// when its entry could not be written.
+Future<AppHidden?> hideApp(WidgetRef ref, DesktopApp app) async {
+  final grid = ref.read(homeGridControllerProvider).value;
+  final homePlace = grid == null
+      ? null
+      : HomeGridRemoval.remove(grid.slots, HomeGridItem.app(app).id)?.removal;
   try {
     final hiding = await ref.read(desktopAppVisibilityProvider).hide(app);
     _refreshApps(ref);
-    return hiding;
+    return (hiding: hiding, homePlace: homePlace);
   } on Object catch (error) {
     debugPrint('App menu: hiding ${app.id} failed: $error');
     return null;
   }
 }
 
-/// Undoes [hiding]; completes once the app is back in the catalog.
-Future<void> showAppAgain(WidgetRef ref, DesktopAppHiding hiding) async {
+/// Undoes [hidden]: the app comes back to the catalog, and to its place on
+/// home when it had one.
+Future<void> showAppAgain(WidgetRef ref, AppHidden hidden) async {
   try {
-    await ref.read(desktopAppVisibilityProvider).undo(hiding);
+    await ref.read(desktopAppVisibilityProvider).undo(hidden.hiding);
   } on Object catch (error) {
-    debugPrint('App menu: showing ${hiding.path} again failed: $error');
+    debugPrint('App menu: showing ${hidden.hiding.path} again failed: $error');
   }
-  await ref
-      .read(homeGridControllerProvider.notifier)
-      .refreshDesktopApps(reason: 'manual');
+  final controller = ref.read(homeGridControllerProvider.notifier);
+  await controller.refreshDesktopApps(reason: 'manual');
+  final place = hidden.homePlace;
+  if (place == null) return;
+  await _untilInCatalog(ref, place.item.id);
+  controller.undoRemoval(place);
+}
+
+/// Completes once the catalog has the app with [id], or after a while,
+/// should it not.
+Future<void> _untilInCatalog(WidgetRef ref, String id) async {
+  bool has() =>
+      ref
+          .read(homeGridControllerProvider)
+          .value
+          ?.apps
+          .any((app) => app.id == id) ??
+      false;
+  for (var waited = 0; waited < 40 && !has(); waited += 1) {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
 }
 
 /// Removes the app through [installer]; returns why it could not.

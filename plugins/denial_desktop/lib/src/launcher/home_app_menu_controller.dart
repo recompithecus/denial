@@ -205,6 +205,7 @@ class HomeAppMenuController {
       options: appMenuOptions(
         app: app,
         details: details,
+        place: AppMenuPlace.home,
         inFolder: shown.inFolder,
       ),
     );
@@ -369,8 +370,11 @@ class HomeAppMenuController {
         // The folder closes, and the held app lands on this page.
         _host.folders.close();
         close();
-      case AppMenuOptionKind.hide:
-        unawaited(_hide(current));
+      case AppMenuOptionKind.removeFromHome:
+        _removeFromHome(current);
+      case AppMenuOptionKind.addToHome || AppMenuOptionKind.hide:
+        // Rows of menus over the catalog; home's menu has none.
+        close();
       case AppMenuOptionKind.uninstall when !current.armed:
         ref.read(hapticsServiceProvider).pulse();
         menu.value = current.copyWith(armed: true);
@@ -395,37 +399,22 @@ class HomeAppMenuController {
 
   void _stay(String id) => leaving.value = {...leaving.value}..remove(id);
 
-  Future<void> _hide(HomeAppMenu shown) async {
-    final app = shown.item.app;
-    if (app == null) return;
+  /// Takes the app off home; it stays in the drawer and the launcher.
+  void _removeFromHome(HomeAppMenu shown) {
+    final id = shown.item.id;
     final l10n = _host.context.l10n;
     final name = _nameOf(shown);
-    final place = _placeOf(shown);
     _leave(shown);
-    final hiding = await hideApp(_host.ref, app);
-    if (hiding == null) {
-      _stay(shown.item.id);
-      undo.value = AppUndo(l10n.homeAppMenuHideFailed(name));
-      return;
-    }
-    undo.value = AppUndo(
-      l10n.homeAppMenuHidden(name),
-      onUndo: () => unawaited(_showAgain(shown.item.id, hiding, place)),
-    );
-    await _await(shown.item.id, present: false);
-    _stay(shown.item.id);
-  }
-
-  Future<void> _showAgain(
-    String id,
-    DesktopAppHiding hiding,
-    _HomePlace place,
-  ) async {
-    leaving.value = {...leaving.value, id};
-    await showAppAgain(_host.ref, hiding);
-    await _await(id, present: true);
-    _restore(id, place);
+    final removal = _host.gridController.removeFromHome(id);
     _stay(id);
+    if (removal == null) return;
+    final pageSize = _host.geometry?.pageSize;
+    undo.value = AppUndo(
+      removal.drawerTurnedOn
+          ? l10n.homeAppMenuRemovedToDrawer(name)
+          : l10n.homeAppMenuRemoved(name),
+      onUndo: () => _host.gridController.undoRemoval(removal, pageSize),
+    );
   }
 
   Future<void> _uninstall(HomeAppMenu shown) async {
@@ -449,8 +438,7 @@ class HomeAppMenuController {
 
   // Home's layout ------------------------------------------------------------
 
-  bool _onHome(String id) =>
-      _host.grid?.apps.any((app) => app.id == id) ?? false;
+  bool _onHome(String id) => _host.grid?.holds(id) ?? false;
 
   /// Completes once the app with [id] is on home, or off it; or after a
   /// while, should the catalog not change.
@@ -471,44 +459,4 @@ class HomeAppMenuController {
       subscription.close();
     }
   }
-
-  _HomePlace _placeOf(HomeAppMenu shown) {
-    final folder = shown.inFolder ? _host.grid?.slots[shown.index] : null;
-    return (
-      index: shown.index,
-      folderId: folder?.id,
-      folderName: folder?.folderName,
-    );
-  }
-
-  /// Puts an app that came back where it was: its cell, when still free,
-  /// or its folder.
-  void _restore(String id, _HomePlace place) {
-    final grid = _host.grid;
-    final geometry = _host.geometry;
-    if (grid == null || geometry == null) return;
-    final at = grid.slots.indexWhere((slot) => slot?.id == id);
-    if (at < 0) return;
-    final controller = _host.gridController;
-    final folderId = place.folderId;
-    if (folderId == null) {
-      if (at != place.index &&
-          place.index < grid.slots.length &&
-          HomeGridLayout.anchorForCell(place.index, grid.slots) == null &&
-          controller.canMoveSlot(at, place.index, geometry.pageSize)) {
-        controller.moveSlot(at, place.index, geometry.pageSize);
-      }
-      return;
-    }
-    var folder = grid.slots.indexWhere((slot) => slot?.id == folderId);
-    // A folder left with one app became that app, where the folder was.
-    if (folder < 0 && grid.slots[place.index]?.isApp == true) {
-      folder = place.index;
-    }
-    if (folder >= 0 && controller.canMerge(at, folder)) {
-      controller.merge(at, folder, folderName: place.folderName ?? '');
-    }
-  }
 }
-
-typedef _HomePlace = ({int index, String? folderId, String? folderName});

@@ -14,8 +14,11 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
     show hapticsServiceProvider;
 
+import '../desktop/desktop_app_menu.dart';
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
+import 'app_menu_actions.dart';
+import 'app_menu_style.dart';
 import 'home_app_menu_controller.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
@@ -27,6 +30,7 @@ import 'home_resize_controller.dart';
 import 'widgets/app_undo_bar.dart';
 import 'widgets/home_app_drawer.dart';
 import 'widgets/home_app_menu_layer.dart';
+import 'widgets/home_app_tile.dart';
 import 'widgets/home_backdrop.dart';
 import 'widgets/home_drag_layer.dart';
 import 'widgets/home_folder_panel.dart';
@@ -746,6 +750,15 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                     apps: contents.apps!,
                     columns: _geometry!.columns,
                     onLaunch: _launchFromDrawer,
+                    onMenu: (app, position) => _showDrawerAppMenu(
+                      ref,
+                      context,
+                      app,
+                      position,
+                      pageSize: _geometry?.pageSize,
+                      undo: _menu.undo,
+                      closeDrawer: () => _drawer.value = 0,
+                    ),
                     onDrag: _moveDrawer,
                     onDragEnd: _settleDrawer,
                   ),
