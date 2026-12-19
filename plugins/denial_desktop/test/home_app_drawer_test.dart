@@ -41,6 +41,29 @@ HomeGridItem _app(String name) => HomeGridItem.app(
   ),
 );
 
+/// The open drawer over [apps]. Built by name, so this test also runs where
+/// local/home-holds-placed-only and local/app-long-press-menu give the
+/// drawer the catalog as `apps` and an `onMenu` in place of `slots`.
+Widget _drawer(List<HomeGridItem> apps) {
+  final named = <Symbol, Object?>{
+    #openness: const AlwaysStoppedAnimation<double>(1),
+    #columns: 4,
+    #onLaunch: (HomeGridItem _, Rect _) {},
+    #onDrag: (double _) {},
+    #onDragEnd: (double _) {},
+  };
+  try {
+    return Function.apply(HomeAppDrawer.new, const [], {...named, #slots: apps})
+        as Widget;
+  } on NoSuchMethodError {
+    return Function.apply(HomeAppDrawer.new, const [], {
+      ...named,
+      #apps: apps,
+      #onMenu: (HomeGridItem _, Offset _) {},
+    }) as Widget;
+  }
+}
+
 /// Opens the drawer over a red home, with [topInset] above the shell.
 Future<GlobalKey> _pumpDrawer(
   WidgetTester tester, {
@@ -74,17 +97,10 @@ Future<GlobalKey> _pumpDrawer(
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: _home),
-                  HomeAppDrawer(
-                    openness: const AlwaysStoppedAnimation(1),
-                    slots: [
-                      for (final name in ['Files', 'Maps', 'Terminal'])
-                        _app(name),
-                    ],
-                    columns: 4,
-                    onLaunch: (_, _) {},
-                    onDrag: (_) {},
-                    onDragEnd: (_) {},
-                  ),
+                  _drawer([
+                    for (final name in ['Files', 'Maps', 'Terminal'])
+                      _app(name),
+                  ]),
                 ],
               ),
             ),
