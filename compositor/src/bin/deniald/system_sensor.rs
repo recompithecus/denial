@@ -97,8 +97,9 @@ pub(super) trait Reading: Copy + Debug + PartialEq + Send + 'static {
     /// The property that holds the reading.
     const PROPERTY: &'static str;
     /// The same sensor where iio-sensor-proxy stands in for steinerd. Its
-    /// value has the type `Value` too.
-    const PROXY: ProxySensor;
+    /// value has the type `Value` too. `None` where iio-sensor-proxy has no
+    /// such sensor: there it reads `NONE` while wanted, and is never claimed.
+    const PROXY: Option<ProxySensor>;
     /// Stands where there is no sensor or no service.
     const NONE: Self;
     /// Whether a steinerd claim starts with the reading the last one ended
@@ -224,7 +225,8 @@ impl HubWake {
 
 trait SensorSlot: Send {
     fn sensor_name(&self) -> &'static str;
-    fn calls(&self, service: Service) -> SensorCalls;
+    /// `None` where the service has no such sensor.
+    fn calls(&self, service: Service) -> Option<SensorCalls>;
 
     fn wanted(&self) -> bool;
     fn is_claimed(&self) -> bool;
@@ -257,7 +259,7 @@ impl<R: Reading> SensorSlot for TypedSensor<R> {
         R::SENSOR
     }
 
-    fn calls(&self, service: Service) -> SensorCalls {
+    fn calls(&self, service: Service) -> Option<SensorCalls> {
         sensor_calls::<R>(service)
     }
 
@@ -311,9 +313,9 @@ impl<R: Reading> SensorSlot for TypedSensor<R> {
     }
 }
 
-fn sensor_calls<R: Reading>(service: Service) -> SensorCalls {
+fn sensor_calls<R: Reading>(service: Service) -> Option<SensorCalls> {
     match service {
-        Service::Steinerd => SensorCalls {
+        Service::Steinerd => Some(SensorCalls {
             claim: "Claim",
             release: "Release",
             argument: Some(R::SENSOR),
@@ -321,16 +323,16 @@ fn sensor_calls<R: Reading>(service: Service) -> SensorCalls {
             property: R::PROPERTY,
             requires: None,
             starts_with_last: R::STARTS_WITH_LAST,
-        },
-        Service::SensorProxy => SensorCalls {
-            claim: R::PROXY.claim,
-            release: R::PROXY.release,
+        }),
+        Service::SensorProxy => R::PROXY.map(|proxy| SensorCalls {
+            claim: proxy.claim,
+            release: proxy.release,
             argument: None,
-            present: R::PROXY.present,
-            property: R::PROXY.property,
-            requires: R::PROXY.requires,
+            present: proxy.present,
+            property: proxy.property,
+            requires: proxy.requires,
             starts_with_last: true,
-        },
+        }),
     }
 }
 
@@ -382,9 +384,9 @@ fn any_claimed(slots: &[Box<dyn SensorSlot>]) -> bool {
     slots.iter().any(|slot| slot.is_claimed())
 }
 
-fn needs_reconcile(slots: &[Box<dyn SensorSlot>]) -> bool {
+fn needs_reconcile(service: Service, slots: &[Box<dyn SensorSlot>]) -> bool {
     slots.iter().any(|slot| {
-        let should_claim = !slot.is_closed() && slot.wanted();
+        let should_claim = !slot.is_closed() && slot.wanted() && slot.calls(service).is_some();
         slot.is_claimed() != should_claim
     })
 }
@@ -461,8 +463,9 @@ impl<'a> ServiceProxies<'a> {
     }
 
     async fn release(&self, slot: &mut dyn SensorSlot) {
-        let calls = slot.calls(self.service);
-        let _ = self.call(calls.release, calls.argument).await;
+        if let Some(calls) = slot.calls(self.service) {
+            let _ = self.call(calls.release, calls.argument).await;
+        }
         slot.set_claimed(false);
     }
 }
@@ -584,7 +587,7 @@ where
         if !any_claimed(slots) {
             return ServiceResult::Idle;
         }
-        if needs_reconcile(slots) {
+        if needs_reconcile(proxies.service, slots) {
             continue;
         }
 
@@ -638,7 +641,10 @@ async fn reconcile_claims(
 ) -> Result<(), String> {
     let proxy = &proxies.proxy;
     for slot in slots.iter_mut() {
-        let calls = slot.calls(proxies.service);
+        let Some(calls) = slot.calls(proxies.service) else {
+            read_nothing_here(slot.as_mut());
+            continue;
+        };
         let should_claim = !slot.is_closed() && slot.wanted();
         if should_claim && !slot.is_claimed() {
             if let Err(error) = proxies.call(calls.claim, calls.argument).await {
@@ -719,7 +725,10 @@ async fn handle_property_signal(
         if slot.is_closed() || !slot.is_claimed() || slot.is_unreadable() {
             continue;
         }
-        let property = slot.calls(proxies.service).property;
+        let Some(calls) = slot.calls(proxies.service) else {
+            continue;
+        };
+        let property = calls.property;
         let owned = if let Some(value) = args.changed_properties.get(&property) {
             match OwnedValue::try_from(value) {
                 Ok(owned) => Some(owned),
@@ -758,6 +767,19 @@ async fn handle_property_signal(
         }
     }
     Ok(())
+}
+
+/// A sensor the service does not have reads `NONE` each time it is wanted,
+/// so whoever waits for its first reading stops waiting.
+fn read_nothing_here(slot: &mut dyn SensorSlot) {
+    if slot.is_closed() {
+        return;
+    }
+    if !slot.wanted() {
+        slot.reset_published();
+    } else if slot.publish_none().is_err() {
+        slot.mark_closed();
+    }
 }
 
 async fn release_all(proxies: &ServiceProxies<'_>, slots: &mut [Box<dyn SensorSlot>]) {
@@ -881,6 +903,50 @@ mod tests {
     struct Received {
         orientations: Vec<Orientation>,
         lights: Vec<Light>,
+    }
+
+    #[test]
+    fn a_sensor_only_steinerd_has_is_never_claimed_from_iio_sensor_proxy() {
+        use crate::wake_orientation::Gravity;
+        let steinerd = sensor_calls::<Gravity>(Service::Steinerd).unwrap();
+        assert_eq!(steinerd.argument, Some("accel"));
+        assert!(!steinerd.starts_with_last);
+        assert!(sensor_calls::<Gravity>(Service::SensorProxy).is_none());
+        assert!(sensor_calls::<Orientation>(Service::SensorProxy).is_some());
+    }
+
+    #[test]
+    fn a_sensor_the_service_lacks_reads_none_once_each_time_it_is_wanted() {
+        use crate::wake_orientation::Gravity;
+        let (events, source) = channel::<Gravity>();
+        let wanted = Arc::new(AtomicBool::new(true));
+        let mut slot = TypedSensor::<Gravity> {
+            wanted: Arc::clone(&wanted),
+            events,
+            published: None,
+            claimed: false,
+            unreadable: false,
+            closed: false,
+        };
+        let mut event_loop = EventLoop::<Vec<Gravity>>::try_new().unwrap();
+        event_loop
+            .handle()
+            .insert_source(source, |event, _, received| {
+                if let Event::Msg(reading) = event {
+                    received.push(reading);
+                }
+            })
+            .unwrap();
+        read_nothing_here(&mut slot);
+        read_nothing_here(&mut slot);
+        wanted.store(false, Ordering::Release);
+        read_nothing_here(&mut slot);
+        wanted.store(true, Ordering::Release);
+        read_nothing_here(&mut slot);
+        let mut received = Vec::new();
+        event_loop.dispatch(Duration::ZERO, &mut received).unwrap();
+        assert_eq!(received, [Gravity::NONE, Gravity::NONE]);
+        assert!(!slot.is_claimed());
     }
 
     fn count(log: &Log, entry: &str) -> usize {
