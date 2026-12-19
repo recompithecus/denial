@@ -5279,6 +5279,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeEditorSharedRowDetail => '切换页面时底栏保持不变';
 
   @override
+  String get homeEditorAddNewApps => '将新应用添加到主屏幕';
+
+  @override
+  String get homeEditorAddNewAppsDetail => '关闭后，新应用在应用抽屉和搜索中';
+
+  @override
+  String get homeEditorDrawerPutBack => '部分应用只在抽屉中。再次点按将它们放到主屏幕';
+
+  @override
   String get homeEditorDone => '完成';
 
   @override

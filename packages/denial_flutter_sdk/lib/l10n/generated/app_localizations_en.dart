@@ -5544,6 +5544,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'The bottom row stays put when you change page';
 
   @override
+  String get homeEditorAddNewApps => 'Add new apps to home';
+
+  @override
+  String get homeEditorAddNewAppsDetail =>
+      'Off: new apps are in the app drawer and search';
+
+  @override
+  String get homeEditorDrawerPutBack =>
+      'Some apps are only in the drawer. Tap again to put them on home';
+
+  @override
   String get homeEditorDone => 'Done';
 
   @override

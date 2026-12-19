@@ -9895,6 +9895,24 @@ abstract class AppLocalizations {
   /// **'The bottom row stays put when you change page'**
   String get homeEditorSharedRowDetail;
 
+  /// Home page editor: switch that puts apps installed later on home.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new apps to home'**
+  String get homeEditorAddNewApps;
+
+  /// Home page editor: what the add new apps switch does, and where new apps are when it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: new apps are in the app drawer and search'**
+  String get homeEditorAddNewAppsDetail;
+
+  /// Home page editor: the app drawer switch after a tap that would turn it off while some apps are not on home; a second tap puts them on home and turns the drawer off.
+  ///
+  /// In en, this message translates to:
+  /// **'Some apps are only in the drawer. Tap again to put them on home'**
+  String get homeEditorDrawerPutBack;
+
   /// Home page editor: button that closes the editor.
   ///
   /// In en, this message translates to:
