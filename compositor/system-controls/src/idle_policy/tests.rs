@@ -1184,3 +1184,107 @@ fn an_inhibition_that_lapses_is_looked_at_again_when_it_does() {
     policy.inhibition_lapses_at(None);
     assert_eq!(policy.next_deadline(), None);
 }
+
+/// deniald's gamepad source: input that may wake goes to `note_activity`,
+/// the rest to `note_activity_keeping_dark`.
+fn gamepad_input(
+    policy: &mut IdlePolicy,
+    now: Instant,
+    wake: GamepadWake,
+    home: bool,
+) -> Vec<IdlePowerRequest> {
+    if wake.wakes(home) {
+        policy.note_activity(now)
+    } else {
+        policy.note_activity_keeping_dark(now);
+        Vec::new()
+    }
+}
+
+#[test]
+fn gamepad_input_keeps_a_lit_screen_on_and_wakes_a_dark_one_as_set() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Screen {
+        Lit,
+        IdleDark,
+        PowerButtonDark,
+    }
+    let started = Instant::now();
+    let dpms = Duration::from_secs(10);
+    let input = started + Duration::from_secs(12);
+    for wake in [GamepadWake::Home, GamepadWake::Never, GamepadWake::Any] {
+        for home in [true, false] {
+            for screen in [Screen::Lit, Screen::IdleDark, Screen::PowerButtonDark] {
+                let mut policy = IdlePolicy::default();
+                policy.configure(configuration(None, Some(dpms), None), started);
+                match screen {
+                    Screen::Lit => {
+                        policy.note_activity(started + Duration::from_secs(9));
+                    }
+                    Screen::IdleDark => {
+                        policy.evaluate(started + dpms, false, [(output(1), true)]);
+                    }
+                    Screen::PowerButtonDark => {
+                        policy.toggle_now([(output(1), true)], started);
+                    }
+                }
+                let requests = gamepad_input(&mut policy, input, wake, home);
+
+                let dark = screen != Screen::Lit;
+                let woke = dark && wake.wakes(home);
+                let case = format!("{wake:?}, home {home}, {screen:?}");
+                let lit = IdlePowerRequest {
+                    output: output(1),
+                    powered: true,
+                };
+                assert_eq!(requests, if woke { vec![lit] } else { Vec::new() }, "{case}");
+                // A lit screen, or one the input woke, starts its timers
+                // again; a screen left dark keeps them, and stays dark to
+                // input that may not wake it.
+                assert_eq!(policy.idle_for(input) == Duration::ZERO, !dark || woke, "{case}");
+                assert_eq!(policy.note_activity_keeping_dark(input), !dark || woke, "{case}");
+            }
+        }
+    }
+    assert_eq!(GamepadWake::default(), GamepadWake::Home);
+}
+
+#[test]
+fn input_that_may_not_wake_leaves_a_dark_screen_to_lock_and_sleep_on_time() {
+    let started = Instant::now();
+    let dpms = Duration::from_secs(10);
+    let mut policy = IdlePolicy::default();
+    policy.configure(
+        IdlePolicyConfiguration {
+            lock_after_screen_off: Some(Duration::from_secs(5)),
+            ..configuration(None, Some(dpms), Some(Duration::from_secs(20)))
+        },
+        started,
+    );
+    policy.evaluate(started + dpms, false, [(output(1), true)]);
+    let deadline = policy.next_deadline();
+
+    assert!(!policy.note_activity_keeping_dark(started + Duration::from_secs(12)));
+    assert_eq!(policy.next_deadline(), deadline);
+    assert!(
+        policy
+            .evaluate(started + Duration::from_secs(15), false, [(output(1), false)])
+            .lock
+    );
+    assert!(
+        policy
+            .evaluate(started + Duration::from_secs(20), false, [(output(1), false)])
+            .suspend
+    );
+}
+
+#[test]
+fn input_that_may_not_wake_keeps_the_desk_lit_beside_a_dark_phone() {
+    let now = Instant::now();
+    let mut policy = phone_beside_desk(now);
+    policy.toggle_now([(output(1), true), (output(2), true)], now);
+    let input = now + Duration::from_secs(20);
+    assert!(policy.note_activity_keeping_dark(input));
+    assert_eq!(policy.idle_for(input), Duration::ZERO);
+    assert!(policy.note_activity(input).is_empty());
+}
