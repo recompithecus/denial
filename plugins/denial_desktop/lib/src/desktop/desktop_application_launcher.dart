@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/localization.dart';
@@ -7,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/default_shell/panel_composition.dart';
+import '../launcher/app_menu_actions.dart';
+import '../launcher/widgets/app_undo_bar.dart';
+import 'desktop_app_menu.dart';
 import 'desktop_workspace.dart';
 
 /// Runtime adapter for the statically selected launcher presentation.
@@ -40,28 +45,38 @@ class DesktopApplicationLauncher extends ConsumerStatefulWidget {
 
 class _DesktopApplicationLauncherHostState
     extends ConsumerState<DesktopApplicationLauncher> {
-  List<HomeGridItem?>? _slots;
+  List<HomeGridItem>? _catalog;
   LocalFlutterApplicationRegistry? _registry;
   Locale? _locale;
   List<LauncherApplication> _applications = const [];
   Map<String, DesktopApp> _desktopApps = const {};
   Map<String, LocalFlutterApplication> _localApps = const {};
 
+  /// What the last app menu did, with Undo for a hidden app.
+  final _undo = ValueNotifier<AppUndo?>(null);
+
+  @override
+  void dispose() {
+    _undo.dispose();
+    super.dispose();
+  }
+
   void _updateCatalog(
     BuildContext context,
-    List<HomeGridItem?>? slots,
+    List<HomeGridItem>? catalog,
     LocalFlutterApplicationRegistry registry,
   ) {
     final locale = Localizations.localeOf(context);
-    if (identical(_slots, slots) &&
+    if (identical(_catalog, catalog) &&
         identical(_registry, registry) &&
         _locale == locale) {
       return;
     }
-    _slots = slots;
+    _catalog = catalog;
     _registry = registry;
     _locale = locale;
-    final desktopApps = HomeGridLayout.appsIn(slots ?? const <HomeGridItem?>[])
+    // Every app, on home or not ([HomeGridState.apps]).
+    final desktopApps = (catalog ?? const <HomeGridItem>[])
         .map((item) => item.app)
         .whereType<DesktopApp>();
     _desktopApps = {
@@ -143,6 +158,22 @@ class _DesktopApplicationLauncherHostState
     }
   }
 
+  void _openMenu(String id, Offset position) {
+    final desktop = _desktopApps[id];
+    final local = _localApps[id];
+    if (desktop == null && local == null) return;
+    unawaited(
+      showDesktopAppMenu(
+        ref,
+        app: desktop,
+        name: desktop?.name ?? local!.titleFor(context),
+        position: position,
+        undo: _undo,
+        onDismissLauncher: widget.onDismiss,
+      ),
+    );
+  }
+
   Widget _buildIcon(BuildContext context, String id) {
     if (_results[id] case final result?) return result.buildIcon(context);
     if (_localApps[id] case final app?) {
@@ -176,11 +207,11 @@ class _DesktopApplicationLauncherHostState
     _updateCatalog(
       context,
       ref.watch(
-        homeGridControllerProvider.select((state) => state.asData?.value.slots),
+        homeGridControllerProvider.select((state) => state.asData?.value.apps),
       ),
       ref.watch(localFlutterApplicationRegistryProvider),
     );
-    return plugin.build(
+    final launcher = plugin.build(
       context,
       launcher: LauncherContext(
         applications: _applications,
@@ -198,7 +229,14 @@ class _DesktopApplicationLauncherHostState
         strings: _RuntimeLauncherStrings(context.l10n),
         linkCursor: ShellMouseCursors.link,
         textCursor: ShellMouseCursors.text,
+        onContextMenu: _openMenu,
       ),
+    );
+    return Stack(
+      children: [
+        launcher,
+        Positioned.fill(child: AppUndoBar(undo: _undo)),
+      ],
     );
   }
 }
