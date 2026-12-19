@@ -661,7 +661,7 @@ await media.seek(const Duration(minutes: 1));
 `DenialWindow.wantsAttention` is true after an app asked for the user while
 another window had the focus, until its window is focused.
 
-## Add to the dashboard, quick settings, search and lock screen
+## Add to the dashboard, quick settings, search, lock screen and status bar
 
 Each of these takes any number of contributions, and the reference desktop shows
 them all:
@@ -672,6 +672,7 @@ them all:
 | `ShellQuickTile` | `dashboard.dart` | A tile in the phone's quick settings |
 | `ShellLauncherSource` | `launcher.dart` | Results in the launcher's search |
 | `ShellLockWidget` | `lock_screen.dart` | A widget on the lock screen |
+| `ShellStatusIndicator` | `status_bar.dart` | A mark in the phone status bar, before the connectivity marks |
 
 Anyone can read the lock screen: show nothing private there.
 
