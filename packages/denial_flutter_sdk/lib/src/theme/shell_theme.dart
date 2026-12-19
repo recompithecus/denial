@@ -6,7 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'backdrop_blur_level.dart';
 import 'glass_configuration.dart';
 import 'shell_color_scheme.dart';
+import 'shell_density.dart';
+import 'shell_design_tokens.dart';
+import 'shell_space_scale.dart';
+import 'shell_state_style.dart';
 import 'shell_text_theme.dart';
+import 'shell_type_scale.dart';
 import 'tokens.dart';
 
 part 'shell_accent_palette.dart';
@@ -31,6 +36,7 @@ class ShellThemeData {
     this.focusedWindowOpacity = 1,
     this.unfocusedWindowOpacity = 1,
     this.liquidAnimations = true,
+    this.tokens = ShellDesignTokens.denial,
     this._resolvedTextTheme,
     this._resolvedAccentPalette,
     this._resolvedGeneratedColorScheme,
@@ -38,7 +44,12 @@ class ShellThemeData {
 
   final ShellColorScheme colors;
   final Color accentSeed;
+
+  /// The user's UI face; empty takes the theme's, [effectiveFontFamily].
   final String fontFamily;
+
+  /// The theme's design tokens: type, spacing, radii, states and motion.
+  final ShellDesignTokens tokens;
   final ShellTextTheme? _resolvedTextTheme;
   final ShellAccentPalette? _resolvedAccentPalette;
   final ColorScheme? _resolvedGeneratedColorScheme;
@@ -129,28 +140,51 @@ class ShellThemeData {
   BorderRadius outerBorderRadius(double baseRadius) =>
       _resolution.outerBorderRadius(baseRadius);
 
-  double get windowRadius => outerRadius(ShellRadii.window);
+  double get windowRadius => outerRadius(tokens.radii.panel);
 
-  double get notificationRadius => scaledRadius(ShellRadii.notification);
+  double get notificationRadius => scaledRadius(tokens.radii.notification);
 
-  double get tileRadius => scaledRadius(ShellRadii.tile);
+  double get tileRadius => scaledRadius(tokens.radii.tile);
 
-  double get tileWideRadius => scaledRadius(ShellRadii.tileWide);
+  double get tileWideRadius => scaledRadius(tokens.radii.tileWide);
 
   /// The outermost corners of a shell panel (dashboard, launcher, flyout,
   /// HUD, dialog): the window roundness, so panels and windows share one
   /// shape. Cards, buttons and fields inside the panel keep the interface
   /// roundness.
-  double get panelRadius => outerRadius(ShellRadii.panel);
+  double get panelRadius => outerRadius(tokens.radii.panel);
 
   /// A panel-sized surface inside a panel, such as a detail sheet that opens
   /// in the Dashboard: the interface roundness, like the rest of a panel's
   /// insides.
-  double get nestedPanelRadius => scaledRadius(ShellRadii.panel);
+  double get nestedPanelRadius => scaledRadius(tokens.radii.panel);
 
-  double get chipRadius => scaledRadius(ShellRadii.chip);
+  double get chipRadius => scaledRadius(tokens.radii.chip);
 
-  double get roundButtonRadius => scaledRadius(ShellRadii.roundButton);
+  double get roundButtonRadius => scaledRadius(tokens.radii.roundButton);
+
+  /// The theme's base radius for [density] at the interface roundness: a
+  /// floating panel's or a group's corners.
+  double baseRadius(ShellDensity density) =>
+      scaledRadius(tokens.radii.baseFor(density));
+
+  /// The UI face: the user's, or the theme's when the user chose none.
+  String get effectiveFontFamily =>
+      fontFamily.isEmpty ? tokens.fontFamily : fontFamily;
+
+  /// The theme's type steps for [density].
+  ShellTypeSteps type(ShellDensity density) => tokens.type.of(density);
+
+  /// The theme's spacing for [density].
+  ShellSpace space(ShellDensity density) => tokens.space.of(density);
+
+  /// How far a highlight stands in from its row for [density].
+  double highlightInset(ShellDensity density) =>
+      tokens.space.of(density).unit * tokens.states.highlightShare;
+
+  /// The fill of a surface [tier]: opaque when the theme separates tiers by
+  /// tone, otherwise with the card or panel opacity, as Denial's own.
+  Color surface(ShellSurfaceTier tier) => _resolution.surface(tier);
 
   /// The normalized backing opacity shared by panels, notifications, and HUDs.
   double get effectivePanelOpacity =>
@@ -199,8 +233,10 @@ class ShellThemeData {
     double? focusedWindowOpacity,
     double? unfocusedWindowOpacity,
     bool? liquidAnimations,
+    ShellDesignTokens? tokens,
   }) {
     return ShellThemeData(
+      tokens: tokens ?? this.tokens,
       colors: colors ?? this.colors,
       accent: accent ?? accentSeed,
       fontFamily: fontFamily ?? this.fontFamily,
@@ -236,10 +272,14 @@ class ShellThemeData {
     }
     final colorsMatch = first.colors == second.colors;
     final accentsMatch = first.accentSeed == second.accentSeed;
-    final fontsMatch = first.fontFamily == second.fontFamily;
+    final tokensMatch = identical(first.tokens, second.tokens);
+    final fontsMatch =
+        first.fontFamily == second.fontFamily &&
+        first.effectiveFontFamily == second.effectiveFontFamily;
     final colorInputsMatch = colorsMatch && accentsMatch;
     double blend(double a, double b) => a + (b - a) * t;
     return ShellThemeData(
+      tokens: t < 0.5 ? first.tokens : second.tokens,
       colors: colorsMatch
           ? first.colors
           : ShellColorScheme.lerp(first.colors, second.colors, t),
@@ -247,7 +287,7 @@ class ShellThemeData {
           ? first.accentSeed
           : Color.lerp(first.accentSeed, second.accentSeed, t)!,
       fontFamily: t < 0.5 ? first.fontFamily : second.fontFamily,
-      resolvedTextTheme: colorsMatch && fontsMatch
+      resolvedTextTheme: colorsMatch && fontsMatch && tokensMatch
           ? first.text
           : ShellTextTheme.lerp(first.text, second.text, t),
       resolvedAccentPalette: colorInputsMatch
@@ -319,7 +359,8 @@ class ShellThemeData {
         other.focusedWindowBorderEnabled == focusedWindowBorderEnabled &&
         other.focusedWindowOpacity == focusedWindowOpacity &&
         other.unfocusedWindowOpacity == unfocusedWindowOpacity &&
-        other.liquidAnimations == liquidAnimations;
+        other.liquidAnimations == liquidAnimations &&
+        identical(other.tokens, tokens);
   }
 
   @override
@@ -339,6 +380,7 @@ class ShellThemeData {
     focusedWindowOpacity,
     unfocusedWindowOpacity,
     liquidAnimations,
+    identityHashCode(tokens),
   );
 }
 
@@ -365,7 +407,8 @@ class ShellTheme extends InheritedWidget {
 /// motion. Every liquid control asks this, never [MediaQuery] alone.
 bool liquidMotionReducedOf(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ||
-    !ShellTheme.of(context).liquidAnimations;
+    !ShellTheme.of(context).liquidAnimations ||
+    !ShellTheme.of(context).tokens.motion.liquid;
 
 class AnimatedShellTheme extends ImplicitlyAnimatedWidget {
   const AnimatedShellTheme({
@@ -426,4 +469,7 @@ extension ShellThemeBuildContext on BuildContext {
   ShellThemeData get shellTheme => ShellTheme.of(this);
 
   ShellColorScheme get shellColors => ShellTheme.colorsOf(this);
+
+  /// The theme's design tokens.
+  ShellDesignTokens get shellTokens => ShellTheme.of(this).tokens;
 }

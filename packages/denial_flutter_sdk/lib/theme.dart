@@ -28,6 +28,17 @@ export 'src/theme/motion.dart'
         springSettleDuration,
         springTo,
         unit;
+export 'src/theme/shell_density.dart' show ShellDensity, ShellDensityScope;
+export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
+export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
+export 'src/theme/shell_radius_scale.dart' show ShellRadiusScale;
+export 'src/theme/shell_shade_tokens.dart' show ShellShadeTokens;
+export 'src/theme/shell_space_scale.dart' show ShellSpace, ShellSpaceScale;
+export 'src/theme/shell_state_style.dart'
+    show ShellSliderFill, ShellStateStyle, ShellSurfaceTier, ShellToggleStyle;
+export 'src/theme/shell_theme_catalog.dart' show ShellThemeCatalog;
+export 'src/theme/shell_type_scale.dart'
+    show ShellTextRoles, ShellTypeScale, ShellTypeStep, ShellTypeSteps;
 export 'src/theme/shell_color_scheme.dart' show ShellColorScheme;
 export 'src/theme/shell_font_catalog.dart' show ShellFontCatalog;
 export 'src/theme/shell_text_theme.dart' show ShellTextTheme;
