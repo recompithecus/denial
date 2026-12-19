@@ -1,0 +1,297 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/widgets.dart';
+
+import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
+
+import '../app_menu_actions.dart';
+import '../app_menu_style.dart';
+import 'launcher_icon.dart';
+
+/// An app menu's rows: the app's shortcuts, a hairline, then the system's
+/// options. Rows have fixed heights, so the menu's size is known before it
+/// is laid out ([AppMenuPanel.sizeOf]) and the menu can be placed first.
+class AppMenuPanel extends StatelessWidget {
+  const AppMenuPanel({
+    super.key,
+    required this.options,
+    required this.metrics,
+    required this.appIconPath,
+    required this.onChoose,
+    this.armed = false,
+    this.focused,
+    this.onFocus,
+  });
+
+  final List<AppMenuOption> options;
+  final AppMenuMetrics metrics;
+
+  /// The app's icon, shown on each of its shortcuts that has none.
+  final String? appIconPath;
+  final ValueChanged<AppMenuOption> onChoose;
+
+  /// Uninstall was tapped once and waits for the second tap.
+  final bool armed;
+
+  /// The row a pointer or the keyboard is on, on a desk.
+  final int? focused;
+  final ValueChanged<int?>? onFocus;
+
+  /// The label a row shows.
+  static String labelOf(
+    AppLocalizations l10n,
+    AppMenuOption option, {
+    required bool armed,
+    required AppMenuMetrics metrics,
+  }) {
+    return switch (option.kind) {
+      AppMenuOptionKind.shortcut => option.action!.name,
+      AppMenuOptionKind.info => l10n.homeAppMenuAppInfo,
+      AppMenuOptionKind.removeFromFolder => l10n.homeAppMenuRemoveFromFolder,
+      AppMenuOptionKind.addToHome => l10n.homeAppMenuAddToHome,
+      AppMenuOptionKind.removeFromHome => l10n.homeAppMenuRemoveFromHome,
+      AppMenuOptionKind.hide => l10n.homeAppMenuHide,
+      AppMenuOptionKind.uninstall when armed =>
+        identical(metrics, AppMenuMetrics.desk)
+            ? l10n.homeAppMenuClickToUninstall
+            : l10n.homeAppMenuTapToUninstall,
+      AppMenuOptionKind.uninstall => l10n.homeAppMenuUninstall,
+    };
+  }
+
+  static TextStyle labelStyle(BuildContext context, AppMenuMetrics metrics) =>
+      DefaultTextStyle.of(context).style.copyWith(
+        fontSize: metrics.label,
+        fontWeight: FontWeight.w500,
+        color: context.shellColors.textPrimary,
+        decoration: TextDecoration.none,
+        height: 1.2,
+      );
+
+  /// The menu's size: wide enough for its longest label, the armed
+  /// Uninstall's included, so arming never resizes it.
+  static Size sizeOf(
+    BuildContext context,
+    List<AppMenuOption> options,
+    AppMenuMetrics metrics,
+  ) {
+    final l10n = context.l10n;
+    final style = labelStyle(context, metrics);
+    final scaler = MediaQuery.textScalerOf(context);
+    var width = metrics.minWidth;
+    for (final option in options) {
+      for (final armed in option.destructive ? [false, true] : [false]) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: labelOf(l10n, option, armed: armed, metrics: metrics),
+            style: style,
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        width = math.max(
+          width,
+          metrics.paddingX * 2 +
+              metrics.icon +
+              metrics.gapX +
+              painter.width +
+              8,
+        );
+        painter.dispose();
+      }
+    }
+    final shortcuts = options
+        .where((option) => option.kind == AppMenuOptionKind.shortcut)
+        .length;
+    final height =
+        metrics.padding * 2 +
+        options.length * metrics.row +
+        (shortcuts > 0 && shortcuts < options.length ? metrics.separator : 0);
+    return Size(width.ceilToDouble(), height);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.shellColors;
+    final children = <Widget>[];
+    for (final (index, option) in options.indexed) {
+      final previous = index == 0 ? null : options[index - 1];
+      if (previous?.kind == AppMenuOptionKind.shortcut &&
+          option.kind != AppMenuOptionKind.shortcut) {
+        children.add(
+          SizedBox(
+            height: metrics.separator,
+            child: Center(child: Container(height: 1, color: colors.hairline)),
+          ),
+        );
+      }
+      children.add(
+        _AppMenuRow(
+          key: ValueKey(option),
+          option: option,
+          label: labelOf(
+            l10n,
+            option,
+            armed: armed && option.destructive,
+            metrics: metrics,
+          ),
+          metrics: metrics,
+          armed: armed && option.destructive,
+          focused: focused == index,
+          appIconPath: appIconPath,
+          onTap: () => onChoose(option),
+          onHover: onFocus == null
+              ? null
+              : (hovered) => onFocus!(hovered ? index : null),
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: metrics.padding),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _AppMenuRow extends StatefulWidget {
+  const _AppMenuRow({
+    super.key,
+    required this.option,
+    required this.label,
+    required this.metrics,
+    required this.armed,
+    required this.focused,
+    required this.appIconPath,
+    required this.onTap,
+    this.onHover,
+  });
+
+  final AppMenuOption option;
+  final String label;
+  final AppMenuMetrics metrics;
+  final bool armed;
+  final bool focused;
+  final String? appIconPath;
+  final VoidCallback onTap;
+  final ValueChanged<bool>? onHover;
+
+  @override
+  State<_AppMenuRow> createState() => _AppMenuRowState();
+}
+
+class _AppMenuRowState extends State<_AppMenuRow> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (pressed != _pressed) setState(() => _pressed = pressed);
+  }
+
+  IconData get _glyph => switch (widget.option.kind) {
+    AppMenuOptionKind.info => Icons.info_outline,
+    AppMenuOptionKind.removeFromFolder => Icons.logout,
+    AppMenuOptionKind.addToHome => Icons.add_to_home_screen,
+    AppMenuOptionKind.removeFromHome => Icons.remove_circle_outline,
+    AppMenuOptionKind.hide => Icons.visibility_off_outlined,
+    AppMenuOptionKind.uninstall => Icons.delete_outline,
+    AppMenuOptionKind.shortcut => Icons.apps,
+  };
+
+  Widget _leading(BuildContext context) {
+    final metrics = widget.metrics;
+    final action = widget.option.action;
+    if (action != null) {
+      return SizedBox.square(
+        dimension: metrics.icon,
+        child: LauncherIcon(iconPath: action.iconPath ?? widget.appIconPath),
+      );
+    }
+    return SizedBox(
+      width: metrics.icon,
+      child: Icon(
+        _glyph,
+        size: metrics.glyph,
+        color: widget.armed
+            ? const Color(0xffffffff)
+            : context.shellColors.textSecondary,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final metrics = widget.metrics;
+    final fill = widget.armed
+        ? AppMenuStyle.destructive
+        : _pressed
+        ? AppMenuStyle.pressedFill
+        : widget.focused
+        ? AppMenuStyle.focusFill
+        : const Color(0x00ffffff);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMenuStyle.arm;
+    final style = AppMenuPanel.labelStyle(context, metrics);
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: MouseRegion(
+        onEnter: widget.onHover == null ? null : (_) => widget.onHover!(true),
+        onExit: widget.onHover == null ? null : (_) => widget.onHover!(false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _press(true),
+          onTapCancel: () => _press(false),
+          onTapUp: (_) => _press(false),
+          onTap: widget.onTap,
+          child: SizedBox(
+            height: metrics.row,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Padding(
+                  padding: metrics.rowInset,
+                  child: AnimatedContainer(
+                    duration: duration,
+                    curve: Motion.standard,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(metrics.rowRadius),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: metrics.paddingX),
+                  child: Row(
+                    children: [
+                      _leading(context),
+                      SizedBox(width: metrics.gapX),
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: widget.armed
+                              ? style.copyWith(color: const Color(0xffffffff))
+                              : style,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
