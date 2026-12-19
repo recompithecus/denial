@@ -341,6 +341,72 @@ abstract class AppLocalizations {
   /// **'Drag to select an area · Esc to cancel'**
   String get screenshotSelectionHint;
 
+  /// Action on the preview card shown after a screenshot: open the screenshot in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get screenshotPreviewEdit;
+
+  /// Action on the preview card shown after a screenshot: open the editor at its Share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get screenshotPreviewShare;
+
+  /// Action on the preview card shown after a screenshot: delete the file.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenshotPreviewDelete;
+
+  /// Shown for four seconds after the preview card's Delete, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot deleted'**
+  String get screenshotPreviewDeleted;
+
+  /// Restores a screenshot just deleted from the preview card.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get screenshotPreviewUndo;
+
+  /// Accessibility label of the preview card's thumbnail, which opens the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit screenshot'**
+  String get screenshotPreviewEditThumbnail;
+
+  /// Shown for four seconds after Delete on the preview card of a screen recording, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording deleted'**
+  String get recordingPreviewDeleted;
+
+  /// Accessibility label of the thumbnail on a screen recording's preview card, which opens the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit recording'**
+  String get recordingPreviewEditThumbnail;
+
+  /// Shown for four seconds where the preview card would be when a screen recording did not start or left no video.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record the screen'**
+  String get recordingPreviewFailed;
+
+  /// Shown for four seconds where the preview card was when the screenshot or recording editor did not start or ended with an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the editor'**
+  String get capturePreviewEditorFailed;
+
+  /// Accessibility label of the red pill in the status bar while the screen is recorded; a tap on it stops the recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get recordingPillStop;
+
   /// English UI text for anchorBottomCenter.
   ///
   /// In en, this message translates to:
@@ -2486,6 +2552,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Screen recording'**
   String get quickSettingsScreenRecording;
+
+  /// Title of the Quick Settings tile that starts a screen recording, while none runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Record screen'**
+  String get quickSettingsRecordScreen;
 
   /// Subtitle of the Screen recording tile while it records.
   ///
