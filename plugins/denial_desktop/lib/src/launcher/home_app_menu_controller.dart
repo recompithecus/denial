@@ -366,6 +366,9 @@ class HomeAppMenuController {
       case AppMenuOptionKind.info:
         close();
         openAppInfo(ref, current.details);
+      case AppMenuOptionKind.store || AppMenuOptionKind.website:
+        close();
+        openStorePage(ref, current.details);
       case AppMenuOptionKind.removeFromFolder:
         // The folder closes, and the held app lands on this page.
         _host.folders.close();

@@ -13,6 +13,12 @@ import 'app_menu_style.dart';
 enum AppMenuOptionKind {
   shortcut,
   info,
+
+  /// The app's page in the store it came from.
+  store,
+
+  /// The app's own website, for an app no store carries.
+  website,
   removeFromFolder,
   addToHome,
   removeFromHome,
@@ -48,7 +54,8 @@ class AppMenuOption {
 /// The options for [app] (null for an app with no desktop entry) with the
 /// [details] its entry gives, at [place]. Add to home shows over the catalog
 /// when [canAddToHome]; hiding needs a desktop entry; uninstalling needs an
-/// installer that can remove the app.
+/// installer that can remove the app; a store page or website needs one to
+/// open.
 List<AppMenuOption> appMenuOptions({
   required DesktopApp? app,
   required DesktopAppDetails details,
@@ -61,6 +68,12 @@ List<AppMenuOption> appMenuOptions({
     for (final action in details.actions.take(AppMenuMetrics.maxShortcuts))
       AppMenuOption(AppMenuOptionKind.shortcut, action: action),
     const AppMenuOption(AppMenuOptionKind.info),
+    if (details.storePage case final page?)
+      AppMenuOption(
+        page is WebsiteLink
+            ? AppMenuOptionKind.website
+            : AppMenuOptionKind.store,
+      ),
     if (home && inFolder)
       const AppMenuOption(AppMenuOptionKind.removeFromFolder),
     if (home) const AppMenuOption(AppMenuOptionKind.removeFromHome),
@@ -71,17 +84,36 @@ List<AppMenuOption> appMenuOptions({
   ]);
 }
 
-/// The details of [app]'s desktop entry, or none.
+/// The details of [app]'s desktop entry, with where its page opens, or
+/// none.
 Future<DesktopAppDetails> loadAppMenuDetails(
   WidgetRef ref,
   DesktopApp? app,
 ) async {
   if (app == null) return DesktopAppDetails.none;
+  final DesktopAppDetails details;
   try {
-    return await ref.read(desktopAppsRepositoryProvider).loadDetails(app);
+    details = await ref.read(desktopAppsRepositoryProvider).loadDetails(app);
   } on Object catch (error) {
     debugPrint('App menu: reading ${app.id} failed: $error');
     return DesktopAppDetails.none;
+  }
+  try {
+    return details.withStorePage(
+      await ref.read(appStorePagesProvider).find(details.installer),
+    );
+  } on Object catch (error) {
+    debugPrint('App menu: finding the page of ${app.id} failed: $error');
+    return details;
+  }
+}
+
+/// Opens the app's page in its store, or its website.
+void openStorePage(WidgetRef ref, DesktopAppDetails details) {
+  final page = details.storePage;
+  if (page == null) return;
+  if (!ref.read(appLauncherProvider).openStorePage(page)) {
+    debugPrint('App menu: opening ${page.uri} failed');
   }
 }
 
