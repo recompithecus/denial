@@ -4,14 +4,22 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 
 import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/system_services.dart'
+    show HapticsService, hapticsServiceProvider;
 
 import '../liquid/liquid.dart';
 import '../liquid/water_reveal.dart' show LiquidRevealScope;
+import 'liquid_bar_detent.dart';
 import 'shade_reference_geometry.dart';
+
+export 'liquid_bar_detent.dart' show LiquidBarDetent;
+
+part 'liquid_range_bar_painter.dart';
 
 /// The shade's vertical brightness and volume slider, filled with liquid
 /// as the volume indicator is (`docs/LIQUID_MOTION.md`).
@@ -20,6 +28,9 @@ import 'shade_reference_geometry.dart';
 /// the tapped height. Past either end the bar stretches like rubber. A
 /// change from elsewhere pours in and tugs the bar toward it, and when the
 /// shade reveals the bar the level pours up from empty.
+///
+/// With a [detent], the level stops partway down on its way (see
+/// [LiquidBarDetent]).
 ///
 /// Without a [value], nothing reports the level: the bar shows empty and
 /// dimmed, reads as unavailable and takes no input but a long press.
@@ -38,6 +49,8 @@ class LiquidRangeBar extends StatefulWidget {
     this.onLongPress,
     this.iconScale = 1,
     this.valueText,
+    this.readout,
+    this.detent,
   });
 
   final IconData icon;
@@ -51,6 +64,11 @@ class LiquidRangeBar extends StatefulWidget {
 
   /// What a level reads as to a screen reader; a percentage without it.
   final String Function(double value)? valueText;
+
+  /// The number the bar shows under the finger; the percentage without it.
+  final String Function(double value)? readout;
+
+  final LiquidBarDetent? detent;
 
   @override
   State<LiquidRangeBar> createState() => _LiquidRangeBarState();
@@ -74,7 +92,14 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
   double _revealValue = 0;
   double _dragStart = 0;
   double _dragTravel = 0;
+  DetentDrag? _detentDrag;
   bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _motion.detent = widget.detent?.at;
+  }
 
   @override
   void didChangeDependencies() {
@@ -91,6 +116,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
   @override
   void didUpdateWidget(covariant LiquidRangeBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _motion.detent = widget.detent?.at;
     // While the finger holds the bar, the value coming back is its own.
     if (!_dragging) _motion.pour(widget.value ?? 0, tug: true);
   }
@@ -115,15 +141,55 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     _dragging = true;
     _dragStart = _motion.target;
     _dragTravel = 0;
+    final detent = widget.detent;
+    _detentDrag = detent == null ? null : DetentDrag(detent, _dragStart);
     widget.onChangeStart?.call();
     _motion.grab(true);
   }
 
   void _dragUpdated(DragUpdateDetails details, double height) {
-    _dragTravel += details.delta.dy;
-    final raw = _dragStart - _dragTravel / math.max(1.0, height);
-    _motion.follow(raw, height, _reach);
-    widget.onChanged(raw.clamp(0.0, 1.0).toDouble());
+    final drag = _detentDrag;
+    if (drag == null) {
+      _dragTravel += details.delta.dy;
+      final raw = _dragStart - _dragTravel / math.max(1.0, height);
+      _motion.follow(raw, height, _reach);
+      widget.onChanged(raw.clamp(0.0, 1.0).toDouble());
+      return;
+    }
+    final crossing = drag.move(details.delta.dy, height);
+    // The stretch lets go from where the pull left it.
+    if (crossing == DetentCrossing.brokeThrough) _motion.breakThrough();
+    // Held at the stop, the bar stretches down toward the finger, as it
+    // does past an end; without liquid motion it only waits.
+    _motion.follow(
+      drag.value,
+      height,
+      _reach,
+      held: _motion.reduced ? 0 : -drag.detent.stretch(drag.pull),
+      tension: drag.tension,
+    );
+    switch (crossing) {
+      case DetentCrossing.brokeThrough:
+        _haptics.tick();
+      case DetentCrossing.crossedUp:
+        _haptics.textureTick();
+      case DetentCrossing.none:
+    }
+    widget.onChanged(drag.value.clamp(0.0, 1.0).toDouble());
+  }
+
+  /// The tick of the stop: a tap when the level breaks through it, a
+  /// fainter one as it passes going up.
+  HapticsService get _haptics => ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(hapticsServiceProvider);
+
+  /// A level set at once that crosses the stop ticks as a drag does.
+  void _crossed(double from, double to) {
+    final at = widget.detent?.at;
+    if (at == null || (from < at) == (to < at)) return;
+    to < at ? _haptics.tick() : _haptics.textureTick();
   }
 
   void _dragEnded() {
@@ -139,15 +205,22 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
         .clamp(0.0, 1.0)
         .toDouble();
     widget.onChangeStart?.call();
+    _crossed(_motion.target, value);
     _motion.pour(value, tug: true);
     widget.onChanged(value);
     widget.onChangeEnd(value);
   }
 
   void _adjust(double delta) {
-    final next = (_motion.target + delta).clamp(0.0, 1.0).toDouble();
+    var next = (_motion.target + delta).clamp(0.0, 1.0).toDouble();
+    final at = widget.detent?.at;
+    // The stop: one step down lands on it, the next goes past.
+    if (at != null && delta < 0 && _motion.target > at + 1e-4 && next < at) {
+      next = at;
+    }
     if (next == _motion.target) return;
     widget.onChangeStart?.call();
+    _crossed(_motion.target, next);
     _motion.pour(next, tug: true);
     widget.onChanged(next);
     widget.onChangeEnd(next);
@@ -225,6 +298,8 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
                           colors: palette,
                           radius: radius,
                           icon: widget.icon,
+                          belowIcon: widget.detent?.belowIcon,
+                          readout: widget.readout,
                           iconSize: 24 * widget.iconScale,
                           textDirection: Directionality.of(context),
                         ),
@@ -386,10 +461,20 @@ class _LiquidBarMotion extends ChangeNotifier {
   final LiquidSpring _surface = LiquidTuning.surface();
   final LiquidSpring _stretch = LiquidTuning.stretch();
   final LiquidSpring _grabbed = LiquidTuning.grab();
+
+  /// Below the stop (1) or above it (0), for the icon; and the notches'
+  /// flash when the level breaks through. Both settle in about 180 ms.
+  final LiquidSpring _below = LiquidSpring(0, stiffness: 1220, dampingRatio: 1);
+  final LiquidSpring _flash = LiquidSpring(0, stiffness: 1220, dampingRatio: 1);
   double _time = 0;
   double _frameDt = 1 / 120;
   double _height = 140;
+  double _tension = 0;
   bool _dragging = false;
+
+  /// The stretch rings after a break while the finger still holds the bar.
+  bool _ringing = false;
+  double? _detent;
   bool reduced = false;
 
   double get level => _level.value.clamp(0.0, 1.0).toDouble();
@@ -397,6 +482,22 @@ class _LiquidBarMotion extends ChangeNotifier {
   double get surface => _surface.value;
   double get grabbed => _grabbed.value;
   double get time => _time;
+
+  /// Where the bar's stop is, if it has one.
+  double? get detent => _detent;
+  set detent(double? at) {
+    if (at == _detent) return;
+    _detent = at;
+    _below.set(_isBelow ? 1 : 0);
+    notifyListeners();
+  }
+
+  bool get _isBelow => _detent != null && _level.target < _detent!;
+  double get below => _below.value.clamp(0.0, 1.0).toDouble();
+
+  /// How hard the finger pulls on the stop, or the flash of its letting
+  /// go: 0 to 1.
+  double get tension => math.max(_tension, _flash.value).clamp(0.0, 1.0);
 
   void pour(double value, {bool tug = false}) {
     final next = value.clamp(0.0, 1.0).toDouble();
@@ -420,8 +521,17 @@ class _LiquidBarMotion extends ChangeNotifier {
     _start();
   }
 
-  void follow(double raw, double height, double reach) {
+  /// The finger asks for [raw]; past an end the bar stretches by rubber,
+  /// and at a stop by [held] pixels, pulled with [tension].
+  void follow(
+    double raw,
+    double height,
+    double reach, {
+    double held = 0,
+    double tension = 0,
+  }) {
     _height = height;
+    _tension = tension;
     final value = raw.clamp(0.0, 1.0).toDouble();
     final dt = math.max(_frameDt, 1 / 240);
     _level.velocity = LiquidTuning.fingerVelocity(
@@ -431,24 +541,56 @@ class _LiquidBarMotion extends ChangeNotifier {
     _level.value = value;
     _level.target = value;
     final over = raw > 1 ? raw - 1 : (raw < 0 ? raw : 0.0);
-    final rubber = LiquidTuning.rubber(over * height, reach: reach);
+    // After a break the stretch rings back on its own.
+    if (over != 0 || held != 0 || !_ringing) {
+      final stretch = over != 0
+          ? LiquidTuning.rubber(over * height, reach: reach)
+          : held;
+      _stretch
+        ..value = stretch
+        ..target = stretch
+        ..velocity = 0;
+      _ringing = false;
+    }
+    _start();
+  }
+
+  /// The level breaks through the stop: the stretch lets go and tugs the
+  /// bar toward the break, and the notches flash.
+  void breakThrough() {
+    _tension = 0;
+    _ringing = true;
     _stretch
-      ..value = rubber
-      ..target = rubber
+      ..target = 0
+      ..velocity -= LiquidTuning.limitKick;
+    _surface.velocity -= 260;
+    _flash
+      ..value = 1
+      ..target = 0
       ..velocity = 0;
     _start();
   }
 
   void release() {
     _dragging = false;
+    _ringing = false;
+    _tension = 0;
     _grabbed.target = 0;
     _stretch.target = 0;
     _start();
   }
 
-  List<LiquidSpring> get _springs => [_level, _surface, _stretch, _grabbed];
+  List<LiquidSpring> get _springs => [
+    _level,
+    _surface,
+    _stretch,
+    _grabbed,
+    _below,
+    _flash,
+  ];
 
   void _start() {
+    _below.target = _isBelow ? 1 : 0;
     if (reduced) {
       for (final spring in _springs) {
         spring.settle();
@@ -471,13 +613,13 @@ class _LiquidBarMotion extends ChangeNotifier {
     _last = elapsed;
     _frameDt = dt;
     _time += dt;
-    if (!_dragging) {
-      _level.step(dt);
-      _stretch.step(dt);
-    }
+    if (!_dragging) _level.step(dt);
+    if (!_dragging || _ringing) _stretch.step(dt);
     _surface.target = LiquidTuning.surfaceTarget(_level.velocity * _height);
     _surface.step(dt);
     _grabbed.step(dt);
+    _below.step(dt);
+    _flash.step(dt);
     if (_dragging) _level.velocity *= LiquidTuning.fingerDecay(dt);
     notifyListeners();
     final resting =
@@ -485,7 +627,9 @@ class _LiquidBarMotion extends ChangeNotifier {
         _level.resting(0.0005) &&
         _surface.resting(0.05) &&
         _stretch.resting(0.05) &&
-        _grabbed.resting(0.001);
+        _grabbed.resting(0.001) &&
+        _below.resting(0.001) &&
+        _flash.resting(0.001);
     if (resting) {
       for (final spring in _springs) {
         spring.settle();
@@ -515,141 +659,4 @@ class _LiquidBarMotion extends ChangeNotifier {
     _ticker.dispose();
     super.dispose();
   }
-}
-
-class _LiquidBarPainter extends CustomPainter {
-  _LiquidBarPainter({
-    required this.motion,
-    required this.colors,
-    required this.radius,
-    required this.icon,
-    required this.iconSize,
-    required this.textDirection,
-  }) : super(repaint: motion);
-
-  final _LiquidBarMotion motion;
-  final _LiquidBarColors colors;
-  final double radius;
-  final IconData icon;
-  final double iconSize;
-  final TextDirection textDirection;
-
-  /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
-  /// paint time so they do not thrash this cache.
-  static final Map<(String, double, int), TextPainter> _glyphs = {};
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final shape = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(math.min(radius, size.shortestSide / 2)),
-    );
-    canvas.drawRRect(shape, Paint()..color = colors.track);
-
-    final level = motion.level;
-    final fill = liquidFillPath(
-      size,
-      level: level,
-      bulge: motion.surface,
-      time: motion.time,
-    );
-    canvas.save();
-    canvas.clipRRect(shape);
-    if (level > 0 || motion.surface.abs() > 0.5) {
-      canvas.drawPath(fill, Paint()..color = colors.fill);
-    }
-    canvas.restore();
-    canvas.drawRRect(
-      shape.deflate(0.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = colors.rim,
-    );
-
-    // The glyph and, under the finger, the number: in ink over the track
-    // and in the fill's ink where the liquid covers them.
-    final grabbed = motion.grabbed.clamp(0.0, 1.0);
-    final glyph = String.fromCharCode(icon.codePoint);
-    final iconCentre = Offset(
-      size.width / 2,
-      size.height - math.max(22.0, 5 + iconSize / 2),
-    );
-    final number = '${(level * 100).round()}';
-    final numberCentre = Offset(size.width / 2, 22);
-    for (final onFill in [false, true]) {
-      canvas.save();
-      if (onFill) {
-        canvas.clipPath(fill);
-      } else {
-        canvas.clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(rect)
-            ..addPath(fill, Offset.zero),
-        );
-      }
-      final ink = onFill ? colors.inkOnFill : colors.ink;
-      final iconPainter = _text(glyph, iconSize, ink, icon: icon);
-      iconPainter.paint(
-        canvas,
-        iconCentre - Offset(iconPainter.width, iconPainter.height) / 2,
-      );
-      if (grabbed > 0.02) {
-        final label = _text(number, 14, ink);
-        final labelOffset =
-            numberCentre - Offset(label.width, label.height) / 2;
-        if (grabbed >= 1) {
-          label.paint(canvas, labelOffset);
-        } else {
-          canvas.saveLayer(
-            (labelOffset & label.size).inflate(2),
-            Paint()..color = Color.fromRGBO(0, 0, 0, grabbed),
-          );
-          label.paint(canvas, labelOffset);
-          canvas.restore();
-        }
-      }
-      canvas.restore();
-    }
-  }
-
-  TextPainter _text(String text, double size, Color color, {IconData? icon}) {
-    final key = (text, size, color.toARGB32());
-    final cached = _glyphs[key];
-    if (cached != null) return cached;
-    if (_glyphs.length >= 96) {
-      for (final painter in _glyphs.values) {
-        painter.dispose();
-      }
-      _glyphs.clear();
-    }
-    return _glyphs[key] = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: size,
-          color: color,
-          fontFamily: icon?.fontFamily,
-          package: icon?.fontPackage,
-          fontWeight: icon == null ? FontWeight.w600 : null,
-          fontFeatures: icon == null
-              ? const [FontFeature.tabularFigures()]
-              : null,
-          height: icon == null ? null : 1,
-        ),
-      ),
-      textDirection: textDirection,
-    )..layout();
-  }
-
-  @override
-  bool shouldRepaint(_LiquidBarPainter oldDelegate) =>
-      oldDelegate.motion != motion ||
-      oldDelegate.colors != colors ||
-      oldDelegate.radius != radius ||
-      oldDelegate.icon != icon ||
-      oldDelegate.iconSize != iconSize ||
-      oldDelegate.textDirection != textDirection;
 }
