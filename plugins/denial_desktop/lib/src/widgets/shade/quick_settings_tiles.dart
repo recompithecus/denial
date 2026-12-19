@@ -133,7 +133,7 @@ class _QuickTileState extends State<QuickTile>
       foreground: accent.onPrimary,
       secondary: accent.onPrimary.withValues(alpha: 0.78),
     );
-    final radius = theme.scaledRadius(ShadeReferenceGeometry.cardRadius);
+    final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
 
     return Semantics(
       button: true,
@@ -190,31 +190,32 @@ class _QuickTileState extends State<QuickTile>
 
   Widget _buildWide(_TileInk off, _TileInk on, double radius) {
     final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+    final shade = context.shellTokens.shade;
     return _animatedSurface(
       radius: radius,
       content: (ink) => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
+        padding: shade.wideTilePadding,
         child: Row(
           children: [
             SizedBox.square(
-              dimension: 38,
+              dimension: shade.wideGlyphBox,
               child: Center(
                 child: widget.busy
                     ? SizedBox.square(
-                        dimension: 20 * visualScale,
+                        dimension: shade.wideSpinner * visualScale,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2 * visualScale,
+                          strokeWidth: shade.spinnerStroke * visualScale,
                           color: ink.foreground,
                         ),
                       )
                     : Icon(
                         widget.icon,
                         color: ink.foreground,
-                        size: 24 * visualScale,
+                        size: shade.wideGlyph * visualScale,
                       ),
               ),
             ),
-            const SizedBox(width: 2),
+            SizedBox(width: shade.glyphGap),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -224,26 +225,15 @@ class _QuickTileState extends State<QuickTile>
                     widget.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: ink.foreground,
-                      fontSize: 18,
-                      height: 1.08,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.none,
-                    ),
+                    style: shade.title.copyWith(color: ink.foreground),
                   ),
                   if (widget.subtitle != null) ...[
-                    const SizedBox(height: 3),
+                    SizedBox(height: shade.lineGap),
                     Text(
                       widget.subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: ink.secondary,
-                        fontSize: 14,
-                        height: 1,
-                        decoration: TextDecoration.none,
-                      ),
+                      style: shade.subtitle.copyWith(color: ink.secondary),
                     ),
                   ],
                 ],
@@ -266,6 +256,7 @@ class _QuickTileState extends State<QuickTile>
 
   Widget _buildSmall(_TileInk off, _TileInk on, double radius) {
     final visualScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+    final shade = context.shellTokens.shade;
     return _animatedSurface(
       radius: radius,
       off: off,
@@ -273,13 +264,17 @@ class _QuickTileState extends State<QuickTile>
       content: (ink) => Center(
         child: widget.busy
             ? SizedBox.square(
-                dimension: 22 * visualScale,
+                dimension: shade.smallSpinner * visualScale,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2 * visualScale,
+                  strokeWidth: shade.spinnerStroke * visualScale,
                   color: ink.foreground,
                 ),
               )
-            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
+            : Icon(
+                widget.icon,
+                color: ink.foreground,
+                size: shade.smallGlyph * visualScale,
+              ),
       ),
     );
   }
@@ -299,7 +294,9 @@ class _QuickTileState extends State<QuickTile>
     final inDialog = QuickTileDialogGrid.maybeOf(context) != null;
     final colors = _TileSurfaceColors(
       off: inDialog
-          ? context.shellColors.panelText.withValues(alpha: 0.12)
+          ? context.shellColors.panelText.withValues(
+              alpha: theme.tokens.shade.dialogTileFill,
+            )
           : theme.cardColor(context.shellColors.tileOff),
       on: accent.primary,
       offBorder: _focused
@@ -308,7 +305,9 @@ class _QuickTileState extends State<QuickTile>
           ? null
           : context.shellColors.hairlineSoft,
       onBorder: _focused || !glass ? accent.primary : null,
-      borderWidth: _focused ? 1.5 : 1,
+      borderWidth: _focused
+          ? theme.tokens.shade.focusBorder
+          : theme.tokens.shade.border,
     );
     // The liquid moves in the clippers and the painter; the tree is rebuilt
     // only when the tile turns full, empty or in between.
