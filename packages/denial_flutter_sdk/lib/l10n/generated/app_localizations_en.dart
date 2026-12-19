@@ -91,6 +91,78 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get homeAppMenuAppInfo => 'App info';
+
+  @override
+  String get homeAppMenuRemoveFromFolder => 'Remove from folder';
+
+  @override
+  String get homeAppMenuHide => 'Hide app';
+
+  @override
+  String get homeAppMenuAddToHome => 'Add to home';
+
+  @override
+  String get homeAppMenuRemoveFromHome => 'Remove from home';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '$name removed from home';
+  }
+
+  @override
+  String homeAppMenuRemovedToDrawer(String name) {
+    return '$name removed from home. Apps are in the drawer.';
+  }
+
+  @override
+  String homeAppMenuAddedToHome(String name) {
+    return '$name added to home';
+  }
+
+  @override
+  String get homeAppMenuUninstall => 'Uninstall';
+
+  @override
+  String get homeAppMenuTapToUninstall => 'Tap again to uninstall';
+
+  @override
+  String get homeAppMenuClickToUninstall => 'Click again to uninstall';
+
+  @override
+  String homeAppMenuHidden(String name) {
+    return '$name hidden';
+  }
+
+  @override
+  String homeAppMenuHideFailed(String name) {
+    return 'Couldn’t hide $name';
+  }
+
+  @override
+  String homeAppMenuUninstalling(String name) {
+    return 'Uninstalling $name…';
+  }
+
+  @override
+  String homeAppMenuUninstalled(String name) {
+    return '$name uninstalled';
+  }
+
+  @override
+  String homeAppMenuUninstallFailed(String name) {
+    return 'Couldn’t uninstall $name';
+  }
+
+  @override
+  String get homeAppMenuUndo => 'Undo';
+
+  @override
+  String homeAppMenuSemantics(String name) {
+    return '$name options';
+  }
+
+  @override
   String get actionCancel => 'Cancel';
 
   @override
@@ -5542,6 +5614,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get homeEditorSharedRowDetail =>
       'The bottom row stays put when you change page';
+
+  @override
+  String get homeEditorAddNewApps => 'Add new apps to home';
+
+  @override
+  String get homeEditorAddNewAppsDetail =>
+      'Off: new apps are in the app drawer and search';
+
+  @override
+  String get homeEditorDrawerPutBack =>
+      'Some apps are only in the drawer. Tap again to put them on home';
 
   @override
   String get homeEditorDone => 'Done';
