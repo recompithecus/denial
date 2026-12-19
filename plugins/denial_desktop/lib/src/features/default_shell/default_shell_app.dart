@@ -5,6 +5,7 @@ import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
@@ -47,6 +48,7 @@ class DenialShellApp extends StatelessWidget {
     this.dashboardCards = const [],
     this.quickTiles = const [],
     this.lockWidgets = const [],
+    this.statusIndicators = const [],
     this.settingsPages = const [],
     this.windowRules = const [],
     this.desktopPetHolds,
@@ -64,6 +66,7 @@ class DenialShellApp extends StatelessWidget {
   final List<ShellDashboardCard> dashboardCards;
   final List<ShellQuickTile> quickTiles;
   final List<ShellLockWidget> lockWidgets;
+  final List<ShellStatusIndicator> statusIndicators;
   final List<ShellSettingsPage> settingsPages;
   final List<ShellWindowRules> windowRules;
   final ShellPetHolds? desktopPetHolds;
@@ -82,6 +85,7 @@ class DenialShellApp extends StatelessWidget {
         dashboardCardsProvider.overrideWithValue(dashboardCards),
         quickTilesProvider.overrideWithValue(quickTiles),
         lockWidgetsProvider.overrideWithValue(lockWidgets),
+        statusIndicatorsProvider.overrideWithValue(statusIndicators),
         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
         pluginWindowFrameProvider.overrideWithValue(desktopWindowFrame),
