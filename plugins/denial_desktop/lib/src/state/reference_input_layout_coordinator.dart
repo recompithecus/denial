@@ -45,7 +45,6 @@ class ReferenceInputLayoutCoordinator {
     _sceneOrigin = sceneOrigin;
     _composer = composer;
 
-    final quickSettingsActive = state.quickSettingsEngaged;
     final resolvedEdgePanelProgress = state.edgePanelVisible
         ? 1.0
         : edgePanelProgress.clamp(0.0, 1.0).toDouble();
@@ -143,6 +142,26 @@ class ReferenceInputLayoutCoordinator {
       return;
     }
 
+    _publishApps(
+      state, viewSize, interactions, edgePanelActive, edgePanelRect,
+      edgePanelViewportScroll, topInset, appsMoving, resizeApps, softwareKeyboardRegions,
+    );
+  }
+
+  void _publishApps(
+    ReferenceShellState state,
+    Size viewSize,
+    ShellInteractionSnapshot interactions,
+    bool edgePanelActive,
+    Rect edgePanelRect,
+    double edgePanelViewportScroll,
+    double topInset,
+    bool appsMoving,
+    bool resizeApps,
+    List<Rect> Function({required bool scrollStripVisible}) softwareKeyboardRegions,
+  ) {
+    final quickSettingsActive = state.quickSettingsEngaged;
+    final shortcuts = state.oskShortcuts;
     // An app laid out around the keyboard stays in place, so its input
     // regions do too, and there is no lifted scene for the strip to pan.
     final appLifted = !state.primaryWindowHandlesKeyboard;
