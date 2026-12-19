@@ -661,6 +661,8 @@ pub(super) struct WaylandFrontend {
     cursor_entered_window: Option<u64>,
     /// The emulated-input connections, oldest first.
     eis_connections: Vec<input::eis::EisConnection>,
+    /// Pointers clients added through wlr-virtual-pointer.
+    virtual_pointers: input::virtual_pointer::VirtualPointers,
     flutter_repeat_generation: u64,
     flutter_repeat_token: Option<RegistrationToken>,
     retired_keyboard_keys: HashSet<u32>,
