@@ -38,6 +38,9 @@ class HomeDrag {
     this.displacedId,
     this.displacement = Offset.zero,
     this.landing,
+    this.held = false,
+    this.catchUp = 0,
+    this.catchUpFrom = Offset.zero,
   });
 
   final HomeGridItem item;
@@ -60,12 +63,23 @@ class HomeDrag {
   /// Set once released.
   final HomeLanding? landing;
 
+  /// Lifted by a hold that opened the app's menu: the icon stays by its
+  /// cell and nothing is targeted until [HomeDragController.engage].
+  final bool held;
+
+  /// Changes when the icon is to spring to the finger rather than jump,
+  /// from [catchUpFrom] away.
+  final int catchUp;
+  final Offset catchUpFrom;
+
   HomeDrag copyWith({
     HomeDropTarget? target,
     bool clearTarget = false,
     String? displacedId,
     Offset displacement = Offset.zero,
     HomeLanding? landing,
+    bool? held,
+    Offset? catchUpFrom,
   }) {
     return HomeDrag(
       item: item,
@@ -77,6 +91,9 @@ class HomeDrag {
       displacedId: displacedId,
       displacement: displacement,
       landing: landing,
+      held: held ?? this.held,
+      catchUp: catchUpFrom == null ? catchUp : catchUp + 1,
+      catchUpFrom: catchUpFrom ?? this.catchUpFrom,
     );
   }
 }
@@ -120,6 +137,9 @@ class HomeDragController {
   bool get active => drag.value != null && drag.value!.landing == null;
   bool get _released => drag.value?.landing != null;
 
+  /// A tile is lifted for its menu and does not drag yet.
+  bool get held => active && drag.value!.held;
+
   void start({
     required HomeGridItem item,
     required int source,
@@ -141,8 +161,72 @@ class HomeDragController {
     _retarget();
   }
 
+  /// Lifts [item] for its menu. It moves only by [follow], and drops back
+  /// where it came from unless [engage] makes it a drag first.
+  void hold({
+    required HomeGridItem item,
+    required int source,
+    required bool inFolder,
+    required Rect tileRect,
+    required Offset global,
+  }) {
+    _stopTimers();
+    drag.value = null;
+    pointer.value = global;
+    drag.value = HomeDrag(
+      item: item,
+      source: source,
+      inFolder: inFolder,
+      size: tileRect.size,
+      grip: global - tileRect.topLeft,
+      held: true,
+    );
+  }
+
+  /// Moves a held tile to [global]; with [settle] it springs there.
+  void follow(Offset global, {bool settle = false}) {
+    final current = drag.value;
+    if (current == null || !held) return;
+    if (settle) {
+      drag.value = current.copyWith(catchUpFrom: pointer.value - global);
+    }
+    pointer.value = global;
+  }
+
+  /// A held tile starts to drag with the finger at [global]: it springs
+  /// there from where it is.
+  void engage(Offset global) {
+    final current = drag.value;
+    if (current == null || !held) return;
+    drag.value = current.copyWith(
+      held: false,
+      catchUpFrom: pointer.value - global,
+    );
+    pointer.value = global;
+    _retarget();
+    _followEdges(global);
+  }
+
+  /// A held tile leaves home: it shrinks away where it is.
+  void vanish() {
+    final current = drag.value;
+    if (current == null || !held) return;
+    _stopTimers();
+    final rect = visualRectFor(current, pointer.value);
+    drag.value = current.copyWith(
+      landing: (
+        rect: Rect.fromCenter(
+          center: rect.center,
+          width: rect.width * 0.6,
+          height: rect.height * 0.6,
+        ),
+        absorbed: true,
+      ),
+    );
+  }
+
   void move(Offset global) {
-    if (!active || _released) return;
+    if (!active || _released || held) return;
     pointer.value = global;
     _retarget();
     _followEdges(global);
@@ -150,7 +234,7 @@ class HomeDragController {
 
   /// Retargets after the page changed under a held tile.
   void refresh() {
-    if (active && !_released) _retarget();
+    if (active && !_released && !held) _retarget();
   }
 
   /// Drops the tile where it is, or puts it back when [cancelled].
@@ -194,7 +278,7 @@ class HomeDragController {
   /// already out of its folder stays out.
   void abandon() {
     final current = drag.value;
-    if (current != null && current.landing == null) {
+    if (current != null && current.landing == null && !current.held) {
       _commit(current, null);
     }
     _stopTimers();
