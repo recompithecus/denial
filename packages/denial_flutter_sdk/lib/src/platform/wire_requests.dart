@@ -139,6 +139,12 @@ mixin _WireRequests on _WireState {
       if (window.geometryLocked) {
         flags |= _inputWindowGeometryLocked;
       }
+      if (window.phoneSplit case final split?) {
+        if (split.share <= 0 || split.share >= 10000) return null;
+        flags |= split.first ? 1 << 3 : 1 << 4;
+        if (split.lowerFocused) flags |= 1 << 5;
+        flags |= split.share << 16;
+      }
       windows.add(
         generated.InputWindowRegionObjectBuilder(
           objectId: window.window.objectId,
