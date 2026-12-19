@@ -11,6 +11,8 @@ class HomeSavedLayouts {
     this.pages = const {},
     this.drawer = false,
     this.sharedBottomRow = false,
+    this.addNewApps = true,
+    this.seen,
   });
 
   final Map<HomeOrientation, List<HomeLayoutSlot?>> layouts;
@@ -25,6 +27,14 @@ class HomeSavedLayouts {
   /// The bottom row of the first page shows on every page; the other pages
   /// leave their bottom row free.
   final bool sharedBottomRow;
+
+  /// Apps home had not seen yet go on it, after its last item.
+  final bool addNewApps;
+
+  /// Every app home has seen, so an app the user took off home stays off:
+  /// only an app not in it is new. Null in files from before home kept it
+  /// (version 5 and older), where home held every app.
+  final Set<String>? seen;
 
   /// A layout not yet shown in any orientation, as in files from before
   /// orientations: it belongs to whichever orientation home shows first.
@@ -54,6 +64,7 @@ class HomeLayoutRepository {
         _ => null,
       };
       final pages = decoded['pages'];
+      final seen = decoded['seen'];
       return HomeSavedLayouts(
         layouts: {
           for (final orientation in HomeOrientation.values)
@@ -68,6 +79,8 @@ class HomeLayoutRepository {
         },
         drawer: decoded['drawer'] == true,
         sharedBottomRow: decoded['sharedBottomRow'] == true,
+        addNewApps: decoded['addNewApps'] != false,
+        seen: seen is List ? {...seen.whereType<String>()} : null,
       );
     } on Object {
       return const HomeSavedLayouts();
@@ -80,7 +93,7 @@ class HomeLayoutRepository {
     try {
       final file = await _paths.layoutFile();
       final payload = jsonEncode({
-        'version': 5,
+        'version': 6,
         for (final MapEntry(:key, :value) in saved.layouts.entries)
           key.name: encode(value),
         if (saved.unassigned case final slots?) 'slots': encode(slots),
@@ -91,6 +104,8 @@ class HomeLayoutRepository {
           },
         'drawer': saved.drawer,
         'sharedBottomRow': saved.sharedBottomRow,
+        'addNewApps': saved.addNewApps,
+        if (saved.seen case final seen?) 'seen': [...seen]..sort(),
       });
       await file.writeAsString('$payload\n', flush: true);
     } on Object {

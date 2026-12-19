@@ -257,11 +257,41 @@ abstract class AppLocalizations {
   /// **'Remove from folder'**
   String get homeAppMenuRemoveFromFolder;
 
-  /// Home and launcher app menu: hides the app from home and the launcher.
+  /// Launcher and app drawer menu: hides the app everywhere: home, the drawer and search.
   ///
   /// In en, this message translates to:
-  /// **'Hide from home'**
+  /// **'Hide app'**
   String get homeAppMenuHide;
+
+  /// App drawer menu: puts the app on home.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to home'**
+  String get homeAppMenuAddToHome;
+
+  /// Home app menu: takes the app off home; it stays in the app drawer and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from home'**
+  String get homeAppMenuRemoveFromHome;
+
+  /// Message after taking an app off home from its menu, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from home'**
+  String homeAppMenuRemoved(String name);
+
+  /// Message after taking an app off home while the app drawer was off: the drawer turned on so the app stays reachable. With Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from home. Apps are in the drawer.'**
+  String homeAppMenuRemovedToDrawer(String name);
+
+  /// Message after adding an app to home from the app drawer.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added to home'**
+  String homeAppMenuAddedToHome(String name);
 
   /// Home and launcher app menu: removes the app through its installer.
   ///
@@ -284,7 +314,7 @@ abstract class AppLocalizations {
   /// Message after hiding an app from its menu, with Undo.
   ///
   /// In en, this message translates to:
-  /// **'{name} hidden from home'**
+  /// **'{name} hidden'**
   String homeAppMenuHidden(String name);
 
   /// Message when hiding an app from its menu failed.
@@ -2529,6 +2559,30 @@ abstract class AppLocalizations {
   /// **'More settings'**
   String get quickSettingsMoreSettings;
 
+  /// Title of the display dialog opened by long-pressing the shade's brightness bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get quickSettingsDisplay;
+
+  /// Display dialog slider: grey at 0%, full color at 100%.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get quickSettingsColor;
+
+  /// Display dialog slider: software dimming below the backlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra dim'**
+  String get quickSettingsExtraDim;
+
+  /// Display dialog tile: brightness follows the light around the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic brightness'**
+  String get quickSettingsAutomaticBrightness;
+
   /// Section heading in a quick tile connection dialog.
   ///
   /// In en, this message translates to:
@@ -2600,12 +2654,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Flutter is not an overlay placed on top of another compositor. It is part of the compositor’s foundation.'**
   String get settingsAboutArchitecture;
-
-  /// Denial's founding belief, shown prominently on the Settings About page.
-  ///
-  /// In en, this message translates to:
-  /// **'Origin does not have to dictate purpose.'**
-  String get settingsAboutBelief;
 
   /// Collaboration credit on the Settings About page.
   ///
@@ -7184,6 +7232,30 @@ abstract class AppLocalizations {
   /// **'Sign-in required'**
   String get wifiSignInRequired;
 
+  /// Button and notification action that opens a captive portal's sign-in page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get wifiSignIn;
+
+  /// Title of the notification shown while a captive portal holds the connected network.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to the network'**
+  String get wifiSignInNotificationTitle;
+
+  /// Body of the captive portal notification and the Wi-Fi panel's sign-in notice.
+  ///
+  /// In en, this message translates to:
+  /// **'{network} asks you to sign in before it gives internet access.'**
+  String wifiSignInNotificationBody(String network);
+
+  /// Captive portal notification body when the network has no name to show.
+  ///
+  /// In en, this message translates to:
+  /// **'This network asks you to sign in before it gives internet access.'**
+  String get wifiSignInNotificationBodyUnnamed;
+
   /// English UI text for wifiTurnOff.
   ///
   /// In en, this message translates to:
@@ -9942,6 +10014,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The bottom row stays put when you change page'**
   String get homeEditorSharedRowDetail;
+
+  /// Home page editor: switch that puts apps installed later on home.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new apps to home'**
+  String get homeEditorAddNewApps;
+
+  /// Home page editor: what the add new apps switch does, and where new apps are when it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: new apps are in the app drawer and search'**
+  String get homeEditorAddNewAppsDetail;
+
+  /// Home page editor: the app drawer switch after a tap that would turn it off while some apps are not on home; a second tap puts them on home and turns the drawer off.
+  ///
+  /// In en, this message translates to:
+  /// **'Some apps are only in the drawer. Tap again to put them on home'**
+  String get homeEditorDrawerPutBack;
 
   /// Home page editor: button that closes the editor.
   ///

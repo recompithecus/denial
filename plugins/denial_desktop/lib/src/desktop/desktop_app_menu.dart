@@ -16,9 +16,11 @@ import '../launcher/app_menu_style.dart';
 import '../launcher/home_app_menu_geometry.dart';
 import '../launcher/widgets/app_menu_panel.dart';
 
-/// The desk launcher's menu for [app] (null for an app with no desktop
-/// entry), opened by a right click or a hold at [position]: home's menu at
-/// pointer size. Hiding and uninstalling report to [undo].
+/// The menu for [app] (null for an app with no desktop entry) over the
+/// catalog, opened by a right click or a hold at [position]: the desk
+/// launcher's at pointer size, the drawer's at [AppMenuMetrics.phone].
+/// [onAddToHome] adds an Add to home row. Hiding and uninstalling report
+/// to [undo].
 Future<void> showDesktopAppMenu(
   WidgetRef ref, {
   required DesktopApp? app,
@@ -26,9 +28,15 @@ Future<void> showDesktopAppMenu(
   required Offset position,
   required ValueNotifier<AppUndo?> undo,
   required VoidCallback onDismissLauncher,
+  AppMenuMetrics metrics = AppMenuMetrics.desk,
+  VoidCallback? onAddToHome,
 }) async {
   final details = await loadAppMenuDetails(ref, app);
-  final options = appMenuOptions(app: app, details: details);
+  final options = appMenuOptions(
+    app: app,
+    details: details,
+    canAddToHome: onAddToHome != null,
+  );
   ref
       .read(shellPopupControllerProvider.notifier)
       .show(
@@ -48,8 +56,10 @@ Future<void> showDesktopAppMenu(
           options: options,
           position: position,
           undo: undo,
+          metrics: metrics,
           onClose: handle.close,
           onDismissLauncher: onDismissLauncher,
+          onAddToHome: onAddToHome,
         ),
       );
 }
@@ -65,8 +75,10 @@ class _DesktopAppMenu extends StatefulWidget {
     required this.options,
     required this.position,
     required this.undo,
+    required this.metrics,
     required this.onClose,
     required this.onDismissLauncher,
+    required this.onAddToHome,
   });
 
   final WidgetRef ref;
@@ -76,8 +88,10 @@ class _DesktopAppMenu extends StatefulWidget {
   final List<AppMenuOption> options;
   final Offset position;
   final ValueNotifier<AppUndo?> undo;
+  final AppMenuMetrics metrics;
   final VoidCallback onClose;
   final VoidCallback onDismissLauncher;
+  final VoidCallback? onAddToHome;
 
   @override
   State<_DesktopAppMenu> createState() => _DesktopAppMenuState();
@@ -115,8 +129,13 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
         widget.onClose();
         widget.onDismissLauncher();
         openStorePage(ref, widget.details);
-      case AppMenuOptionKind.removeFromFolder:
+      case AppMenuOptionKind.removeFromFolder ||
+          AppMenuOptionKind.removeFromHome:
+        // Rows of home's own menu.
         widget.onClose();
+      case AppMenuOptionKind.addToHome:
+        widget.onClose();
+        widget.onAddToHome?.call();
       case AppMenuOptionKind.hide:
         widget.onClose();
         if (app != null) unawaited(_hide(app));
@@ -131,14 +150,14 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
   Future<void> _hide(DesktopApp app) async {
     final l10n = context.l10n;
     final undo = widget.undo;
-    final hiding = await hideApp(ref, app);
-    if (hiding == null) {
+    final hidden = await hideApp(ref, app);
+    if (hidden == null) {
       undo.value = AppUndo(l10n.homeAppMenuHideFailed(widget.name));
       return;
     }
     undo.value = AppUndo(
       l10n.homeAppMenuHidden(widget.name),
-      onUndo: () => unawaited(showAppAgain(ref, hiding)),
+      onUndo: () => unawaited(showAppAgain(ref, hidden)),
     );
   }
 
@@ -183,7 +202,7 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
 
   @override
   Widget build(BuildContext context) {
-    const metrics = AppMenuMetrics.desk;
+    final metrics = widget.metrics;
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
     final size = AppMenuPanel.sizeOf(context, widget.options, metrics);

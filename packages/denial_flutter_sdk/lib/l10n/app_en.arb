@@ -116,9 +116,44 @@
   "@homeAppMenuRemoveFromFolder": {
     "description": "Home app menu, in a folder: moves the app out of the folder onto home."
   },
-  "homeAppMenuHide": "Hide from home",
+  "homeAppMenuHide": "Hide app",
   "@homeAppMenuHide": {
-    "description": "Home and launcher app menu: hides the app from home and the launcher."
+    "description": "Launcher and app drawer menu: hides the app everywhere: home, the drawer and search."
+  },
+  "homeAppMenuAddToHome": "Add to home",
+  "@homeAppMenuAddToHome": {
+    "description": "App drawer menu: puts the app on home."
+  },
+  "homeAppMenuRemoveFromHome": "Remove from home",
+  "@homeAppMenuRemoveFromHome": {
+    "description": "Home app menu: takes the app off home; it stays in the app drawer and search."
+  },
+  "homeAppMenuRemoved": "{name} removed from home",
+  "@homeAppMenuRemoved": {
+    "description": "Message after taking an app off home from its menu, with Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuRemovedToDrawer": "{name} removed from home. Apps are in the drawer.",
+  "@homeAppMenuRemovedToDrawer": {
+    "description": "Message after taking an app off home while the app drawer was off: the drawer turned on so the app stays reachable. With Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuAddedToHome": "{name} added to home",
+  "@homeAppMenuAddedToHome": {
+    "description": "Message after adding an app to home from the app drawer.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "homeAppMenuUninstall": "Uninstall",
   "@homeAppMenuUninstall": {
@@ -132,7 +167,7 @@
   "@homeAppMenuClickToUninstall": {
     "description": "Launcher app menu: the Uninstall row after its first click, asking for a second."
   },
-  "homeAppMenuHidden": "{name} hidden from home",
+  "homeAppMenuHidden": "{name} hidden",
   "@homeAppMenuHidden": {
     "description": "Message after hiding an app from its menu, with Undo.",
     "placeholders": {
@@ -2023,6 +2058,22 @@
   "@quickSettingsMoreSettings": {
     "description": "Button opening the full Settings page from a quick tile."
   },
+  "quickSettingsDisplay": "Display",
+  "@quickSettingsDisplay": {
+    "description": "Title of the display dialog opened by long-pressing the shade's brightness bar."
+  },
+  "quickSettingsColor": "Color",
+  "@quickSettingsColor": {
+    "description": "Display dialog slider: grey at 0%, full color at 100%."
+  },
+  "quickSettingsExtraDim": "Extra dim",
+  "@quickSettingsExtraDim": {
+    "description": "Display dialog slider: software dimming below the backlight."
+  },
+  "quickSettingsAutomaticBrightness": "Automatic brightness",
+  "@quickSettingsAutomaticBrightness": {
+    "description": "Display dialog tile: brightness follows the light around the device."
+  },
   "quickSettingsSavedDevices": "Saved Bluetooth devices",
   "@quickSettingsSavedDevices": {
     "description": "Section heading in a quick tile connection dialog."
@@ -2080,10 +2131,6 @@
   "settingsAboutArchitecture": "Flutter is not an overlay placed on top of another compositor. It is part of the compositor’s foundation.",
   "@settingsAboutArchitecture": {
     "description": "Second explanatory paragraph on the Settings About page."
-  },
-  "settingsAboutBelief": "Origin does not have to dictate purpose.",
-  "@settingsAboutBelief": {
-    "description": "Denial's founding belief, shown prominently on the Settings About page."
   },
   "settingsAboutCollaboration": "Built in continuous collaboration with AI models, mostly Sol 6.1 and Opus 5.5.",
   "@settingsAboutCollaboration": {
@@ -5453,6 +5500,27 @@
   "@wifiSignInRequired": {
     "description": "English UI text for wifiSignInRequired."
   },
+  "wifiSignIn": "Sign in",
+  "@wifiSignIn": {
+    "description": "Button and notification action that opens a captive portal's sign-in page."
+  },
+  "wifiSignInNotificationTitle": "Sign in to the network",
+  "@wifiSignInNotificationTitle": {
+    "description": "Title of the notification shown while a captive portal holds the connected network."
+  },
+  "wifiSignInNotificationBody": "{network} asks you to sign in before it gives internet access.",
+  "@wifiSignInNotificationBody": {
+    "description": "Body of the captive portal notification and the Wi-Fi panel's sign-in notice.",
+    "placeholders": {
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "wifiSignInNotificationBodyUnnamed": "This network asks you to sign in before it gives internet access.",
+  "@wifiSignInNotificationBodyUnnamed": {
+    "description": "Captive portal notification body when the network has no name to show."
+  },
   "wifiTurnOff": "Turn Wi-Fi off",
   "@wifiTurnOff": {
     "description": "English UI text for wifiTurnOff."
@@ -7232,6 +7300,12 @@
   "@homeEditorSharedRow": {"description": "Home page editor: switch that keeps the bottom row of icons the same on every page."},
   "homeEditorSharedRowDetail": "The bottom row stays put when you change page",
   "@homeEditorSharedRowDetail": {"description": "Home page editor: what the fixed bottom row switch does."},
+  "homeEditorAddNewApps": "Add new apps to home",
+  "@homeEditorAddNewApps": {"description": "Home page editor: switch that puts apps installed later on home."},
+  "homeEditorAddNewAppsDetail": "Off: new apps are in the app drawer and search",
+  "@homeEditorAddNewAppsDetail": {"description": "Home page editor: what the add new apps switch does, and where new apps are when it is off."},
+  "homeEditorDrawerPutBack": "Some apps are only in the drawer. Tap again to put them on home",
+  "@homeEditorDrawerPutBack": {"description": "Home page editor: the app drawer switch after a tap that would turn it off while some apps are not on home; a second tap puts them on home and turns the drawer off."},
   "homeEditorDone": "Done",
   "@homeEditorDone": {"description": "Home page editor: button that closes the editor."},
   "homeDrawerSemantics": "All apps",

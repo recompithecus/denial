@@ -95,7 +95,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAppMenuRemoveFromFolder => '移出文件夹';
 
   @override
-  String get homeAppMenuHide => '从主屏幕隐藏';
+  String get homeAppMenuHide => '隐藏应用';
+
+  @override
+  String get homeAppMenuAddToHome => '添加到主屏幕';
+
+  @override
+  String get homeAppMenuRemoveFromHome => '从主屏幕移除';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '已从主屏幕移除$name';
+  }
+
+  @override
+  String homeAppMenuRemovedToDrawer(String name) {
+    return '已从主屏幕移除$name。应用在抽屉中。';
+  }
+
+  @override
+  String homeAppMenuAddedToHome(String name) {
+    return '已将$name添加到主屏幕';
+  }
 
   @override
   String get homeAppMenuUninstall => '卸载';
@@ -108,7 +129,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String homeAppMenuHidden(String name) {
-    return '已从主屏幕隐藏$name';
+    return '已隐藏$name';
   }
 
   @override
@@ -1376,6 +1397,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickSettingsMoreSettings => '更多设置';
 
   @override
+  String get quickSettingsDisplay => '显示';
+
+  @override
+  String get quickSettingsColor => '色彩';
+
+  @override
+  String get quickSettingsExtraDim => '超暗';
+
+  @override
+  String get quickSettingsAutomaticBrightness => '自动亮度';
+
+  @override
   String get quickSettingsSavedDevices => '已保存的蓝牙设备';
 
   @override
@@ -1415,9 +1448,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsAboutArchitecture =>
       'Flutter 不是覆盖在另一个合成器之上的界面，而是合成器基础的一部分。';
-
-  @override
-  String get settingsAboutBelief => '起源不必决定用途。';
 
   @override
   String get settingsAboutCollaboration =>
@@ -3864,6 +3894,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wifiSignInRequired => '需要登录';
 
   @override
+  String get wifiSignIn => '登录';
+
+  @override
+  String get wifiSignInNotificationTitle => '登录网络';
+
+  @override
+  String wifiSignInNotificationBody(String network) {
+    return '$network 需要先登录才能访问互联网。';
+  }
+
+  @override
+  String get wifiSignInNotificationBodyUnnamed => '此网络需要先登录才能访问互联网。';
+
+  @override
   String get wifiTurnOff => '关闭 Wi-Fi';
 
   @override
@@ -5311,6 +5355,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeEditorSharedRowDetail => '切换页面时底栏保持不变';
+
+  @override
+  String get homeEditorAddNewApps => '将新应用添加到主屏幕';
+
+  @override
+  String get homeEditorAddNewAppsDetail => '关闭后，新应用在应用抽屉和搜索中';
+
+  @override
+  String get homeEditorDrawerPutBack => '部分应用只在抽屉中。再次点按将它们放到主屏幕';
 
   @override
   String get homeEditorDone => '完成';

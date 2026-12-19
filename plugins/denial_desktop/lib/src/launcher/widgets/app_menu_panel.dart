@@ -53,6 +53,8 @@ class AppMenuPanel extends StatelessWidget {
       AppMenuOptionKind.store => l10n.homeAppMenuOpenInStore,
       AppMenuOptionKind.website => l10n.homeAppMenuOpenWebsite,
       AppMenuOptionKind.removeFromFolder => l10n.homeAppMenuRemoveFromFolder,
+      AppMenuOptionKind.addToHome => l10n.homeAppMenuAddToHome,
+      AppMenuOptionKind.removeFromHome => l10n.homeAppMenuRemoveFromHome,
       AppMenuOptionKind.hide => l10n.homeAppMenuHide,
       AppMenuOptionKind.uninstall when armed =>
         identical(metrics, AppMenuMetrics.desk)
@@ -200,6 +202,8 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     AppMenuOptionKind.store => Icons.storefront_outlined,
     AppMenuOptionKind.website => Icons.open_in_new,
     AppMenuOptionKind.removeFromFolder => Icons.logout,
+    AppMenuOptionKind.addToHome => Icons.add_to_home_screen,
+    AppMenuOptionKind.removeFromHome => Icons.remove_circle_outline,
     AppMenuOptionKind.hide => Icons.visibility_off_outlined,
     AppMenuOptionKind.uninstall => Icons.delete_outline,
     AppMenuOptionKind.shortcut => Icons.apps,

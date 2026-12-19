@@ -112,3 +112,39 @@ String _folderNameFor(AppLocalizations l10n, List<HomeGridItem> apps) {
   }
   return l10n.homeFolderDefaultName;
 }
+
+/// The menu of [app] in the drawer, at [position]: the catalog's menu at
+/// finger size, with Add to home while home lacks the app.
+void _showDrawerAppMenu(
+  WidgetRef ref,
+  BuildContext context,
+  HomeGridItem app,
+  Offset position, {
+  required int? pageSize,
+  required ValueNotifier<AppUndo?> undo,
+  required VoidCallback closeDrawer,
+}) {
+  final name = HomeAppTile.nameOf(context, app);
+  final grid = ref.read(homeGridControllerProvider).value;
+  final added = context.l10n.homeAppMenuAddedToHome(name);
+  unawaited(
+    showDesktopAppMenu(
+      ref,
+      app: app.app,
+      name: name,
+      position: position,
+      undo: undo,
+      onDismissLauncher: closeDrawer,
+      metrics: AppMenuMetrics.phone,
+      onAddToHome: grid == null || grid.holds(app.id) || pageSize == null
+          ? null
+          : () {
+              if (ref
+                  .read(homeGridControllerProvider.notifier)
+                  .addToHome(app.id, pageSize)) {
+                undo.value = AppUndo(added);
+              }
+            },
+    ),
+  );
+}

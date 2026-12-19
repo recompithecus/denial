@@ -103,7 +103,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeAppMenuRemoveFromFolder => 'Remove from folder';
 
   @override
-  String get homeAppMenuHide => 'Hide from home';
+  String get homeAppMenuHide => 'Hide app';
+
+  @override
+  String get homeAppMenuAddToHome => 'Add to home';
+
+  @override
+  String get homeAppMenuRemoveFromHome => 'Remove from home';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '$name removed from home';
+  }
+
+  @override
+  String homeAppMenuRemovedToDrawer(String name) {
+    return '$name removed from home. Apps are in the drawer.';
+  }
+
+  @override
+  String homeAppMenuAddedToHome(String name) {
+    return '$name added to home';
+  }
 
   @override
   String get homeAppMenuUninstall => 'Uninstall';
@@ -116,7 +137,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeAppMenuHidden(String name) {
-    return '$name hidden from home';
+    return '$name hidden';
   }
 
   @override
@@ -1421,6 +1442,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSettingsMoreSettings => 'More settings';
 
   @override
+  String get quickSettingsDisplay => 'Display';
+
+  @override
+  String get quickSettingsColor => 'Color';
+
+  @override
+  String get quickSettingsExtraDim => 'Extra dim';
+
+  @override
+  String get quickSettingsAutomaticBrightness => 'Automatic brightness';
+
+  @override
   String get quickSettingsSavedDevices => 'Saved Bluetooth devices';
 
   @override
@@ -1460,9 +1493,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAboutArchitecture =>
       'Flutter is not an overlay placed on top of another compositor. It is part of the compositor’s foundation.';
-
-  @override
-  String get settingsAboutBelief => 'Origin does not have to dictate purpose.';
 
   @override
   String get settingsAboutCollaboration =>
@@ -4046,6 +4076,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifiSignInRequired => 'Sign-in required';
 
   @override
+  String get wifiSignIn => 'Sign in';
+
+  @override
+  String get wifiSignInNotificationTitle => 'Sign in to the network';
+
+  @override
+  String wifiSignInNotificationBody(String network) {
+    return '$network asks you to sign in before it gives internet access.';
+  }
+
+  @override
+  String get wifiSignInNotificationBodyUnnamed =>
+      'This network asks you to sign in before it gives internet access.';
+
+  @override
   String get wifiTurnOff => 'Turn Wi-Fi off';
 
   @override
@@ -5575,6 +5620,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get homeEditorSharedRowDetail =>
       'The bottom row stays put when you change page';
+
+  @override
+  String get homeEditorAddNewApps => 'Add new apps to home';
+
+  @override
+  String get homeEditorAddNewAppsDetail =>
+      'Off: new apps are in the app drawer and search';
+
+  @override
+  String get homeEditorDrawerPutBack =>
+      'Some apps are only in the drawer. Tap again to put them on home';
 
   @override
   String get homeEditorDone => 'Done';
