@@ -14,7 +14,8 @@ import 'home_grid_page.dart';
 
 /// Home's pages as cards, opened by a long press on home's background: a
 /// tap goes to a page, the round button over a card removes it, the last
-/// card adds one. Below them, the drawer and the shared bottom row.
+/// card adds one. Below them, the drawer, the shared bottom row and new
+/// apps on home.
 class HomePageEditor extends StatelessWidget {
   const HomePageEditor({
     super.key,
@@ -24,11 +25,13 @@ class HomePageEditor extends StatelessWidget {
     required this.page,
     required this.drawer,
     required this.sharedBottomRow,
+    required this.addNewApps,
     required this.onOpenPage,
     required this.onAddPage,
     required this.onRemovePage,
     required this.onDrawer,
     required this.onSharedBottomRow,
+    required this.onAddNewApps,
     required this.onDone,
   });
 
@@ -38,11 +41,13 @@ class HomePageEditor extends StatelessWidget {
   final int page;
   final bool drawer;
   final bool sharedBottomRow;
+  final bool addNewApps;
   final ValueChanged<int> onOpenPage;
   final VoidCallback onAddPage;
   final ValueChanged<int> onRemovePage;
-  final ValueChanged<bool> onDrawer;
+  final HomeDrawerSwitch onDrawer;
   final ValueChanged<bool> onSharedBottomRow;
+  final ValueChanged<bool> onAddNewApps;
   final VoidCallback onDone;
 
   @override
@@ -120,8 +125,10 @@ class HomePageEditor extends StatelessWidget {
               _HomeEditorSettings(
                 drawer: drawer,
                 sharedBottomRow: sharedBottomRow,
+                addNewApps: addNewApps,
                 onDrawer: onDrawer,
                 onSharedBottomRow: onSharedBottomRow,
+                onAddNewApps: onAddNewApps,
                 onDone: onDone,
               ),
             ],
@@ -249,24 +256,57 @@ class _HomePageCard extends StatelessWidget {
   }
 }
 
-/// The drawer and bottom row switches, and Done, on one glass island.
-class _HomeEditorSettings extends StatelessWidget {
+/// Turns the drawer on or off; [putBack] puts the apps only the drawer
+/// shows on home, which turning it off needs.
+typedef HomeDrawerSwitch = HomeDrawerChange Function(
+  bool drawer, {
+  bool putBack,
+});
+
+/// The drawer, bottom row and new apps switches, and Done, on one glass
+/// island.
+class _HomeEditorSettings extends StatefulWidget {
   const _HomeEditorSettings({
     required this.drawer,
     required this.sharedBottomRow,
+    required this.addNewApps,
     required this.onDrawer,
     required this.onSharedBottomRow,
+    required this.onAddNewApps,
     required this.onDone,
   });
 
   final bool drawer;
   final bool sharedBottomRow;
-  final ValueChanged<bool> onDrawer;
+  final bool addNewApps;
+  final HomeDrawerSwitch onDrawer;
   final ValueChanged<bool> onSharedBottomRow;
+  final ValueChanged<bool> onAddNewApps;
   final VoidCallback onDone;
 
   @override
+  State<_HomeEditorSettings> createState() => _HomeEditorSettingsState();
+}
+
+class _HomeEditorSettingsState extends State<_HomeEditorSettings> {
+  /// Turning the drawer off was asked once while some apps are only in it:
+  /// the next tap puts them on home.
+  bool _putBackArmed = false;
+
+  @override
+  void didUpdateWidget(covariant _HomeEditorSettings oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.drawer) _putBackArmed = false;
+  }
+
+  void _drawer(bool drawer) {
+    final change = widget.onDrawer(drawer, putBack: _putBackArmed);
+    setState(() => _putBackArmed = change == HomeDrawerChange.needsPutBack);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final widget = this.widget;
     final theme = ShellTheme.of(context);
     final accent = theme.accentPalette;
     final l10n = context.l10n;
@@ -296,16 +336,25 @@ class _HomeEditorSettings extends StatelessWidget {
                     _HomeEditorSwitch(
                       icon: Icons.apps_rounded,
                       label: l10n.homeEditorDrawer,
-                      detail: l10n.homeEditorDrawerDetail,
-                      value: drawer,
-                      onChanged: onDrawer,
+                      detail: _putBackArmed
+                          ? l10n.homeEditorDrawerPutBack
+                          : l10n.homeEditorDrawerDetail,
+                      value: widget.drawer,
+                      onChanged: _drawer,
                     ),
                     _HomeEditorSwitch(
                       icon: Icons.dock_rounded,
                       label: l10n.homeEditorSharedRow,
                       detail: l10n.homeEditorSharedRowDetail,
-                      value: sharedBottomRow,
-                      onChanged: onSharedBottomRow,
+                      value: widget.sharedBottomRow,
+                      onChanged: widget.onSharedBottomRow,
+                    ),
+                    _HomeEditorSwitch(
+                      icon: Icons.add_to_home_screen_rounded,
+                      label: l10n.homeEditorAddNewApps,
+                      detail: l10n.homeEditorAddNewAppsDetail,
+                      value: widget.addNewApps,
+                      onChanged: widget.onAddNewApps,
                     ),
                     const SizedBox(height: 10),
                     Semantics(
@@ -314,7 +363,7 @@ class _HomeEditorSettings extends StatelessWidget {
                       excludeSemantics: true,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: onDone,
+                        onTap: widget.onDone,
                         child: Container(
                           height: 48,
                           alignment: Alignment.center,
