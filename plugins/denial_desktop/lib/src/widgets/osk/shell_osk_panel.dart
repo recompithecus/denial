@@ -15,8 +15,12 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_balloon.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_denial_mark.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
+
+part 'osk_sheet_look.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -166,8 +170,8 @@ class ShellOskSwipe {
 /// hold for the next key; Backspace and the arrows repeat while held.
 ///
 /// The letters follow [layout]. With [onNextLayout] a language key beside
-/// the numbers key switches to the next layout, and the space bar names
-/// the current one, [layoutName].
+/// the numbers key switches to the next layout. The sheet's space bar names
+/// the current one, [layoutName]; the deck's only with [onNextLayout].
 class ShellOskPanel extends StatefulWidget {
   const ShellOskPanel({
     super.key,
@@ -410,6 +414,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   bool _ctrlOnSymbols = true;
   Duration? _lastShiftDown;
   Timer? _repeat;
+
+  /// The sheet's caps stand this far in from their rows; see
+  /// [OskLook.capInset].
+  double _capInset = 0;
 
   StreamSubscription<DenialTextInputState>? _inputSubscription;
   DenialTextInputState? _input;
@@ -1655,6 +1663,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               );
         final keyGap = compact ? 5.0 : 6.0;
         final rowGap = compact ? 6.0 : 7.0;
+        _capInset = deck
+            ? 0.0
+            : OskLook.capInset(keyGap: keyGap, rowGap: rowGap);
         final size = Size(
           constraints.maxWidth,
           math.max(0, constraints.maxHeight - stripHeight),
@@ -1750,7 +1761,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               );
         final stripRect = geometry.split?.strip;
 
-        final spaceLabel = _onNextLayout == null ? null : _layoutName;
+        final spaceLabel = deck && _onNextLayout == null ? null : _layoutName;
         final keys = Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: _recognizer.addPointer,
@@ -1765,7 +1776,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                       children: [
                         for (final key in geometry.keys)
                           Positioned.fromRect(
-                            rect: key.rect,
+                            rect: _sheetCapRect(key.rect, _capInset),
                             child: _OskKeyCap(
                               spec: key.spec,
                               deck: deck,
@@ -1802,7 +1813,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                     ),
                   ),
                 ),
-                _buildKeyPopup(width: size.width),
+                _buildKeyPopup(width: size.width, deck: deck),
               ],
             ),
           ),
@@ -1813,18 +1824,25 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     );
   }
 
-  /// The bubble over the held key, in a panel [width] wide.
-  Widget _buildKeyPopup({required double width}) =>
-      ValueListenableBuilder<_Bubble?>(
-        valueListenable: _popup,
-        builder: (context, bubble, _) => bubble == null
-            ? const Positioned(left: 0, top: 0, child: SizedBox())
-            : _KeyPopup(
-                bubble: bubble,
-                capital: _shift != _Shift.off,
-                width: width,
-              ),
-      );
+  /// The bubble over the held key, in a panel [width] wide: the deck's
+  /// box, or the sheet's balloon.
+  Widget _buildKeyPopup({required double width, required bool deck}) => !deck
+      ? _BalloonLayer(
+          popup: _popup,
+          capital: _shift != _Shift.off,
+          width: width,
+          inset: _capInset,
+        )
+      : ValueListenableBuilder<_Bubble?>(
+          valueListenable: _popup,
+          builder: (context, bubble, _) => bubble == null
+              ? const Positioned(left: 0, top: 0, child: SizedBox())
+              : _KeyPopup(
+                  bubble: bubble,
+                  capital: _shift != _Shift.off,
+                  width: width,
+                ),
+        );
 
   /// The suggestions, or the input method's candidates while it composes:
   /// above the keys, or between a split board's halves when [narrow].
@@ -1851,6 +1869,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               shortcuts: shortcuts,
               onShortcuts: _toggleShortcuts,
               narrow: narrow,
+              sheet: !deck,
             )
           : ValueListenableBuilder<_StripSuggestions>(
               valueListenable: suggestions,
@@ -1861,6 +1880,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 shortcuts: shortcuts,
                 onShortcuts: _toggleShortcuts,
                 narrow: narrow,
+                sheet: !deck,
               ),
             ),
     );
@@ -2683,6 +2703,7 @@ class _OskKeyCap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!deck) return _SheetKeyCap(this);
     final control = spec.control;
     final theme = context.shellTheme;
     final colors = context.shellColors;
@@ -3333,6 +3354,7 @@ class _SuggestionStrip extends StatelessWidget {
     required this.shortcuts,
     required this.onShortcuts,
     this.narrow = false,
+    this.sheet = false,
   });
 
   final List<String> words;
@@ -3343,6 +3365,9 @@ class _SuggestionStrip extends StatelessWidget {
 
   /// Between a split board's halves: a long word shrinks to fit its slot.
   final bool narrow;
+
+  /// The sheet's look: smaller words, and a line only between two.
+  final bool sheet;
 
   static const double _toggleWidth = 56;
 
@@ -3361,7 +3386,14 @@ class _SuggestionStrip extends StatelessWidget {
         // The middle suggestion stays over the space bar.
         if (shortcuts != null) const SizedBox(width: _toggleWidth),
         for (var index = 0; index < slots.length; index++) ...[
-          if (index > 0) divider,
+          if (index > 0)
+            sheet
+                ? _sheetDivider(
+                    context,
+                    shown: slots[index] != null && slots[index - 1] != null,
+                    lowered: !narrow,
+                  )
+                : divider,
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -3370,7 +3402,12 @@ class _SuggestionStrip extends StatelessWidget {
                   : () => onSelected!(slots[index]!),
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: EdgeInsets.fromLTRB(
+                    6,
+                    sheet && !narrow ? 6 : 0,
+                    6,
+                    0,
+                  ),
                   child: _fit(
                     Text(
                       slots[index] ?? '',
@@ -3379,10 +3416,15 @@ class _SuggestionStrip extends StatelessWidget {
                       overflow: narrow ? null : TextOverflow.ellipsis,
                       style: ShellText.cardTitle.copyWith(
                         color: context.shellColors.panelText,
-                        // The letter keys' label size.
-                        fontSize: narrow ? 22 : 25,
+                        // The letter keys' label size, or smaller than
+                        // the sheet's letters.
+                        fontSize: sheet
+                            ? OskLook.suggestionSize
+                            : narrow
+                            ? 22
+                            : 25,
                         fontWeight: index == 1 && autoCommit
-                            ? FontWeight.w600
+                            ? (sheet ? FontWeight.w500 : FontWeight.w600)
                             : FontWeight.w400,
                         height: 1,
                       ),
@@ -3398,6 +3440,7 @@ class _SuggestionStrip extends StatelessWidget {
             width: _toggleWidth,
             shown: shortcuts,
             onTap: onShortcuts,
+            sheet: sheet,
           ),
       ],
     );
@@ -3417,6 +3460,7 @@ class _CandidateStrip extends StatelessWidget {
     required this.shortcuts,
     required this.onShortcuts,
     this.narrow = false,
+    this.sheet = false,
   });
 
   final DenialInputMethodPanel panel;
@@ -3427,6 +3471,9 @@ class _CandidateStrip extends StatelessWidget {
 
   /// Between a split board's halves: the text being composed takes less.
   final bool narrow;
+
+  /// The sheet's look, for the shortcut row's toggle.
+  final bool sheet;
 
   @override
   Widget build(BuildContext context) {
@@ -3498,6 +3545,7 @@ class _CandidateStrip extends StatelessWidget {
             width: _SuggestionStrip._toggleWidth,
             shown: shortcuts,
             onTap: onShortcuts,
+            sheet: sheet,
           ),
       ],
     );
@@ -3509,11 +3557,15 @@ class _ShortcutsToggle extends StatelessWidget {
     required this.width,
     required this.shown,
     required this.onTap,
+    this.sheet = false,
   });
 
   final double width;
   final bool shown;
   final VoidCallback onTap;
+
+  /// The sheet's look: see [_SheetShortcutsFace].
+  final bool sheet;
 
   @override
   Widget build(BuildContext context) {
@@ -3528,21 +3580,23 @@ class _ShortcutsToggle extends StatelessWidget {
         child: SizedBox(
           width: width,
           child: Center(
-            child: Container(
-              width: 44,
-              height: 40,
-              decoration: BoxDecoration(
-                color: shown ? accent.container : null,
-                borderRadius: context.shellTheme.borderRadius(12),
-              ),
-              child: Icon(
-                Icons.terminal_rounded,
-                size: 24,
-                color: shown
-                    ? accent.onContainer
-                    : context.shellColors.textSecondary,
-              ),
-            ),
+            child: sheet
+                ? _SheetShortcutsFace(shown: shown)
+                : Container(
+                    width: 44,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: shown ? accent.container : null,
+                      borderRadius: context.shellTheme.borderRadius(12),
+                    ),
+                    child: Icon(
+                      Icons.terminal_rounded,
+                      size: 24,
+                      color: shown
+                          ? accent.onContainer
+                          : context.shellColors.textSecondary,
+                    ),
+                  ),
           ),
         ),
       ),
