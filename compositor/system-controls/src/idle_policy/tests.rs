@@ -1185,6 +1185,44 @@ fn an_inhibition_that_lapses_is_looked_at_again_when_it_does() {
     assert_eq!(policy.next_deadline(), None);
 }
 
+#[test]
+fn power_and_volume_up_toggle_a_recording_in_either_order() {
+    let mut button = PowerButton::default();
+    button.note_key("pmic", true, true, Instant::now());
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, true, true),
+        VolumeRoute::Take
+    );
+    assert!(button.take_recording_toggle());
+    assert!(!button.take_screenshot());
+    button.note_key("pmic", false, true, Instant::now());
+    assert!(!button.take_toggle(true), "the chord cancels Power's toggle");
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, false, true),
+        VolumeRoute::Take
+    );
+
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, true, true),
+        VolumeRoute::HoldBack
+    );
+    button.note_key("pmic", true, true, Instant::now());
+    assert!(button.take_recording_toggle());
+    assert!(
+        !button.take_held_volume(VolumeKey::Up),
+        "the press never reaches the seat"
+    );
+
+    // Without chords Volume Up is only volume.
+    let mut button = PowerButton::default();
+    button.note_key("pmic", true, false, Instant::now());
+    assert_eq!(
+        button.note_volume(VolumeKey::Up, true, false),
+        VolumeRoute::Deliver
+    );
+    assert!(!button.take_recording_toggle());
+}
+
 /// deniald's gamepad source: input that may wake goes to `note_activity`,
 /// the rest to `note_activity_keeping_dark`.
 fn gamepad_input(
