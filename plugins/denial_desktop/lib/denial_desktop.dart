@@ -12,6 +12,7 @@ import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
 import 'package:denial_sdk/composition.dart';
@@ -29,6 +30,7 @@ class ReferenceDesktop implements ShellApplication {
     this.dashboardCards = const [],
     this.quickTiles = const [],
     this.lockWidgets = const [],
+    this.statusIndicators = const [],
     this.settingsPages = const [],
     this.windowRules = const [],
     this.petHolds,
@@ -43,6 +45,9 @@ class ReferenceDesktop implements ShellApplication {
   final List<ShellDashboardCard> dashboardCards;
   final List<ShellQuickTile> quickTiles;
   final List<ShellLockWidget> lockWidgets;
+
+  /// Marks in the phone status bar, before the connectivity marks.
+  final List<ShellStatusIndicator> statusIndicators;
   final List<ShellSettingsPage> settingsPages;
   final List<ShellWindowRules> windowRules;
 
@@ -75,6 +80,7 @@ class ReferenceDesktop implements ShellApplication {
       dashboardCards: dashboardCards,
       quickTiles: quickTiles,
       lockWidgets: lockWidgets,
+      statusIndicators: statusIndicators,
       settingsPages: settingsPages,
       windowRules: windowRules,
       desktopPetHolds: petHolds,
