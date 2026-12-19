@@ -83,6 +83,57 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get homeAppMenuAppInfo => '应用信息';
+
+  @override
+  String get homeAppMenuRemoveFromFolder => '移出文件夹';
+
+  @override
+  String get homeAppMenuHide => '从主屏幕隐藏';
+
+  @override
+  String get homeAppMenuUninstall => '卸载';
+
+  @override
+  String get homeAppMenuTapToUninstall => '再次点按以卸载';
+
+  @override
+  String get homeAppMenuClickToUninstall => '再次点击以卸载';
+
+  @override
+  String homeAppMenuHidden(String name) {
+    return '已从主屏幕隐藏$name';
+  }
+
+  @override
+  String homeAppMenuHideFailed(String name) {
+    return '无法隐藏$name';
+  }
+
+  @override
+  String homeAppMenuUninstalling(String name) {
+    return '正在卸载$name…';
+  }
+
+  @override
+  String homeAppMenuUninstalled(String name) {
+    return '已卸载$name';
+  }
+
+  @override
+  String homeAppMenuUninstallFailed(String name) {
+    return '无法卸载$name';
+  }
+
+  @override
+  String get homeAppMenuUndo => '撤销';
+
+  @override
+  String homeAppMenuSemantics(String name) {
+    return '$name选项';
+  }
+
+  @override
   String get actionCancel => '取消';
 
   @override

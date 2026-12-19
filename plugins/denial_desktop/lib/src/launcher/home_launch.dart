@@ -12,12 +12,16 @@ import '../state/phone_desk.dart';
 /// Opens home's [app] from its icon at [iconRect], in global coordinates,
 /// through the shell's launch transition. A running app grows out of the
 /// icon as it is; a new one grows as a placeholder its window fills.
+///
+/// With [action], one of the app's own shortcuts runs instead: it always
+/// starts, since a running app opens the shortcut's window itself.
 Future<void> launchHomeApp(
   BuildContext context,
   WidgetRef ref,
   HomeGridItem app,
-  Rect iconRect,
-) async {
+  Rect iconRect, {
+  DesktopAppAction? action,
+}) async {
   final shell = ref.read(referenceShellProvider.notifier);
   final local = app.localApp;
   if (local != null) {
@@ -35,12 +39,15 @@ Future<void> launchHomeApp(
   if (launcher.usesLegacyTextInput(desktop)) {
     shell.registerLegacyTextInputAppIds(expectedAppIds);
   }
-  final running = launcher.findOpenWindow(
-    desktop,
-    ref.read(referenceShellProvider).openAppWindows,
-  );
+  final running = action != null
+      ? null
+      : launcher.findOpenWindow(
+          desktop,
+          ref.read(referenceShellProvider).openAppWindows,
+        );
   // Opened from the phone, an app running on a desk comes to the phone.
-  final onDesk = running == null && ref.read(phoneDeskProvider) != null
+  final onDesk =
+      action == null && running == null && ref.read(phoneDeskProvider) != null
       ? launcher.findOpenWindow(
           desktop,
           ref.read(referenceShellProvider).desk.openAppWindows,
@@ -68,7 +75,13 @@ Future<void> launchHomeApp(
     sourceItemId: app.id,
   );
   if (requestId == null) return;
-  final started = await launcher.launch(desktop, launchRequestId: requestId);
+  final started = action == null
+      ? await launcher.launch(desktop, launchRequestId: requestId)
+      : await launcher.launchAction(
+          desktop,
+          action,
+          launchRequestId: requestId,
+        );
   if (!started) shell.failAppLaunch(requestId);
 }
 
