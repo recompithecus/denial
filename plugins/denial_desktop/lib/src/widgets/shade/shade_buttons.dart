@@ -285,21 +285,30 @@ class _RoundButtonState extends State<_RoundButton> {
     final theme = ShellTheme.of(context);
     final accent = theme.accentPalette;
     final shade = theme.tokens.shade;
+    final states = theme.tokens.states;
     final radius = theme.borderRadius(shade.roundButtonRadius);
     final alpha = widget.opacity.clamp(0.0, 1.0);
     Color fade(Color c) => alpha >= 1.0 ? c : c.withValues(alpha: c.a * alpha);
-    final fillColor = widget.primary
+    // A theme that keeps the accent for what is on draws the primary
+    // button a tier up, in ink.
+    final filled = widget.primary && states.accentFills;
+    final fillColor = filled
         ? accent.primary
+        : widget.primary
+        ? theme.surface(ShellSurfaceTier.tier2)
+        : states.opaqueTiers
+        ? theme.surface(ShellSurfaceTier.tier1)
         : theme.cardColor(context.shellColors.chip);
     final borderColor = _focused
-        ? accent.primary
+        ? (states.accentFills
+              ? accent.primary
+              : context.shellColors.textSecondary)
         : widget.primary ||
+              !states.inFlowOutlines ||
               theme.transparencyMode == ShellTransparencyMode.glass
         ? null
         : context.shellColors.hairlineSoft;
-    final iconColor = widget.primary
-        ? accent.onPrimary
-        : context.shellColors.panelText;
+    final iconColor = filled ? accent.onPrimary : context.shellColors.panelText;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: fade(fillColor),
