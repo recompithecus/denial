@@ -352,6 +352,9 @@ struct WireSize {
 //   bit 0: visible
 //   bit 1: hit-test disabled
 //   bit 2: compositor geometry is locked
+//   bits 3, 4: first or second phone split root, respectively
+//   bit 5: second root has focus (keyboard lifts a vertical pair)
+//   bits 16..31: first share of available space in ten-thousandths
 // Receivers ignore unknown input flag bits. A newer sender must not leave an
 // older compositor stuck on its previous input snapshot.
 struct InputWindowRegion {
