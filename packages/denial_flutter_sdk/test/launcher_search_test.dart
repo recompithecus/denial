@@ -49,6 +49,81 @@ void main() {
       expect(_names(index.match('browser')), ['Firefox']);
       expect(index.match('zzz'), isEmpty);
     });
+
+    // Sorted by name, as the launchers give it.
+    final catalog = [
+      _app('Alacritty', 'terminal emulator'),
+      _app('Calculator', 'math'),
+      _app('Files', 'folder manager'),
+      _app('Firefox', 'web browser internet'),
+      _app('GNOME Text Editor', 'org.gnome.texteditor notepad'),
+      _app('LibreOffice Writer', 'word processor'),
+      _app('Profile', 'account'),
+      _app('Terminal', 'shell command line'),
+      _app('Text Editor', 'plain text'),
+    ];
+    final index = LauncherSearchIndex(catalog);
+
+    test('a name that starts with the query comes first', () {
+      expect(_names(index.match('te')), [
+        'Terminal',
+        'Text Editor',
+        'GNOME Text Editor',
+        'LibreOffice Writer',
+        'Alacritty',
+        'Firefox',
+      ]);
+    });
+
+    test('each word may start a word of the name', () {
+      expect(_names(index.match('te ed')), [
+        'GNOME Text Editor',
+        'Text Editor',
+      ]);
+      expect(_names(index.match('office')), ['LibreOffice Writer']);
+      expect(_names(index.match('writer libre')), ['LibreOffice Writer']);
+    });
+
+    test('the inside of a name comes before the other fields', () {
+      expect(_names(index.match('fil')), ['Files', 'Profile']);
+      expect(_names(index.match('ofil')), ['Profile']);
+    });
+
+    test('keywords and generic names find an app by what it does', () {
+      expect(_names(index.match('browser')), ['Firefox']);
+      expect(_names(index.match('word proc')), ['LibreOffice Writer']);
+      expect(_names(index.match('terminal')), ['Terminal', 'Alacritty']);
+    });
+
+    test('every word must match somewhere', () {
+      expect(index.match('web calculator'), isEmpty);
+    });
+
+    test('runs of space count as one', () {
+      expect(_names(index.match('text   ed')), _names(index.match('text ed')));
+    });
+
+    test('finds everything the old substring search found', () {
+      for (final query in ['e', 'ed', 'or', 'r w', 'note', 'gnome']) {
+        final old = catalog.where((app) => app.searchableText.contains(query));
+        expect(index.match(query), containsAll(old), reason: query);
+      }
+    });
+
+    test('two hundred apps, a query per keystroke, stays cheap', () {
+      final many = [
+        for (var i = 0; i < 200; i += 1)
+          _app('App number $i', 'keyword$i generic tool'),
+      ];
+      final big = LauncherSearchIndex(many);
+      final watch = Stopwatch()..start();
+      for (final query in ['a', 'ap', 'app', 'app n', 'app nu', 'tool 19']) {
+        big.match(query);
+      }
+      watch.stop();
+      // Six keystrokes; a frame is 16 ms. Generous for a loaded test host.
+      expect(watch.elapsedMilliseconds, lessThan(16));
+    });
   });
 
   group('LauncherSourceSearch', () {
