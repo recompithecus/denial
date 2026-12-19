@@ -100,6 +100,22 @@ class AppLauncher {
     );
   }
 
+  /// Opens an app's page: a link through the host's handler for its
+  /// scheme, an Android store's page in that store.
+  bool openStorePage(AppStorePage page) {
+    return _bridge.launchApplication(switch (page) {
+      StoreLink(:final uri) || WebsiteLink(:final uri) => ['xdg-open', uri],
+      AndroidStoreLink(:final uri, :final store, :final androidUser) => [
+        'droidloomctl',
+        'launch',
+        store,
+        uri,
+        '--user',
+        '$androidUser',
+      ],
+    });
+  }
+
   String? _executableFrom(List<String> argv) {
     if (argv.isEmpty) {
       return null;
