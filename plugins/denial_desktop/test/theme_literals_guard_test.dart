@@ -1,9 +1,10 @@
 // Guards the shell theme: a size, a radius or a duration in a widget comes
 // from the theme's tokens (ShellThemeData.tokens, ShellRadii, Motion), not
-// from a literal written at the call site. The literals that are still in
-// the shell are counted per file in theme_literals_allowlist.txt; a file may
-// keep at most its count. Moving a literal onto a token lowers the count,
-// and the test then asks for the lower number, so the list only shrinks.
+// from a literal written at the call site. The literals still in the shell
+// (outside the token files in lib/src/theme/) are counted per file in
+// theme_literals_allowlist.txt; a file may keep at most its count. Moving a
+// literal onto a token lowers the count, and the test then asks for the
+// lower number, so the list only shrinks.
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -34,6 +35,9 @@ Map<String, int> literalsIn(String source) {
   };
 }
 
+/// Token files: a theme's values are its literals.
+const _tokenDirectory = 'lib/src/theme/';
+
 /// Every widget file's literals, keyed `path kind`.
 Map<String, int> scan(Directory lib) {
   final counts = <String, int>{};
@@ -46,6 +50,7 @@ Map<String, int> scan(Directory lib) {
         ..sort((a, b) => a.path.compareTo(b.path));
   for (final file in files) {
     final path = file.path.replaceAll(r'\', '/');
+    if (path.startsWith(_tokenDirectory)) continue;
     literalsIn(file.readAsStringSync()).forEach((kind, count) {
       if (count > 0) counts['$path $kind'] = count;
     });
