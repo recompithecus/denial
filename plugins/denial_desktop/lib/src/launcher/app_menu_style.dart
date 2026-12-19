@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 /// The app menu's sizes, colours and timings that the shell theme has no
@@ -79,8 +81,7 @@ class AppMenuMetrics {
     required this.icon,
     required this.paddingX,
     required this.gapX,
-    required this.rowInset,
-    required this.rowRadius,
+    required this.unit,
     required this.minWidth,
     required this.baseRadius,
     required this.shadow,
@@ -95,8 +96,7 @@ class AppMenuMetrics {
     icon: 34,
     paddingX: 22,
     gapX: 18,
-    rowInset: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    rowRadius: 14,
+    unit: 22,
     minWidth: 300,
     baseRadius: 21,
     shadow: AppMenuStyle.phoneShadow,
@@ -111,8 +111,7 @@ class AppMenuMetrics {
     icon: 20,
     paddingX: 12,
     gapX: 12,
-    rowInset: EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-    rowRadius: 7,
+    unit: 12,
     minWidth: 200,
     baseRadius: 10.5,
     shadow: AppMenuStyle.deskShadow,
@@ -126,8 +125,20 @@ class AppMenuMetrics {
   final double icon;
   final double paddingX;
   final double gapX;
-  final EdgeInsets rowInset;
-  final double rowRadius;
+
+  /// The spacing unit the menu's highlights derive from: the home grid's
+  /// gutter for a finger, about half of it for a pointer.
+  final double unit;
+
+  /// How far a pressed or focused row's fill stands in from the row on
+  /// every side. Rows touch, so two highlighted neighbours always leave
+  /// twice this between them (11 for a finger, 6 for a pointer).
+  double get highlightInset => unit / 4;
+
+  /// The corners of a row's fill in a menu whose corners are [menuRadius]:
+  /// it follows the menu's curve, and never drops below 0.55 of it.
+  double highlightRadius(double menuRadius) =>
+      math.max(menuRadius - highlightInset, menuRadius * 0.55);
   final double minWidth;
 
   /// Before the interface roundness; a phone's is the chip radius.

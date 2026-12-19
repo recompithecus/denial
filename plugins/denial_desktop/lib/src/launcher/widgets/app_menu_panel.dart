@@ -258,13 +258,17 @@ class _AppMenuRowState extends State<_AppMenuRow> {
               fit: StackFit.expand,
               children: [
                 Padding(
-                  padding: metrics.rowInset,
+                  padding: EdgeInsets.all(metrics.highlightInset),
                   child: AnimatedContainer(
                     duration: duration,
                     curve: Motion.standard,
                     decoration: BoxDecoration(
                       color: fill,
-                      borderRadius: BorderRadius.circular(metrics.rowRadius),
+                      borderRadius: BorderRadius.circular(
+                        metrics.highlightRadius(
+                          context.shellTheme.scaledRadius(metrics.baseRadius),
+                        ),
+                      ),
                     ),
                   ),
                 ),
