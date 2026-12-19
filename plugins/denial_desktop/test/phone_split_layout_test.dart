@@ -1,3 +1,7 @@
+import 'package:denial_desktop/src/state/reference_input_layout_coordinator.dart';
+import 'package:denial_flutter_sdk/input.dart';
+import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/src/platform/denial_wire.dart';
 import 'package:denial_desktop/src/state/phone_split.dart';
 import 'package:denial_desktop/src/state/phone_split_layout.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
@@ -33,6 +37,19 @@ DenialWindow app(int id) => DenialWindow(
   scale120: 120,
   fullscreen: id == 1,
 );
+
+class _Routing implements DenialBridge {
+  late InputLayoutSnapshot layout;
+
+  @override
+  bool publishInputLayout(InputLayoutSnapshot snapshot) {
+    layout = snapshot;
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   final native = ShellState(
@@ -90,5 +107,39 @@ void main() {
     );
     expect(keys.first.top, -193);
     expect(keys.second.top, 93);
+  });
+  test('both locked roots reach the wire, separated by a shell strip', () {
+    final bridge = _Routing();
+    final input = ReferenceInputLayoutCoordinator(bridge);
+    const size = Size(1216 / 3, 896);
+    void send(ReferenceShellState state) => input.publish(
+      state: state,
+      viewSize: size,
+      interactions: const ShellInteractionSnapshot.empty(),
+    );
+    send(phone);
+    final snapshot = bridge.layout;
+    expect(snapshot.mobilePresentation, isTrue);
+    expect(snapshot.windows, hasLength(2));
+    expect(snapshot.shellRegions, contains(PhoneSplitLayout(size, pair).hit));
+    for (final (index, root) in snapshot.windows.indexed) {
+      expect(root.hitTest && root.geometryLocked, isTrue);
+      expect(root.targetSurfaceId, index + 1);
+      expect(root.phoneSplit, (
+        first: index == 0,
+        share: 3115,
+        lowerFocused: false,
+      ));
+    }
+    expect(snapshot.windows.first.rect.bottom, closeTo(276, .01));
+    expect(snapshot.windows.last.rect.top, closeTo(286, .01));
+    expect(DenialWireCodec().encodeInputLayout(snapshot), isNotNull);
+    send(phone.copyWith(foregroundObjectId: 2));
+    expect(bridge.layout.windows.first.phoneSplit?.lowerFocused, isTrue);
+    send(phone.copyWith(lockLayerVisible: true));
+    expect(bridge.layout.exclusiveShellMode, isTrue);
+    expect(bridge.layout.windows.any((root) => root.hitTest), isFalse);
+    send(ordinary);
+    expect(bridge.layout.windows.single.phoneSplit, isNull);
   });
 }
