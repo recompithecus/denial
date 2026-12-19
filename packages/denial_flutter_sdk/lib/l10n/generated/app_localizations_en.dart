@@ -94,6 +94,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeAppMenuAppInfo => 'App info';
 
   @override
+  String get homeAppMenuOpenInStore => 'Open in store';
+
+  @override
+  String get homeAppMenuOpenWebsite => 'Open website';
+
+  @override
   String get homeAppMenuRemoveFromFolder => 'Remove from folder';
 
   @override
