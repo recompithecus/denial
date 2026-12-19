@@ -86,6 +86,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAppMenuAppInfo => '应用信息';
 
   @override
+  String get homeAppMenuOpenInStore => '在应用商店中打开';
+
+  @override
+  String get homeAppMenuOpenWebsite => '打开网站';
+
+  @override
   String get homeAppMenuRemoveFromFolder => '移出文件夹';
 
   @override
