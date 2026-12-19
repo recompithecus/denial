@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:denial_sdk/composition.dart';
 import 'package:flutter/widgets.dart';
 
+export 'src/launcher/launcher_search.dart';
+
 /// Launcher presentation selected when the shell application is compiled.
 /// The host owns placement, transitions, native input capture and launching.
 @ExtensionPoint(cardinality: ContributionCardinality.zeroOrOne)
