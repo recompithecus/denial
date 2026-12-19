@@ -80,7 +80,24 @@ class _ShellThemeResolution {
 
   late final ShellTextTheme text =
       theme._resolvedTextTheme ??
-      ShellTextTheme.from(theme.colors, fontFamily: theme.fontFamily);
+      ShellTextTheme.from(
+        theme.colors,
+        fontFamily: theme.effectiveFontFamily,
+        roles: theme.tokens.type.roles,
+      );
+
+  Color surface(ShellSurfaceTier tier) {
+    final colors = theme.colors;
+    final color = switch (tier) {
+      ShellSurfaceTier.ground => colors.panelBackground,
+      ShellSurfaceTier.tier1 => colors.surfaceContainer,
+      ShellSurfaceTier.tier2 => colors.surfaceContainerHighest,
+    };
+    if (theme.tokens.states.opaqueTiers) return color.withValues(alpha: 1);
+    return tier == ShellSurfaceTier.ground
+        ? panelColor(color)
+        : cardColor(color);
+  }
 
   late final ColorScheme generatedColorScheme =
       theme._resolvedGeneratedColorScheme ??
@@ -218,7 +235,9 @@ class _ShellThemeResolution {
   late final ThemeData materialTheme = ThemeData(
     brightness: theme.brightness,
     useMaterial3: true,
-    fontFamily: theme.fontFamily.isEmpty ? null : theme.fontFamily,
+    fontFamily: theme.effectiveFontFamily.isEmpty
+        ? null
+        : theme.effectiveFontFamily,
     scaffoldBackgroundColor: ShellMediaColors.transparentDark,
     colorScheme: generatedColorScheme.copyWith(
       surface: theme.colors.background,
