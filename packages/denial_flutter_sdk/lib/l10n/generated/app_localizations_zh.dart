@@ -402,6 +402,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brightnessTitle => '亮度';
 
   @override
+  String brightnessExtraDim(int percent) {
+    return '超暗 $percent%';
+  }
+
+  @override
   String get celsiusUnit => '°C';
 
   @override
