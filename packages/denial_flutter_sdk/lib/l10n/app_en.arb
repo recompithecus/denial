@@ -108,9 +108,44 @@
   "@homeAppMenuRemoveFromFolder": {
     "description": "Home app menu, in a folder: moves the app out of the folder onto home."
   },
-  "homeAppMenuHide": "Hide from home",
+  "homeAppMenuHide": "Hide app",
   "@homeAppMenuHide": {
-    "description": "Home and launcher app menu: hides the app from home and the launcher."
+    "description": "Launcher and app drawer menu: hides the app everywhere: home, the drawer and search."
+  },
+  "homeAppMenuAddToHome": "Add to home",
+  "@homeAppMenuAddToHome": {
+    "description": "App drawer menu: puts the app on home."
+  },
+  "homeAppMenuRemoveFromHome": "Remove from home",
+  "@homeAppMenuRemoveFromHome": {
+    "description": "Home app menu: takes the app off home; it stays in the app drawer and search."
+  },
+  "homeAppMenuRemoved": "{name} removed from home",
+  "@homeAppMenuRemoved": {
+    "description": "Message after taking an app off home from its menu, with Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuRemovedToDrawer": "{name} removed from home. Apps are in the drawer.",
+  "@homeAppMenuRemovedToDrawer": {
+    "description": "Message after taking an app off home while the app drawer was off: the drawer turned on so the app stays reachable. With Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuAddedToHome": "{name} added to home",
+  "@homeAppMenuAddedToHome": {
+    "description": "Message after adding an app to home from the app drawer.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "homeAppMenuUninstall": "Uninstall",
   "@homeAppMenuUninstall": {
@@ -124,7 +159,7 @@
   "@homeAppMenuClickToUninstall": {
     "description": "Launcher app menu: the Uninstall row after its first click, asking for a second."
   },
-  "homeAppMenuHidden": "{name} hidden from home",
+  "homeAppMenuHidden": "{name} hidden",
   "@homeAppMenuHidden": {
     "description": "Message after hiding an app from its menu, with Undo.",
     "placeholders": {

@@ -89,7 +89,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAppMenuRemoveFromFolder => '移出文件夹';
 
   @override
-  String get homeAppMenuHide => '从主屏幕隐藏';
+  String get homeAppMenuHide => '隐藏应用';
+
+  @override
+  String get homeAppMenuAddToHome => '添加到主屏幕';
+
+  @override
+  String get homeAppMenuRemoveFromHome => '从主屏幕移除';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '已从主屏幕移除$name';
+  }
+
+  @override
+  String homeAppMenuRemovedToDrawer(String name) {
+    return '已从主屏幕移除$name。应用在抽屉中。';
+  }
+
+  @override
+  String homeAppMenuAddedToHome(String name) {
+    return '已将$name添加到主屏幕';
+  }
 
   @override
   String get homeAppMenuUninstall => '卸载';
@@ -102,7 +123,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String homeAppMenuHidden(String name) {
-    return '已从主屏幕隐藏$name';
+    return '已隐藏$name';
   }
 
   @override

@@ -97,7 +97,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeAppMenuRemoveFromFolder => 'Remove from folder';
 
   @override
-  String get homeAppMenuHide => 'Hide from home';
+  String get homeAppMenuHide => 'Hide app';
+
+  @override
+  String get homeAppMenuAddToHome => 'Add to home';
+
+  @override
+  String get homeAppMenuRemoveFromHome => 'Remove from home';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '$name removed from home';
+  }
+
+  @override
+  String homeAppMenuRemovedToDrawer(String name) {
+    return '$name removed from home. Apps are in the drawer.';
+  }
+
+  @override
+  String homeAppMenuAddedToHome(String name) {
+    return '$name added to home';
+  }
 
   @override
   String get homeAppMenuUninstall => 'Uninstall';
@@ -110,7 +131,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeAppMenuHidden(String name) {
-    return '$name hidden from home';
+    return '$name hidden';
   }
 
   @override

@@ -245,11 +245,41 @@ abstract class AppLocalizations {
   /// **'Remove from folder'**
   String get homeAppMenuRemoveFromFolder;
 
-  /// Home and launcher app menu: hides the app from home and the launcher.
+  /// Launcher and app drawer menu: hides the app everywhere: home, the drawer and search.
   ///
   /// In en, this message translates to:
-  /// **'Hide from home'**
+  /// **'Hide app'**
   String get homeAppMenuHide;
+
+  /// App drawer menu: puts the app on home.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to home'**
+  String get homeAppMenuAddToHome;
+
+  /// Home app menu: takes the app off home; it stays in the app drawer and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from home'**
+  String get homeAppMenuRemoveFromHome;
+
+  /// Message after taking an app off home from its menu, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from home'**
+  String homeAppMenuRemoved(String name);
+
+  /// Message after taking an app off home while the app drawer was off: the drawer turned on so the app stays reachable. With Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from home. Apps are in the drawer.'**
+  String homeAppMenuRemovedToDrawer(String name);
+
+  /// Message after adding an app to home from the app drawer.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added to home'**
+  String homeAppMenuAddedToHome(String name);
 
   /// Home and launcher app menu: removes the app through its installer.
   ///
@@ -272,7 +302,7 @@ abstract class AppLocalizations {
   /// Message after hiding an app from its menu, with Undo.
   ///
   /// In en, this message translates to:
-  /// **'{name} hidden from home'**
+  /// **'{name} hidden'**
   String homeAppMenuHidden(String name);
 
   /// Message when hiding an app from its menu failed.
