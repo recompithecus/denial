@@ -526,15 +526,12 @@ impl WaylandFrontend {
                 .into_iter()
                 .filter(|window| self.mobile_window_geometry(window).is_some())
                 .collect::<Vec<_>>();
+            // A window's own full-screen request outlives the desktop: the
+            // desktop ignores it (`mobile_shell` is false) and the phone acts
+            // on it again on the way back. A client may ask only once (a
+            // nested compositor's output window asks when it maps), so a
+            // cleared request left it below the status bar for good.
             self.mobile_shell = false;
-            for window in &windows {
-                if let Some(record) = self
-                    .window_root_surface(window)
-                    .and_then(|root| self.window_record_for_surface_mut(&root.id()))
-                {
-                    record.mobile_fullscreen = false;
-                }
-            }
             for window in &windows {
                 let Some(root) = self.window_root_surface(window) else {
                     continue;
@@ -638,11 +635,11 @@ impl WaylandFrontend {
     }
 
     /// A phone window's own full-screen request: it fills the output, or
-    /// returns below the status bar.
+    /// returns below the status bar. The request is kept in every
+    /// presentation, so a window that asked on the desktop or a desk is full
+    /// screen when it comes to the phone; only the phone acts on it here.
     pub(super) fn set_mobile_fullscreen(&mut self, window: &Window, fullscreen: bool) -> bool {
-        if self.mobile_window_geometry(window).is_none() {
-            return false;
-        }
+        let on_phone = self.mobile_window_geometry(window).is_some();
         let Some(record) = self
             .window_root_surface(window)
             .and_then(|root| self.ensure_window_record_for_surface(&root.id()))
@@ -650,6 +647,9 @@ impl WaylandFrontend {
             return false;
         };
         record.mobile_fullscreen = fullscreen;
+        if !on_phone {
+            return false;
+        }
         // Full screen gives back the room it took for the keyboard; leaving
         // it with the keyboard up takes that room.
         self.refresh_keyboard_resize();
