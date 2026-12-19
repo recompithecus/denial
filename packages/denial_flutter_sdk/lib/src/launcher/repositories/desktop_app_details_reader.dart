@@ -42,8 +42,29 @@ Future<DesktopAppDetails> _readDesktopAppDetails(
   }
   return DesktopAppDetails(
     actions: List.unmodifiable(actions),
-    installer: _installerOf(entry, app.desktopPath, repository._paths),
+    installer:
+        _installerOf(entry, app.desktopPath, repository._paths) ??
+        await appImageInstallerOf(
+          argv: const DesktopExecParser().parse(app.exec, app),
+          desktopPath: app.desktopPath,
+          icon: entry['Icon']?.trim(),
+          homepage: _homepageOf(entry),
+          paths: repository._paths,
+        ),
   );
+}
+
+/// No key for an app's website is standard; these are the ones AppImage
+/// tools write. `URL` belongs to link entries, which some tools reuse.
+String? _homepageOf(Map<String, String> entry) {
+  for (final key in const ['X-AppImage-Homepage', 'X-AppImage-URL', 'URL']) {
+    final value = entry[key]?.trim();
+    final uri = value == null ? null : Uri.tryParse(value);
+    if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
+      return value;
+    }
+  }
+  return null;
 }
 
 /// Every group of a desktop entry by its name, without the brackets.
@@ -68,8 +89,8 @@ Map<String, Map<String, String>> _parseDesktopEntryGroups(
 }
 
 /// Flatpak marks the entries it exports with `X-Flatpak`, Droidloom with
-/// `X-Droidloom-Package`. Nothing else says which installer may remove an
-/// app, so every other app has none.
+/// `X-Droidloom-Package`. An AppImage is known by the file its command
+/// runs ([appImageInstallerOf]); every other app has no installer.
 DesktopAppInstaller? _installerOf(
   Map<String, String> entry,
   String desktopPath,
