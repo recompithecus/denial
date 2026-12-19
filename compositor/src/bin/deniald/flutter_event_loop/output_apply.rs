@@ -609,9 +609,20 @@ impl Session<'_, '_> {
     /// while a panel that turns with it is lit.
     pub(super) fn synchronize_sensors(&mut self) {
         if let Some(sensor) = &self.sensors.orientation {
-            sensor.set_wanted(self.scanouts.iter().any(|scanout| {
-                scanout.powered && output_topology::orientation_sensor_output(&scanout.output.name)
-            }));
+            sensor.set_wanted(
+                self.events.wake_orientation.wants_orientation()
+                    || self.scanouts.iter().any(|scanout| {
+                        scanout.powered
+                            && output_topology::orientation_sensor_output(&scanout.output.name)
+                    }),
+            );
+        }
+        // Only with the orientation sensor: the accelerometer alone never
+        // keeps the sensor worker on a service that lacks it.
+        if let Some(sensor) = &self.sensors.gravity {
+            sensor.set_wanted(
+                self.sensors.orientation.is_some() && self.events.wake_orientation.wants_gravity(),
+            );
         }
         if let Some(sensor) = &self.sensors.light {
             let extra_dim = extra_dim::synchronize(&self.scanouts, &mut self.events);
@@ -646,6 +657,9 @@ impl Session<'_, '_> {
             events.frontend().settings.locked_sensor_rotation(),
             events.lock_screen_rotation(),
         );
+        events
+            .wake_orientation
+            .note_settled(requested_rotation == output_configuration.sensor_rotation);
         if requested_rotation == output_configuration.sensor_rotation
             || scheduler.has_pending_scanout_work()
             || scanouts
@@ -669,6 +683,7 @@ impl Session<'_, '_> {
         }
         events.frontend_mut().settings.current_sensor_rotation =
             output_configuration.sensor_rotation;
+        events.wake_orientation.note_settled(true);
         scheduler.clear_direct_bypass_baselines();
         flutter.invalidate_retained_scenes();
         frame_scheduler.reconfigure(scanouts, now);
