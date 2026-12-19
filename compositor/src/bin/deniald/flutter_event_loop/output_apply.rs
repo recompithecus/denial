@@ -701,6 +701,40 @@ impl Session<'_, '_> {
         events.topology_dirty = true;
     }
 
+    /// Lets the display policy follow `power.phoneScreenWithMonitor` after
+    /// any settings commit: from the shell, Settings or an edit of the file.
+    /// As for the lid, a topology rescan then lights or turns off the
+    /// built-in panels, and nothing changes without a monitor.
+    pub(super) fn apply_phone_screen_setting(&mut self) {
+        let Self {
+            output_configuration,
+            active_output_confirmation,
+            events,
+            ..
+        } = self;
+        let Some(wanted) = events
+            .wayland
+            .as_ref()
+            .map(|frontend| frontend.settings.phone_screen_with_monitor())
+        else {
+            return;
+        };
+        if wanted == output_configuration.phone_screen_with_monitor {
+            return;
+        }
+        output_configuration.phone_screen_with_monitor = wanted;
+        // A rollback restores the user's output configuration, not an older
+        // value of this setting.
+        if let Some(pending) = active_output_confirmation.as_mut() {
+            pending.rollback_configuration.phone_screen_with_monitor = wanted;
+        }
+        info!(
+            phone_screen_with_monitor = wanted,
+            "the phone screen setting changed"
+        );
+        events.topology_dirty = true;
+    }
+
     pub(super) fn expire_output_confirmation(&mut self, now: Instant) {
         let Self {
             active_output_confirmation: active_confirmation,
@@ -784,5 +818,72 @@ impl Session<'_, '_> {
             }
         }
         Ok(snapshot)
+    }
+}
+
+/// Follows whether each monitor shows its frames, so that it covers the
+/// built-in panels only once it has shown one and stops when they stop
+/// (`output_policy::MonitorChecks`). A monitor whose frames do not show is
+/// turned off and tried again later. A change rescans the topology.
+pub(super) fn follow_monitor_flips<'a>(
+    configuration: &mut RuntimeOutputConfiguration,
+    confirmation: &mut Option<ActiveOutputConfirmation>,
+    flips: impl IntoIterator<Item = (&'a str, output_policy::MonitorFlip)>,
+    now: Instant,
+    events: &mut RuntimeState,
+) {
+    for (output, flip) in flips {
+        let Some(change) = configuration.monitor_checks.record(output, flip, now) else {
+            continue;
+        };
+        sync_rollback_monitor_checks(configuration, confirmation);
+        match change {
+            output_policy::MonitorChange::Shown => {
+                info!(output, "the monitor showed its first frame");
+                if configuration.phone_screen_with_monitor {
+                    continue;
+                }
+            }
+            output_policy::MonitorChange::Resting => warn!(
+                output,
+                ?flip,
+                retry_ms = output_policy::MONITOR_RETRY_DELAY.as_millis(),
+                "the monitor is not showing frames; turning it off and trying it again later"
+            ),
+            output_policy::MonitorChange::Failed => warn!(
+                output,
+                ?flip,
+                "the monitor is still not showing frames; leaving it off until it is \
+                 connected again"
+            ),
+        }
+        events.topology_dirty = true;
+    }
+}
+
+/// Lights again the monitors that were turned off because their frames did
+/// not show, once their pause has ended.
+pub(super) fn retry_dark_monitors(
+    configuration: &mut RuntimeOutputConfiguration,
+    confirmation: &mut Option<ActiveOutputConfirmation>,
+    now: Instant,
+    events: &mut RuntimeState,
+) {
+    let retried = configuration.monitor_checks.retry_due(now);
+    if retried.is_empty() {
+        return;
+    }
+    sync_rollback_monitor_checks(configuration, confirmation);
+    info!(outputs = ?retried, "trying the monitor again");
+    events.topology_dirty = true;
+}
+
+/// A rollback restores the user's configuration, not an older check.
+fn sync_rollback_monitor_checks(
+    configuration: &RuntimeOutputConfiguration,
+    confirmation: &mut Option<ActiveOutputConfirmation>,
+) {
+    if let Some(pending) = confirmation.as_mut() {
+        pending.rollback_configuration.monitor_checks = configuration.monitor_checks.clone();
     }
 }
