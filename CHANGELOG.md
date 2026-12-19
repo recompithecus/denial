@@ -41,6 +41,15 @@ boundaries may change before 1.0.
   handled for Wayland and X11 windows; a client that draws for another
   process, such as Droidloom, names that process's threads through the
   frame timeline protocol.
+- Extra dim on the phone's brightness slider: `appearance.extraDim`, off by
+  default. On, the shade's brightness bar goes on below the backlight's
+  lowest level into software dimming, down to the 25% floor Settings uses.
+  The top 60% of the bar is the backlight; the level stops where it ends,
+  and a further 24 px pull breaks through with a haptic tick. A notch on
+  each edge marks the stop, and the icon turns to a moon below it. When a
+  dimmed screen turns on in light of 1,000 lux or more, deniald lifts the
+  dimming, and the bar rests at the stop. Dimming starts at none in each
+  session, as before.
 - `denial_frame_timeline_v1` version 4: outputs announce the rates they
   switch between and surfaces name their frame rate (version 2), a
   window's content makers get its CPU floor (version 3), and clients can
