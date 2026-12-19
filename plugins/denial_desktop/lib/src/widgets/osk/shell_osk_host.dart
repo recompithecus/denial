@@ -96,6 +96,7 @@ class ShellOskHost extends ConsumerWidget {
       onNextLayout: onNextLayout,
       onKeyDown: vibrate ? haptics.tick : null,
       onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
+      onLongPress: vibrate ? haptics.heavyClick : null,
       autocorrect: osk.autocorrect,
       showKeyPopup: osk.keyPopup,
       onKey: (intent) => sendShellOskIntent(activeBridge, intent),

@@ -179,6 +179,7 @@ class ShellOskPanel extends StatefulWidget {
     this.onSuperChanged,
     this.onKeyDown,
     this.onSwipeKey,
+    this.onLongPress,
     this.autocorrect = true,
     this.showKeyPopup = true,
     this.textInputState,
@@ -218,8 +219,11 @@ class ShellOskPanel extends StatefulWidget {
   /// A finger landed on a key.
   final VoidCallback? onKeyDown;
 
-  /// A swiping finger crossed onto another key.
+  /// A swiping finger crossed onto another letter.
   final VoidCallback? onSwipeKey;
+
+  /// A held key opened its accents or armed Ctrl; [onKeyDown] without it.
+  final VoidCallback? onLongPress;
 
   /// Replaces a mistyped word with its top correction on space or punctuation.
   final bool autocorrect;
@@ -1100,7 +1104,8 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       final under = geometry.keyAt(position)?.spec;
       if (under != null && under != touch.swipeKey) {
         touch.swipeKey = under;
-        widget.onSwipeKey?.call();
+        // Only a letter is part of the word.
+        if (under.isLetter) widget.onSwipeKey?.call();
       }
       return;
     }
@@ -1205,7 +1210,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     if (touch.done || accents.isEmpty) return;
     touch.accents = accents;
     touch.accent = 0;
-    widget.onKeyDown?.call();
+    (widget.onLongPress ?? widget.onKeyDown)?.call();
     _popup.value = _Bubble(touch.key, accents, 0);
   }
 
@@ -1509,7 +1514,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     touch.longPress = null;
     if (touch.done) return;
     touch.done = true;
-    widget.onKeyDown?.call();
+    (widget.onLongPress ?? widget.onKeyDown)?.call();
     setState(() {
       _ctrlArmed = true;
       _shift = _Shift.off;
