@@ -243,6 +243,7 @@ pub(super) fn synchronize_flutter_input_layout(
     if next_shell_capture && !previous_shell_capture {
         wayland_frontend::suspend_keyboard_focus_for_shell(events);
     }
+    let split_changed = events.frontend_mut().update_phone_split(&layout);
     let (previous, sampling_changed, routing_changed) =
         events.frontend_mut().install_input_layout(layout);
     let first_generation_layout = previous.is_none();
@@ -250,7 +251,7 @@ pub(super) fn synchronize_flutter_input_layout(
         runtime.recycle_input_layout(previous);
     }
     events.queue_replacement_flutter_rehydration_if_ready(first_generation_layout);
-    if sampling_changed {
+    if sampling_changed || split_changed {
         // `expects_sample` is part of the external-texture mailbox contract,
         // not the Dart window metadata. Republish the scene when a window
         // enters or leaves Flutter's sampled set even if no client committed
