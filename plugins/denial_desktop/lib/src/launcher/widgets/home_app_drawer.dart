@@ -9,7 +9,6 @@ import 'package:denial_flutter_sdk/launcher.dart' show LauncherSourceHit;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../features/default_shell/panel_composition.dart'
     show launcherSourcesProvider;
@@ -316,11 +315,11 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
   /// The search field, which stays while the list scrolls under it.
   Widget _header(BuildContext context, double edge) {
     return ColoredBox(
-      color: _backing,
+      color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           edge,
-          MediaQuery.viewPaddingOf(context).top + HomeDrawerMetrics.top,
+          MobileUiMetrics.belowStatusBar(context) + HomeDrawerMetrics.top,
           edge,
           HomeDrawerMetrics.belowField,
         ),
@@ -369,11 +368,6 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
         mainAxisSpacing: HomeDrawerMetrics.rowGap,
         crossAxisSpacing: HomeGridLayout.gridGap,
       );
-
-  // Dark like the wallpaper under home: the labels are white.
-  static final Color _backing = ShellMediaColors.darkness.withValues(
-    alpha: MobileUiMetrics.sheetDarkness,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -426,10 +420,8 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                     slivers: [
                       DecoratedSliver(
                         decoration: BoxDecoration(
-                          // Dark like the wallpaper under home: the labels are white.
-                          color: ShellMediaColors.darkness.withValues(
-                            alpha: MobileUiMetrics.sheetDarkness,
-                          ),
+                          // Glass over a blurred home, else opaque.
+                          color: MobileUiMetrics.sheetBacking(theme),
                         ),
                         sliver: SliverMainAxisGroup(
                           slivers: [
