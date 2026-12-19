@@ -3419,12 +3419,16 @@ class _SuggestionStrip extends StatelessWidget {
                         // The letter keys' label size, or smaller than
                         // the sheet's letters.
                         fontSize: sheet
-                            ? OskLook.suggestionSize
+                            ? _SheetStyle.of(context).suggestionSize
                             : narrow
                             ? 22
                             : 25,
                         fontWeight: index == 1 && autoCommit
-                            ? (sheet ? FontWeight.w500 : FontWeight.w600)
+                            ? (sheet
+                                  ? _SheetStyle.of(context).medium
+                                  : FontWeight.w600)
+                            : sheet
+                            ? _SheetStyle.of(context).regular
                             : FontWeight.w400,
                         height: 1,
                       ),

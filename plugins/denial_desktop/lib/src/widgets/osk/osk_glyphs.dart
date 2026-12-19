@@ -5,24 +5,17 @@ import 'package:flutter/widgets.dart';
 /// The sheet keyboard's look: one tier of fill for the keys that type, one
 /// for the keys that act, no outlines, and one outline icon family.
 abstract final class OskLook {
+  // Type, key corners, the veil and the balloon's timing come from the
+  // shell theme (_SheetStyle); these are the sheet's geometry.
+
+  /// The balloon's corners, before it is clamped to its key.
   static const radius = 6.0;
+
+  /// The largest letter, for the balloon's geometry.
   static const letterSize = 26.0;
   static const letterShare = 0.72;
-  static const letterWeight = FontWeight.w500;
-  static const functionLabelSize = 16.0;
-  static const shortcutLabelSize = 14.0;
-  static const labelWeight = FontWeight.w500;
-  static const spaceLabelSize = 15.0;
   static const iconSize = 24.0;
   static const iconShare = 0.68;
-
-  /// The suggestions, smaller than the letters.
-  static const suggestionSize = 19.0;
-
-  /// The balloon rises out of its key in [balloonIn] and fades in
-  /// [balloonOut] once the finger lifts.
-  static const balloonIn = Duration(milliseconds: 80);
-  static const balloonOut = Duration(milliseconds: 60);
 
   /// How far each cap is drawn in from its row's top and bottom, so the
   /// gap drawn between two rows is twice the gap between two keys.
