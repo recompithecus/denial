@@ -81,12 +81,12 @@ class ShellOskHost extends ConsumerWidget {
     if (osk.canCyclePredictionLanguage) {
       layoutName = osk.predictionLanguageLabel;
       onNextLayout = settingsController.cycleOskPredictionLanguage;
-    } else if (keyboard.layouts.length > 1) {
-      layoutName = layout.label;
-      onNextLayout = activeBridge.nextKeyboardLayout;
     } else {
-      layoutName = null;
-      onNextLayout = null;
+      // The sheet's space bar names the layout, even the only one.
+      layoutName = layout.label;
+      onNextLayout = keyboard.layouts.length > 1
+          ? activeBridge.nextKeyboardLayout
+          : null;
     }
 
     return ShellOskPanel(
@@ -96,6 +96,7 @@ class ShellOskHost extends ConsumerWidget {
       onNextLayout: onNextLayout,
       onKeyDown: vibrate ? haptics.tick : null,
       onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
+      onLongPress: vibrate ? haptics.heavyClick : null,
       autocorrect: osk.autocorrect,
       showKeyPopup: osk.keyPopup,
       onKey: (intent) => sendShellOskIntent(activeBridge, intent),
