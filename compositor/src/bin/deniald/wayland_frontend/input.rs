@@ -75,6 +75,8 @@ pub(super) mod flutter_route;
 mod tablet;
 #[path = "input/trigger_touch.rs"]
 mod trigger_touch;
+#[path = "input/virtual_pointer.rs"]
+pub(super) mod virtual_pointer;
 
 pub(super) use flutter_route::begin_shell_window_grab;
 use flutter_route::process_flutter_input_event;
