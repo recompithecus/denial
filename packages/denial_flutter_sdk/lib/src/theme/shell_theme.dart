@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'backdrop_blur_level.dart';
+import 'shell_accent_rule.dart';
 import 'glass_configuration.dart';
 import 'shell_color_scheme.dart';
 import 'shell_density.dart';
@@ -192,15 +193,25 @@ class ShellThemeData {
   Color surface(ShellSurfaceTier tier) => _resolution.surface(tier);
 
   /// The normalized backing opacity shared by panels, notifications, and HUDs.
+  /// With transparency off, a theme with opaque tiers draws panels and
+  /// cards opaque: without a blur, what shows through is only noise.
   double get effectivePanelOpacity =>
       transparencyMode == ShellTransparencyMode.glass
       ? glass.opacity.clamp(0.0, 1.0).toDouble()
+      : _opaqueWithoutBlur
+      ? 1.0
       : panelOpacity.clamp(ShellOpacity.minimumPanel, 1.0).toDouble();
 
   double get effectiveCardOpacity =>
       transparencyMode == ShellTransparencyMode.glass
       ? effectivePanelOpacity
+      : _opaqueWithoutBlur
+      ? 1.0
       : cardOpacity.clamp(ShellOpacity.minimumCard, 1.0).toDouble();
+
+  bool get _opaqueWithoutBlur =>
+      tokens.states.opaqueTiers &&
+      transparencyMode == ShellTransparencyMode.off;
 
   Color panelColor(Color color) => _resolution.panelColor(color);
 
@@ -284,7 +295,7 @@ class ShellThemeData {
     final fontsMatch =
         first.fontFamily == second.fontFamily &&
         first.effectiveFontFamily == second.effectiveFontFamily;
-    final colorInputsMatch = colorsMatch && accentsMatch;
+    final colorInputsMatch = colorsMatch && accentsMatch && tokensMatch;
     double blend(double a, double b) => a + (b - a) * t;
     return ShellThemeData(
       tokens: t < 0.5 ? first.tokens : second.tokens,

@@ -29,6 +29,7 @@ export 'src/theme/motion.dart'
         springSettleDuration,
         springTo,
         unit;
+export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
 export 'src/theme/shell_density.dart' show ShellDensity, ShellDensityScope;
 export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
