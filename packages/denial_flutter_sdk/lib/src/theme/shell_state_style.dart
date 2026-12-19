@@ -12,18 +12,6 @@ enum ShellSurfaceTier {
   tier2,
 }
 
-/// How a control that is on shows it.
-enum ShellToggleStyle {
-  /// The accent fills the control (Denial's tiles pour it in).
-  fill,
-
-  /// The control steps up one tier and only its glyph takes the accent.
-  glyph,
-}
-
-/// What a slider's filled part is drawn in.
-enum ShellSliderFill { accent, ink }
-
 /// How a theme draws surfaces and the states on them: whether the tiers are
 /// opaque, whether things in flow carry outlines, how far a highlight
 /// stands in from its row, and how on, pressed and hovered things look.
@@ -33,8 +21,8 @@ class ShellStateStyle {
     this.opaqueTiers = false,
     this.inFlowOutlines = true,
     this.highlightShare = 0,
-    this.toggle = ShellToggleStyle.fill,
-    this.sliderFill = ShellSliderFill.accent,
+    this.accentFills = true,
+    this.pressTier = false,
     this.stateEchoes = true,
     this.veil = 0.16,
     this.hover = 0.05,
@@ -55,8 +43,15 @@ class ShellStateStyle {
   /// on every side, as a share of the spacing unit. Zero fills the row, and
   /// two highlighted neighbours touch.
   final double highlightShare;
-  final ShellToggleStyle toggle;
-  final ShellSliderFill sliderFill;
+
+  /// Whether the accent fills areas: a tile that is on, a slider's filled
+  /// part, a primary button. Without, those take the upper tier or ink, and
+  /// the accent marks only the glyph of a thing that is on.
+  final bool accentFills;
+
+  /// Whether a pressed control steps up one tier, held at least
+  /// the motion scale's `pressHold`.
+  final bool pressTier;
 
   /// Whether a control repeats its own state in words ("On", "Off") under
   /// its name.
@@ -78,8 +73,8 @@ class ShellStateStyle {
       other.opaqueTiers == opaqueTiers &&
       other.inFlowOutlines == inFlowOutlines &&
       other.highlightShare == highlightShare &&
-      other.toggle == toggle &&
-      other.sliderFill == sliderFill &&
+      other.accentFills == accentFills &&
+      other.pressTier == pressTier &&
       other.stateEchoes == stateEchoes &&
       other.veil == veil &&
       other.hover == hover &&
@@ -90,8 +85,8 @@ class ShellStateStyle {
     opaqueTiers,
     inFlowOutlines,
     highlightShare,
-    toggle,
-    sliderFill,
+    accentFills,
+    pressTier,
     stateEchoes,
     veil,
     hover,

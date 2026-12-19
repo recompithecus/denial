@@ -68,6 +68,17 @@ class _QuickTileState extends State<QuickTile>
   bool _focused = false;
   late final _TilePour _pour = _TilePour(this, widget.active);
 
+  /// Only for a theme whose pressed controls step up a tier.
+  final ShellPressState _press = ShellPressState();
+
+  @override
+  void initState() {
+    super.initState();
+    _press.addListener(_pressChanged);
+  }
+
+  void _pressChanged() => setState(() {});
+
   /// Where the last tap landed across the tile, 0 to 1; the liquid pours
   /// in or drains out there. A state that changes much later, or from
   /// elsewhere, pours from the middle.
@@ -111,6 +122,7 @@ class _QuickTileState extends State<QuickTile>
   void dispose() {
     _reveal?.removeListener(_revealChanged);
     _pour.dispose();
+    _press.dispose();
     super.dispose();
   }
 
@@ -125,14 +137,25 @@ class _QuickTileState extends State<QuickTile>
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final accent = theme.accentPalette;
+    final states = theme.tokens.states;
+    _press.minimum = theme.tokens.motion.pressHold;
     final off = _TileInk(
       foreground: context.shellColors.panelText,
       secondary: context.shellColors.textTertiary,
     );
-    final on = _TileInk(
-      foreground: accent.onPrimary,
-      secondary: accent.onPrimary.withValues(alpha: 0.78),
-    );
+    // Without accent fills a tile that is on keeps the ink of one that is
+    // off; only its glyph takes the accent.
+    final on = states.accentFills
+        ? _TileInk(
+            foreground: accent.onPrimary,
+            secondary: accent.onPrimary.withValues(alpha: 0.78),
+          )
+        : _TileInk(
+            foreground: off.foreground,
+            secondary: off.secondary,
+            glyph: accent.primary,
+          );
+    final pressable = states.pressTier && widget.enabled;
     final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
 
     return Semantics(
@@ -170,7 +193,14 @@ class _QuickTileState extends State<QuickTile>
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: widget.enabled ? _noteTap : null,
+          onTapDown: pressable ? (_) => _press.down() : null,
+          onTapCancel: pressable ? _press.up : null,
+          onTapUp: widget.enabled
+              ? (details) {
+                  if (pressable) _press.up();
+                  _noteTap(details);
+                }
+              : null,
           onTap: widget.enabled ? widget.onTap : null,
           // A locked SIM or a busy radio can still open its Settings page.
           onLongPress: widget.onLongPress,
@@ -186,6 +216,19 @@ class _QuickTileState extends State<QuickTile>
         ),
       ),
     );
+  }
+
+  /// The line under the name, unless the theme leaves out a word that
+  /// only repeats whether the tile is on.
+  String? _shownSubtitle(BuildContext context) {
+    final subtitle = widget.subtitle;
+    if (subtitle == null || context.shellTokens.states.stateEchoes) {
+      return subtitle;
+    }
+    final l10n = context.l10n;
+    return subtitle == l10n.commonOn || subtitle == l10n.commonOff
+        ? null
+        : subtitle;
   }
 
   Widget _buildWide(_TileInk off, _TileInk on, double radius) {
@@ -210,7 +253,7 @@ class _QuickTileState extends State<QuickTile>
                       )
                     : Icon(
                         widget.icon,
-                        color: ink.foreground,
+                        color: ink.glyph,
                         size: shade.wideGlyph * visualScale,
                       ),
               ),
@@ -227,10 +270,10 @@ class _QuickTileState extends State<QuickTile>
                     overflow: TextOverflow.ellipsis,
                     style: shade.title.copyWith(color: ink.foreground),
                   ),
-                  if (widget.subtitle != null) ...[
+                  if (_shownSubtitle(context) case final subtitle?) ...[
                     SizedBox(height: shade.lineGap),
                     Text(
-                      widget.subtitle!,
+                      subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: shade.subtitle.copyWith(color: ink.secondary),
@@ -272,7 +315,7 @@ class _QuickTileState extends State<QuickTile>
               )
             : Icon(
                 widget.icon,
-                color: ink.foreground,
+                color: ink.glyph,
                 size: shade.smallGlyph * visualScale,
               ),
       ),
@@ -292,19 +335,35 @@ class _QuickTileState extends State<QuickTile>
     final accent = theme.accentPalette;
     final glass = theme.transparencyMode == ShellTransparencyMode.glass;
     final inDialog = QuickTileDialogGrid.maybeOf(context) != null;
+    final states = theme.tokens.states;
+    final outlined = !glass && states.inFlowOutlines;
+    // A theme that keeps the accent for what is on rings focus in ink.
+    final focus = states.accentFills
+        ? accent.primary
+        : context.shellColors.textSecondary;
     final colors = _TileSurfaceColors(
-      off: inDialog
+      off: _press.value
+          ? theme.surface(ShellSurfaceTier.tier2)
+          : inDialog
           ? context.shellColors.panelText.withValues(
               alpha: theme.tokens.shade.dialogTileFill,
             )
+          : states.opaqueTiers
+          ? theme.surface(ShellSurfaceTier.tier1)
           : theme.cardColor(context.shellColors.tileOff),
-      on: accent.primary,
-      offBorder: _focused
+      on: states.accentFills
           ? accent.primary
-          : glass
-          ? null
-          : context.shellColors.hairlineSoft,
-      onBorder: _focused || !glass ? accent.primary : null,
+          : theme.surface(ShellSurfaceTier.tier2),
+      offBorder: _focused
+          ? focus
+          : outlined
+          ? context.shellColors.hairlineSoft
+          : null,
+      onBorder: _focused
+          ? focus
+          : outlined && states.accentFills
+          ? accent.primary
+          : null,
       borderWidth: _focused
           ? theme.tokens.shade.focusBorder
           : theme.tokens.shade.border,
@@ -367,10 +426,17 @@ class _QuickTileState extends State<QuickTile>
 
 @immutable
 class _TileInk {
-  const _TileInk({required this.foreground, required this.secondary});
+  const _TileInk({
+    required this.foreground,
+    required this.secondary,
+    Color? glyph,
+  }) : glyph = glyph ?? foreground;
 
   final Color foreground;
   final Color secondary;
+
+  /// The tile's glyph; its foreground unless the theme marks it.
+  final Color glyph;
 }
 
 @immutable
