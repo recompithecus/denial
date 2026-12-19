@@ -73,7 +73,7 @@ class _MobileNotificationBannerViewState
   Widget build(BuildContext context) {
     final notification = widget.notification;
     final padding = MediaQuery.viewPaddingOf(context);
-    final top = padding.top + ReferenceShellMetrics.statusBarHeight + 8;
+    final top = MobileUiMetrics.belowStatusBar(context) + 8;
     final duration =
         MediaQuery.disableAnimationsOf(context) ||
             widget.previewMode == NotificationPreviewMode.hidden
