@@ -2646,6 +2646,7 @@ fn default_document(mobile: bool) -> (Map<String, Value>, u64, TypedSettings) {
         seed_mobile_appearance(&mut document);
         seed_mobile_power(&mut document);
         seed_mobile_apps(&mut document);
+        lock_screen::seed_mobile_lock_screen(&mut document);
     }
     let typed = TypedSettings {
         keyboard,
@@ -3183,6 +3184,9 @@ fn render_document(document: &Map<String, Value>) -> Result<Vec<u8>, SettingsErr
 
 #[path = "settings/system_defaults.rs"]
 mod system_defaults;
+
+#[path = "settings/lock_screen.rs"]
+mod lock_screen;
 
 #[cfg(test)]
 #[path = "settings/tests.rs"]
