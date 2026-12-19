@@ -420,6 +420,14 @@ mixin _WireRequests on _WireState {
       if (window.geometryLocked) {
         flags |= _inputWindowGeometryLocked;
       }
+      if (window.phoneSplit case final split?) {
+        if (split.share <= 0 || split.share >= 10000) return null;
+        flags |= split.first
+            ? _inputWindowPhoneSplitFirst
+            : _inputWindowPhoneSplitSecond;
+        if (split.lowerFocused) flags |= _inputWindowPhoneSplitLowerFocused;
+        flags |= split.share << 16;
+      }
       combinedEntries.add((
         z: window.z,
         surfaceId: window.targetSurfaceId,
