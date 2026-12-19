@@ -19,13 +19,13 @@ impl Reading for Light {
     const PRESENT: &'static str = "HasLight";
     const PROPERTY: &'static str = "Light";
     // Some sensors read in their own units, which no lux curve fits.
-    const PROXY: ProxySensor = ProxySensor {
+    const PROXY: Option<ProxySensor> = Some(ProxySensor {
         claim: "ClaimLight",
         release: "ReleaseLight",
         present: "HasAmbientLight",
         property: "LightLevel",
         requires: Some(("LightLevelUnit", "lux")),
-    };
+    });
     const NONE: Self = Self(None);
 
     type Value = f64;

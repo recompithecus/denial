@@ -77,18 +77,27 @@ pub(super) fn select_rotation(
     }
 }
 
+/// Whether the sensor decides the rotation: neither a rotation lock nor a
+/// portrait lock screen does.
+pub(super) fn follows_sensor(
+    locked: Option<OutputTransform>,
+    lock_screen: LockScreenRotation,
+) -> bool {
+    locked.is_none() && lock_screen == LockScreenRotation::Free
+}
+
 impl Reading for Orientation {
     const SENSOR: &'static str = "orientation";
     const PRESENT: &'static str = "HasOrientation";
     const PROPERTY: &'static str = "Orientation";
     // Names the edge which points upward in the same words.
-    const PROXY: ProxySensor = ProxySensor {
+    const PROXY: Option<ProxySensor> = Some(ProxySensor {
         claim: "ClaimAccelerometer",
         release: "ReleaseAccelerometer",
         present: "HasAccelerometer",
         property: "AccelerometerOrientation",
         requires: None,
-    };
+    });
     const NONE: Self = Self::Undefined;
 
     type Value = String;
@@ -129,6 +138,14 @@ mod tests {
         );
         Orientation::Normal.update_rotation(&mut latest);
         assert_eq!(select_rotation(latest, None, free), OutputTransform::Normal);
+    }
+
+    #[test]
+    fn only_an_unlocked_rotation_follows_the_sensor() {
+        let free = LockScreenRotation::Free;
+        assert!(follows_sensor(None, free));
+        assert!(!follows_sensor(Some(OutputTransform::Normal), free));
+        assert!(!follows_sensor(None, LockScreenRotation::Portrait));
     }
 
     #[test]

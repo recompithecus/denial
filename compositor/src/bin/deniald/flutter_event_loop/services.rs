@@ -4,6 +4,7 @@ use super::*;
 use orientation_sensor::Orientation;
 use smithay::reexports::calloop::channel::Channel;
 use system_sensor::{Reading, SensorHub, SensorWorker, SystemSensor};
+use wake_orientation::Gravity;
 
 pub(super) fn start_notification_server(
     event_loop: &mut EventLoop<'_, RuntimeState>,
@@ -61,6 +62,9 @@ pub(super) struct Sensors {
     pub(super) orientation: Option<SystemSensor>,
     pub(super) light: Option<SystemSensor>,
     pub(super) proximity: Option<SystemSensor>,
+    /// The accelerometer's vector, read only for the first fresh reading
+    /// of a wake.
+    pub(super) gravity: Option<SystemSensor>,
     _worker: Option<SensorWorker>,
 }
 
@@ -77,6 +81,7 @@ pub(super) fn start_sensors(
     let (orientation, orientation_source) = hub.register(true);
     let (light, light_source) = hub.register(false);
     let (proximity, proximity_source) = hub.register(false);
+    let (gravity, gravity_source) = hub.register(false);
     let worker = match hub.start() {
         Ok(worker) => worker,
         Err(error) => {
@@ -88,9 +93,16 @@ pub(super) fn start_sensors(
         event_loop,
         orientation_source,
         |state, orientation: Orientation| {
-            orientation.update_pending(&mut state.pending_orientation);
+            if let Some(orientation) = state.wake_orientation.note_orientation(orientation) {
+                orientation.update_pending(&mut state.pending_orientation);
+            }
         },
     )?;
+    insert_sensor_source(event_loop, gravity_source, |state, gravity: Gravity| {
+        if let Some(orientation) = state.wake_orientation.note_gravity(gravity, Instant::now()) {
+            orientation.update_pending(&mut state.pending_orientation);
+        }
+    })?;
     insert_sensor_source(event_loop, light_source, |state, light| {
         state.automatic_brightness.note(light);
     })?;
@@ -101,6 +113,7 @@ pub(super) fn start_sensors(
         orientation: Some(orientation),
         light: Some(light),
         proximity: Some(proximity),
+        gravity: Some(gravity),
         _worker: Some(worker),
     })
 }
