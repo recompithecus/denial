@@ -7,9 +7,11 @@ import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
+import 'package:denial_flutter_sdk/themes.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
 
 import '../../core/denial_shell.dart';
+import '../../core/shell_themes.dart';
 
 import 'package:denial_flutter_sdk/shell.dart';
 import 'package:denial_flutter_sdk/environment.dart';
@@ -51,6 +53,7 @@ class DenialShellApp extends StatelessWidget {
     this.desktopPetHolds,
     this.desktopPetShadows,
     this.desktopWindowFrame,
+    this.themes = const [],
     super.key,
   });
 
@@ -68,6 +71,7 @@ class DenialShellApp extends StatelessWidget {
   final ShellPetHolds? desktopPetHolds;
   final ShellPetShadows? desktopPetShadows;
   final ShellWindowFrame? desktopWindowFrame;
+  final List<ShellThemeContribution> themes;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +88,9 @@ class DenialShellApp extends StatelessWidget {
         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
         pluginWindowFrameProvider.overrideWithValue(desktopWindowFrame),
+        shellThemeCatalogProvider.overrideWithValue(
+          ShellThemeCatalog(themes.map((theme) => theme.tokens)),
+        ),
       ],
       child: DenialShell(
         settingsPages: settingsPages,
