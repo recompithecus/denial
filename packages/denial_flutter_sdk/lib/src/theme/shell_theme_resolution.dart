@@ -101,7 +101,7 @@ class _ShellThemeResolution {
 
   late final ColorScheme generatedColorScheme =
       theme._resolvedGeneratedColorScheme ??
-      _accentColorScheme(theme.accentSeed, theme.colors);
+      _accentColorScheme(theme.accentSeed, theme.colors, theme.tokens.accent);
 
   late final ShellAccentPalette accentPalette =
       theme._resolvedAccentPalette ??

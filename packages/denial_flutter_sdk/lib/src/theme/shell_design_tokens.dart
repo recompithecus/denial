@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'shell_accent_rule.dart';
 import 'shell_motion_scale.dart';
 import 'shell_radius_scale.dart';
 import 'shell_shade_tokens.dart';
@@ -24,6 +25,7 @@ class ShellDesignTokens {
     this.states = ShellStateStyle.denial,
     this.motion = ShellMotionScale.denial,
     this.shade = ShellShadeTokens.denial,
+    this.accent = ShellAccentRule.denial,
   });
 
   /// The id of Denial's own look: the theme used when the setting names
@@ -44,4 +46,7 @@ class ShellDesignTokens {
   final ShellStateStyle states;
   final ShellMotionScale motion;
   final ShellShadeTokens shade;
+
+  /// How the user's chosen colour becomes the accent.
+  final ShellAccentRule accent;
 }
