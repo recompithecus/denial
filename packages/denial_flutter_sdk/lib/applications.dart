@@ -13,15 +13,19 @@ export 'src/launcher/controllers/application_recents_controller.dart'
         localApplicationRecentId;
 export 'src/launcher/controllers/home_grid_controller.dart'
     show
+        HomeDrawerChange,
         HomeGridController,
-        HomeGridState,
         appLauncherProvider,
         desktopAppsRepositoryProvider,
-        homeClockProvider,
         homeGridControllerProvider,
-        homeLayoutRepositoryProvider,
-        weatherProvider;
+        homeLayoutRepositoryProvider;
+export 'src/launcher/controllers/home_clock_providers.dart'
+    show homeClockProvider, weatherProvider;
+export 'src/launcher/controllers/home_grid_state.dart' show HomeGridState;
 export 'src/launcher/controllers/home_grid_layout.dart' show HomeGridLayout;
+export 'src/launcher/controllers/home_grid_removal.dart'
+    show HomeGridRemoval, HomeRemoval;
+export 'src/launcher/controllers/home_grid_restore.dart' show HomeGridRestore;
 export 'src/launcher/launcher_providers.dart'
     show
         appUninstallerProvider,

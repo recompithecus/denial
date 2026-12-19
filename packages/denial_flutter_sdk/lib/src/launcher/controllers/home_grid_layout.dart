@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import '../../local_apps/local_flutter_application.dart';
-import '../models/desktop_app.dart';
 import '../models/home_grid_item.dart';
 
 /// Pure operations on the home grid's slot list.
@@ -85,127 +83,8 @@ class HomeGridLayout {
     }
   }
 
-  // Catalog ------------------------------------------------------------------
-
-  static List<HomeGridItem?> initialSlotsForApps(
-    List<DesktopApp> apps,
-    Iterable<LocalFlutterApplication> localApps,
-    List<HomeLayoutSlot?>? savedLayout,
-  ) {
-    final appsById = _appItemsById(apps, localApps);
-    final clock = HomeGridItem.clock();
-    final used = <String>{};
-    var slots = <HomeGridItem?>[];
-
-    for (var index = 0; index < (savedLayout?.length ?? 0); index += 1) {
-      final slot = savedLayout![index];
-      if (slot == null || used.contains(slot.id)) {
-        continue;
-      }
-      final HomeGridItem? item;
-      if (slot.id == HomeGridItem.clockId) {
-        item = clock.resize(
-          colSpan: slot.colSpan ?? clock.colSpan,
-          rowSpan: slot.rowSpan ?? clock.rowSpan,
-        );
-      } else if (slot.id.startsWith(HomeGridItem.folderIdPrefix)) {
-        item = _folderOrSingleApp(slot.id, slot.name ?? '', [
-          for (final id in {...?slot.children})
-            if (!used.contains(id)) ?appsById[id],
-        ]);
-      } else {
-        item = appsById[slot.id];
-      }
-      if (item == null) {
-        continue;
-      }
-
-      final placed = placeItemAt(slots, index, item);
-      // A cell the bottom row's rules or another item take: the next free
-      // one, so a folder keeps its apps.
-      slots = identical(placed, slots)
-          ? placeItemAfter(slots, index, item)
-          : placed;
-      used
-        ..add(item.id)
-        ..addAll(item.apps.map((app) => app.id));
-    }
-
-    if (!used.contains(clock.id)) {
-      slots = placeItemInFirstFreeSlot(slots, clock);
-    }
-    for (final item in appsById.values) {
-      if (used.contains(item.id)) {
-        continue;
-      }
-      slots = placeItemAfter(slots, savedLayout?.length ?? 0, item);
-    }
-    return slots;
-  }
-
-  static List<HomeGridItem?> refreshSlotsForApps(
-    List<HomeGridItem?> currentSlots,
-    List<DesktopApp> apps,
-    Iterable<LocalFlutterApplication> localApps,
-  ) {
-    final appsById = _appItemsById(apps, localApps);
-    final placedIds = <String>{};
-    var next = <HomeGridItem?>[];
-
-    for (var index = 0; index < currentSlots.length; index += 1) {
-      final current = currentSlots[index];
-      if (current == null || placedIds.contains(current.id)) {
-        continue;
-      }
-
-      final item = switch (current.type) {
-        HomeGridItemType.clock => current,
-        HomeGridItemType.app => appsById[current.id],
-        HomeGridItemType.folder => _folderOrSingleApp(
-          current.id,
-          current.folderName!,
-          [
-            for (final app in current.folderApps)
-              if (!placedIds.contains(app.id)) ?appsById[app.id],
-          ],
-        ),
-      };
-      if (item == null) {
-        continue;
-      }
-
-      final placed = placeItemAt(next, index, item);
-      next = identical(placed, next)
-          ? placeItemInFirstFreeSlot(next, item)
-          : placed;
-      placedIds
-        ..add(item.id)
-        ..addAll(item.apps.map((app) => app.id));
-    }
-
-    for (final item in appsById.values) {
-      if (placedIds.contains(item.id)) {
-        continue;
-      }
-      next = placeItemAfter(next, currentSlots.length, item);
-      placedIds.add(item.id);
-    }
-    return next;
-  }
-
-  static Map<String, HomeGridItem> _appItemsById(
-    List<DesktopApp> apps,
-    Iterable<LocalFlutterApplication> localApps,
-  ) {
-    return <String, HomeGridItem>{
-      for (final app in apps) 'app:${app.id}': HomeGridItem.app(app),
-      for (final app in localApps)
-        'local:${app.id}': HomeGridItem.localApp(app),
-    };
-  }
-
   /// A folder needs two apps; with one left it becomes that app.
-  static HomeGridItem? _folderOrSingleApp(
+  static HomeGridItem? folderOrSingleApp(
     String id,
     String name,
     List<HomeGridItem> apps,
@@ -698,7 +577,7 @@ class HomeGridLayout {
       return null;
     }
     final next = [...slots];
-    next[folderIndex] = _folderOrSingleApp(folder.id, folder.folderName!, [
+    next[folderIndex] = folderOrSingleApp(folder.id, folder.folderName!, [
       for (final item in folder.folderApps)
         if (item.id != appId) item,
     ]);
