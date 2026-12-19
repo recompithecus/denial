@@ -22,13 +22,13 @@ impl Reading for Near {
     const SENSOR: &'static str = "proximity";
     const PRESENT: &'static str = "HasProximity";
     const PROPERTY: &'static str = "Near";
-    const PROXY: ProxySensor = ProxySensor {
+    const PROXY: Option<ProxySensor> = Some(ProxySensor {
         claim: "ClaimProximity",
         release: "ReleaseProximity",
         present: "HasProximity",
         property: "ProximityNear",
         requires: None,
-    };
+    });
     const NONE: Self = Self(false);
     // The last call may have ended at the ear.
     const STARTS_WITH_LAST: bool = false;
