@@ -89,7 +89,10 @@ class DenialShellApp extends StatelessWidget {
         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
         pluginWindowFrameProvider.overrideWithValue(desktopWindowFrame),
         shellThemeCatalogProvider.overrideWithValue(
-          ShellThemeCatalog(themes.map((theme) => theme.tokens)),
+          ShellThemeCatalog([
+            ...builtInShellThemes,
+            ...themes.map((theme) => theme.tokens),
+          ]),
         ),
       ],
       child: DenialShell(
