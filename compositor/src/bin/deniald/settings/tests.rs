@@ -1265,6 +1265,33 @@ fn new_documents_seed_mobile_quick_tiles_without_changing_existing_users() {
 }
 
 #[test]
+fn gamepad_wakes_display_defaults_to_home_and_follows_the_document() {
+    use super::super::idle_policy::GamepadWake;
+
+    let temporary = TemporaryDirectory::new("settings-gamepad-wake");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, br#"{"version":29}"#).unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert_eq!(manager.gamepad_wakes_display(), GamepadWake::Home);
+
+    for (value, wake) in [
+        (r#""never""#, GamepadWake::Never),
+        (r#""any""#, GamepadWake::Any),
+        // A value it does not know wakes on the home button alone.
+        (r#""always""#, GamepadWake::Home),
+    ] {
+        fs::write(
+            &path,
+            format!(r#"{{"version":29,"power":{{"gamepadWakesDisplay":{value}}}}}"#),
+        )
+        .unwrap();
+        let manager = SettingsManager::load_path(path.clone()).unwrap();
+        assert_eq!(manager.gamepad_wakes_display(), wake, "{value}");
+    }
+}
+
+#[test]
 fn always_on_display_settings_default_on_and_follow_the_document() {
     let temporary = TemporaryDirectory::new("settings-always-on");
     let path = temporary.settings_path();

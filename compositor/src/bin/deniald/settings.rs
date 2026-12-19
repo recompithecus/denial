@@ -1464,6 +1464,19 @@ impl SettingsManager {
             .unwrap_or(DEFAULT_CALLS_APP)
     }
 
+    /// Which gamepad input lights a dark screen
+    /// (`power.gamepadWakesDisplay`): `home`, the home button alone, by
+    /// default and for any value it does not know; `never`; or `any`.
+    pub(super) fn gamepad_wakes_display(&self) -> super::idle_policy::GamepadWake {
+        self.document
+            .get("power")
+            .and_then(Value::as_object)
+            .and_then(|power| power.get("gamepadWakesDisplay"))
+            .and_then(Value::as_str)
+            .and_then(super::idle_policy::GamepadWake::from_setting)
+            .unwrap_or_default()
+    }
+
     /// Where a shoulder trigger touches for an app: a fraction of the phone's
     /// screen, `trigger` 0 left and 1 right.
     pub(super) fn trigger_point(&self, app_id: &str, trigger: usize) -> Option<(f64, f64)> {
