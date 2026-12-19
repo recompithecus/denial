@@ -164,7 +164,7 @@ void main() {
 
   group('saved layouts', () {
     test('restore folders, drop missing apps and dissolve a lone app', () {
-      final slots = HomeGridLayout.initialSlotsForApps(
+      final slots = HomeGridRestore.initialSlotsForApps(
         [_app('a'), _app('b'), _app('c'), _app('d')],
         const [],
         const [
@@ -192,7 +192,7 @@ void main() {
         name: 'Tools',
         apps: [_item('a'), _item('b'), _item('c')],
       );
-      final slots = HomeGridLayout.refreshSlotsForApps(
+      final slots = HomeGridRestore.refreshSlotsForApps(
         [folder],
         [_app('a'), _app('c')],
         const [],

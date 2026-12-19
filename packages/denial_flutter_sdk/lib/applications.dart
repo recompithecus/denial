@@ -22,6 +22,7 @@ export 'src/launcher/controllers/home_grid_controller.dart'
         homeLayoutRepositoryProvider,
         weatherProvider;
 export 'src/launcher/controllers/home_grid_layout.dart' show HomeGridLayout;
+export 'src/launcher/controllers/home_grid_restore.dart' show HomeGridRestore;
 export 'src/launcher/launcher_providers.dart'
     show homeTitleProvider, runtimePathsProvider, screenPowerServiceProvider;
 export 'src/launcher/models/home_clock_info.dart'

@@ -16,6 +16,7 @@ import '../repositories/desktop_apps_repository.dart';
 import '../repositories/home_layout_repository.dart';
 import '../services/app_launcher.dart';
 import 'home_grid_layout.dart';
+import 'home_grid_restore.dart';
 
 final desktopAppsRepositoryProvider = Provider<DesktopAppsRepository>((ref) {
   return DesktopAppsRepository(paths: ref.watch(runtimePathsProvider));
@@ -180,7 +181,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       final savedLayout = orientation == null
           ? saved.unassigned
           : saved.layouts[orientation];
-      final slots = HomeGridLayout.initialSlotsForApps(
+      final slots = HomeGridRestore.initialSlotsForApps(
         apps,
         localApps,
         savedLayout,
@@ -273,7 +274,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       final localApps = ref
           .read(localFlutterApplicationRegistryProvider)
           .applications;
-      final slots = HomeGridLayout.refreshSlotsForApps(
+      final slots = HomeGridRestore.refreshSlotsForApps(
         current.slots,
         apps,
         localApps,
@@ -395,7 +396,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     final saved = _layouts[orientation];
     final slots = saved == null
         ? HomeGridLayout.reflowSlots(current.slots, pageSize)
-        : HomeGridLayout.initialSlotsForApps(
+        : HomeGridRestore.initialSlotsForApps(
             [for (final item in current.apps) ?item.app],
             ref.read(localFlutterApplicationRegistryProvider).applications,
             saved,
