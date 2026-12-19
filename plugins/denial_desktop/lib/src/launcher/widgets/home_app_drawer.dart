@@ -13,7 +13,7 @@ import '../home_grid_geometry.dart';
 import 'home_app_tile.dart';
 import 'home_tiles.dart';
 
-/// Every app on home, folders opened, by name, in a full-screen glass sheet
+/// Every app in the catalog, on home or not, by name, in a full-screen glass sheet
 /// that rises from the bottom as [openness] goes from 0 to 1. Pulled down
 /// from the top of its list, it follows the finger up and down until the
 /// finger lifts, and [onDrag] and [onDragEnd] report it.
@@ -21,7 +21,7 @@ class HomeAppDrawer extends StatefulWidget {
   const HomeAppDrawer({
     super.key,
     required this.openness,
-    required this.slots,
+    required this.apps,
     required this.columns,
     required this.onLaunch,
     required this.onDrag,
@@ -29,7 +29,9 @@ class HomeAppDrawer extends StatefulWidget {
   });
 
   final Animation<double> openness;
-  final List<HomeGridItem?> slots;
+
+  /// The catalog ([HomeGridState.apps]).
+  final List<HomeGridItem> apps;
   final int columns;
 
   /// Opens an app from its icon, in global coordinates.
@@ -61,7 +63,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
 
   late final _physics = _SheetPullPhysics(pulling: () => _pulling);
 
-  List<HomeGridItem?>? _sortedSlots;
+  List<HomeGridItem>? _sortedFrom;
   Locale? _sortedLocale;
   List<HomeGridItem> _sortedApps = const [];
 
@@ -98,13 +100,13 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
 
   List<HomeGridItem> _appsFor(BuildContext context) {
     final locale = Localizations.maybeLocaleOf(context);
-    if (identical(_sortedSlots, widget.slots) && _sortedLocale == locale) {
+    if (identical(_sortedFrom, widget.apps) && _sortedLocale == locale) {
       return _sortedApps;
     }
-    _sortedSlots = widget.slots;
+    _sortedFrom = widget.apps;
     _sortedLocale = locale;
     final names = {
-      for (final app in HomeGridLayout.appsIn(widget.slots))
+      for (final app in widget.apps)
         app: HomeAppTile.nameOf(context, app).toLowerCase(),
     };
     _sortedApps = names.keys.toList()

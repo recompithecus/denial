@@ -557,11 +557,13 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       page: grid.page,
       drawer: grid.drawer,
       sharedBottomRow: grid.sharedBottomRow,
+      addNewApps: grid.addNewApps,
       onOpenPage: _openPage,
       onAddPage: () => gridController.addPage(geometry.pageSize),
       onRemovePage: _removePage,
       onDrawer: gridController.setDrawer,
       onSharedBottomRow: gridController.setSharedBottomRow,
+      onAddNewApps: gridController.setAddNewApps,
       onDone: _closeEditor,
     );
   }
@@ -672,6 +674,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
           pages: value.asData?.value.pages ?? 0,
           shared: value.asData?.value.sharedBottomRow ?? false,
           drawer: value.asData?.value.drawer ?? false,
+          apps: value.asData?.value.apps,
         ),
       ),
     );
@@ -720,11 +723,11 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                 else
                   FadeSnapshot(opacity: opacity, child: content),
                 if (contents.drawer &&
-                    contents.slots != null &&
+                    contents.apps != null &&
                     _geometry != null)
                   HomeAppDrawer(
                     openness: _drawer,
-                    slots: contents.slots!,
+                    apps: contents.apps!,
                     columns: _geometry!.columns,
                     onLaunch: _launchFromDrawer,
                     onDrag: _moveDrawer,
