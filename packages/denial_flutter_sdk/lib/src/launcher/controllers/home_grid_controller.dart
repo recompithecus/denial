@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../local_apps/local_flutter_application.dart';
@@ -12,6 +14,7 @@ import '../repositories/desktop_apps_repository.dart';
 import '../repositories/home_layout_repository.dart';
 import '../services/app_launcher.dart';
 import 'home_grid_layout.dart';
+import 'home_grid_removal.dart';
 import 'home_grid_restore.dart';
 import 'home_grid_state.dart';
 
@@ -60,6 +63,12 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
   /// Pages the user made in each orientation.
   Map<HomeOrientation, int> _pages = {};
 
+  /// Every app home has seen ([HomeSavedLayouts.seen]).
+  Set<String> _seen = {};
+
+  /// The cells of one page, as of the last [arrange].
+  int? _pageSize;
+
   @override
   Future<HomeGridState> build() async {
     final generation = ++_buildGeneration;
@@ -102,16 +111,30 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       final savedLayout = orientation == null
           ? saved.unassigned
           : saved.layouts[orientation];
-      final slots = HomeGridRestore.initialSlotsForApps(
-        apps,
-        localApps,
-        savedLayout,
+      final catalog = HomeGridRestore.catalogItems(apps, localApps);
+      // A file from before home kept the apps it has seen held every app
+      // and the clock, as home put each missing one back; that happens one
+      // last time, so its layout shows as it did.
+      final legacy = saved.seen == null;
+      final restored = HomeGridRestore.placeNewApps(
+        HomeGridRestore.restoreSlots(savedLayout, {
+          ...catalog,
+          HomeGridItem.clockId: HomeGridItem.clock(),
+        }, placeMissing: legacy),
+        catalog,
+        saved.seen ?? const {},
+        add: saved.addNewApps,
       );
-      final loaded = HomeGridState(
-        slots: slots,
-        pages: orientation == null ? 0 : saved.pages[orientation] ?? 0,
-        drawer: saved.drawer,
-        sharedBottomRow: saved.sharedBottomRow,
+      final slots = restored.slots;
+      final loaded = _reachable(
+        HomeGridState(
+          slots: slots,
+          catalog: catalog.values.toList(growable: false),
+          pages: orientation == null ? 0 : saved.pages[orientation] ?? 0,
+          drawer: saved.drawer,
+          sharedBottomRow: saved.sharedBottomRow,
+          addNewApps: saved.addNewApps,
+        ),
       );
       if (!_isBuildActive(generation)) {
         return loaded;
@@ -119,8 +142,11 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       _orientation = orientation;
       _layouts = {...saved.layouts};
       _pages = {...saved.pages};
+      _seen = restored.seen;
       _lastDesktopRefresh = DateTime.now();
-      if (_savedLayoutNeedsRefresh(apps, localApps, savedLayout, slots)) {
+      if (legacy ||
+          !setEquals(saved.seen, _seen) ||
+          !_sameLayout(savedLayout, _layoutOf(slots))) {
         _save(slots, state: loaded);
       }
       unawaited(_startDesktopRefreshTriggers(generation, appsRepository));
@@ -195,13 +221,20 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       final localApps = ref
           .read(localFlutterApplicationRegistryProvider)
           .applications;
-      final slots = HomeGridRestore.refreshSlotsForApps(
-        current.slots,
-        apps,
-        localApps,
+      final catalog = HomeGridRestore.catalogItems(apps, localApps);
+      final refreshed = HomeGridRestore.placeNewApps(
+        HomeGridRestore.refreshSlots(current.slots, catalog),
+        catalog,
+        _seen,
+        add: current.addNewApps,
       );
-      state = AsyncData(current.copyWith(slots: slots));
-      _save(slots);
+      _seen = refreshed.seen;
+      _emit(
+        current.copyWith(
+          slots: refreshed.slots,
+          catalog: catalog.values.toList(growable: false),
+        ),
+      );
     } finally {
       if (_isBuildActive(generation)) {
         _desktopRefreshInFlight = false;
@@ -300,6 +333,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
   /// Lays the grid out for [orientation], in pages of [pageSize]: its saved
   /// layout, or the shown one reflowed into the new pages when it has none.
   void arrange(HomeOrientation orientation, int pageSize) {
+    _pageSize = pageSize;
     final current = state.asData?.value;
     final shown = _orientation;
     if (current == null || orientation == shown) {
@@ -315,17 +349,15 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     _layouts[shown] = _layoutOf(current.slots);
     _pages[shown] = current.pages;
     final saved = _layouts[orientation];
+    // Both orientations hold the items home holds, each arranged its own way.
     final slots = saved == null
         ? HomeGridLayout.reflowSlots(current.slots, pageSize)
-        : HomeGridRestore.initialSlotsForApps(
-            [for (final item in current.apps) ?item.app],
-            ref.read(localFlutterApplicationRegistryProvider).applications,
+        : HomeGridRestore.restoreSlots(
             saved,
+            HomeGridRestore.itemsOn(current.slots),
+            placeMissing: true,
           );
-    state = AsyncData(
-      current.copyWith(slots: slots, pages: _pages[orientation] ?? 0),
-    );
-    _save(slots);
+    _emit(current.copyWith(slots: slots, pages: _pages[orientation] ?? 0));
   }
 
   /// Moves items the bottom row's rules leave out, once the grid knows its
@@ -343,8 +375,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     if (current == null) return;
     final pages =
         HomeGridLayout.pageCount(current.slots, pageSize, current.pages) + 1;
-    state = AsyncData(current.copyWith(pages: pages));
-    _save(current.slots);
+    _emit(current.copyWith(pages: pages));
   }
 
   /// Removes [page]; its items move to the next free cells.
@@ -358,21 +389,121 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     );
     if (count <= 1 || page < 0 || page >= count) return;
     final slots = HomeGridLayout.removePage(current.slots, page, pageSize);
-    state = AsyncData(
+    _emit(
       current.copyWith(
         slots: slots,
         pages: count - 1,
         page: current.page.clamp(0, count - 2),
       ),
     );
-    _save(slots);
   }
 
-  void setDrawer(bool drawer) {
+  /// Turns the drawer on or off. With some apps off home, or new apps
+  /// kept off it, the drawer is their only way in: it turns off only with
+  /// [putBack], which puts those apps on home after its last item and adds
+  /// new apps from then on. Without [putBack] it stays on, and the result
+  /// says the choice is needed.
+  HomeDrawerChange setDrawer(bool drawer, {bool putBack = false}) {
     final current = state.asData?.value;
-    if (current == null || current.drawer == drawer) return;
-    state = AsyncData(current.copyWith(drawer: drawer));
-    _save(current.slots);
+    if (current == null || current.drawer == drawer) {
+      return HomeDrawerChange.done;
+    }
+    final next = current.copyWith(drawer: drawer);
+    if (next.everyAppReachable) {
+      _emit(next);
+      return HomeDrawerChange.done;
+    }
+    if (!putBack) return HomeDrawerChange.needsPutBack;
+    var slots = current.slots;
+    for (final app in current.appsOffHome) {
+      slots = HomeGridLayout.placeItemAfter(slots, slots.length, app);
+    }
+    _emit(next.copyWith(slots: slots, addNewApps: true));
+    return HomeDrawerChange.done;
+  }
+
+  /// Whether apps installed later go on home. Off with the drawer off turns
+  /// the drawer on, where those apps are; the result says whether it did.
+  bool setAddNewApps(bool add) {
+    final current = state.asData?.value;
+    if (current == null || current.addNewApps == add) return false;
+    return _emit(current.copyWith(addNewApps: add)).drawer && !current.drawer;
+  }
+
+  /// Takes the app, folder or widget with [id] off home; it stays in the
+  /// catalog. With the drawer off, the drawer turns on, so the app stays
+  /// reachable. Null when home does not hold it.
+  HomeRemoval? removeFromHome(String id) {
+    final current = state.asData?.value;
+    if (current == null) return null;
+    final removed = HomeGridRemoval.remove(current.slots, id);
+    if (removed == null) return null;
+    final shown = _emit(current.copyWith(slots: removed.slots));
+    return shown.drawer && !current.drawer
+        ? removed.removal.withDrawerTurnedOn()
+        : removed.removal;
+  }
+
+  /// Puts back what [removal] took off home, where it was, with the apps
+  /// the catalog still has; the drawer goes off again when the removal
+  /// turned it on. [pageSize] defaults to the shown pages'.
+  void undoRemoval(HomeRemoval removal, [int? pageSize]) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    final catalog = {for (final app in current.apps) app.id};
+    final item = removal.item;
+    final apps = [
+      for (final app in item.apps)
+        if (catalog.contains(app.id)) app,
+    ];
+    final HomeGridItem? kept = item.isFolder
+        ? HomeGridLayout.folderOrSingleApp(item.id, item.folderName!, apps)
+        : item.isApp && apps.isEmpty
+        ? null
+        : item;
+    if (kept == null) return;
+    final slots = HomeGridRemoval.putBack(
+      current.slots,
+      HomeRemoval(
+        item: kept,
+        index: removal.index,
+        folderId: removal.folderId,
+        folderName: removal.folderName,
+        folderPosition: removal.folderPosition,
+      ),
+      pageSize ??
+          _pageSize ??
+          HomeGridLayout.columns * math.max(1, HomeGridLayout.rows),
+    );
+    if (slots == null) return;
+    _emit(
+      current.copyWith(
+        slots: slots,
+        drawer: removal.drawerTurnedOn ? false : null,
+      ),
+    );
+  }
+
+  /// Puts the catalog app with [id] on home, in the first free cell of the
+  /// shown page or after it. False when home already holds it or the
+  /// catalog has no such app.
+  bool addToHome(String id, int pageSize) {
+    final current = state.asData?.value;
+    if (current == null || current.holds(id)) return false;
+    final app = current.apps.where((app) => app.id == id).firstOrNull;
+    if (app == null) return false;
+    final cell = HomeGridLayout.freeCellNear(
+      current.slots,
+      current.page * pageSize,
+      pageSize,
+    );
+    _emit(
+      current.copyWith(
+        slots: HomeGridLayout.ensureListLength([...current.slots], cell + 1)
+          ..[cell] = app,
+      ),
+    );
+    return true;
   }
 
   /// Shares the first page's bottom row; items in the other pages' bottom
@@ -382,8 +513,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     if (current == null || current.sharedBottomRow == shared) return;
     HomeGridLayout.sharedBottomRow = shared;
     final slots = HomeGridLayout.conform(current.slots);
-    state = AsyncData(current.copyWith(slots: slots, sharedBottomRow: shared));
-    _save(slots);
+    _emit(current.copyWith(slots: slots, sharedBottomRow: shared));
   }
 
   void setPage(int page) {
@@ -522,8 +652,20 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     if (slots == null) {
       return;
     }
-    state = AsyncData(current.copyWith(slots: slots));
-    _save(slots);
+    _emit(current.copyWith(slots: slots));
+  }
+
+  /// [next] with the drawer on when only the drawer can reach some app:
+  /// home never has to hold an app, and no app is ever out of reach.
+  static HomeGridState _reachable(HomeGridState next) =>
+      next.everyAppReachable ? next : next.copyWith(drawer: true);
+
+  /// Shows [next], kept reachable, and saves it.
+  HomeGridState _emit(HomeGridState next) {
+    final shown = _reachable(next);
+    state = AsyncData(shown);
+    _save(shown.slots, state: shown);
+    return shown;
   }
 
   /// Saves [slots] as the shown orientation's layout, beside the others,
@@ -535,6 +677,13 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     if (orientation != null) {
       _layouts[orientation] = layout;
       if (shown != null) _pages[orientation] = shown.pages;
+      final ids = HomeGridRestore.itemsOn(slots).keys.toSet();
+      for (final other in HomeOrientation.values) {
+        if (other == orientation) continue;
+        if (_layouts[other] case final saved?) {
+          _layouts[other] = HomeGridRestore.syncLayout(saved, ids);
+        }
+      }
     }
     unawaited(
       ref
@@ -549,6 +698,8 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
               },
               drawer: shown?.drawer ?? false,
               sharedBottomRow: shown?.sharedBottomRow ?? false,
+              addNewApps: shown?.addNewApps ?? true,
+              seen: {..._seen},
             ),
           ),
     );
@@ -589,34 +740,32 @@ bool _sameDesktopApp(DesktopApp a, DesktopApp b) {
   return true;
 }
 
-bool _savedLayoutNeedsRefresh(
-  List<DesktopApp> apps,
-  Iterable<LocalFlutterApplication> localApps,
-  List<HomeLayoutSlot?>? savedLayout,
-  List<HomeGridItem?> slots,
-) {
-  if (savedLayout == null || savedLayout.length != slots.length) {
-    return true;
+/// Whether [saved] and [layout] place the same items in the same cells.
+bool _sameLayout(List<HomeLayoutSlot?>? saved, List<HomeLayoutSlot?> layout) {
+  if (saved == null || saved.length != layout.length) return false;
+  for (var index = 0; index < layout.length; index += 1) {
+    final a = saved[index];
+    final b = layout[index];
+    if (a == null || b == null) {
+      if (a != b) return false;
+      continue;
+    }
+    if (a.id != b.id ||
+        a.colSpan != b.colSpan ||
+        a.rowSpan != b.rowSpan ||
+        a.name != b.name ||
+        !listEquals(a.children, b.children)) {
+      return false;
+    }
   }
+  return true;
+}
 
-  final savedIds = <String>{
-    for (final slot in savedLayout) ...?slot?.children,
-    for (final slot in savedLayout) ?slot?.id,
-  };
-  if (savedIds.contains('widget:frame-time') ||
-      savedIds.contains('widget:battery-discharge')) {
-    return true;
-  }
+/// What turning the drawer off did.
+enum HomeDrawerChange {
+  done,
 
-  final currentAppIds = <String>{
-    for (final app in apps) 'app:${app.id}',
-    for (final app in localApps) 'local:${app.id}',
-  };
-  if (!savedIds.containsAll(currentAppIds)) {
-    return true;
-  }
-
-  return savedIds
-      .where((id) => id.startsWith('app:') || id.startsWith('local:'))
-      .any((id) => !currentAppIds.contains(id));
+  /// Some apps are reachable only through the drawer: it stays on until
+  /// the user chooses to put them on home.
+  needsPutBack,
 }

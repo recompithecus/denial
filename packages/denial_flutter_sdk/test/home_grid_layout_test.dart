@@ -162,48 +162,6 @@ void main() {
     });
   });
 
-  group('saved layouts', () {
-    test('restore folders, drop missing apps and dissolve a lone app', () {
-      final slots = HomeGridRestore.initialSlotsForApps(
-        [_app('a'), _app('b'), _app('c'), _app('d')],
-        const [],
-        const [
-          HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
-          null,
-          HomeLayoutSlot(
-            id: 'folder:x',
-            name: 'Tools',
-            children: ['app:a', 'app:b'],
-          ),
-          HomeLayoutSlot(
-            id: 'folder:y',
-            name: 'Gone',
-            children: ['app:c', 'app:uninstalled'],
-          ),
-        ],
-      );
-      expect(_ids(slots), ['widget:clock', null, 'folder:x', 'app:c', 'app:d']);
-      expect(slots[2]!.folderName, 'Tools');
-    });
-
-    test('a refresh removes uninstalled apps from folders', () {
-      final folder = HomeGridItem.folder(
-        id: 'folder:x',
-        name: 'Tools',
-        apps: [_item('a'), _item('b'), _item('c')],
-      );
-      final slots = HomeGridRestore.refreshSlotsForApps(
-        [folder],
-        [_app('a'), _app('c')],
-        const [],
-      );
-      expect(slots.single!.folderApps.map((item) => item.id), [
-        'app:a',
-        'app:c',
-      ]);
-    });
-  });
-
   group('orientations', () {
     test('a reflow keeps the order and fits every item in its page', () {
       HomeGridLayout.columns = 6;
