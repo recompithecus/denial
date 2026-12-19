@@ -48,9 +48,23 @@ Future<DesktopAppDetails> _readDesktopAppDetails(
           argv: const DesktopExecParser().parse(app.exec, app),
           desktopPath: app.desktopPath,
           icon: entry['Icon']?.trim(),
+          homepage: _homepageOf(entry),
           paths: repository._paths,
         ),
   );
+}
+
+/// No key for an app's website is standard; these are the ones AppImage
+/// tools write. `URL` belongs to link entries, which some tools reuse.
+String? _homepageOf(Map<String, String> entry) {
+  for (final key in const ['X-AppImage-Homepage', 'X-AppImage-URL', 'URL']) {
+    final value = entry[key]?.trim();
+    final uri = value == null ? null : Uri.tryParse(value);
+    if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
+      return value;
+    }
+  }
+  return null;
 }
 
 /// Every group of a desktop entry by its name, without the brackets.

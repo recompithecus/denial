@@ -118,6 +118,29 @@ void main() {
       expect(installer.updateInformation, isNull);
     });
 
+    test(
+      'the website its entry names is kept; other schemes are not',
+      () async {
+        final path = await appImage('Site.AppImage');
+        for (final (line, homepage) in [
+          (
+            'X-AppImage-Homepage=https://example.org/app',
+            'https://example.org/app',
+          ),
+          ('URL=file:///etc/passwd', null),
+        ]) {
+          await File(p.join(applications, 'site.desktop')).writeAsString(
+            '[Desktop Entry]\nType=Application\nName=Site\nExec=$path\n$line\n',
+          );
+          final app = (await DesktopAppsRepository(
+            paths: paths,
+          ).loadApplications()).single;
+          final installer = await installerOf(app) as AppImageInstaller;
+          expect(installer.homepage, homepage);
+        }
+      },
+    );
+
     test('a script named .AppImage is no AppImage', () async {
       final path = p.join(appImages, 'Beeper-fixed.AppImage');
       await File(path).writeAsString('#!/usr/bin/env bash\nexec true\n');

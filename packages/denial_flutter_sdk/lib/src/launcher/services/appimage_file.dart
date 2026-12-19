@@ -16,6 +16,7 @@ Future<AppImageInstaller?> appImageInstallerOf({
   required List<String> argv,
   required String desktopPath,
   required String? icon,
+  String? homepage,
   required RuntimePaths paths,
 }) async {
   if (argv.isEmpty) return null;
@@ -49,6 +50,7 @@ Future<AppImageInstaller?> appImageInstallerOf({
       path,
       desktopPath: desktopPath,
       icon: icon,
+      homepage: homepage,
       updateInformation: await _updateInformation(file),
     );
   } on FileSystemException {
