@@ -39,7 +39,7 @@ class ShellAccentPalette {
     final onContainer = _contrastForeground(container);
     return ShellAccentPalette._(
       primary: primary,
-      onPrimary: _contrastForeground(primary),
+      onPrimary: generated.onPrimary,
       container: container,
       onContainer: onContainer,
       onContainerSecondary: onContainer.withValues(alpha: 0.78),
@@ -93,13 +93,20 @@ Color _tintedSurface(Color accent, ShellColorScheme colors, double amount) {
   );
 }
 
-ColorScheme _accentColorScheme(Color source, ShellColorScheme colors) {
-  final primary = source.withValues(alpha: 1);
+ColorScheme _accentColorScheme(
+  Color source,
+  ShellColorScheme colors, [
+  ShellAccentRule rule = ShellAccentRule.denial,
+]) {
+  final primary = rule.accent(source, colors);
   return ColorScheme.fromSeed(
-    seedColor: primary,
+    seedColor: source.withValues(alpha: 1),
     brightness: colors.brightness,
     surface: colors.background,
-  ).copyWith(primary: primary, onPrimary: _contrastForeground(primary));
+  ).copyWith(
+    primary: primary,
+    onPrimary: rule.onAccent(primary, colors) ?? _contrastForeground(primary),
+  );
 }
 
 Color _contrastForeground(Color background) {
