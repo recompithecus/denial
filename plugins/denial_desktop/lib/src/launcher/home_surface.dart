@@ -14,8 +14,12 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
     show hapticsServiceProvider;
 
+import '../desktop/desktop_app_menu.dart';
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
+import 'app_menu_actions.dart';
+import 'app_menu_style.dart';
+import 'home_app_menu_controller.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
 import 'home_icon_locator.dart';
@@ -23,13 +27,18 @@ import 'home_interactions.dart';
 import 'home_launch.dart';
 import 'home_pager.dart';
 import 'home_resize_controller.dart';
+import 'widgets/app_undo_bar.dart';
 import 'widgets/home_app_drawer.dart';
+import 'widgets/home_app_menu_layer.dart';
+import 'widgets/home_app_tile.dart';
 import 'widgets/home_backdrop.dart';
 import 'widgets/home_drag_layer.dart';
 import 'widgets/home_folder_panel.dart';
 import 'widgets/home_grid_page.dart';
 import 'widgets/home_page_editor.dart';
 import 'widgets/home_resize_frame.dart';
+
+part 'home_surface_helpers.dart';
 
 /// The mobile home screen: paged apps, folders and widgets over the
 /// wallpaper.
@@ -59,7 +68,7 @@ class HomeSurface extends ConsumerStatefulWidget {
 }
 
 class _HomeSurfaceState extends ConsumerState<HomeSurface>
-    implements HomeGridHost, HomeInteractions {
+    implements HomeGridHost, HomeInteractions, HomeAppMenuHost {
   static const EdgeInsets _contentPadding = EdgeInsets.fromLTRB(0, 66, 0, 4);
 
   /// A widget held in its resize frame starts moving past this distance.
@@ -77,6 +86,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   late final drag = HomeDragController(this);
   @override
   late final resize = HomeResizeController(this);
+  late final _menu = HomeAppMenuController(this);
 
   HomeGridGeometry? _geometry;
   int? _pointer;
@@ -141,6 +151,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     _locator.detach(_iconFor);
     _backgroundHold?.dispose();
     _drawer.dispose();
+    _menu.dispose();
     drag.dispose();
     resize.dispose();
     folders.dispose();
@@ -163,6 +174,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     }
     if (_editing) setState(() => _editing = false);
     resize.exit();
+    _menu.cancel();
     drag.abandon();
   }
 
@@ -216,42 +228,16 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   }
 
   @override
-  String folderNameFor(List<HomeGridItem> apps) {
-    final l10n = context.l10n;
-    Set<String> categoriesOf(HomeGridItem app) => {
-      for (final category in [
-        ...?app.app?.categories,
-        ...?app.localApp?.categories,
-      ])
-        category.toLowerCase(),
-    };
-    final shared = apps.map(categoriesOf).reduce((a, b) => a.intersection(b));
-    // Freedesktop main categories, most specific first.
-    final names = <String, String>{
-      'game': l10n.homeFolderGames,
-      'development': l10n.homeFolderDevelopment,
-      'graphics': l10n.homeFolderGraphics,
-      'audiovideo': l10n.homeFolderMedia,
-      'audio': l10n.homeFolderMedia,
-      'video': l10n.homeFolderMedia,
-      'office': l10n.homeFolderOffice,
-      'network': l10n.homeFolderInternet,
-      'education': l10n.homeFolderEducation,
-      'science': l10n.homeFolderScience,
-      'settings': l10n.homeFolderSettings,
-      'system': l10n.homeFolderSystem,
-      'utility': l10n.homeFolderUtilities,
-    };
-    for (final MapEntry(key: category, value: name) in names.entries) {
-      if (shared.contains(category)) return name;
-    }
-    return l10n.homeFolderDefaultName;
-  }
+  String folderNameFor(List<HomeGridItem> apps) =>
+      _folderNameFor(context.l10n, apps);
 
   // HomeInteractions ---------------------------------------------------------
 
   @override
   ValueListenable<Set<String>> get hiddenItems => _locator.hidden;
+
+  @override
+  ValueListenable<Set<String>> get leavingItems => _menu.leaving;
 
   @override
   void launch(HomeGridItem app, Rect iconRect) {
@@ -285,6 +271,10 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       return;
     }
     resize.exit();
+    if (item.isApp) {
+      _menu.hold(item, index, tileRect, pointer, inFolder: inFolder);
+      return;
+    }
     drag.start(
       item: item,
       source: index,
@@ -330,6 +320,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void _pointerMove(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
     _taps.move(event);
+    if (_menu.move(event.position)) return;
     final held = _heldWidget;
     if (held != null &&
         !drag.active &&
@@ -351,7 +342,8 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     if (event.pointer != _pointer) return;
     _pointer = null;
     _heldWidget = null;
-    if (drag.active) {
+    _menu.up(cancelled: event is PointerCancelEvent);
+    if (drag.active && !drag.held) {
       drag.move(event.position);
       drag.end(cancelled: event is PointerCancelEvent);
     }
@@ -584,11 +576,13 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       page: grid.page,
       drawer: grid.drawer,
       sharedBottomRow: grid.sharedBottomRow,
+      addNewApps: grid.addNewApps,
       onOpenPage: _openPage,
       onAddPage: () => gridController.addPage(geometry.pageSize),
       onRemovePage: _removePage,
       onDrawer: gridController.setDrawer,
       onSharedBottomRow: gridController.setSharedBottomRow,
+      onAddNewApps: gridController.setAddNewApps,
       onDone: _closeEditor,
     );
   }
@@ -681,6 +675,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
               ),
             ),
             const Positioned.fill(child: HomeFolderPanel()),
+            Positioned.fill(child: HomeAppMenuScrim(dimmed: _menu.dimmed)),
             const Positioned.fill(child: HomeDragLayer()),
           ],
         ),
@@ -699,6 +694,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
           pages: value.asData?.value.pages ?? 0,
           shared: value.asData?.value.sharedBottomRow ?? false,
           drawer: value.asData?.value.drawer ?? false,
+          apps: value.asData?.value.apps,
         ),
       ),
     );
@@ -747,13 +743,22 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                 else
                   FadeSnapshot(opacity: opacity, child: content),
                 if (contents.drawer &&
-                    contents.slots != null &&
+                    contents.apps != null &&
                     _geometry != null)
                   HomeAppDrawer(
                     openness: _drawer,
-                    slots: contents.slots!,
+                    apps: contents.apps!,
                     columns: _geometry!.columns,
                     onLaunch: _launchFromDrawer,
+                    onMenu: (app, position) => _showDrawerAppMenu(
+                      ref,
+                      context,
+                      app,
+                      position,
+                      pageSize: _geometry?.pageSize,
+                      undo: _menu.undo,
+                      closeDrawer: () => _drawer.value = 0,
+                    ),
                     onDrag: _moveDrawer,
                     onDragEnd: _settleDrawer,
                   ),
@@ -767,91 +772,12 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
                         )
                       : const SizedBox.shrink(),
                 ),
+                AppUndoBar(undo: _menu.undo),
               ],
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-/// Tickers that run whatever [TickerMode] says.
-class _UnmutedTickers implements TickerProvider {
-  const _UnmutedTickers();
-
-  @override
-  Ticker createTicker(TickerCallback onTick) => Ticker(onTick);
-}
-
-/// A double tap on home's empty background locks the device and blanks the
-/// screen.
-class _BackgroundTaps {
-  _BackgroundTaps({required this.onDoubleTap});
-
-  final VoidCallback onDoubleTap;
-
-  static const Duration _maxTapDuration = Duration(milliseconds: 260);
-  static const Duration _maxInterval = Duration(milliseconds: 360);
-  static const double _moveTolerance = 18;
-  static const double _distanceTolerance = 72;
-
-  Offset? _start;
-  Duration? _startTime;
-  bool _valid = false;
-  Offset? _lastTap;
-  Duration? _lastTapTime;
-  DateTime _lastFired = DateTime.fromMillisecondsSinceEpoch(0);
-
-  void down(PointerDownEvent event, {required bool onBackground}) {
-    _start = event.position;
-    _startTime = event.timeStamp;
-    _valid = onBackground;
-  }
-
-  void move(PointerMoveEvent event) {
-    final start = _start;
-    if (start != null && (event.position - start).distance > _moveTolerance) {
-      _valid = false;
-    }
-  }
-
-  void up(PointerUpEvent event) {
-    final startTime = _startTime;
-    final isTap =
-        _valid &&
-        startTime != null &&
-        event.timeStamp - startTime <= _maxTapDuration;
-    _start = null;
-    _startTime = null;
-    _valid = false;
-    if (!isTap) {
-      _lastTap = null;
-      _lastTapTime = null;
-      return;
-    }
-    final lastTap = _lastTap;
-    final lastTime = _lastTapTime;
-    if (lastTap != null &&
-        lastTime != null &&
-        event.timeStamp - lastTime <= _maxInterval &&
-        (event.position - lastTap).distance <= _distanceTolerance) {
-      _lastTap = null;
-      _lastTapTime = null;
-      final now = DateTime.now();
-      if (now.difference(_lastFired) >= const Duration(seconds: 1)) {
-        _lastFired = now;
-        onDoubleTap();
-      }
-      return;
-    }
-    _lastTap = event.position;
-    _lastTapTime = event.timeStamp;
-  }
-
-  void reset() {
-    _start = null;
-    _startTime = null;
-    _valid = false;
   }
 }
