@@ -36,6 +36,9 @@ const LIBINPUT_TYPES: [&str; 10] = [
 
 const EV_KEY: u16 = 0x01;
 const EV_ABS: u16 = 0x03;
+/// The home (guide) button, the one a `home` `power.gamepadWakesDisplay`
+/// lets light a dark screen.
+const BTN_MODE: u16 = 0x13c;
 const ABS_CNT: usize = 0x40;
 /// joydev's activity step, 512 on its ±32767 scale, as a share of an axis'
 /// own range: a 16-bit stick moves 512, an 8-bit trigger or a hat 1.
@@ -120,6 +123,7 @@ fn watch(
         |_, device, state| {
             let mut buffer = [0u8; EVENT_BYTES * 64];
             let mut activity = false;
+            let mut home = false;
             loop {
                 match rustix_io::read(device.as_fd(), &mut buffer) {
                     Ok(0) => return Ok(PostAction::Remove),
@@ -128,6 +132,7 @@ fn watch(
                             &buffer[..read],
                             &mut device.as_ref().axes.borrow_mut(),
                         );
+                        home |= events_press_home(&buffer[..read]);
                     }
                     Err(rustix_io::Errno::AGAIN) => break,
                     // Unplugged, or revoked by a session pause; the resume
@@ -139,8 +144,14 @@ fn watch(
                     }
                 }
             }
+            // Gamepad input keeps a lit screen lit; only what
+            // `power.gamepadWakesDisplay` allows lights a dark one.
             if activity {
-                state.note_user_activity();
+                if state.frontend().settings.gamepad_wakes_display().wakes(home) {
+                    state.note_user_activity();
+                } else {
+                    state.note_user_activity_keeping_dark();
+                }
             }
             Ok(PostAction::Continue)
         },
@@ -299,6 +310,17 @@ fn events_have_activity(bytes: &[u8], axes: &mut Axes) -> bool {
     activity
 }
 
+/// Whether the events press the home button. Its release and repeats do
+/// not count: a press already lit the screen.
+fn events_press_home(bytes: &[u8]) -> bool {
+    bytes.as_chunks::<EVENT_BYTES>().0.iter().any(|event| {
+        let tail = &event[EVENT_BYTES - 8..];
+        u16::from_ne_bytes([tail[0], tail[1]]) == EV_KEY
+            && u16::from_ne_bytes([tail[2], tail[3]]) == BTN_MODE
+            && i32::from_ne_bytes([tail[4], tail[5], tail[6], tail[7]]) == 1
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,6 +406,27 @@ mod tests {
         assert_eq!(activity_step(-1, 1), 1);
         assert_eq!(activity_step(0, 1023), 7);
         assert_eq!(activity_step(i32::MIN, i32::MAX), 33_555_456);
+    }
+
+    #[test]
+    fn only_a_home_button_press_presses_home() {
+        let bytes = |events: &[(u16, u16, i32)]| -> Vec<u8> {
+            events
+                .iter()
+                .flat_map(|&(kind, code, value)| event(kind, code, value))
+                .collect()
+        };
+        let mut axes = stick();
+        let home = bytes(&[(EV_KEY, 0x130, 1), (EV_KEY, BTN_MODE, 1), (0, 0, 0)]);
+        assert!(events_have_activity(&home, &mut axes));
+        assert!(events_press_home(&home));
+        // Its release or repeat, and other buttons, may not wake.
+        assert!(!events_press_home(&bytes(&[
+            (EV_KEY, BTN_MODE, 0),
+            (EV_KEY, BTN_MODE, 2),
+            (EV_KEY, 0x130, 1),
+            (0, 0, 0),
+        ])));
     }
 
     #[test]
