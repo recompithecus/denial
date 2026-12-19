@@ -23,6 +23,7 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
   @override
   Widget build(BuildContext context) {
     final accent = ShellTheme.of(context).accent;
+    final shade = context.shellTokens.shade;
     return Semantics(
       button: true,
       label: widget.label,
@@ -52,18 +53,24 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
                       context.shellColors.surfaceContainerHighest,
                     )
                   : const Color(0x00000000),
-              borderRadius: context.shellTheme.borderRadius(10),
+              borderRadius: context.shellTheme.borderRadius(
+                shade.detailsRadius,
+              ),
               border: _focused ? Border.all(color: accent) : null,
             ),
             child: SizedBox.square(
-              dimension: widget.expanded == null ? 24 : 44,
+              dimension: widget.expanded == null
+                  ? shade.detailsSize
+                  : shade.detailsExpandSize,
               child: Icon(
                 switch (widget.expanded) {
                   null => Icons.chevron_right_rounded,
                   true => Icons.expand_less_rounded,
                   false => Icons.expand_more_rounded,
                 },
-                size: 17 * ShadeReferenceGeometry.tileIconScaleOf(context),
+                size:
+                    shade.detailsGlyph *
+                    ShadeReferenceGeometry.tileIconScaleOf(context),
                 color: widget.foreground,
               ),
             ),
@@ -151,7 +158,9 @@ class _ShadeActionsState extends State<ShadeActions>
     required VoidCallback? onPressed,
   }) {
     if (raw <= 0.0) {
-      return const SizedBox.square(dimension: 36);
+      return SizedBox.square(
+        dimension: context.shellTokens.shade.roundButtonSize,
+      );
     }
     final (opacity, scale) = _shape(raw, entering: entering);
     Widget built = _RoundButton(
@@ -173,6 +182,7 @@ class _ShadeActionsState extends State<ShadeActions>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final shade = context.shellTokens.shade;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -191,8 +201,8 @@ class _ShadeActionsState extends State<ShadeActions>
         final saveInteractive = widget.editing && t > 0.95;
 
         return SizedBox(
-          width: 36 * 3 + 12 * 2,
-          height: 36,
+          width: shade.roundButtonSize * 3 + shade.actionGap * 2,
+          height: shade.roundButtonSize,
           child: Stack(
             alignment: AlignmentDirectional.centerEnd,
             clipBehavior: Clip.none,
@@ -209,7 +219,7 @@ class _ShadeActionsState extends State<ShadeActions>
                     icon: Icons.settings_rounded,
                     onPressed: widget.onOpenSettings,
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: shade.actionGap),
                   _animatedButton(
                     raw: editRaw,
                     entering: !toEdit,
@@ -218,7 +228,7 @@ class _ShadeActionsState extends State<ShadeActions>
                     icon: Icons.edit_rounded,
                     onPressed: widget.onEdit,
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: shade.actionGap),
                   _animatedButton(
                     raw: powerRaw,
                     entering: !toEdit,
@@ -274,7 +284,8 @@ class _RoundButtonState extends State<_RoundButton> {
     final enabled = widget.onPressed != null;
     final theme = ShellTheme.of(context);
     final accent = theme.accentPalette;
-    final radius = theme.borderRadius(18);
+    final shade = theme.tokens.shade;
+    final radius = theme.borderRadius(shade.roundButtonRadius);
     final alpha = widget.opacity.clamp(0.0, 1.0);
     Color fade(Color c) => alpha >= 1.0 ? c : c.withValues(alpha: c.a * alpha);
     final fillColor = widget.primary
@@ -298,12 +309,14 @@ class _RoundButtonState extends State<_RoundButton> {
             : Border.all(color: fade(borderColor)),
       ),
       child: SizedBox(
-        width: 36,
-        height: 36,
+        width: shade.roundButtonSize,
+        height: shade.roundButtonSize,
         child: Icon(
           widget.icon,
           color: fade(iconColor),
-          size: 20 * ShadeReferenceGeometry.inverseScaleOf(context),
+          size:
+              shade.roundButtonGlyph *
+              ShadeReferenceGeometry.inverseScaleOf(context),
         ),
       ),
     );
