@@ -46,6 +46,19 @@ when this capability is present. There is no decorative local toggle and no
 parallel native channel owned by the plugin. On machines without a sensor, the
 policy is harmless and keeps the current device offset.
 
+## Portrait lock screen
+
+`lockScreen.portrait` is an opt-in setting to always show the lock screen in
+portrait, as Android does: while the session is locked, the lock screen stays
+upright whichever way the device is held. It is off by default on every
+profile; with it off, the lock screen follows the sensor or the rotation lock
+like any other screen. Turned on, it comes before both the sensor and a
+rotation lock, and changes neither: sensor readings while locked are kept, and
+unlocking returns to the latest valid reading or the locked orientation. A lock
+enabled while the portrait lock screen shows captures portrait, the applied
+orientation. The setting is in the settings document only; the Settings app
+does not show it.
+
 ## Validation boundaries
 
 Native unit tests cover capture, restart persistence, untrusted orientation,
