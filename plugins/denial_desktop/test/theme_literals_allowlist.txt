@@ -32,8 +32,12 @@ lib/src/features/mobile/mobile_system_overlay_layer.dart duration 1
 lib/src/features/setup/first_user_setup_layer.dart size 13
 lib/src/features/setup/first_user_setup_layer.dart radius 4
 lib/src/features/setup/first_user_setup_layer.dart duration 3
+lib/src/launcher/app_menu_actions.dart duration 1
+lib/src/launcher/app_menu_style.dart duration 6
+lib/src/launcher/home_app_menu_controller.dart duration 1
 lib/src/launcher/home_drag_controller.dart duration 3
-lib/src/launcher/home_surface.dart duration 7
+lib/src/launcher/home_surface.dart duration 4
+lib/src/launcher/home_surface_helpers.dart duration 3
 lib/src/launcher/widgets/home_app_tile.dart duration 3
 lib/src/launcher/widgets/home_drag_layer.dart duration 2
 lib/src/launcher/widgets/home_empty_state.dart size 1
@@ -107,6 +111,8 @@ lib/src/widgets/mobile_volume_hud.dart duration 2
 lib/src/widgets/notification_card.dart radius 1
 lib/src/widgets/notification_center.dart size 6
 lib/src/widgets/notification_center.dart radius 4
+lib/src/widgets/osk/osk_glyphs.dart radius 4
+lib/src/widgets/osk/osk_sheet_look.dart radius 1
 lib/src/widgets/osk/shell_osk_panel.dart size 3
 lib/src/widgets/osk/shell_osk_panel.dart radius 4
 lib/src/widgets/osk/shell_osk_panel.dart duration 7
