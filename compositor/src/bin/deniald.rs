@@ -80,6 +80,8 @@ mod notification_server;
 mod options;
 #[path = "deniald/orientation_sensor.rs"]
 mod orientation_sensor;
+#[path = "deniald/wake_orientation.rs"]
+mod wake_orientation;
 #[path = "deniald/system_sensor.rs"]
 mod system_sensor;
 #[path = "deniald/automatic_brightness.rs"]
