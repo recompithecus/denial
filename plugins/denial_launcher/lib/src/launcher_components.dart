@@ -248,6 +248,10 @@ class _DesktopAppTileState extends State<_DesktopAppTile> {
     _selected = widget.selected;
   }
 
+  void _openMenu(Offset globalPosition) =>
+      _LauncherScope.of(context).onContextMenu
+          ?.call(widget.app.id, globalPosition);
+
   void setSelected(bool selected) {
     if (_selected == selected) {
       return;
@@ -284,6 +288,8 @@ class _DesktopAppTileState extends State<_DesktopAppTile> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
+          onSecondaryTapUp: (details) => _openMenu(details.globalPosition),
+          onLongPressStart: (details) => _openMenu(details.globalPosition),
           child: AnimatedContainer(
             duration: Motion.tile,
             curve: Motion.standard,
