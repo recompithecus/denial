@@ -88,11 +88,7 @@ class _DesktopApplicationLauncherHostState
         LauncherApplication(
           id: entry.key,
           name: entry.value.titleFor(context),
-          searchableText: [
-            entry.value.id,
-            entry.value.titleFor(context),
-            ...entry.value.categoriesFor(context),
-          ].join(' ').toLowerCase(),
+          searchableText: entry.value.searchableTextFor(context),
         ),
     ]);
   }
