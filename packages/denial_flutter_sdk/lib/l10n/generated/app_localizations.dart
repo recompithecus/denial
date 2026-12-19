@@ -233,6 +233,114 @@ abstract class AppLocalizations {
   /// **'{name}, {count, plural, =1{1 app} other{{count} apps}}'**
   String homeFolderApps(String name, int count);
 
+  /// Home and launcher app menu: opens Settings at the app's page.
+  ///
+  /// In en, this message translates to:
+  /// **'App info'**
+  String get homeAppMenuAppInfo;
+
+  /// Home app menu, in a folder: moves the app out of the folder onto home.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from folder'**
+  String get homeAppMenuRemoveFromFolder;
+
+  /// Launcher and app drawer menu: hides the app everywhere: home, the drawer and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide app'**
+  String get homeAppMenuHide;
+
+  /// App drawer menu: puts the app on home.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to home'**
+  String get homeAppMenuAddToHome;
+
+  /// Home app menu: takes the app off home; it stays in the app drawer and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from home'**
+  String get homeAppMenuRemoveFromHome;
+
+  /// Message after taking an app off home from its menu, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from home'**
+  String homeAppMenuRemoved(String name);
+
+  /// Message after taking an app off home while the app drawer was off: the drawer turned on so the app stays reachable. With Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from home. Apps are in the drawer.'**
+  String homeAppMenuRemovedToDrawer(String name);
+
+  /// Message after adding an app to home from the app drawer.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added to home'**
+  String homeAppMenuAddedToHome(String name);
+
+  /// Home and launcher app menu: removes the app through its installer.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall'**
+  String get homeAppMenuUninstall;
+
+  /// Home app menu: the Uninstall row after its first tap, asking for a second.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap again to uninstall'**
+  String get homeAppMenuTapToUninstall;
+
+  /// Launcher app menu: the Uninstall row after its first click, asking for a second.
+  ///
+  /// In en, this message translates to:
+  /// **'Click again to uninstall'**
+  String get homeAppMenuClickToUninstall;
+
+  /// Message after hiding an app from its menu, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} hidden'**
+  String homeAppMenuHidden(String name);
+
+  /// Message when hiding an app from its menu failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t hide {name}'**
+  String homeAppMenuHideFailed(String name);
+
+  /// Message while an app is being uninstalled from its menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstalling {name}…'**
+  String homeAppMenuUninstalling(String name);
+
+  /// Message after an app was uninstalled from its menu.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} uninstalled'**
+  String homeAppMenuUninstalled(String name);
+
+  /// Message when uninstalling an app from its menu failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t uninstall {name}'**
+  String homeAppMenuUninstallFailed(String name);
+
+  /// Button on the message after hiding an app: shows it again where it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get homeAppMenuUndo;
+
+  /// Accessible label of an app's long-press or right-click menu.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} options'**
+  String homeAppMenuSemantics(String name);
+
   /// English UI text for actionCancel.
   ///
   /// In en, this message translates to:
@@ -9894,6 +10002,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The bottom row stays put when you change page'**
   String get homeEditorSharedRowDetail;
+
+  /// Home page editor: switch that puts apps installed later on home.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new apps to home'**
+  String get homeEditorAddNewApps;
+
+  /// Home page editor: what the add new apps switch does, and where new apps are when it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: new apps are in the app drawer and search'**
+  String get homeEditorAddNewAppsDetail;
+
+  /// Home page editor: the app drawer switch after a tap that would turn it off while some apps are not on home; a second tap puts them on home and turns the drawer off.
+  ///
+  /// In en, this message translates to:
+  /// **'Some apps are only in the drawer. Tap again to put them on home'**
+  String get homeEditorDrawerPutBack;
 
   /// Home page editor: button that closes the editor.
   ///
