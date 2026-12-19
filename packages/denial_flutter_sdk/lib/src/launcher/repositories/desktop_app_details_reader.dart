@@ -42,7 +42,14 @@ Future<DesktopAppDetails> _readDesktopAppDetails(
   }
   return DesktopAppDetails(
     actions: List.unmodifiable(actions),
-    installer: _installerOf(entry, app.desktopPath, repository._paths),
+    installer:
+        _installerOf(entry, app.desktopPath, repository._paths) ??
+        await appImageInstallerOf(
+          argv: const DesktopExecParser().parse(app.exec, app),
+          desktopPath: app.desktopPath,
+          icon: entry['Icon']?.trim(),
+          paths: repository._paths,
+        ),
   );
 }
 
@@ -68,8 +75,8 @@ Map<String, Map<String, String>> _parseDesktopEntryGroups(
 }
 
 /// Flatpak marks the entries it exports with `X-Flatpak`, Droidloom with
-/// `X-Droidloom-Package`. Nothing else says which installer may remove an
-/// app, so every other app has none.
+/// `X-Droidloom-Package`. An AppImage is known by the file its command
+/// runs ([appImageInstallerOf]); every other app has no installer.
 DesktopAppInstaller? _installerOf(
   Map<String, String> entry,
   String desktopPath,

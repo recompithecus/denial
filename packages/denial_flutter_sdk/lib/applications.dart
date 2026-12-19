@@ -31,6 +31,7 @@ export 'src/launcher/launcher_providers.dart'
         screenPowerServiceProvider;
 export 'src/launcher/models/desktop_app_details.dart'
     show
+        AppImageInstaller,
         DesktopAppAction,
         DesktopAppDetails,
         DesktopAppInstaller,

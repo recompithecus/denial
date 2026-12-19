@@ -23,5 +23,5 @@ final desktopAppVisibilityProvider = Provider<DesktopAppVisibility>((ref) {
 });
 
 final appUninstallerProvider = Provider<AppUninstaller>((ref) {
-  return const AppUninstaller();
+  return AppUninstaller(paths: ref.watch(runtimePathsProvider));
 });

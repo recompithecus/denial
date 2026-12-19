@@ -45,6 +45,31 @@ final class DroidloomInstaller extends DesktopAppInstaller {
   final int androidUser;
 }
 
+/// An AppImage in the user's home that its desktop entry runs, directly or
+/// through `appimage-run`. Removing it moves the AppImage to the trash and
+/// deletes the entry and the icons it put in the user's data directory.
+final class AppImageInstaller extends DesktopAppInstaller {
+  const AppImageInstaller(
+    this.path, {
+    required this.desktopPath,
+    this.icon,
+    this.updateInformation,
+  });
+
+  /// The AppImage file.
+  final String path;
+
+  /// Its desktop entry, in the user's applications directory.
+  final String desktopPath;
+
+  /// The entry's `Icon` value: a name or a path.
+  final String? icon;
+
+  /// What the AppImage embeds to say where its updates come from, as
+  /// `gh-releases-zsync|owner|repo|latest|file.zsync`.
+  final String? updateInformation;
+}
+
 /// What an app's desktop entry says beyond the catalog: its shortcuts and
 /// who installed it. Read when an app's menu opens, not for every app.
 @immutable

@@ -3,11 +3,19 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../models/desktop_app_details.dart';
+import '../runtime_paths.dart';
+import 'appimage_removal.dart';
 
 /// Removes an app through the program that installed it. Its desktop entry
 /// goes with it, and the launcher's watcher takes it off home.
 class AppUninstaller {
-  const AppUninstaller({this.droidloomSocket = '/run/droidloom/control.sock'});
+  const AppUninstaller({
+    required this.paths,
+    this.droidloomSocket = '/run/droidloom/control.sock',
+  });
+
+  /// Whose trash and data directory an AppImage's removal uses.
+  final RuntimePaths paths;
 
   /// droidloomd's control socket: one JSON request, one JSON answer.
   final String droidloomSocket;
@@ -21,6 +29,7 @@ class AppUninstaller {
     return switch (installer) {
       FlatpakInstaller() => _flatpak(installer),
       DroidloomInstaller() => _droidloom(installer),
+      AppImageInstaller() => AppImageRemoval(paths: paths).remove(installer),
     };
   }
 
