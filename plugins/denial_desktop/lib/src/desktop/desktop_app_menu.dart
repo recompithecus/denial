@@ -111,6 +111,10 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
         widget.onClose();
         widget.onDismissLauncher();
         openAppInfo(ref, widget.details);
+      case AppMenuOptionKind.store || AppMenuOptionKind.website:
+        widget.onClose();
+        widget.onDismissLauncher();
+        openStorePage(ref, widget.details);
       case AppMenuOptionKind.removeFromFolder:
         widget.onClose();
       case AppMenuOptionKind.hide:
