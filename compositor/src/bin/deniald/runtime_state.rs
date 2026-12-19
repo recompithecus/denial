@@ -286,6 +286,15 @@ impl RuntimeState {
                 .is_some_and(|authentication| authentication.locked())
     }
 
+    /// Whether the locked session shows its lock screen upright, whichever
+    /// way the device is held (`lockScreen.portrait`, off by default).
+    pub(super) fn lock_screen_rotation(&self) -> orientation_sensor::LockScreenRotation {
+        orientation_sensor::LockScreenRotation::of(
+            self.secure_session_locked(),
+            self.frontend().settings.lock_screen_portrait(),
+        )
+    }
+
     /// Follows the call notifications in `events`: `call.incoming` while a
     /// call rings, `call` while one goes on.
     pub(super) fn note_call_notifications<'a>(
