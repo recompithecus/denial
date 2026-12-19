@@ -49,14 +49,17 @@ export 'bridge/user_verification_client.dart'
         DenialUserVerificationClosed;
 import 'bridge/windows_client.dart';
 import 'denial_bridge_models.dart';
+import 'denial_screenshot_event.dart';
 import 'denial_wire.dart' as wire;
 import 'ui_development_protocol.dart';
 
 export 'denial_bridge_models.dart';
 export 'bridge/control_client.dart' show DenialOutputControlException;
 
+part 'denial_bridge_sound_and_light.dart';
+
 /// One shared, connected platform client. Window subscriptions are optional.
-class DenialBridge {
+class DenialBridge with _DenialBridgeSoundAndLight {
   DenialBridge({this.useControlSocket = false, this.controlSocketPath}) {
     final messenger = ServicesBinding.instance.defaultBinaryMessenger;
     final platform = BridgePlatformTransport(
@@ -122,8 +125,11 @@ class DenialBridge {
   late final BridgeWeatherClient _weather;
   late final BridgeInputMethodPanelClient _inputMethodPanel;
   late final BridgeShellDropClient shellDrops;
+  @override
   late final BridgeBrightnessClient _brightness;
+  @override
   late final BridgeFlashlightClient _flashlight;
+  @override
   late final BridgeAudioClient _audio;
   late final BridgeSessionClient _session;
   late final BridgeUserVerificationClient _userVerification;
@@ -139,6 +145,13 @@ class DenialBridge {
   Stream<int> get windowActivations => _windows.windowActivations;
 
   Stream<DenialShellActionEvent> get shellActions => _events.shellActions;
+
+  /// Screenshots waiting for the shell, and screenshots saved to disk.
+  Stream<DenialScreenshotEvent> get screenshotEvents =>
+      _events.screenshotEvents;
+
+  /// Power plus Volume Up: start a screen recording, or stop the one running.
+  Stream<void> get screenRecordingToggles => _events.screenRecordingToggles;
 
   ShellWeatherSnapshot get currentWeather => _weather.current;
   Stream<ShellWeatherSnapshot> get weatherStates => _weather.states;
@@ -174,32 +187,6 @@ class DenialBridge {
   Stream<Offset> get cursorPositions => _events.cursorPositions;
 
   Stream<DenialDragIcon?> get dragIcons => _events.dragIcons;
-
-  Stream<DenialCallVolume> get callVolumes => _audio.callVolumes;
-  Stream<DenialAudioState> get audioStates => _audio.audioStates;
-
-  Stream<List<DenialAudioStream>> get audioStreamStates =>
-      _audio.audioStreamStates;
-
-  Stream<List<DenialAudioDevice>> get audioDeviceStates =>
-      _audio.audioDeviceStates;
-
-  Stream<DenialBrightnessState> get brightnessStates =>
-      _brightness.brightnessStates;
-
-  Stream<DenialSoftwareDimmingState> get softwareDimmingStates =>
-      _brightness.softwareDimmingStates;
-
-  Stream<DenialFlashlightState> get flashlightStates =>
-      _flashlight.flashlightStates;
-
-  Future<DenialFlashlightState?> readFlashlight() =>
-      _flashlight.readFlashlight();
-
-  bool setFlashlight({required bool on, double? level}) =>
-      _flashlight.setFlashlight(on: on, level: level);
-
-  bool toggleFlashlight() => _flashlight.toggleFlashlight();
 
   Stream<DesktopNotificationEvent> get notificationEvents =>
       _events.notificationEvents;
@@ -594,33 +581,6 @@ class DenialBridge {
 
   void releaseKeyboardKey(String key) => _input.releaseKeyboardKey(key);
 
-  bool requestBrightness({required int monitorId, required String connector}) =>
-      _brightness.requestBrightness(monitorId: monitorId, connector: connector);
-
-  Future<double?> readBrightnessLevel({
-    required int monitorId,
-    required String connector,
-  }) => _brightness.readBrightnessLevel(
-    monitorId: monitorId,
-    connector: connector,
-  );
-
-  bool setBrightness({
-    required int monitorId,
-    required String connector,
-    required double level,
-  }) => _brightness.setBrightness(
-    monitorId: monitorId,
-    connector: connector,
-    level: level,
-  );
-
-  Future<double?> readSoftwareDimmingLevel({required int monitorId}) =>
-      _brightness.readSoftwareDimmingLevel(monitorId: monitorId);
-
-  bool setSoftwareDimming({required int monitorId, required double level}) =>
-      _brightness.setSoftwareDimming(monitorId: monitorId, level: level);
-
   /// Configures the compositor-owned lock, DPMS, and suspend idle policy.
   void setIdlePolicy({
     required PowerButtonAction powerButtonAction,
@@ -806,36 +766,6 @@ class DenialBridge {
 
   /// Percent of the calibrated feel, up to 200; zero turns vibration off.
   void sendHapticStrength(int percent) => _session.sendHapticStrength(percent);
-
-  Future<double?> readAudioLevel() => _audio.readAudioLevel();
-
-  void setCallVolume(int step) => _audio.setCallVolume(step);
-
-  void setAudioLevel(int percent, {required int requestSerial}) =>
-      _audio.setAudioLevel(percent, requestSerial: requestSerial);
-
-  void requestAudioStreams() => _audio.requestAudioStreams();
-
-  void setAudioStreamLevel(int streamId, int percent) =>
-      _audio.setAudioStreamLevel(streamId, percent);
-
-  void requestAudioDevices() => _audio.requestAudioDevices();
-
-  void setAudioDevice(String name) => _audio.setAudioDevice(name);
-
-  void setAudioMuted(AudioMuteTarget target, bool muted, {int streamId = 0}) =>
-      _audio.setMuted(target, muted, streamId: streamId);
-
-  void setAudioStreamDevice(int streamId, String name) =>
-      _audio.setStreamDevice(streamId, name);
-
-  Stream<AudioInputState> get audioInputs => _audio.inputs;
-
-  void requestAudioInputs() => _audio.requestInputs();
-
-  void setAudioInputDevice(String name) => _audio.setInputDevice(name);
-
-  void setAudioInputLevel(int percent) => _audio.setInputLevel(percent);
 
   void dispose() {
     if (_context.platform.isDisposed) return;
