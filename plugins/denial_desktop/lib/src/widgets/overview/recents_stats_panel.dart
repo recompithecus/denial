@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'recents_stats_action.dart';
 import 'recents_system_stats.dart';
 
 /// Minimal floating hardware telemetry bars shown in the mobile recents view
@@ -197,6 +198,7 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
     );
 
     return IgnorePointer(
+      ignoring: !widget.active,
       child: RepaintBoundary(
         child: AnimatedBuilder(
           animation: _entranceCurve,
@@ -209,24 +211,26 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
             );
           },
           child: Center(
-            child: SizedBox(
-              width: contentWidth,
-              child: AnimatedBuilder(
-                animation: _blendCurve,
-                builder: (context, _) {
-                  final blend = _blendCurve.value;
-                  return compactRow
-                      ? _CompactStatsRow(
-                          previous: _previousStats,
-                          current: _currentStats,
-                          blend: blend,
-                        )
-                      : _MinimalStatsGrid(
-                          previous: _previousStats,
-                          current: _currentStats,
-                          blend: blend,
-                        );
-                },
+            child: RecentsStatsAction(
+              child: SizedBox(
+                width: contentWidth,
+                child: AnimatedBuilder(
+                  animation: _blendCurve,
+                  builder: (context, _) {
+                    final blend = _blendCurve.value;
+                    return compactRow
+                        ? _CompactStatsRow(
+                            previous: _previousStats,
+                            current: _currentStats,
+                            blend: blend,
+                          )
+                        : _MinimalStatsGrid(
+                            previous: _previousStats,
+                            current: _currentStats,
+                            blend: blend,
+                          );
+                  },
+                ),
               ),
             ),
           ),
