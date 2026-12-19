@@ -4,19 +4,16 @@ import 'dart:isolate';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../local_apps/local_flutter_application.dart';
-import '../../platform/bridge/weather_client.dart';
 import '../../platform/denial_bridge_provider.dart';
-import '../../settings/settings_controller.dart';
-import '../../state/system_status.dart';
 import '../launcher_providers.dart';
 import '../models/desktop_app.dart';
-import '../models/home_clock_info.dart';
 import '../models/home_grid_item.dart';
 import '../repositories/desktop_apps_repository.dart';
 import '../repositories/home_layout_repository.dart';
 import '../services/app_launcher.dart';
 import 'home_grid_layout.dart';
 import 'home_grid_restore.dart';
+import 'home_grid_state.dart';
 
 final desktopAppsRepositoryProvider = Provider<DesktopAppsRepository>((ref) {
   return DesktopAppsRepository(paths: ref.watch(runtimePathsProvider));
@@ -34,82 +31,6 @@ final homeGridControllerProvider =
     AsyncNotifierProvider<HomeGridController, HomeGridState>(
       HomeGridController.new,
     );
-
-final weatherProvider = StreamProvider<ShellWeatherSnapshot>((ref) async* {
-  final bridge = ref.watch(denialBridgeProvider);
-  yield bridge.currentWeather;
-  yield* bridge.weatherStates;
-});
-
-final homeClockProvider = Provider<HomeClockInfo>((ref) {
-  final locale = HomeClockInfo.localeFromEnvironment(
-    ref.watch(runtimePathsProvider).environment,
-  );
-  final temperatureUnit = ref.watch(
-    shellSettingsProvider.select(
-      (settings) => settings.localization.temperatureUnit,
-    ),
-  );
-  final weather =
-      ref.watch(weatherProvider).value ?? ShellWeatherSnapshot.unavailable;
-  return HomeClockInfo.fromShell(
-    now: ref.watch(clockProvider).value ?? DateTime.now(),
-    locale: locale,
-    power: ref.watch(effectivePowerStatusProvider),
-    weather: weather,
-    temperatureUnit: temperatureUnit,
-  );
-}, isAutoDispose: true);
-
-class HomeGridState {
-  HomeGridState({
-    required List<HomeGridItem?> slots,
-    this.page = 0,
-    this.pages = 0,
-    this.drawer = false,
-    this.sharedBottomRow = false,
-  }) : slots = List.unmodifiable(slots);
-
-  HomeGridState._({
-    required this.slots,
-    required this.page,
-    required this.pages,
-    required this.drawer,
-    required this.sharedBottomRow,
-  });
-
-  final List<HomeGridItem?> slots;
-  final int page;
-
-  /// Pages the user made in the shown orientation; home shows more when its
-  /// items need them ([HomeGridLayout.pageCount]).
-  final int pages;
-
-  /// A swipe up on home opens every app in a drawer.
-  final bool drawer;
-
-  /// The first page's bottom row shows on every page.
-  final bool sharedBottomRow;
-
-  /// Every application on the grid, folder contents included.
-  Iterable<HomeGridItem> get apps => HomeGridLayout.appsIn(slots);
-
-  HomeGridState copyWith({
-    List<HomeGridItem?>? slots,
-    int? page,
-    int? pages,
-    bool? drawer,
-    bool? sharedBottomRow,
-  }) {
-    return HomeGridState._(
-      slots: slots == null ? this.slots : List.unmodifiable(slots),
-      page: page ?? this.page,
-      pages: pages ?? this.pages,
-      drawer: drawer ?? this.drawer,
-      sharedBottomRow: sharedBottomRow ?? this.sharedBottomRow,
-    );
-  }
-}
 
 class HomeGridController extends AsyncNotifier<HomeGridState> {
   static const Duration _periodicRefreshInterval = Duration(minutes: 5);
