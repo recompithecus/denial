@@ -20,6 +20,7 @@ import '../burn_in_shift.dart';
 import 'recording_pill.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_reference_geometry.dart';
+import 'plugin_status_marks.dart';
 import 'status_glyphs.dart';
 
 /// The status row's geometry and its path into the shade header, shared by
@@ -723,7 +724,13 @@ class _StatusCluster extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return StatusCluster(battery: ref.watch(batteryProvider), color: color);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PluginStatusMarks(color: color),
+        StatusCluster(battery: ref.watch(batteryProvider), color: color),
+      ],
+    );
   }
 }
 
