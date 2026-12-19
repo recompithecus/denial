@@ -71,6 +71,11 @@ class AppMenuPanel extends StatelessWidget {
         height: 1.2,
       );
 
+  /// The space above the first row and below the last: the theme's
+  /// floating-panel padding.
+  static double paddingOf(BuildContext context, AppMenuMetrics metrics) =>
+      context.shellTheme.space(metrics.density).panelPad;
+
   /// The menu's size: wide enough for its longest label, the armed
   /// Uninstall's included, so arming never resizes it.
   static Size sizeOf(
@@ -108,7 +113,7 @@ class AppMenuPanel extends StatelessWidget {
         .where((option) => option.kind == AppMenuOptionKind.shortcut)
         .length;
     final height =
-        metrics.padding * 2 +
+        paddingOf(context, metrics) * 2 +
         options.length * metrics.row +
         (shortcuts > 0 && shortcuts < options.length ? metrics.separator : 0);
     return Size(width.ceilToDouble(), height);
@@ -152,7 +157,7 @@ class AppMenuPanel extends StatelessWidget {
       );
     }
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: metrics.padding),
+      padding: EdgeInsets.symmetric(vertical: paddingOf(context, metrics)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -229,13 +234,17 @@ class _AppMenuRowState extends State<_AppMenuRow> {
   @override
   Widget build(BuildContext context) {
     final metrics = widget.metrics;
+    final ink = context.shellColors.panelText;
+    final states = context.shellTokens.states;
+    // In a floating panel a press is lit by the veil, a pointer's focus by
+    // the hover ink: there is no tier above the panel to step up to.
     final fill = widget.armed
         ? AppMenuStyle.destructive
         : _pressed
-        ? AppMenuStyle.pressedFill
+        ? ink.withValues(alpha: states.veil)
         : widget.focused
-        ? AppMenuStyle.focusFill
-        : const Color(0x00ffffff);
+        ? ink.withValues(alpha: states.hover)
+        : ink.withValues(alpha: 0);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMenuStyle.arm;
