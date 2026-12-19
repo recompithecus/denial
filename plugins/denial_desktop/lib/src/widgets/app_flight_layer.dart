@@ -24,6 +24,8 @@ import '../launcher/widgets/rect_follower.dart';
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
 import 'overview/overview_geometry.dart';
+import 'phone_split_stage.dart';
+import '../state/phone_split_layout.dart';
 
 part 'app_flight_view.dart';
 
@@ -291,14 +293,22 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
         _land(flight, notify: false);
       }
     }
-    final target = _locator.iconFor(window);
+    final pair = ref.read(referenceShellProvider).availableSplit?.pair;
+    final paired = pair?.anchor == window.objectId;
+    final target = paired ? null : _locator.iconFor(window);
     final icon = target == null ? null : _toLocal(target.rect);
     final flight = _Flight(
       vsync: this,
       requestId: null,
       label: null,
       itemId: target?.item.id,
-      anchor: icon ?? _homeCardRect(rect),
+      anchor: paired
+          ? Rect.fromCenter(
+              center: _size.center(Offset.zero),
+              width: _size.width * .4,
+              height: _size.height * .4,
+            )
+          : icon ?? _homeCardRect(rect),
       hasIcon: icon != null,
       placeholder: false,
       icon: target == null
@@ -585,6 +595,9 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
 
   @override
   Widget build(BuildContext context) {
+    final split = ref.watch(
+      referenceShellProvider.select((state) => state.availableSplit),
+    );
     final riding = ref.watch(
       referenceShellProvider.select((state) => state.deckWindowsByApp),
     );
@@ -609,6 +622,7 @@ class _AppFlightLayerState extends ConsumerState<AppFlightLayer>
                 },
                 child: _FlightView(
                   flight: flight,
+                  split: split?.pair.anchor == flight.homeOf ? split : null,
                   over:
                       riding[flight.window?.objectId] ?? const <DenialWindow>[],
                   glass: glass == null

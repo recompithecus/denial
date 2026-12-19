@@ -7,11 +7,13 @@ part of 'app_flight_layer.dart';
 class _FlightView extends StatelessWidget {
   const _FlightView({
     required this.flight,
+    required this.split,
     required this.over,
     required this.glass,
   });
 
   final _Flight flight;
+  final SplitWindows? split;
 
   /// Windows riding on the flying app's card, such as its dialog.
   final List<DenialWindow> over;
@@ -31,7 +33,9 @@ class _FlightView extends StatelessWidget {
             motion: flight.pose,
             child: PosedWindow(
               pose: flight.pose,
-              child: over.isEmpty
+              child: split != null
+                  ? PhoneSplitStage(windows: split!)
+                  : over.isEmpty
                   ? WindowSurface(
                       window: window,
                       contentPadding: const EdgeInsets.only(

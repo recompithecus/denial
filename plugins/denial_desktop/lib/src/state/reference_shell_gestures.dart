@@ -183,6 +183,7 @@ extension ReferenceShellGestures on ReferenceShellController {
       clearLaunchingObjectId: true,
     );
     _holdAppSwitchOrder();
+    _restorePartner(window);
     _platform.focusWindow(window);
   }
 
@@ -241,18 +242,21 @@ extension ReferenceShellGestures on ReferenceShellController {
   void _holdAppSwitchOrder() {
     _appSwitchOrderTimer?.cancel();
     final generation = _buildGeneration;
-    _appSwitchOrderTimer = Timer(ReferenceShellController._appSwitchOrderHold, () {
-      _appSwitchOrderTimer = null;
-      if (!_active(generation)) return;
-      // A swipe in progress keeps the order its target came from.
-      if (state.gesture != GestureDragPhase.idle ||
-          _hold != _DeckHold.none ||
-          _deck.presenting.value) {
-        _holdAppSwitchOrder();
-      } else {
-        _releaseAppSwitchOrder();
-      }
-    });
+    _appSwitchOrderTimer = Timer(
+      ReferenceShellController._appSwitchOrderHold,
+      () {
+        _appSwitchOrderTimer = null;
+        if (!_active(generation)) return;
+        // A swipe in progress keeps the order its target came from.
+        if (state.gesture != GestureDragPhase.idle ||
+            _hold != _DeckHold.none ||
+            _deck.presenting.value) {
+          _holdAppSwitchOrder();
+        } else {
+          _releaseAppSwitchOrder();
+        }
+      },
+    );
   }
 
   void _releaseAppSwitchOrder() {

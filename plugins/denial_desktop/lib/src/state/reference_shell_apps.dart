@@ -67,11 +67,14 @@ extension ReferenceShellApps on ReferenceShellController {
     _releaseAppSwitchOrder();
     _launchRequestTimer?.cancel();
     final generation = _buildGeneration;
-    _launchRequestTimer = Timer(ReferenceShellController._launchRequestTimeout, () {
-      if (_active(generation)) {
-        failAppLaunch(requestId);
-      }
-    });
+    _launchRequestTimer = Timer(
+      ReferenceShellController._launchRequestTimeout,
+      () {
+        if (_active(generation)) {
+          failAppLaunch(requestId);
+        }
+      },
+    );
 
     state = state.copyWith(
       launchRequest: request,
@@ -274,7 +277,11 @@ extension ReferenceShellApps on ReferenceShellController {
       case MobileBackTarget.shade:
         closeQuickSettings();
       case MobileBackTarget.overview:
-        closeOverview();
+        if (state.splitSelection != null) {
+          cancelSplitSelection();
+        } else {
+          closeOverview();
+        }
       case MobileBackTarget.app:
         final window = state.primaryWindow;
         if (window == null) return false;
@@ -311,6 +318,11 @@ extension ReferenceShellApps on ReferenceShellController {
   /// the windows riding on its card. Recents with no app left closes for
   /// home.
   void dismissFromRecents(DenialWindow window) {
+    final pair = state.availableSplit?.pair;
+    if (pair != null && pair.anchor == window.objectId) {
+      final partner = state.windowByObjectId(pair.partner);
+      if (partner != null) _platform.closeWindow(partner);
+    }
     final riding = state.deckWindowsOver(window.objectId);
     _dismissedIds.add(window.objectId);
     _deck.left(window.objectId);
@@ -328,6 +340,10 @@ extension ReferenceShellApps on ReferenceShellController {
   void openFromRecents(DenialWindow window) {
     final index = _deck.indexOf(window.objectId);
     if (index == null || !window.isUserApp) return;
+    if (state.splitSelection != null) {
+      _openPair(window);
+      return;
+    }
     focusWindow(state.deckFocusOf(window.objectId) ?? window);
   }
 
@@ -346,6 +362,7 @@ extension ReferenceShellApps on ReferenceShellController {
     );
     _appSwitchOrderTimer?.cancel();
     _appSwitchOrderTimer = null;
+    _restorePartner(window);
     final next = _activateWindowState(state, window);
     state = next.appSwitchOrder.isNotEmpty
         ? next.copyWith(appSwitchOrder: const <int>[])

@@ -6,6 +6,8 @@ class _DeckCard extends StatefulWidget {
   const _DeckCard({
     super.key,
     required this.window,
+    required this.split,
+    required this.onMenu,
     required this.over,
     required this.pose,
     required this.labelWidth,
@@ -17,6 +19,8 @@ class _DeckCard extends StatefulWidget {
   });
 
   final DenialWindow window;
+  final SplitWindows? split;
+  final VoidCallback? onMenu;
 
   /// Windows opened over the app, such as its dialog, drawn over it.
   final List<DenialWindow> over;
@@ -176,7 +180,9 @@ class _DeckCardState extends State<_DeckCard>
             motion: _pose,
             child: PosedWindow(
               pose: _pose,
-              child: widget.over.isEmpty
+              child: widget.split != null
+                  ? PhoneSplitStage(windows: widget.split!)
+                  : widget.over.isEmpty
                   ? WindowSurface(
                       window: widget.window,
                       contentPadding: const EdgeInsets.only(
@@ -236,6 +242,27 @@ class _DeckCardState extends State<_DeckCard>
             onVerticalDragCancel: _settleBack,
           ),
         ),
+        if (widget.onMenu != null)
+          Positioned.fill(
+            child: CompositedTranslation(
+              translation: _pose.label,
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Semantics(
+                  label: 'App menu',
+                  button: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onMenu,
+                    child: const SizedBox.square(
+                      dimension: OverviewCardLabel.iconSize,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (labelOpacity != null && onMoveToDesk != null)
           // The translation spans the deck, so a tap on the button is tested
           // where the label is drawn, not at the label's untranslated slot.
