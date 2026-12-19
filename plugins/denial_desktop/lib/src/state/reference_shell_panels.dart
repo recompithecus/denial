@@ -109,8 +109,10 @@ extension ReferenceShellPanels on ReferenceShellController {
         ? ReferenceShellMetrics.quickSettingsDragDistance
         : _quickSettingsDrag.value *
               ReferenceShellMetrics.quickSettingsDragDistance;
-    final flickOpen = velocity >= ReferenceShellController._quickSettingsFlickVelocity;
-    final flickClose = velocity <= -ReferenceShellController._quickSettingsFlickVelocity;
+    final flickOpen =
+        velocity >= ReferenceShellController._quickSettingsFlickVelocity;
+    final flickClose =
+        velocity <= -ReferenceShellController._quickSettingsFlickVelocity;
     final shouldOpen =
         !flickClose &&
         ((_quickSettingsDragStartedOpen && !_quickSettingsDragMoved) ||
@@ -126,7 +128,8 @@ extension ReferenceShellPanels on ReferenceShellController {
   }
 
   void openEdgePanel() {
-    if (!state.locked && _providers.read(inputDeckProvider).activeOutput != null) {
+    if (!state.locked &&
+        _providers.read(inputDeckProvider).activeOutput != null) {
       return;
     }
     if (state.edgePanelVisible &&
@@ -242,12 +245,15 @@ extension ReferenceShellPanels on ReferenceShellController {
 
   void _scheduleGesturePillsTuck() {
     _gesturePillsTuckTimer?.cancel();
-    _gesturePillsTuckTimer = Timer(ReferenceShellController._gesturePillsRevealTime, () {
-      _gesturePillsTuckTimer = null;
-      if (state.gesturePillsRevealed) {
-        state = state.copyWith(gesturePillsRevealed: false);
-      }
-    });
+    _gesturePillsTuckTimer = Timer(
+      ReferenceShellController._gesturePillsRevealTime,
+      () {
+        _gesturePillsTuckTimer = null;
+        if (state.gesturePillsRevealed) {
+          state = state.copyWith(gesturePillsRevealed: false);
+        }
+      },
+    );
   }
 
   void setOskShortcuts(bool shown) {
@@ -319,8 +325,10 @@ extension ReferenceShellPanels on ReferenceShellController {
     final drag = state.edgePanelVisible && !_edgePanelDragMoved
         ? ReferenceShellMetrics.edgePanelDragDistance
         : _edgePanelDrag.value * ReferenceShellMetrics.edgePanelDragDistance;
-    final flickOpen = velocity <= -ReferenceShellController._edgePanelFlickVelocity;
-    final flickClose = velocity >= ReferenceShellController._edgePanelFlickVelocity;
+    final flickOpen =
+        velocity <= -ReferenceShellController._edgePanelFlickVelocity;
+    final flickClose =
+        velocity >= ReferenceShellController._edgePanelFlickVelocity;
     final shouldOpen =
         !flickClose &&
         (flickOpen ||
@@ -360,7 +368,10 @@ extension ReferenceShellPanels on ReferenceShellController {
       _GestureAxis.vertical => Offset(
         0.0,
         rawDrag.dy
-            .clamp(-ReferenceShellController._gestureVisualDistance, ReferenceShellController._gestureVisualDistance)
+            .clamp(
+              -ReferenceShellController._gestureVisualDistance,
+              ReferenceShellController._gestureVisualDistance,
+            )
             .toDouble(),
       ),
       _GestureAxis.undecided => Offset.zero,
@@ -379,7 +390,8 @@ extension ReferenceShellPanels on ReferenceShellController {
 
     final dx = _rawGestureDrag.dx.abs();
     final dy = _rawGestureDrag.dy.abs();
-    if (dx < ReferenceShellController._gestureAxisLockDistance && dy < ReferenceShellController._gestureAxisLockDistance) {
+    if (dx < ReferenceShellController._gestureAxisLockDistance &&
+        dy < ReferenceShellController._gestureAxisLockDistance) {
       return;
     }
 

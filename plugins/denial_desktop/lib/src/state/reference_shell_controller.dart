@@ -13,6 +13,7 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 
 import 'app_deck.dart';
+import 'phone_split.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
 import 'left_app.dart';
@@ -24,6 +25,7 @@ import 'reference_shell_profile.dart';
 import 'reference_input_layout_coordinator.dart';
 
 part 'reference_shell_apps.dart';
+part 'reference_shell_split.dart';
 part 'reference_shell_gestures.dart';
 part 'reference_shell_panels.dart';
 
@@ -102,6 +104,17 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       }
       _arrangeDeck();
       _minimizeLeftApp(previousForeground, value);
+      final oldPair = previous?.activeSplit;
+      if (oldPair != null && value.activeSplit == null) {
+        final other = value.windowByObjectId(
+          oldPair.pair.other(previousForeground!),
+        );
+        if (other != null &&
+            !other.minimized &&
+            other.objectId != value.foregroundObjectId) {
+          _bridge.minimizeWindow(other);
+        }
+      }
     }
     // However a transition ends the gesture, an idle phase has no drag. The
     // drag follows the state, as its moving layers expect.
@@ -172,11 +185,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     );
     _heldBehind = left.held;
     for (final id in left.minimize) {
+      if (next.activeSplit?.pair.contains(id) ?? false) continue;
       final window = windows[id];
       if (window == null || window.minimized) continue;
       _bridge.minimizeWindow(window);
     }
   }
+
+  int? _resumeSplit;
 
   @override
   ReferenceShellState build() {
@@ -212,9 +228,21 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     ) {
       if (!isBuildGenerationActive(generation)) return;
       if (next == ReferenceShellProfile.mobile) {
+        state = state.copyWith(phoneLayout: true);
+        final resume = _resumeSplit;
+        _resumeSplit = null;
+        if (resume != null &&
+            (state.availableSplit?.pair.contains(resume) ?? false) &&
+            !state.lockLayerVisible) {
+          focusWindow(state.windowByObjectId(resume)!);
+        }
         _noteRecent(state);
         _arrangeDeck();
       } else {
+        _resumeSplit = state.activeSplit == null
+            ? null
+            : state.foregroundObjectId;
+        state = state.copyWith(phoneLayout: false);
         _heldBehind = const <int>{};
       }
     });
@@ -240,7 +268,13 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       previousPhone: platform,
       previousDesk: platform,
     );
-    return initial.copyWith(platform: phone, desk: desk);
+    return initial.copyWith(
+      platform: phone,
+      desk: desk,
+      phoneLayout:
+          ref.read(effectiveShellPresentationProvider) ==
+          ReferenceShellProfile.mobile,
+    );
   }
 
   /// Splits the native windows between the phone and the desks while they
@@ -609,6 +643,23 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
         !identical(previous.windows, platform.windows) ||
         !identical(previous.layerSurfaces, platform.layerSurfaces);
     var next = state.copyWith(platform: platform, desk: desk);
+    final pair = next.phoneSplit;
+    if (pair != null &&
+        pair.available(native.openAppWindowsByObjectId.containsKey) == null) {
+      final front = next.foregroundObjectId;
+      final survivor =
+          next.phoneLayout &&
+              front != null &&
+              pair.contains(front) &&
+              !platform.openAppWindowsByObjectId.containsKey(front)
+          ? pair.other(front)
+          : null;
+      next = next.copyWith(clearPhoneSplit: true, foregroundObjectId: survivor);
+    }
+    if (next.splitSelection != null &&
+        !platform.openAppWindowsByObjectId.containsKey(next.splitSelection)) {
+      next = next.copyWith(clearSelection: true);
+    }
     if (previous.locked != platform.locked) {
       next = _resetSecurePresentationState(next);
     }

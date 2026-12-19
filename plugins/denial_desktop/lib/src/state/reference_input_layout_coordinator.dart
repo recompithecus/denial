@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 
 import 'phone_desk_input.dart';
+import 'phone_split_layout.dart';
 import 'reference_shell_state.dart';
 import 'reference_shell_metrics.dart';
 
@@ -143,8 +144,16 @@ class ReferenceInputLayoutCoordinator {
     }
 
     _publishApps(
-      state, viewSize, interactions, edgePanelActive, edgePanelRect,
-      edgePanelViewportScroll, topInset, appsMoving, resizeApps, softwareKeyboardRegions,
+      state,
+      viewSize,
+      interactions,
+      edgePanelActive,
+      edgePanelRect,
+      edgePanelViewportScroll,
+      topInset,
+      appsMoving,
+      resizeApps,
+      softwareKeyboardRegions,
     );
   }
 
@@ -158,7 +167,8 @@ class ReferenceInputLayoutCoordinator {
     double topInset,
     bool appsMoving,
     bool resizeApps,
-    List<Rect> Function({required bool scrollStripVisible}) softwareKeyboardRegions,
+    List<Rect> Function({required bool scrollStripVisible})
+    softwareKeyboardRegions,
   ) {
     final quickSettingsActive = state.quickSettingsEngaged;
     final shortcuts = state.oskShortcuts;
@@ -172,6 +182,15 @@ class ReferenceInputLayoutCoordinator {
         ? edgePanelRect.top.clamp(0.0, viewSize.height).toDouble()
         : viewSize.height;
     final inputWindow = state.inputWindow;
+    final split = state.activeSplit;
+    final panes = split == null
+        ? null
+        : PhoneSplitLayout(
+            viewSize,
+            split.pair,
+            keyboard: state.edgePanelVisible ? edgePanelRect.height : 0,
+            lowerFocused: split.second.objectId == state.foregroundObjectId,
+          );
     final canvas = Offset.zero & viewSize;
     final shellOwnsCanvas =
         inputWindow == null ||
@@ -209,6 +228,11 @@ class ReferenceInputLayoutCoordinator {
           ReferenceShellMetrics.edgePanelGestureRect(viewSize),
         ],
       ],
+      if (!shellOwnsCanvas &&
+          !edgePanelActive &&
+          panes != null &&
+          !panes.hit.isEmpty)
+        panes.hit,
       // Child regions are in scene coordinates.
       for (final region in interactions.childRegions)
         if (!region.shift(-_sceneOrigin).intersect(canvas).isEmpty)
@@ -234,7 +258,9 @@ class ReferenceInputLayoutCoordinator {
               ),
           ];
 
-    final inputRegions = inputWindow == null
+    final inputRegions = panes != null && split != null
+        ? _splitRegions(split, panes, resizeApps, contentOffset, inputBottom)
+        : inputWindow == null
         ? const <InputWindowRegion>[]
         : _inputRegionsForWindow(
             window: inputWindow,
@@ -274,6 +300,38 @@ class ReferenceInputLayoutCoordinator {
     ];
   }
 
+  List<InputWindowRegion> _splitRegions(
+    SplitWindows split,
+    PhoneSplitLayout panes,
+    bool resizeApps,
+    double scroll,
+    double bottom,
+  ) {
+    final regions = <InputWindowRegion>[];
+    for (final (window, frame, first) in [
+      (split.first, panes.first, true),
+      (split.second, panes.second, false),
+    ]) {
+      final origin = frame.topLeft.translate(0, -scroll);
+      final local = _inputRegionsForWindow(
+        window: window,
+        viewSize: frame.size,
+        fitWidth: resizeApps && window.keyboardInset,
+        contentOffset: 0,
+        inputBottom: (bottom - origin.dy).clamp(0.0, frame.height),
+        topInset: 0,
+        origin: origin,
+        phoneSplit: (
+          first: first,
+          share: panes.share,
+          lowerFocused: panes.lowerFocused,
+        ),
+      );
+      regions.addAll(local);
+    }
+    return regions;
+  }
+
   List<InputWindowRegion> _inputRegionsForWindow({
     required DenialWindow window,
     required Size viewSize,
@@ -281,6 +339,8 @@ class ReferenceInputLayoutCoordinator {
     required double contentOffset,
     required double inputBottom,
     required double topInset,
+    Offset origin = Offset.zero,
+    ({bool first, int share, bool lowerFocused})? phoneSplit,
   }) {
     final frame = window.presentationCoordinateRect;
     final content = window.contentCoordinateRect;
@@ -313,6 +373,22 @@ class ReferenceInputLayoutCoordinator {
     final clip = Rect.fromLTRB(0, topInset, viewSize.width, inputBottom);
     final rect = clientRect.intersect(clip);
     if (rect.isEmpty) {
+      // Even when the keyboard fully covers one half, keep both roots
+      // configured. A hidden root never takes input.
+      if (phoneSplit != null) {
+        return [
+          InputWindowRegion(
+            window: window,
+            surfaceId: window.objectId,
+            rect: origin & viewSize,
+            sourceRect: content,
+            z: 0,
+            hitTest: false,
+            geometryLocked: true,
+            phoneSplit: phoneSplit,
+          ),
+        ];
+      }
       return const <InputWindowRegion>[];
     }
     final sourceRect = Rect.fromLTWH(
@@ -336,7 +412,7 @@ class ReferenceInputLayoutCoordinator {
         InputWindowRegion(
           window: window,
           surfaceId: popup.surfaceId,
-          rect: clipped,
+          rect: clipped.shift(origin),
           sourceRect: Rect.fromLTWH(
             (clipped.left - popupRect.left) * scaleX,
             (clipped.top - popupRect.top) * scaleY,
@@ -354,7 +430,8 @@ class ReferenceInputLayoutCoordinator {
         // Route through the toplevel root so native hit testing can select an
         // input-capable subsurface rather than the current primary texture.
         surfaceId: window.objectId,
-        rect: rect,
+        phoneSplit: phoneSplit,
+        rect: rect.shift(origin),
         sourceRect: sourceRect,
         z: 0,
         geometryLocked: true,

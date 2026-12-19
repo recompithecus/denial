@@ -16,6 +16,9 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import 'overview_card_label.dart';
+import '../../state/phone_split_layout.dart';
+import '../phone_split_stage.dart';
+import 'split_selection.dart';
 import 'overview_chrome.dart';
 import 'recents_stats_panel.dart';
 
@@ -32,6 +35,10 @@ class AppDeckLayer extends StatefulWidget {
   const AppDeckLayer({
     super.key,
     required this.deck,
+    this.split,
+    this.selection,
+    this.onSplit,
+    this.onCancelSplit,
     required this.windows,
     this.windowsOver = const <int, List<DenialWindow>>{},
     required this.recents,
@@ -48,6 +55,10 @@ class AppDeckLayer extends StatefulWidget {
   });
 
   final AppDeck deck;
+  final SplitWindows? split;
+  final DenialWindow? selection;
+  final ValueChanged<DenialWindow>? onSplit;
+  final VoidCallback? onCancelSplit;
 
   /// The open apps.
   final List<DenialWindow> windows;
@@ -110,6 +121,7 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
     _open,
     transformer: const Interval(0.7, 1).transform,
   );
+  int? _menu;
   var _windows = <int, DenialWindow>{};
   final _poses = <int, ValueNotifier<WindowPose>>{};
 
@@ -157,6 +169,7 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
       widget.deck.addListener(_update);
     }
     if (!identical(widget.windows, oldWidget.windows)) _indexWindows();
+    if (!widget.recents || widget.onSplit == null) _menu = null;
     if (!widget.recents) _endRowDrag(null);
     final fullyOpen = _computeRecentsFullyOpen();
     if (fullyOpen != _recentsFullyOpen) {
@@ -250,7 +263,7 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
 
   void _startRowDrag(DragStartDetails details) {
     final deck = widget.deck;
-    if (!widget.recents || deck.length == 0) {
+    if (!widget.recents || _menu != null || deck.length == 0) {
       return;
     }
     if (!deck.row.held) deck.row.grab();
@@ -355,7 +368,9 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
                   ),
                   if (deck.length == 0)
                     EmptyOverviewState(progress: _openAnimation),
-                  if (widget.showSystemStats && !geometry.isEmpty)
+                  if (widget.showSystemStats &&
+                      !geometry.isEmpty &&
+                      widget.selection == null)
                     _RecentsStatsDockSlot(
                       geometry: geometry,
                       fullyOpen: _recentsFullyOpen,
@@ -368,6 +383,15 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
                     ))
                       _DeckCard(
                         key: ValueKey<int>(id),
+                        split: widget.split?.pair.anchor == id
+                            ? widget.split
+                            : null,
+                        onMenu:
+                            widget.onSplit != null &&
+                                !window.isLocalFlutter &&
+                                (widget.windowsOver[id]?.isEmpty ?? true)
+                            ? () => setState(() => _menu = id)
+                            : null,
                         window: window,
                         over: widget.windowsOver[id] ?? const <DenialWindow>[],
                         pose: pose,
@@ -378,6 +402,23 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
                         onDismissed: widget.onDismissWindow,
                         onMoveToDesk: widget.onMoveWindowToDesk,
                       ),
+                  if (widget.selection case final chosen?)
+                    SplitSelection(
+                      window: chosen,
+                      cancel: widget.onCancelSplit!,
+                    ),
+                  if ((_windows[_menu], _poses[_menu]) case (
+                    final window?,
+                    final pose?,
+                  ))
+                    SplitMenu(
+                      card: pose.value.rect,
+                      cancel: () => setState(() => _menu = null),
+                      select: () {
+                        setState(() => _menu = null);
+                        widget.onSplit?.call(window);
+                      },
+                    ),
                 ],
               ),
             ),
