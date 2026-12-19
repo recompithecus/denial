@@ -1797,16 +1797,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                     ),
                   ),
                 ),
-                ValueListenableBuilder<_Bubble?>(
-                  valueListenable: _popup,
-                  builder: (context, bubble, _) => bubble == null
-                      ? const Positioned(left: 0, top: 0, child: SizedBox())
-                      : _KeyPopup(
-                          bubble: bubble,
-                          capital: _shift != _Shift.off,
-                          width: size.width,
-                        ),
-                ),
+                _buildKeyPopup(width: size.width),
               ],
             ),
           ),
@@ -1816,6 +1807,19 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       },
     );
   }
+
+  /// The bubble over the held key, in a panel [width] wide.
+  Widget _buildKeyPopup({required double width}) =>
+      ValueListenableBuilder<_Bubble?>(
+        valueListenable: _popup,
+        builder: (context, bubble, _) => bubble == null
+            ? const Positioned(left: 0, top: 0, child: SizedBox())
+            : _KeyPopup(
+                bubble: bubble,
+                capital: _shift != _Shift.off,
+                width: width,
+              ),
+      );
 
   /// The suggestions, or the input method's candidates while it composes:
   /// above the keys, or between a split board's halves when [narrow].
