@@ -1,16 +1,22 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import '../models/desktop_app_details.dart';
+import '../runtime_paths.dart';
+import 'appimage_removal.dart';
+import 'droidloom_control.dart';
 
 /// Removes an app through the program that installed it. Its desktop entry
 /// goes with it, and the launcher's watcher takes it off home.
 class AppUninstaller {
-  const AppUninstaller({this.droidloomSocket = '/run/droidloom/control.sock'});
+  const AppUninstaller({
+    required this.paths,
+    this.droidloom = const DroidloomControl(),
+  });
 
-  /// droidloomd's control socket: one JSON request, one JSON answer.
-  final String droidloomSocket;
+  /// Whose trash and data directory an AppImage's removal uses.
+  final RuntimePaths paths;
+  final DroidloomControl droidloom;
 
   /// Android may have to start before it can remove an app.
   static const Duration _droidloomAnswer = Duration(seconds: 150);
@@ -21,6 +27,7 @@ class AppUninstaller {
     return switch (installer) {
       FlatpakInstaller() => _flatpak(installer),
       DroidloomInstaller() => _droidloom(installer),
+      AppImageInstaller() => AppImageRemoval(paths: paths).remove(installer),
     };
   }
 
@@ -44,37 +51,15 @@ class AppUninstaller {
   }
 
   Future<String?> _droidloom(DroidloomInstaller installer) async {
-    Socket? socket;
-    try {
-      socket = await Socket.connect(
-        InternetAddress(droidloomSocket, type: InternetAddressType.unix),
-        0,
-      );
-      socket.write(
-        jsonEncode({
-          'command': 'application_action',
-          'package': installer.package,
-          'user': installer.androidUser,
-          'action': 'uninstall',
-        }),
-      );
-      final reply = utf8.decoder.bind(socket).join();
-      // The answer comes once the request is complete.
-      unawaited(socket.close());
-      final text = await reply.timeout(_droidloomAnswer);
-      final answer = jsonDecode(text.trim());
-      if (answer is Map && answer['ok'] == true) return null;
-      return answer is Map && answer['message'] is String
-          ? answer['message'] as String
-          : 'Droidloom did not answer';
-    } on SocketException {
-      return 'Droidloom does not run';
-    } on TimeoutException {
-      return 'Droidloom did not answer';
-    } on FormatException {
-      return 'Droidloom did not answer';
-    } finally {
-      socket?.destroy();
-    }
+    final answer = await droidloom.request({
+      'command': 'application_action',
+      'package': installer.package,
+      'user': installer.androidUser,
+      'action': 'uninstall',
+    }, timeout: _droidloomAnswer);
+    return switch (answer) {
+      DroidloomDone() => null,
+      DroidloomFailed(:final reason) => reason,
+    };
   }
 }
