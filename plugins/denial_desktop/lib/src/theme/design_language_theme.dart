@@ -36,8 +36,8 @@ const ShellDesignTokens designLanguageTheme = ShellDesignTokens(
     // same surfaces for a pointer take half.
     base: ShellRadii.chip,
     notification: ShellRadii.chip,
-    tile: ShellRadii.chip,
-    tileWide: ShellRadii.chip,
+    tile: 8,
+    tileWide: 8,
     pointerShare: 0.5,
     nestedShare: 0.55,
   ),
@@ -52,14 +52,14 @@ const ShellDesignTokens designLanguageTheme = ShellDesignTokens(
   motion: ShellMotionScale(
     microIn: Duration(milliseconds: 80),
     microOut: Duration(milliseconds: 60),
-    quick: Duration(milliseconds: 150),
+    quick: Duration(milliseconds: 120),
     settle: Duration(milliseconds: 200),
     structural: Duration(milliseconds: 300),
     spring: Motion.snappy,
     liquid: false,
   ),
   shade: ShellShadeTokens(
-    tileRadius: ShellRadii.chip,
+    tileRadius: 8,
     title: TextStyle(
       fontSize: 18,
       height: 1.25,
