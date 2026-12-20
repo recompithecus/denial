@@ -23,7 +23,7 @@ export 'src/launcher/controllers/home_clock_providers.dart'
     show homeClockProvider, weatherProvider;
 export 'src/launcher/controllers/home_grid_state.dart' show HomeGridState;
 export 'src/launcher/controllers/home_orientation_layouts.dart'
-    show HomeOrientationLayouts;
+    show HomeLayoutPlace, HomeOrientationLayouts;
 export 'src/launcher/controllers/home_grid_layout.dart' show HomeGridLayout;
 export 'src/launcher/controllers/home_grid_removal.dart'
     show HomeGridRemoval, HomeRemoval;

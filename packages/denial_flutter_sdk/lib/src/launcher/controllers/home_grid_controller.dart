@@ -445,9 +445,11 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
         : removed.removal;
   }
 
-  /// Puts back what [removal] took off home, where it was, with the apps
-  /// the catalog still has; the drawer goes off again when the removal
-  /// turned it on. [pageSize] defaults to the shown pages'.
+  /// Puts back what [removal] took off home, with the apps the catalog
+  /// still has, where each orientation had it: the shown one where it last
+  /// had it (the removal's place when it never laid it out), the others
+  /// through [HomeOrientationLayouts]. The drawer goes off again when the
+  /// removal turned it on. [pageSize] defaults to the shown pages'.
   void undoRemoval(HomeRemoval removal, [int? pageSize]) {
     final current = state.asData?.value;
     if (current == null) return;
@@ -465,13 +467,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     if (kept == null) return;
     final slots = HomeGridRemoval.putBack(
       current.slots,
-      HomeRemoval(
-        item: kept,
-        index: removal.index,
-        folderId: removal.folderId,
-        folderName: removal.folderName,
-        folderPosition: removal.folderPosition,
-      ),
+      _shownPlace(removal, kept),
       pageSize ??
           _pageSize ??
           HomeGridLayout.columns * math.max(1, HomeGridLayout.rows),
@@ -485,9 +481,40 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     );
   }
 
+  /// [kept], [removal]'s item, at the place the shown orientation had it,
+  /// which differs from the removal's when the removal was made in the
+  /// other orientation.
+  HomeRemoval _shownPlace(HomeRemoval removal, HomeGridItem kept) {
+    final item = removal.item;
+    final key = item.isFolder ? item.folderApps.firstOrNull?.id : item.id;
+    final orientation = _orientation;
+    final place = orientation == null || key == null
+        ? null
+        : _layouts.placeOf(orientation, key);
+    if (place == null) {
+      return HomeRemoval(
+        item: kept,
+        index: removal.index,
+        folderId: removal.folderId,
+        folderName: removal.folderName,
+        folderPosition: removal.folderPosition,
+      );
+    }
+    return item.isFolder
+        ? HomeRemoval(item: kept, index: place.index)
+        : HomeRemoval(
+            item: kept,
+            index: place.index,
+            folderId: place.folderId,
+            folderName: place.folderName,
+            folderPosition: place.folderPosition,
+          );
+  }
+
   /// Puts the catalog app with [id] on home, in the first free cell of the
-  /// shown page or after it. False when home already holds it or the
-  /// catalog has no such app.
+  /// shown page or after it. Each other orientation puts it where it last
+  /// had it, else in its first free cell ([HomeOrientationLayouts]). False
+  /// when home already holds it or the catalog has no such app.
   bool addToHome(String id, int pageSize) {
     final current = state.asData?.value;
     if (current == null || current.holds(id)) return false;

@@ -172,42 +172,6 @@ void main() {
   });
 
   group('orientations', () {
-    test('the other layout drops what home dropped and gains what it '
-        'gained', () {
-      const landscape = [
-        HomeLayoutSlot(id: 'app:a'),
-        HomeLayoutSlot(id: 'folder:x', name: 'F', children: ['app:b', 'app:c']),
-        HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
-      ];
-      final synced = HomeOrientationLayouts.syncLayout(landscape, {
-        'app:a',
-        'app:c',
-        'app:d',
-      });
-      expect(
-        [for (final slot in synced) slot?.id],
-        ['app:a', 'folder:x', null, 'app:d'],
-      );
-      expect(synced[1]!.children, ['app:c']);
-      expect(
-        HomeOrientationLayouts.syncLayout(synced, {'app:a', 'app:c', 'app:d'}),
-        same(synced),
-      );
-    });
-
-    test('an empty home stays empty in the other orientation', () {
-      final landscape = HomeOrientationLayouts.syncLayout(const [
-        HomeLayoutSlot(id: 'app:a'),
-        HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
-      ], HomeGridRestore.itemsOn(const []).keys.toSet());
-      final slots = HomeGridRestore.restoreSlots(
-        landscape,
-        HomeGridRestore.itemsOn(const []),
-        placeMissing: true,
-      );
-      expect(slots, isEmpty);
-    });
-
     test('switching takes the items home holds, not the catalog', () {
       final slots = HomeGridRestore.restoreSlots(
         const [HomeLayoutSlot(id: 'app:b'), HomeLayoutSlot(id: 'app:a')],

@@ -36,6 +36,13 @@ class TestHome {
     }
   }
 
+  Future<void> uninstall(List<String> apps) async {
+    for (final id in apps) {
+      await File(p.join(dir.path, 'system', 'applications', '$id.desktop'))
+          .delete();
+    }
+  }
+
   Future<void> save(Map<String, Object?> layout) async {
     await this.layout.parent.create(recursive: true);
     await this.layout.writeAsString(jsonEncode(layout));
@@ -54,7 +61,18 @@ class TestHome {
 
 Future<TestHome> testHome() async {
   final dir = await Directory.systemTemp.createTemp('home-grid');
-  addTearDown(() => dir.delete(recursive: true));
+  addTearDown(() async {
+    // A save the controller did not await may still be writing.
+    for (var i = 0; ; i += 1) {
+      try {
+        await dir.delete(recursive: true);
+        return;
+      } on FileSystemException {
+        if (i >= 10) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+  });
   return TestHome(dir);
 }
 
@@ -76,3 +94,22 @@ Future<Map<String, Object?>> savedLayout(TestHome home) async {
   throw StateError('layout.json was not written');
 }
 
+/// The saved layout once [done] holds for it, or the last one read.
+Future<Map<String, Object?>> savedWhen(
+  TestHome home,
+  bool Function(Map<String, Object?> saved) done,
+) async {
+  var saved = const <String, Object?>{};
+  for (var i = 0; i < 50; i += 1) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    try {
+      final text = await home.layout.readAsString();
+      if (!text.endsWith('\n')) continue;
+      saved = jsonDecode(text) as Map<String, Object?>;
+      if (done(saved)) break;
+    } on FormatException {
+      continue;
+    }
+  }
+  return saved;
+}
