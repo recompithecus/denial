@@ -1292,6 +1292,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickSettingsAutoRotate => '自动旋转';
 
   @override
+  String get rotationSuggestionPortrait => '将屏幕转为竖屏';
+
+  @override
+  String get rotationSuggestionLandscape => '将屏幕转为横屏';
+
+  @override
   String get quickSettingsScreenRecording => '屏幕录制';
 
   @override
