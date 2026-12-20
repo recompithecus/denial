@@ -277,6 +277,23 @@ impl FlutterRuntime {
         Ok(())
     }
 
+    /// The way the shell's rotate button asked the lock to hold.
+    pub fn take_rotation_hold(&mut self) -> Option<denial_core::topology::OutputTransform> {
+        self.pending_rotation_hold.take()
+    }
+
+    /// Tells the shell what its rotate button may offer, when that changed.
+    pub fn publish_rotation_suggestion(&mut self, packet: [u8; 2]) -> Result<(), Box<dyn Error>> {
+        if self.published_rotation_suggestion == Some(packet) {
+            return Ok(());
+        }
+        self.host()
+            .engine()
+            .send_platform_message(crate::rotation_suggestion::CHANNEL, &packet)?;
+        self.published_rotation_suggestion = Some(packet);
+        Ok(())
+    }
+
     pub fn take_mouse_cursor_request(&mut self) -> Option<&'static str> {
         self.mouse_cursor.take_request()
     }
