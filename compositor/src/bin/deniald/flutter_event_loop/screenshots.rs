@@ -93,8 +93,10 @@ impl Session<'_, '_> {
         };
 
         let Some(request_id) = request.request_id.map(|request_id| request_id.get()) else {
-            // Taken once every screen shows a frame without cursor.
-            if manager.queue_live(request) {
+            // Taken once the shell has cleared its overlays and every screen
+            // shows a frame without cursor.
+            if let Some(request_id) = manager.queue_live(request) {
+                runtime.send_screenshot_pending(request_id)?;
                 // The next pass asks the cursor for a frame without it.
                 crate::loop_wake::wake();
             } else {
@@ -112,9 +114,36 @@ impl Session<'_, '_> {
         Ok(())
     }
 
-    /// Takes the waiting screenshots once every output that is on shows a
-    /// frame without cursor, the same check Wayland captures pass. Frames
-    /// are composed into the atlas before another one can replace them.
+    /// The shell cleared its overlays for a waiting screenshot.
+    pub(super) fn handle_prepared_screenshot(&mut self, request_id: Option<std::num::NonZeroU64>) {
+        if let (Some(request_id), Some(manager)) = (request_id, self.screenshot_manager.as_mut()) {
+            manager.shell_prepared(request_id.get());
+            crate::loop_wake::wake();
+        }
+    }
+
+    /// Tells the shell about each screenshot the writer has saved.
+    pub(super) fn announce_saved_screenshots(&mut self) -> Result<(), Box<dyn Error>> {
+        let Self {
+            screenshot_manager: manager,
+            flutter: runtime,
+            ..
+        } = self;
+        let Some(manager) = manager.as_mut() else {
+            return Ok(());
+        };
+        while let Some(saved) = manager.take_saved() {
+            if let Err(error) = runtime.send_screenshot_saved(&saved) {
+                warn!(%error, path = saved.path, "could not tell the shell about a screenshot");
+            }
+        }
+        Ok(())
+    }
+
+    /// Takes the waiting screenshots once the shell has cleared its overlays
+    /// and every output that is on shows a frame without cursor, the same
+    /// check Wayland captures pass. Frames are composed into the atlas
+    /// before another one can replace them.
     pub(super) fn capture_waiting_screenshots(&mut self) -> Result<(), Box<dyn Error>> {
         let Self {
             screenshot_manager: manager,
@@ -136,6 +165,11 @@ impl Session<'_, '_> {
             manager.waiting_since().is_some(),
         );
         if manager.waiting_since().is_none() {
+            return Ok(());
+        }
+        // The shell's preview card of the last screenshot must not be in
+        // this one; the shell answers once a frame without it is drawn.
+        if manager.waits_for_shell(Instant::now()) {
             return Ok(());
         }
         if !scheduler.screens_serve(false) {
