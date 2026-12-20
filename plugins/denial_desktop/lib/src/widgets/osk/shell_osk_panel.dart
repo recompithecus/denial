@@ -2502,9 +2502,10 @@ class _OskGeometry {
         List.generate(count, heightOf).fold(0.0, (sum, h) => sum + h);
     final inner = size.width - padding.horizontal;
     final block = sides == null ? 0.0 : sides.side * 3 + keyGap * 2;
+    // The rows stand a wing gap clear of the side blocks at least.
     final keysWidth = sides == null
         ? inner
-        : math.min(sides.keys, inner - 2 * (block + keyGap * 2));
+        : math.min(sides.keys, inner - 2 * (block + wingGap(keyGap)));
     final keysLeft = sides == null
         ? padding.left
         : padding.left + (inner - keysWidth) / 2;
