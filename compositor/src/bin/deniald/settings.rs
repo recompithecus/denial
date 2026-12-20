@@ -32,6 +32,10 @@ use super::window_layout::{
     DEFAULT_SCROLLING_COLUMN_FRACTION, MIN_SCROLLING_COLUMN_FRACTION, WindowLayoutKind,
 };
 use system_defaults::{DefaultLayers, SystemDefaults};
+use rotation_lock::{parse_rotation_lock, rotation_lock_enabled};
+
+#[path = "settings/rotation_lock.rs"]
+mod rotation_lock;
 
 pub(super) const SETTINGS_SCHEMA_VERSION: u64 = 30;
 pub(super) const MIN_WORKSPACE_COUNT: u8 = 2;
@@ -1739,35 +1743,6 @@ impl SettingsManager {
         )
     }
 
-    fn capture_rotation_lock(
-        &self,
-        document: &mut Map<String, Value>,
-    ) -> Result<Option<OutputTransform>, SettingsError> {
-        let enabled = rotation_lock_enabled(document)?;
-        let rotation = if enabled {
-            match self
-                .locked_sensor_rotation()
-                .unwrap_or(self.current_sensor_rotation)
-            {
-                OutputTransform::Rotate90 => OutputTransform::Rotate90,
-                OutputTransform::Rotate180 => OutputTransform::Rotate180,
-                OutputTransform::Rotate270 => OutputTransform::Rotate270,
-                _ => OutputTransform::Normal,
-            }
-        } else {
-            OutputTransform::Normal
-        };
-        document.insert(
-            "rotationLock".to_owned(),
-            serde_json::json!({
-                "enabled": enabled,
-                "orientation": rotation_degrees(rotation),
-            }),
-        );
-
-        Ok(enabled.then_some(rotation))
-    }
-
     pub(super) fn prepare_keyboard_update(
         &self,
         expected_revision: u64,
@@ -2222,56 +2197,6 @@ impl Default for WorkspaceSettings {
             switching_orientation: WorkspaceSwitchingOrientation::Horizontal,
         }
     }
-}
-
-/// Rotation stays locked until the user turns automatic rotation on.
-fn rotation_lock_enabled(document: &Map<String, Value>) -> Result<bool, SettingsError> {
-    let Some(value) = document.get("rotationLock") else {
-        return Ok(true);
-    };
-    let value = value
-        .as_object()
-        .ok_or_else(|| SettingsError::Document("rotationLock must be an object".to_owned()))?;
-    match value.get("enabled") {
-        None => Ok(true),
-        Some(Value::Bool(enabled)) => Ok(*enabled),
-        _ => Err(SettingsError::Document(
-            "rotationLock.enabled must be a boolean".to_owned(),
-        )),
-    }
-}
-
-fn rotation_degrees(rotation: OutputTransform) -> u16 {
-    match rotation {
-        OutputTransform::Rotate90 => 90,
-        OutputTransform::Rotate180 => 180,
-        OutputTransform::Rotate270 => 270,
-        _ => 0,
-    }
-}
-
-fn parse_rotation_lock(
-    document: &Map<String, Value>,
-) -> Result<Option<OutputTransform>, SettingsError> {
-    let enabled = rotation_lock_enabled(document)?;
-    let degrees = document
-        .get("rotationLock")
-        .and_then(|value| value.get("orientation"));
-    let rotation = match degrees {
-        None => OutputTransform::Normal,
-        Some(value) => match value.as_u64() {
-            Some(0) => OutputTransform::Normal,
-            Some(90) => OutputTransform::Rotate90,
-            Some(180) => OutputTransform::Rotate180,
-            Some(270) => OutputTransform::Rotate270,
-            _ => {
-                return Err(SettingsError::Document(
-                    "rotationLock.orientation must be 0, 90, 180 or 270".to_owned(),
-                ));
-            }
-        },
-    };
-    Ok(enabled.then_some(rotation))
 }
 
 fn parse_document(bytes: &[u8]) -> Result<ParsedSettingsDocument, SettingsError> {
