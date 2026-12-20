@@ -16,8 +16,9 @@ import 'screenshot_preview_surface.dart';
 /// in from what was captured, the card follows a finger 1:1, springs back
 /// under the threshold and slides out past it.
 abstract final class ScreenshotPreviewMotion {
-  /// Thumbnail into the card, and the card leaving on time: the banner's.
-  static const Duration enter = Motion.mobileNotificationBanner;
+  /// Thumbnail into the card, and the card leaving on time: the banner's,
+  /// as long as the user's animation speed makes it.
+  static Duration get enter => Motion.mobileNotificationBanner;
   static const Curve enterCurve = Curves.fastOutSlowIn;
 
   /// The body and the actions follow once the thumbnail is 60% there.
