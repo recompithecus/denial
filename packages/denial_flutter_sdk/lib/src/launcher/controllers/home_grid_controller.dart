@@ -17,6 +17,7 @@ import 'home_grid_layout.dart';
 import 'home_grid_removal.dart';
 import 'home_grid_restore.dart';
 import 'home_grid_state.dart';
+import 'home_orientation_layouts.dart';
 
 final desktopAppsRepositoryProvider = Provider<DesktopAppsRepository>((ref) {
   return DesktopAppsRepository(paths: ref.watch(runtimePathsProvider));
@@ -58,7 +59,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
   HomeOrientation? _orientation;
 
   /// Every orientation's saved layout, the shown one as of its last save.
-  Map<HomeOrientation, List<HomeLayoutSlot?>> _layouts = {};
+  HomeOrientationLayouts _layouts = HomeOrientationLayouts();
 
   /// Pages the user made in each orientation.
   Map<HomeOrientation, int> _pages = {};
@@ -140,7 +141,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
         return loaded;
       }
       _orientation = orientation;
-      _layouts = {...saved.layouts};
+      _layouts = HomeOrientationLayouts(saved.layouts);
       _pages = {...saved.pages};
       _seen = restored.seen;
       _lastDesktopRefresh = DateTime.now();
@@ -346,7 +347,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       return;
     }
 
-    _layouts[shown] = _layoutOf(current.slots);
+    _layouts.update(shown, _layoutOf(current.slots));
     _pages[shown] = current.pages;
     final saved = _layouts[orientation];
     // Both orientations hold the items home holds, each arranged its own way.
@@ -675,22 +676,15 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     final layout = _layoutOf(slots);
     final orientation = _orientation;
     if (orientation != null) {
-      _layouts[orientation] = layout;
+      _layouts.update(orientation, layout);
       if (shown != null) _pages[orientation] = shown.pages;
-      final ids = HomeGridRestore.itemsOn(slots).keys.toSet();
-      for (final other in HomeOrientation.values) {
-        if (other == orientation) continue;
-        if (_layouts[other] case final saved?) {
-          _layouts[other] = HomeGridRestore.syncLayout(saved, ids);
-        }
-      }
     }
     unawaited(
       ref
           .read(homeLayoutRepositoryProvider)
           .saveLayouts(
             HomeSavedLayouts(
-              layouts: orientation == null ? const {} : {..._layouts},
+              layouts: orientation == null ? const {} : _layouts.all,
               unassigned: orientation == null ? layout : null,
               pages: {
                 for (final MapEntry(:key, :value) in _pages.entries)

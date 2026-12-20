@@ -179,7 +179,7 @@ void main() {
         HomeLayoutSlot(id: 'folder:x', name: 'F', children: ['app:b', 'app:c']),
         HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
       ];
-      final synced = HomeGridRestore.syncLayout(landscape, {
+      final synced = HomeOrientationLayouts.syncLayout(landscape, {
         'app:a',
         'app:c',
         'app:d',
@@ -190,13 +190,13 @@ void main() {
       );
       expect(synced[1]!.children, ['app:c']);
       expect(
-        HomeGridRestore.syncLayout(synced, {'app:a', 'app:c', 'app:d'}),
+        HomeOrientationLayouts.syncLayout(synced, {'app:a', 'app:c', 'app:d'}),
         same(synced),
       );
     });
 
     test('an empty home stays empty in the other orientation', () {
-      final landscape = HomeGridRestore.syncLayout(const [
+      final landscape = HomeOrientationLayouts.syncLayout(const [
         HomeLayoutSlot(id: 'app:a'),
         HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
       ], HomeGridRestore.itemsOn(const []).keys.toSet());
