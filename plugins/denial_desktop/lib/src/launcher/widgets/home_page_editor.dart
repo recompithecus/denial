@@ -60,6 +60,9 @@ class HomePageEditor extends StatelessWidget {
   final VoidCallback onOpenWidgets;
   final VoidCallback onDone;
 
+  /// The share of the editor's height the switches may take.
+  static const double _islandShare = 0.7;
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -138,19 +141,33 @@ class HomePageEditor extends StatelessWidget {
                 ),
               ),
               SizedBox(height: look.islandGap),
-              _HomeEditorSettings(
-                drawer: drawer,
-                newAppsOnHome: newAppsOnHome,
-                keyboardOnOpen: keyboardOnOpen,
-                showLabels: showLabels,
-                sharedBottomRow: sharedBottomRow,
-                onDrawer: onDrawer,
-                onNewAppsOnHome: onNewAppsOnHome,
-                onKeyboardOnOpen: onKeyboardOnOpen,
-                onShowLabels: onShowLabels,
-                onSharedBottomRow: onSharedBottomRow,
-                onOpenWidgets: onOpenWidgets,
-                onDone: onDone,
+              ConstrainedBox(
+                // The switches take at most this share of the editor's
+                // height and scroll beyond it, so the page cards always keep
+                // room (a turned phone has five switches and Done).
+                constraints: BoxConstraints(
+                  maxHeight:
+                      (size.height -
+                          padding.top -
+                          look.top -
+                          look.bottom -
+                          look.islandGap) *
+                      _islandShare,
+                ),
+                child: _HomeEditorSettings(
+                  drawer: drawer,
+                  newAppsOnHome: newAppsOnHome,
+                  keyboardOnOpen: keyboardOnOpen,
+                  showLabels: showLabels,
+                  sharedBottomRow: sharedBottomRow,
+                  onDrawer: onDrawer,
+                  onNewAppsOnHome: onNewAppsOnHome,
+                  onKeyboardOnOpen: onKeyboardOnOpen,
+                  onShowLabels: onShowLabels,
+                  onSharedBottomRow: onSharedBottomRow,
+                  onOpenWidgets: onOpenWidgets,
+                  onDone: onDone,
+                ),
               ),
             ],
           ),
@@ -344,83 +361,86 @@ class _HomeEditorSettings extends StatelessWidget {
                 borderRadius: radius,
                 border: Border.all(color: context.shellColors.hairline),
               ),
-              child: Padding(
-                padding: look.islandPadding,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _HomeEditorSwitch(
-                      icon: Icons.apps_rounded,
-                      label: l10n.homeEditorDrawer,
-                      detail: l10n.homeEditorDrawerDetail,
-                      value: drawer,
-                      onChanged: onDrawer,
-                    ),
-                    // Without the drawer every app is on home.
-                    if (drawer)
+              child: SingleChildScrollView(
+                // A short screen scrolls the switches; the cards keep room.
+                child: Padding(
+                  padding: look.islandPadding,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       _HomeEditorSwitch(
-                        icon: Icons.add_to_home_screen_rounded,
-                        label: l10n.homeEditorNewApps,
-                        detail: l10n.homeEditorNewAppsDetail,
-                        value: newAppsOnHome,
-                        onChanged: onNewAppsOnHome,
+                        icon: Icons.apps_rounded,
+                        label: l10n.homeEditorDrawer,
+                        detail: l10n.homeEditorDrawerDetail,
+                        value: drawer,
+                        onChanged: onDrawer,
                       ),
-                    if (drawer)
+                      // Without the drawer every app is on home.
+                      if (drawer)
+                        _HomeEditorSwitch(
+                          icon: Icons.add_to_home_screen_rounded,
+                          label: l10n.homeEditorNewApps,
+                          detail: l10n.homeEditorNewAppsDetail,
+                          value: newAppsOnHome,
+                          onChanged: onNewAppsOnHome,
+                        ),
+                      if (drawer)
+                        _HomeEditorSwitch(
+                          icon: Icons.keyboard_rounded,
+                          label: l10n.homeEditorDrawerKeyboard,
+                          detail: l10n.homeEditorDrawerKeyboardDetail,
+                          value: keyboardOnOpen,
+                          onChanged: onKeyboardOnOpen,
+                        ),
+                      if (drawer)
+                        _HomeEditorSwitch(
+                          icon: Icons.label_outline_rounded,
+                          label: l10n.homeEditorDrawerNames,
+                          detail: l10n.homeEditorDrawerNamesDetail,
+                          value: showLabels,
+                          onChanged: onShowLabels,
+                        ),
                       _HomeEditorSwitch(
-                        icon: Icons.keyboard_rounded,
-                        label: l10n.homeEditorDrawerKeyboard,
-                        detail: l10n.homeEditorDrawerKeyboardDetail,
-                        value: keyboardOnOpen,
-                        onChanged: onKeyboardOnOpen,
+                        icon: Icons.dock_rounded,
+                        label: l10n.homeEditorSharedRow,
+                        detail: l10n.homeEditorSharedRowDetail,
+                        value: sharedBottomRow,
+                        onChanged: onSharedBottomRow,
                       ),
-                    if (drawer)
-                      _HomeEditorSwitch(
-                        icon: Icons.label_outline_rounded,
-                        label: l10n.homeEditorDrawerNames,
-                        detail: l10n.homeEditorDrawerNamesDetail,
-                        value: showLabels,
-                        onChanged: onShowLabels,
+                      _HomeEditorAction(
+                        icon: Icons.widgets_rounded,
+                        label: l10n.homeEditorWidgets,
+                        detail: l10n.homeEditorWidgetsDetail,
+                        onTap: onOpenWidgets,
                       ),
-                    _HomeEditorSwitch(
-                      icon: Icons.dock_rounded,
-                      label: l10n.homeEditorSharedRow,
-                      detail: l10n.homeEditorSharedRowDetail,
-                      value: sharedBottomRow,
-                      onChanged: onSharedBottomRow,
-                    ),
-                    _HomeEditorAction(
-                      icon: Icons.widgets_rounded,
-                      label: l10n.homeEditorWidgets,
-                      detail: l10n.homeEditorWidgetsDetail,
-                      onTap: onOpenWidgets,
-                    ),
-                    SizedBox(height: look.doneGap),
-                    Semantics(
-                      button: true,
-                      label: l10n.homeEditorDone,
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onDone,
-                        child: Container(
-                          height: look.doneHeight,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: accent.primary,
-                            borderRadius: BorderRadius.circular(
-                              look.doneHeight / 2,
+                      SizedBox(height: look.doneGap),
+                      Semantics(
+                        button: true,
+                        label: l10n.homeEditorDone,
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onDone,
+                          child: Container(
+                            height: look.doneHeight,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: accent.primary,
+                              borderRadius: BorderRadius.circular(
+                                look.doneHeight / 2,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            l10n.homeEditorDone,
-                            style: ShellText.cardTitle.copyWith(
-                              color: accent.onPrimary,
+                            child: Text(
+                              l10n.homeEditorDone,
+                              style: ShellText.cardTitle.copyWith(
+                                color: accent.onPrimary,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
