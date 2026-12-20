@@ -1,0 +1,342 @@
+//! Which way up the device is held, from steinerd or iio-sensor-proxy.
+
+use std::time::{Duration, Instant};
+
+use denial_core::topology::OutputTransform;
+use tracing::debug;
+
+use super::system_sensor::{ProxySensor, Reading};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Orientation {
+    Undefined,
+    Normal,
+    BottomUp,
+    LeftUp,
+    RightUp,
+}
+
+impl Orientation {
+    pub(super) const fn output_rotation(self) -> OutputTransform {
+        match self {
+            Self::Undefined | Self::Normal => OutputTransform::Normal,
+            Self::BottomUp => OutputTransform::Rotate180,
+            // steinerd names the physical edge which points upward.
+            // The desktop must turn in the opposite direction to remain
+            // upright in panel coordinates.
+            Self::LeftUp => OutputTransform::Rotate90,
+            Self::RightUp => OutputTransform::Rotate270,
+        }
+    }
+
+    /// Service loss and unknown readings are not an instruction to return to
+    /// natural orientation. Keep the last valid reading for later unlocking.
+    pub(super) fn update_rotation(self, latest: &mut OutputTransform) {
+        if self != Self::Undefined {
+            *latest = self.output_rotation();
+        }
+    }
+
+    /// Coalescing must not let a service-loss marker erase a valid reading
+    /// already queued during the same calloop dispatch.
+    pub(super) fn update_pending(self, pending: &mut Option<Self>) {
+        if self != Self::Undefined {
+            *pending = Some(self);
+        }
+    }
+
+    fn parse(value: &str) -> Self {
+        match value {
+            "normal" => Self::Normal,
+            "bottom-up" => Self::BottomUp,
+            "left-up" => Self::LeftUp,
+            "right-up" => Self::RightUp,
+            _ => Self::Undefined,
+        }
+    }
+}
+
+/// What the locked session shows, as `lockScreen.portrait` says.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum LockScreenRotation {
+    /// The lock screen is shown, upright in portrait.
+    Portrait,
+    /// The session is unlocked, or its lock screen turns with the device.
+    Free,
+}
+
+impl LockScreenRotation {
+    /// Portrait only while the session is locked and the user opted in.
+    pub(super) fn of(session_locked: bool, portrait_setting: bool) -> Self {
+        if session_locked && portrait_setting {
+            Self::Portrait
+        } else {
+            Self::Free
+        }
+    }
+}
+
+/// Select policy independently of renderer readiness: deferred applications
+/// still retain the latest observation, while a lock retains the applied one.
+/// A portrait lock screen comes before both and leaves them as they were, so
+/// unlocking returns to the latest observation or the rotation lock.
+pub(super) fn select_rotation(
+    latest: OutputTransform,
+    locked: Option<OutputTransform>,
+    lock_screen: LockScreenRotation,
+) -> OutputTransform {
+    match lock_screen {
+        LockScreenRotation::Portrait => OutputTransform::Normal,
+        LockScreenRotation::Free => locked.unwrap_or(latest),
+    }
+}
+
+<<<<<<<
+/// How long a panel's wake waits for the device's orientation at most.
+const WAKE_BOUND: Duration = Duration::from_millis(150);
+
+/// A panel the sensor turns wakes the way the device is held now. The
+/// sensor is released while the panel is dark, so the wake claims it again,
+/// and the wake frame waits for that claim's reading, at most WAKE_BOUND,
+/// while Flutter draws it. steinerd and iio-sensor-proxy answer a claim
+/// that starts the sensor once it has read; an older steinerd answers with
+/// the last reading, and the panel turns after it lights, as it did before.
+#[derive(Debug, Default)]
+pub(super) struct WakeOrientation {
+    /// The sensor has read an orientation: a device without one never
+    /// holds a wake.
+    reads: bool,
+    hold: Option<WakeHold>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct WakeHold {
+    until: Instant,
+    /// The claim's reading came: what it asks for is applied before the
+    /// panel lights.
+    answered: bool,
+}
+
+impl WakeOrientation {
+    /// The wake claimed the sensor.
+    pub(super) fn begin(&mut self, now: Instant) {
+        if self.reads {
+            self.hold = Some(WakeHold {
+                until: now + WAKE_BOUND,
+                answered: false,
+            });
+        }
+    }
+
+    /// A message from the sensor, a reading or the news that none comes.
+    pub(super) fn note(&mut self, orientation: Orientation) {
+        self.reads |= orientation != Orientation::Undefined;
+        if let Some(hold) = self.hold.as_mut() {
+            hold.answered = true;
+        }
+    }
+
+    /// Wake frames of panels the sensor turns wait.
+    pub(super) fn holds(&self, now: Instant) -> bool {
+        self.hold.is_some_and(|hold| now < hold.until)
+    }
+
+    /// The claim's reading came while the wake waits.
+    pub(super) fn answered(&self) -> bool {
+        self.hold.is_some_and(|hold| hold.answered)
+    }
+
+    /// The panel can light as the reading asks.
+    pub(super) fn end(&mut self) {
+        self.hold = None;
+    }
+
+    pub(super) fn expire(&mut self, now: Instant) {
+        if self.hold.is_some() && !self.holds(now) {
+            debug!("the orientation sensor did not read before the wake bound");
+            self.hold = None;
+        }
+    }
+
+    pub(super) fn limit_dispatch_timeout(&self, now: Instant, timeout: Duration) -> Duration {
+        self.hold.map_or(timeout, |hold| {
+            timeout.min(hold.until.saturating_duration_since(now))
+        })
+    }
+=======
+/// Whether the sensor decides the rotation: neither a rotation lock nor a
+/// portrait lock screen does.
+pub(super) fn follows_sensor(
+    locked: Option<OutputTransform>,
+    lock_screen: LockScreenRotation,
+) -> bool {
+    locked.is_none() && lock_screen == LockScreenRotation::Free
+>>>>>>>
+}
+
+impl Reading for Orientation {
+    const SENSOR: &'static str = "orientation";
+    const PRESENT: &'static str = "HasOrientation";
+    const PROPERTY: &'static str = "Orientation";
+    // Names the edge which points upward in the same words.
+    const PROXY: Option<ProxySensor> = Some(ProxySensor {
+        claim: "ClaimAccelerometer",
+        release: "ReleaseAccelerometer",
+        present: "HasAccelerometer",
+        property: "AccelerometerOrientation",
+        requires: None,
+    });
+    const NONE: Self = Self::Undefined;
+
+    type Value = String;
+
+    fn read(value: String) -> Self {
+        Self::parse(&value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rotation_lock_coalescing_keeps_valid_reading_before_service_loss() {
+        let mut pending = None;
+        Orientation::Undefined.update_pending(&mut pending);
+        assert_eq!(pending, None);
+        Orientation::LeftUp.update_pending(&mut pending);
+        Orientation::RightUp.update_pending(&mut pending);
+        Orientation::Undefined.update_pending(&mut pending);
+        assert_eq!(pending, Some(Orientation::RightUp));
+    }
+
+    #[test]
+    fn rotation_lock_keeps_latest_valid_reading_for_unlock() {
+        let free = LockScreenRotation::Free;
+        let frozen = OutputTransform::Rotate90;
+        let mut latest = frozen;
+        Orientation::BottomUp.update_rotation(&mut latest);
+        assert_eq!(select_rotation(latest, Some(frozen), free), frozen);
+        Orientation::RightUp.update_rotation(&mut latest);
+        Orientation::Undefined.update_rotation(&mut latest);
+        assert_eq!(select_rotation(latest, Some(frozen), free), frozen);
+        assert_eq!(
+            select_rotation(latest, None, free),
+            OutputTransform::Rotate270
+        );
+        Orientation::Normal.update_rotation(&mut latest);
+        assert_eq!(select_rotation(latest, None, free), OutputTransform::Normal);
+    }
+
+    #[test]
+    fn only_an_unlocked_rotation_follows_the_sensor() {
+        let free = LockScreenRotation::Free;
+        assert!(follows_sensor(None, free));
+        assert!(!follows_sensor(Some(OutputTransform::Normal), free));
+        assert!(!follows_sensor(None, LockScreenRotation::Portrait));
+    }
+
+    #[test]
+    fn portrait_lock_screen_wins_and_unlocking_returns_to_the_device() {
+        let portrait = LockScreenRotation::Portrait;
+        let mut latest = OutputTransform::Normal;
+        Orientation::LeftUp.update_rotation(&mut latest);
+        // Locked: upright, over both the sensor and a rotation lock.
+        assert_eq!(
+            select_rotation(latest, None, portrait),
+            OutputTransform::Normal
+        );
+        assert_eq!(
+            select_rotation(latest, Some(OutputTransform::Rotate180), portrait),
+            OutputTransform::Normal
+        );
+        // Readings while locked are kept for the unlock.
+        Orientation::RightUp.update_rotation(&mut latest);
+        let free = LockScreenRotation::Free;
+        assert_eq!(
+            select_rotation(latest, None, free),
+            OutputTransform::Rotate270
+        );
+        assert_eq!(
+            select_rotation(latest, Some(OutputTransform::Rotate180), free),
+            OutputTransform::Rotate180
+        );
+    }
+
+    #[test]
+    fn a_locked_session_turns_with_the_device_unless_the_user_opted_in() {
+        // Off, the default: the lock screen follows the sensor.
+        assert_eq!(
+            LockScreenRotation::of(true, false),
+            LockScreenRotation::Free
+        );
+        assert_eq!(
+            LockScreenRotation::of(true, true),
+            LockScreenRotation::Portrait
+        );
+        // Unlocked, the setting does nothing.
+        assert_eq!(
+            LockScreenRotation::of(false, true),
+            LockScreenRotation::Free
+        );
+        let mut latest = OutputTransform::Normal;
+        Orientation::LeftUp.update_rotation(&mut latest);
+        assert_eq!(
+            select_rotation(latest, None, LockScreenRotation::of(true, false)),
+            OutputTransform::Rotate90
+        );
+    }
+
+    #[test]
+    fn a_wake_waits_for_the_claims_reading_within_its_bound() {
+        let start = Instant::now();
+        let mut wake = WakeOrientation::default();
+        // Nothing read yet: a device without a sensor never waits.
+        wake.begin(start);
+        assert!(!wake.holds(start));
+        wake.note(Orientation::Undefined);
+        wake.begin(start);
+        assert!(!wake.holds(start));
+
+        wake.note(Orientation::Normal);
+        wake.begin(start);
+        assert!(wake.holds(start) && !wake.answered());
+        assert_eq!(
+            wake.limit_dispatch_timeout(start, Duration::from_secs(1)),
+            WAKE_BOUND
+        );
+        wake.note(Orientation::LeftUp);
+        assert!(wake.holds(start) && wake.answered());
+        wake.end();
+        assert!(!wake.holds(start));
+
+        // A sensor that does not read in time lets the panel light.
+        wake.begin(start);
+        wake.expire(start + WAKE_BOUND / 2);
+        assert!(wake.holds(start + WAKE_BOUND / 2));
+        assert!(!wake.holds(start + WAKE_BOUND));
+        wake.expire(start + WAKE_BOUND);
+        assert!(!wake.answered());
+        assert_eq!(
+            wake.limit_dispatch_timeout(start, Duration::from_secs(1)),
+            Duration::from_secs(1)
+        );
+
+        // The news that no reading comes ends the wait too.
+        wake.begin(start);
+        wake.note(Orientation::Undefined);
+        assert!(wake.answered());
+    }
+
+    #[test]
+    fn physical_edge_orientation_uses_wayland_rotation_direction() {
+        assert_eq!(
+            Orientation::LeftUp.output_rotation(),
+            OutputTransform::Rotate90
+        );
+        assert_eq!(
+            Orientation::RightUp.output_rotation(),
+            OutputTransform::Rotate270
+        );
+    }
+}
