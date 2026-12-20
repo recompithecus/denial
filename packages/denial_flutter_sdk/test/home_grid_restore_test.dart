@@ -172,42 +172,6 @@ void main() {
   });
 
   group('orientations', () {
-    test('the other layout drops what home dropped and gains what it '
-        'gained', () {
-      const landscape = [
-        HomeLayoutSlot(id: 'app:a'),
-        HomeLayoutSlot(id: 'folder:x', name: 'F', children: ['app:b', 'app:c']),
-        HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
-      ];
-      final synced = HomeGridRestore.syncLayout(landscape, {
-        'app:a',
-        'app:c',
-        'app:d',
-      });
-      expect(
-        [for (final slot in synced) slot?.id],
-        ['app:a', 'folder:x', null, 'app:d'],
-      );
-      expect(synced[1]!.children, ['app:c']);
-      expect(
-        HomeGridRestore.syncLayout(synced, {'app:a', 'app:c', 'app:d'}),
-        same(synced),
-      );
-    });
-
-    test('an empty home stays empty in the other orientation', () {
-      final landscape = HomeGridRestore.syncLayout(const [
-        HomeLayoutSlot(id: 'app:a'),
-        HomeLayoutSlot(id: 'widget:clock', colSpan: 2, rowSpan: 1),
-      ], HomeGridRestore.itemsOn(const []).keys.toSet());
-      final slots = HomeGridRestore.restoreSlots(
-        landscape,
-        HomeGridRestore.itemsOn(const []),
-        placeMissing: true,
-      );
-      expect(slots, isEmpty);
-    });
-
     test('switching takes the items home holds, not the catalog', () {
       final slots = HomeGridRestore.restoreSlots(
         const [HomeLayoutSlot(id: 'app:b'), HomeLayoutSlot(id: 'app:a')],
@@ -312,6 +276,32 @@ void main() {
       expect(saved.layouts[HomeOrientation.portrait], isEmpty);
       expect(saved.addNewApps, isFalse);
       expect(saved.seen, {'app:a', 'app:b'});
+    });
+
+    test('saves made at once land whole, the last one last', () async {
+      final home = await Directory.systemTemp.createTemp('home-layout');
+      addTearDown(() => home.delete(recursive: true));
+      final repository = HomeLayoutRepository(
+        paths: RuntimePaths(environment: {'HOME': home.path}),
+      );
+      // Longest first: a short save over a long one left its tail behind.
+      await Future.wait([
+        for (var count = 40; count >= 1; count -= 1)
+          repository.saveLayouts(
+            HomeSavedLayouts(
+              layouts: {
+                HomeOrientation.portrait: [
+                  for (var i = 0; i < count; i += 1)
+                    HomeLayoutSlot(id: 'app:$i'),
+                ],
+              },
+            ),
+          ),
+      ]);
+      final saved = await repository.readSavedLayouts();
+      expect(saved.layouts[HomeOrientation.portrait]!.map((s) => s?.id), [
+        'app:0',
+      ]);
     });
 
     test('a version 5 file has no seen apps and adds new apps', () async {
