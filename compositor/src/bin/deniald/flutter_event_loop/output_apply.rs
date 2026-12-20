@@ -659,6 +659,7 @@ impl Session<'_, '_> {
         let requested_rotation = orientation_sensor::select_rotation(
             pending_sensor_rotation,
             events.frontend().settings.locked_sensor_rotation(),
+            events.lock_screen_rotation(),
         );
         let wake_answered = events.wake_orientation.answered();
         if requested_rotation == output_configuration.sensor_rotation {
