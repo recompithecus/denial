@@ -54,6 +54,13 @@ jobs:
           echo "No nutus branch has tools/ui-sheet" >&2
           exit 1
 
+      # Building Settings (GPUI) needs more disk than the runner leaves free.
+      - name: Free disk
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
       - name: Install Nix
         uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31
         with:
