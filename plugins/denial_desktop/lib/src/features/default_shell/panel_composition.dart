@@ -5,6 +5,7 @@ import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,6 +30,10 @@ final dashboardCardsProvider = Provider<List<ShellDashboardCard>>(
 final quickTilesProvider = Provider<List<ShellQuickTile>>((ref) => const []);
 
 final lockWidgetsProvider = Provider<List<ShellLockWidget>>((ref) => const []);
+
+final statusIndicatorsProvider = Provider<List<ShellStatusIndicator>>(
+  (ref) => const [],
+);
 
 /// Optional pet holds selected by the compiled application. Without one,
 /// desktop pets are only ever let go free.
