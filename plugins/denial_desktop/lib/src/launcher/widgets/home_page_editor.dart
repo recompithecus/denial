@@ -25,12 +25,16 @@ class HomePageEditor extends StatelessWidget {
     required this.page,
     required this.drawer,
     required this.newAppsOnHome,
+    required this.keyboardOnOpen,
+    required this.showLabels,
     required this.sharedBottomRow,
     required this.onOpenPage,
     required this.onAddPage,
     required this.onRemovePage,
     required this.onDrawer,
     required this.onNewAppsOnHome,
+    required this.onKeyboardOnOpen,
+    required this.onShowLabels,
     required this.onSharedBottomRow,
     required this.onOpenWidgets,
     required this.onDone,
@@ -42,12 +46,16 @@ class HomePageEditor extends StatelessWidget {
   final int page;
   final bool drawer;
   final bool newAppsOnHome;
+  final bool keyboardOnOpen;
+  final bool showLabels;
   final bool sharedBottomRow;
   final ValueChanged<int> onOpenPage;
   final VoidCallback onAddPage;
   final ValueChanged<int> onRemovePage;
   final ValueChanged<bool> onDrawer;
   final ValueChanged<bool> onNewAppsOnHome;
+  final ValueChanged<bool> onKeyboardOnOpen;
+  final ValueChanged<bool> onShowLabels;
   final ValueChanged<bool> onSharedBottomRow;
   final VoidCallback onOpenWidgets;
   final VoidCallback onDone;
@@ -133,9 +141,13 @@ class HomePageEditor extends StatelessWidget {
               _HomeEditorSettings(
                 drawer: drawer,
                 newAppsOnHome: newAppsOnHome,
+                keyboardOnOpen: keyboardOnOpen,
+                showLabels: showLabels,
                 sharedBottomRow: sharedBottomRow,
                 onDrawer: onDrawer,
                 onNewAppsOnHome: onNewAppsOnHome,
+                onKeyboardOnOpen: onKeyboardOnOpen,
+                onShowLabels: onShowLabels,
                 onSharedBottomRow: onSharedBottomRow,
                 onOpenWidgets: onOpenWidgets,
                 onDone: onDone,
@@ -283,9 +295,13 @@ class _HomeEditorSettings extends StatelessWidget {
   const _HomeEditorSettings({
     required this.drawer,
     required this.newAppsOnHome,
+    required this.keyboardOnOpen,
+    required this.showLabels,
     required this.sharedBottomRow,
     required this.onDrawer,
     required this.onNewAppsOnHome,
+    required this.onKeyboardOnOpen,
+    required this.onShowLabels,
     required this.onSharedBottomRow,
     required this.onOpenWidgets,
     required this.onDone,
@@ -293,9 +309,13 @@ class _HomeEditorSettings extends StatelessWidget {
 
   final bool drawer;
   final bool newAppsOnHome;
+  final bool keyboardOnOpen;
+  final bool showLabels;
   final bool sharedBottomRow;
   final ValueChanged<bool> onDrawer;
   final ValueChanged<bool> onNewAppsOnHome;
+  final ValueChanged<bool> onKeyboardOnOpen;
+  final ValueChanged<bool> onShowLabels;
   final ValueChanged<bool> onSharedBottomRow;
   final VoidCallback onOpenWidgets;
   final VoidCallback onDone;
@@ -344,6 +364,22 @@ class _HomeEditorSettings extends StatelessWidget {
                         detail: l10n.homeEditorNewAppsDetail,
                         value: newAppsOnHome,
                         onChanged: onNewAppsOnHome,
+                      ),
+                    if (drawer)
+                      _HomeEditorSwitch(
+                        icon: Icons.keyboard_rounded,
+                        label: l10n.homeEditorDrawerKeyboard,
+                        detail: l10n.homeEditorDrawerKeyboardDetail,
+                        value: keyboardOnOpen,
+                        onChanged: onKeyboardOnOpen,
+                      ),
+                    if (drawer)
+                      _HomeEditorSwitch(
+                        icon: Icons.label_outline_rounded,
+                        label: l10n.homeEditorDrawerNames,
+                        detail: l10n.homeEditorDrawerNamesDetail,
+                        value: showLabels,
+                        onChanged: onShowLabels,
                       ),
                     _HomeEditorSwitch(
                       icon: Icons.dock_rounded,
