@@ -3,6 +3,7 @@
 
 mod access;
 mod app_chooser;
+mod file_chooser;
 mod inhibit;
 mod location;
 mod remote_desktop;
@@ -229,6 +230,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             OBJECT_PATH,
             app_chooser::AppChooserInterface::new(dialog.clone()),
         )?
+        .serve_at(OBJECT_PATH, file_chooser::FileChooserInterface { dialog: dialog.clone() })?
         .serve_at(
             OBJECT_PATH,
             remote_desktop::RemoteDesktopInterface::new(dialog, Arc::clone(&broker)),
