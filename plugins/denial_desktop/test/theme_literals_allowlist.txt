@@ -98,9 +98,14 @@ lib/src/widgets/input_deck/input_deck_touchpad.dart duration 1
 lib/src/widgets/input_deck/input_deck_touchpad.dart radius 1
 lib/src/widgets/lock/encrypted_home_unlock.dart duration 1
 lib/src/widgets/lock/encrypted_home_unlock.dart size 3
+lib/src/widgets/lock/lock_auth_buttons.dart radius 3
+lib/src/widgets/lock/lock_auth_buttons.dart size 1
 lib/src/widgets/lock/lock_authentication_panels.dart duration 1
 lib/src/widgets/lock/lock_authentication_panels.dart radius 8
 lib/src/widgets/lock/lock_authentication_panels.dart size 13
+lib/src/widgets/lock/lock_notifications.dart duration 2
+lib/src/widgets/lock/lock_pin_pad.dart duration 6
+lib/src/widgets/lock/lock_pin_pad.dart size 2
 lib/src/widgets/lock/lock_pin_stage.dart duration 8
 lib/src/widgets/lock/lock_pin_stage.dart size 4
 lib/src/widgets/lock/lock_screen_background.dart duration 3

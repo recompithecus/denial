@@ -391,7 +391,6 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     final content =
         (actions.length + rows.length) * _rowHeight +
         (divided ? _dividerHeight : 0);
-    final l10n = context.l10n;
     final box = context.findRenderObject();
     final origin = box is RenderBox && box.attached && box.hasSize
         ? box.localToGlobal(Offset.zero)
@@ -476,46 +475,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                       child: ColoredBox(color: colors.hairline),
                                     ),
                                   ),
-                                for (final row in rows)
-                                  _MenuRow(
-                                    label: switch (row) {
-                                      _Row.appInfo => l10n.homeAppMenuAppInfo,
-                                      _Row.removeFromFolder =>
-                                        l10n.homeAppMenuRemoveFromFolder,
-                                      _Row.removeFromHome =>
-                                        l10n.homeAppMenuRemoveFromHome,
-                                      _Row.store => l10n.homeAppMenuOpenInStore,
-                                      _Row.website =>
-                                        l10n.homeAppMenuOpenWebsite,
-                                      _Row.hide => l10n.homeAppMenuHide,
-                                      _Row.uninstall when _armed =>
-                                        l10n.homeAppMenuTapToUninstall,
-                                      _Row.uninstall =>
-                                        l10n.homeAppMenuUninstall,
-                                    },
-                                    icon: Icon(
-                                      switch (row) {
-                                        _Row.appInfo =>
-                                          Icons.info_outline_rounded,
-                                        _Row.removeFromFolder =>
-                                          Icons.folder_off_rounded,
-                                        _Row.removeFromHome =>
-                                          Icons.remove_circle_outline_rounded,
-                                        _Row.store => Icons.storefront_outlined,
-                                        _Row.website => Icons.open_in_new,
-                                        _Row.hide =>
-                                          Icons.visibility_off_outlined,
-                                        _Row.uninstall =>
-                                          Icons.delete_outline_rounded,
-                                      },
-                                      size: _look.glyph,
-                                      color: row == _Row.uninstall && _armed
-                                          ? AppMenuStyle.destructive
-                                          : colors.panelText,
-                                    ),
-                                    height: _rowHeight,
-                                    onTap: () => _choose(row),
-                                  ),
+                                for (final row in rows) _menuRow(row),
                               ],
                             ),
                           ),
@@ -529,6 +489,41 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
           ],
         );
       },
+    );
+  }
+
+  /// One of the shell's rows under the app's shortcuts.
+  Widget _menuRow(_Row row) {
+    final l10n = context.l10n;
+    final colors = context.shellColors;
+    return _MenuRow(
+      label: switch (row) {
+        _Row.appInfo => l10n.homeAppMenuAppInfo,
+        _Row.removeFromFolder => l10n.homeAppMenuRemoveFromFolder,
+        _Row.removeFromHome => l10n.homeAppMenuRemoveFromHome,
+        _Row.store => l10n.homeAppMenuOpenInStore,
+        _Row.website => l10n.homeAppMenuOpenWebsite,
+        _Row.hide => l10n.homeAppMenuHide,
+        _Row.uninstall when _armed => l10n.homeAppMenuTapToUninstall,
+        _Row.uninstall => l10n.homeAppMenuUninstall,
+      },
+      icon: Icon(
+        switch (row) {
+          _Row.appInfo => Icons.info_outline_rounded,
+          _Row.removeFromFolder => Icons.folder_off_rounded,
+          _Row.removeFromHome => Icons.remove_circle_outline_rounded,
+          _Row.store => Icons.storefront_outlined,
+          _Row.website => Icons.open_in_new,
+          _Row.hide => Icons.visibility_off_outlined,
+          _Row.uninstall => Icons.delete_outline_rounded,
+        },
+        size: _look.glyph,
+        color: row == _Row.uninstall && _armed
+            ? AppMenuStyle.destructive
+            : colors.panelText,
+      ),
+      height: _rowHeight,
+      onTap: () => _choose(row),
     );
   }
 }

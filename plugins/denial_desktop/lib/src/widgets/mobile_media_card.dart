@@ -122,12 +122,9 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
     final metrics = MobileUiMetrics.of(context);
-    final visual = metrics.visual;
     final l10n = context.l10n;
     final playback = widget.playback;
-    final service = ref.read(mediaPlayerServiceProvider);
     final details = widget.showDetails;
     final app = playback.identity.isEmpty
         ? l10n.mediaNowPlaying
@@ -145,7 +142,64 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
         : playback.positionAt(DateTime.now());
     final radius = MobileUiMetrics.notificationCorners(context);
 
-    final heading = Row(
+    final heading = _heading(context, playback, title, subtitle, app);
+    final controls = _controls(context, playback);
+    final surface = DecoratedBox(
+      decoration: mobileCardDecoration(context, radius),
+      child: Padding(
+        padding: metrics.visualInsets(
+          left: MobileNotificationMetrics.horizontalContentInset,
+          top: MobileNotificationMetrics.verticalContentInset,
+          right: MobileNotificationMetrics.horizontalContentInset,
+          bottom: MobileNotificationMetrics.verticalContentInset - 6,
+        ),
+        child: _body(context, heading, controls, position, length, playback),
+      ),
+    );
+
+    final content = mobileCardGlass(
+      context,
+      surface: surface,
+      radius: radius,
+      cachedBackdrop: widget.cachedBackdrop,
+      groupedBackdrop: widget.groupedBackdrop,
+      fade: widget.fade,
+    );
+    final open = widget.onOpen;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: subtitle.isEmpty ? title : '$title, $subtitle',
+      child: open == null
+          ? content
+          : _NotificationActivator(
+              semanticLabel: l10n.notificationOpen(app),
+              onActivate: () {
+                final box = context.findRenderObject();
+                open(
+                  box is RenderBox && box.hasSize
+                      ? box.localToGlobal(Offset.zero) & box.size
+                      : null,
+                );
+              },
+              borderRadius: radius,
+              child: content,
+            ),
+    );
+  }
+
+  /// The artwork beside the player's name, the title and the artist.
+  Widget _heading(
+    BuildContext context,
+    MprisPlaybackState playback,
+    String title,
+    String subtitle,
+    String app,
+  ) {
+    final colors = context.shellColors;
+    final visual = MobileUiMetrics.of(context).visual;
+    final details = widget.showDetails;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         _MediaCardArtwork(
@@ -205,8 +259,14 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
         ),
       ],
     );
+  }
 
-    final controls = Row(
+  /// Previous, play or pause, and next.
+  Widget _controls(BuildContext context, MprisPlaybackState playback) {
+    final l10n = context.l10n;
+    final visual = MobileUiMetrics.of(context).visual;
+    final service = ref.read(mediaPlayerServiceProvider);
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _MediaCardButton(
@@ -234,84 +294,54 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
         ),
       ],
     );
+  }
 
-    final surface = DecoratedBox(
-      decoration: mobileCardDecoration(context, radius),
-      child: Padding(
-        padding: metrics.visualInsets(
-          left: MobileNotificationMetrics.horizontalContentInset,
-          top: MobileNotificationMetrics.verticalContentInset,
-          right: MobileNotificationMetrics.horizontalContentInset,
-          bottom: MobileNotificationMetrics.verticalContentInset - 6,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            heading,
-            SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
-            // A new track can arrive before its duration. Keep the controls
-            // below the bar and the scaled time labels while they are hidden.
-            Visibility(
-              visible: length > Duration.zero,
-              maintainState: true,
-              maintainAnimation: true,
-              maintainSize: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// The heading, the seek bar with its times, and the controls.
+  Widget _body(
+    BuildContext context,
+    Widget heading,
+    Widget controls,
+    Duration position,
+    Duration length,
+    MprisPlaybackState playback,
+  ) {
+    final visual = MobileUiMetrics.of(context).visual;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        heading,
+        SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
+        // A new track can arrive before its duration. Keep the controls
+        // below the bar and the scaled time labels while they are hidden.
+        Visibility(
+          visible: length > Duration.zero,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _MediaSeekBar(
+                position: position,
+                length: length,
+                seekable: playback.seekable,
+                onHold: _hold,
+                onRelease: _release,
+                onStep: _seekBy,
+              ),
+              Row(
                 children: [
-                  _MediaSeekBar(
-                    position: position,
-                    length: length,
-                    seekable: playback.seekable,
-                    onHold: _hold,
-                    onRelease: _release,
-                    onStep: _seekBy,
-                  ),
-                  Row(
-                    children: [
-                      Expanded(child: _MediaTime(position)),
-                      _MediaTime(length),
-                    ],
-                  ),
+                  Expanded(child: _MediaTime(position)),
+                  _MediaTime(length),
                 ],
               ),
-            ),
-            controls,
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-
-    final content = mobileCardGlass(
-      context,
-      surface: surface,
-      radius: radius,
-      cachedBackdrop: widget.cachedBackdrop,
-      groupedBackdrop: widget.groupedBackdrop,
-      fade: widget.fade,
-    );
-    final open = widget.onOpen;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: subtitle.isEmpty ? title : '$title, $subtitle',
-      child: open == null
-          ? content
-          : _NotificationActivator(
-              semanticLabel: l10n.notificationOpen(app),
-              onActivate: () {
-                final box = context.findRenderObject();
-                open(
-                  box is RenderBox && box.hasSize
-                      ? box.localToGlobal(Offset.zero) & box.size
-                      : null,
-                );
-              },
-              borderRadius: radius,
-              child: content,
-            ),
+        controls,
+      ],
     );
   }
 }

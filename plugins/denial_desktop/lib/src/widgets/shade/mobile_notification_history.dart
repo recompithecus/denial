@@ -210,55 +210,19 @@ class _MobileNotificationHistoryState
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
                   if (media && index == 0) {
-                    return _ColorOsNotificationReveal(
-                      reveal: _revealOf(0),
-                      index: 0,
+                    return _mediaRow(
                       cachedGlass: cachedGlass,
-                      child: _HistoryMedia(
-                        key: const ValueKey<Object>(mediaPlayerOpenKey),
-                        showDetails: preview == NotificationPreviewMode.full,
-                        onOpen: locked
-                            ? null
-                            : (from) {
-                                openMediaPlayer(ref, from: from);
-                                ref
-                                    .read(referenceShellProvider.notifier)
-                                    .closeQuickSettings();
-                              },
-                      ),
+                      preview: preview,
+                      locked: locked,
                     );
                   }
                   final rowIndex = index - first;
                   if (rowIndex == rows.length) {
-                    final padding = MediaQuery.viewPaddingOf(context);
-                    final metrics = MobileUiMetrics.of(context);
                     return _ColorOsNotificationReveal(
                       reveal: _revealOf(index),
                       index: index,
                       cachedGlass: cachedGlass,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          padding.left +
-                              metrics.visual(
-                                MobileNotificationCard.horizontalMargin,
-                              ),
-                          0,
-                          padding.right +
-                              metrics.visual(
-                                MobileNotificationCard.horizontalMargin,
-                              ),
-                          metrics.visual(MobileNotificationMetrics.rowSpacing),
-                        ),
-                        child: Builder(
-                          builder: (context) => NotificationReveal.revealed(
-                            context,
-                            const Align(
-                              alignment: Alignment.centerRight,
-                              child: ClearNotificationHistoryButton(),
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: const _HistoryClearRow(),
                     );
                   }
                   final row = rows[rowIndex];
@@ -326,6 +290,29 @@ class _MobileNotificationHistoryState
     );
   }
 
+  /// The playing media's card, at the top of the list.
+  Widget _mediaRow({
+    required bool cachedGlass,
+    required NotificationPreviewMode preview,
+    required bool locked,
+  }) {
+    return _ColorOsNotificationReveal(
+      reveal: _revealOf(0),
+      index: 0,
+      cachedGlass: cachedGlass,
+      child: _HistoryMedia(
+        key: const ValueKey<Object>(mediaPlayerOpenKey),
+        showDetails: preview == NotificationPreviewMode.full,
+        onOpen: locked
+            ? null
+            : (from) {
+                openMediaPlayer(ref, from: from);
+                ref.read(referenceShellProvider.notifier).closeQuickSettings();
+              },
+      ),
+    );
+  }
+
   /// Rows past the last stagger share one reveal.
   Animation<double> _revealOf(int index) {
     final stagger = index.clamp(0, Motion.notificationHistoryMaxStagger);
@@ -345,6 +332,34 @@ class _MobileNotificationHistoryState
     _scroll.dispose();
     _rowMotion.dispose();
     super.dispose();
+  }
+}
+
+/// The button that clears the list, under its last card.
+class _HistoryClearRow extends StatelessWidget {
+  const _HistoryClearRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.viewPaddingOf(context);
+    final metrics = MobileUiMetrics.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        padding.left + metrics.visual(MobileNotificationCard.horizontalMargin),
+        0,
+        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
+        metrics.visual(MobileNotificationMetrics.rowSpacing),
+      ),
+      child: Builder(
+        builder: (context) => NotificationReveal.revealed(
+          context,
+          const Align(
+            alignment: Alignment.centerRight,
+            child: ClearNotificationHistoryButton(),
+          ),
+        ),
+      ),
+    );
   }
 }
 
