@@ -10,6 +10,7 @@ import 'package:denial_flutter_sdk/applications.dart'
 import 'package:denial_flutter_sdk/input.dart';
 
 import '../state/osk_split.dart';
+import '../state/osk_strip_halves.dart';
 import '../state/over_lock_window.dart';
 import '../state/phone_desk.dart';
 
@@ -76,6 +77,8 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
     ref.watch(shellInteractionRegistryProvider);
     ref.watch(overLockWindowProvider);
     ref.watch(homeWidgetRegionsProvider);
+    // Layout C makes the keyboard taller.
+    ref.watch(oskStripOverHalvesProvider);
     ref.watch(mobilePresentationTopInsetProvider);
     // Beside a desk the phone's regions move into the scene.
     ref.watch(phoneDeskProvider);
