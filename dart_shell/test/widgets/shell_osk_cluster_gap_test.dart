@@ -92,7 +92,7 @@ void main() {
       'the middle blocks stand a wing gap of $wing clear of the halves '
       '(key gap $keyGap)',
       (tester) async {
-        expect(ReferenceShellMetrics.oskSplit(view), isTrue);
+        expect(ReferenceShellMetrics.oskSplit(view, split: true), isTrue);
         await _show(tester, view: view, height: height, keys: []);
         // The rows keep their stagger: the nearest row is a wing gap clear,
         // and none comes closer.
@@ -142,7 +142,7 @@ void main() {
   testWidgets('the side blocks stand a wing gap clear of the rows', (
     tester,
   ) async {
-    expect(ReferenceShellMetrics.oskShortcutsAtSides(_narrow), isTrue);
+    expect(ReferenceShellMetrics.oskShortcutsAtSides(_narrow, split: true), isTrue);
     await _show(tester, view: _narrow, height: 200, keys: []);
     _expectWingGap(tester, [_sideLeftPairs, _sideRightPairs], 12.5);
   });
