@@ -10,6 +10,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import '../state/osk_split.dart';
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
 import 'rotation_suggestion/rotation_glyph.dart';
@@ -44,6 +45,7 @@ class MobileRotationSuggestion extends ConsumerWidget {
         ? ReferenceShellMetrics.edgePanelHeight(
             MediaQuery.sizeOf(context),
             shortcuts: shell.shortcuts,
+            split: ref.watch(oskSplitProvider),
           )
         : 0.0;
     return RotationSuggestionOverlay(
