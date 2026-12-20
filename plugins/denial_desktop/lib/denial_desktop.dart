@@ -14,6 +14,7 @@ import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
+import 'package:denial_flutter_sdk/themes.dart';
 import 'package:denial_sdk/composition.dart';
 import 'package:flutter/widgets.dart';
 
@@ -34,6 +35,7 @@ class ReferenceDesktop implements ShellApplication {
     this.petHolds,
     this.petShadows,
     this.windowFrame,
+    this.themes = const [],
   });
   final List<ShellSurface> surfaces;
   final List<ShellWorkArea> workAreas;
@@ -56,6 +58,9 @@ class ReferenceDesktop implements ShellApplication {
   /// What draws the frame of decorated windows. Without one, the desktop
   /// draws its own border.
   final ShellWindowFrame? windowFrame;
+
+  /// Looks the user can pick in `appearance.theme`, beside Denial's own.
+  final List<ShellThemeContribution> themes;
 
   @override
   Widget createShell() {
@@ -80,6 +85,7 @@ class ReferenceDesktop implements ShellApplication {
       desktopPetHolds: petHolds,
       desktopPetShadows: petShadows,
       desktopWindowFrame: windowFrame,
+      themes: themes,
     );
   }
 }
