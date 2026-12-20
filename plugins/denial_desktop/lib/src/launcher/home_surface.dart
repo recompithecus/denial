@@ -22,11 +22,13 @@ import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
+import 'app_menu_actions.dart';
 import 'home_icon_locator.dart';
 import 'home_interactions.dart';
 import 'home_launch.dart';
 import 'home_pager.dart';
 import 'home_resize_controller.dart';
+import 'widgets/app_undo_bar.dart';
 import 'widgets/home_app_drawer.dart';
 import 'widgets/home_app_menu_layer.dart';
 import 'widgets/home_backdrop.dart';
@@ -644,7 +646,14 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     final current = _heldUnderMenu(app);
     if (current == null || current.inFolder) return;
     drag.abandon();
-    gridController.removeFromHome(app.id);
+    final place = gridController.removeFromHome(app.id);
+    if (place == null) return;
+    // Undo puts it back where it was in every orientation.
+    final name = app.app?.name ?? app.localApp?.title ?? app.id;
+    ref.read(appUndoProvider).value = AppUndo(
+      context.l10n.homeAppMenuRemoved(name),
+      onUndo: () => gridController.restoreToHome(place),
+    );
   }
 
   @override
@@ -1261,6 +1270,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
             const Positioned.fill(child: HomeFolderPanel()),
             const Positioned.fill(child: HomeAppMenuLayer()),
             const Positioned.fill(child: HomeDragLayer()),
+            Positioned.fill(child: AppUndoBar(undo: ref.read(appUndoProvider))),
           ],
         ),
       );
