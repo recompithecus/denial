@@ -334,6 +334,8 @@ impl FlutterRuntime {
             pending_backdrop_redraw: false,
             pending_user_verification: VecDeque::new(),
             pending_vm_service_uri: None,
+            pending_rotation_hold: None,
+            published_rotation_suggestion: None,
             generation,
             scheduled_tasks: BinaryHeap::with_capacity(INITIAL_PLATFORM_TASK_BATCH_CAPACITY),
             platform_task_scratch: Vec::with_capacity(INITIAL_PLATFORM_TASK_BATCH_CAPACITY),
