@@ -1,17 +1,28 @@
 import 'package:flutter/gestures.dart'
     show LongPressGestureRecognizer, TapGestureRecognizer, VelocityTracker;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/effects.dart';
+import 'package:denial_flutter_sdk/launcher.dart' show LauncherSourceHit;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../features/default_shell/panel_composition.dart'
+    show launcherSourcesProvider;
+import '../../state/osk_split.dart';
+import '../../state/reference_shell_controller.dart';
+import '../../state/reference_shell_metrics.dart';
 import '../../widgets/mobile_ui_metrics.dart';
+import '../home_drawer_search.dart';
 import '../home_grid_geometry.dart';
 import 'home_app_tile.dart';
+import 'home_drawer_metrics.dart';
+import 'home_drawer_results.dart';
+import 'home_drawer_scroll_view.dart';
+import 'home_drawer_search_field.dart';
 import 'home_grid_page.dart' show HomeSlidingTile;
 import 'home_tiles.dart';
 
@@ -20,6 +31,19 @@ import 'home_tiles.dart';
 /// [openness] goes from 0 to 1. Pulled down from the top of its list, it
 /// follows the finger up and down until the finger lifts, and [onDrag] and
 /// [onDragEnd] report it. A hold on an app hands it to [onHold].
+/// The keyboard as the drawer sees it: whether it is up, and what sets its
+/// height ([ReferenceShellMetrics.edgePanelHeight]).
+typedef _Keyboard = ({bool up, bool shortcuts, bool split});
+
+final _keyboardProvider = Provider.autoDispose<_Keyboard>((ref) {
+  final (up, shortcuts) = ref.watch(
+    referenceShellProvider.select(
+      (state) => (state.edgePanelVisible, state.oskShortcuts),
+    ),
+  );
+  return (up: up, shortcuts: shortcuts, split: ref.watch(oskSplitProvider));
+});
+
 class HomeAppDrawer extends StatefulWidget {
   const HomeAppDrawer({
     super.key,
@@ -63,6 +87,15 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
   double _height = 0;
   late bool _offstage;
 
+  /// The search field at the top and what it finds.
+  final _search = HomeDrawerSearch();
+
+  /// The first app a search found: Enter opens it from here.
+  final _firstFound = GlobalKey(debugLabel: 'home-drawer-first-found');
+
+  /// Whether the keyboard is up, and how tall it stands.
+  ProviderSubscription<_Keyboard>? _keyboard;
+
   /// The finger that moves the list, or the sheet once it pulls.
   int? _pointer;
 
@@ -84,6 +117,17 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
     _offstage = widget.openness.value == 0;
     widget.openness.addListener(_syncOpenness);
     _syncTranslation();
+    _search.addListener(_searched);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _keyboard ??= _container.listen(
+      _keyboardProvider,
+      (_, _) => setState(() {}),
+    );
+    _search.sources = _container.read(launcherSourcesProvider);
   }
 
   @override
@@ -106,6 +150,8 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
     final offstage = widget.openness.value == 0;
     if (offstage != _offstage && mounted) {
       setState(() => _offstage = offstage);
+      // Closed, the drawer forgets its search.
+      if (offstage) _endSearch();
     }
   }
 
@@ -134,6 +180,10 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
   @override
   void dispose() {
     widget.openness.removeListener(_syncOpenness);
+    _keyboard?.close();
+    _search
+      ..removeListener(_searched)
+      ..dispose();
     _translation.dispose();
     _scroll.dispose();
     super.dispose();
@@ -154,6 +204,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
         _scroll.hasClients &&
         _scroll.position.pixels <= _scroll.position.minScrollExtent) {
       _pulling = true;
+      _hideKeyboard();
     }
     if (_pulling) widget.onDrag(event.delta.dy);
   }
@@ -175,12 +226,155 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
     widget.onHold(app, tileRect, global);
   }
 
+  // Search -------------------------------------------------------------------
+
+  ProviderContainer get _container =>
+      ProviderScope.containerOf(context, listen: false);
+
+  /// The drawer's apps that the search finds; all of them while nothing is
+  /// typed.
+  List<HomeGridItem> _found(BuildContext context) {
+    _search.index(
+      _appsFor(context),
+      (app) => HomeDrawerSearch.describe(context, app),
+    );
+    return _search.apps;
+  }
+
+  void _searched() {
+    // What is found starts at the top, under the field.
+    if (_scroll.hasClients && _scroll.position.pixels != 0) _scroll.jumpTo(0);
+    if (mounted) setState(() {});
+  }
+
+  /// Lets go of the field and closes its keyboard.
+  void _hideKeyboard() {
+    if (!_search.focus.hasFocus) return;
+    _search.focus.unfocus();
+    _container.read(referenceShellProvider.notifier).closeEdgePanel();
+  }
+
+  void _endSearch() {
+    _hideKeyboard();
+    _search.reset();
+  }
+
+  /// Back closes the keyboard, then empties the search, then closes the
+  /// drawer.
+  void _back() {
+    if (_container.read(referenceShellProvider).edgePanelVisible) {
+      _search.focus.unfocus();
+      _container.read(referenceShellProvider.notifier).closeEdgePanel();
+    } else if (_search.active) {
+      _search.clear();
+    } else {
+      _close();
+    }
+  }
+
+  /// Closes the drawer as a downward fling does.
+  void _close() => widget.onDragEnd(_closingFling);
+  static const double _closingFling = 10000;
+
+  /// Enter opens the first thing found: an app, or else what a plugin found.
+  void _openFirst() {
+    if (!_search.active) return;
+    if (_search.apps.firstOrNull case final app?) {
+      final tile = _firstFound.currentContext;
+      final rect = tile == null ? null : _DrawerTile._rectOf(tile);
+      if (rect != null) widget.onLaunch(app, HomeTileMetrics.iconRectIn(rect));
+    } else if (_search.hits.firstOrNull case final hit?) {
+      _activate(hit);
+    }
+  }
+
+  void _activate(LauncherSourceHit hit) {
+    _close();
+    hit.result.onActivate();
+  }
+
+  Key _tileKey(int index, HomeGridItem app) =>
+      index == 0 && _search.active ? _firstFound : ValueKey(app.id);
+
+  /// Space under the last row: above the keyboard while it is up, so what
+  /// was found stays in view; else above the home gesture pill.
+  double _bottom(BuildContext context) {
+    final keyboard = _keyboard!.read();
+    if (!keyboard.up) {
+      return MediaQuery.viewPaddingOf(context).bottom +
+          HomeDrawerMetrics.pillArea;
+    }
+    return ReferenceShellMetrics.edgePanelHeight(
+          MediaQuery.sizeOf(context),
+          shortcuts: keyboard.shortcuts,
+          split: keyboard.split,
+        ) +
+        HomeDrawerMetrics.aboveKeyboard;
+  }
+
+  /// The search field, which stays while the list scrolls under it.
+  Widget _header(BuildContext context, double edge) {
+    return ColoredBox(
+      color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          edge,
+          MobileUiMetrics.belowStatusBar(context) + HomeDrawerMetrics.top,
+          edge,
+          HomeDrawerMetrics.belowField,
+        ),
+        child: HomeDrawerSearchField(search: _search, onSubmit: _openFirst),
+      ),
+    );
+  }
+
+  /// What the launcher sources found, after the apps, and the line when
+  /// nothing is found at all.
+  List<Widget> _hitSlivers(List<HomeGridItem> apps, double edge) {
+    final hits = _search.hits;
+    final sides = EdgeInsets.symmetric(horizontal: edge);
+    return [
+      if (_search.active && apps.isEmpty && hits.isEmpty)
+        const SliverToBoxAdapter(child: HomeDrawerNothingFound()),
+      if (hits.isNotEmpty) ...[
+        if (apps.isNotEmpty)
+          SliverPadding(
+            padding: sides,
+            sliver: const SliverToBoxAdapter(child: HomeDrawerSectionLine()),
+          ),
+        SliverPadding(
+          padding: sides,
+          sliver: SliverGrid(
+            gridDelegate: _gridFor(widget.columns),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => HomeDrawerHitTile(
+                key: ValueKey(hits[index].key),
+                hit: hits[index],
+                onTap: () => _activate(hits[index]),
+              ),
+              childCount: hits.length,
+              addRepaintBoundaries: false,
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  static SliverGridDelegate _gridFor(int columns) =>
+      SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisExtent: HomeGridLayout.minTileHeight,
+        mainAxisSpacing: HomeDrawerMetrics.rowGap,
+        crossAxisSpacing: HomeGridLayout.gridGap,
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
-    final padding = MediaQuery.viewPaddingOf(context);
+    final bottom = _bottom(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final apps = _appsFor(context);
+    final apps = _found(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
@@ -188,6 +382,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
           _height = height;
           _syncTranslation();
         }
+        final edge = HomeDrawerMetrics.edgeFor(constraints.maxWidth);
         // No fade: glass under an opacity layer has nothing to blur.
         // Closed, it paints nothing, yet a finger that pulled it down
         // holds it. Snap vertical offset to physical pixels so placed
@@ -216,38 +411,27 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                   onPointerMove: _move,
                   onPointerUp: _up,
                   onPointerCancel: _up,
-                  child: CustomScrollView(
+                  child: HomeDrawerScrollView(
+                    header: _header(context, edge),
+                    onBack: _back,
+                    onUserScroll: _hideKeyboard,
                     controller: _scroll,
                     physics: _physics,
                     slivers: [
                       DecoratedSliver(
                         decoration: BoxDecoration(
-                          // Dark like the wallpaper under home: the labels are white.
-                          color: ShellMediaColors.darkness.withValues(
-                            alpha: MobileUiMetrics.sheetDarkness,
-                          ),
+                          // Glass over a blurred home, else opaque.
+                          color: MobileUiMetrics.sheetBacking(theme),
                         ),
                         sliver: SliverMainAxisGroup(
                           slivers: [
                             SliverPadding(
-                              padding: EdgeInsets.fromLTRB(
-                                20,
-                                padding.top + 72,
-                                20,
-                                padding.bottom + 72,
-                              ),
+                              padding: EdgeInsets.symmetric(horizontal: edge),
                               sliver: SliverGrid(
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: widget.columns,
-                                      mainAxisExtent:
-                                          HomeGridLayout.minTileHeight,
-                                      mainAxisSpacing: 18,
-                                      crossAxisSpacing: HomeGridLayout.gridGap,
-                                    ),
+                                gridDelegate: _gridFor(widget.columns),
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) => _DrawerTile(
-                                    key: ValueKey(apps[index].id),
+                                    key: _tileKey(index, apps[index]),
                                     app: apps[index],
                                     onLaunch: widget.onLaunch,
                                     onHold: _hold,
@@ -257,6 +441,8 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                                 ),
                               ),
                             ),
+                            ..._hitSlivers(apps, edge),
+                            SliverToBoxAdapter(child: SizedBox(height: bottom)),
                             const SliverFillRemaining(
                               hasScrollBody: false,
                               child: SizedBox.shrink(),
