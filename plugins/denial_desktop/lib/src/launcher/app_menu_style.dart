@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:denial_flutter_sdk/shell_theme.dart';
+
 /// The app menu's sizes, colours and timings that the shell theme has no
 /// token for yet. Kept in one place so a later theme pass can move them
 /// into the theme. Everything else comes from [ShellThemeData] and
@@ -38,10 +40,6 @@ abstract final class AppMenuStyle {
 
   // Rows ------------------------------------------------------------------------
 
-  /// Pressed rows and focused rows.
-  static const Color pressedFill = Color(0x29ffffff);
-  static const Color focusFill = Color(0x0dffffff);
-
   /// The armed Uninstall row, and only that.
   static const Color destructive = Color(0xffd2453b);
   static const Duration arm = Duration(milliseconds: 160);
@@ -58,7 +56,6 @@ abstract final class AppMenuStyle {
   static const double undoBarHeight = 76;
   static const double undoBarMaxWidth = 560;
   static const double undoBarMargin = 22;
-  static const double undoLabel = 19;
   static const Size undoButton = Size(110, 60);
   static const Duration undoShown = Duration(seconds: 4);
   static const Duration undoIn = Duration(milliseconds: 220);
@@ -74,7 +71,6 @@ abstract final class AppMenuStyle {
 class AppMenuMetrics {
   const AppMenuMetrics._({
     required this.row,
-    required this.padding,
     required this.separator,
     required this.label,
     required this.glyph,
@@ -89,7 +85,6 @@ class AppMenuMetrics {
 
   static const phone = AppMenuMetrics._(
     row: 72,
-    padding: 8,
     separator: 13,
     label: 20,
     glyph: 28,
@@ -104,7 +99,6 @@ class AppMenuMetrics {
 
   static const desk = AppMenuMetrics._(
     row: 38,
-    padding: 6,
     separator: 9,
     label: 14,
     glyph: 18,
@@ -118,7 +112,10 @@ class AppMenuMetrics {
   );
 
   final double row;
-  final double padding;
+
+  /// A finger's menu or a pointer's: the theme sizes its spacing for it.
+  ShellDensity get density =>
+      identical(this, desk) ? ShellDensity.pointer : ShellDensity.touch;
   final double separator;
   final double label;
   final double glyph;
