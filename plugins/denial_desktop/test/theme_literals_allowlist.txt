@@ -132,6 +132,8 @@ lib/src/widgets/overview/recents_stats_panel.dart size 3
 lib/src/widgets/overview/recents_stats_panel.dart duration 3
 lib/src/widgets/overview/recents_system_stats.dart duration 2
 lib/src/widgets/phone_trigger_points_layer.dart size 2
+lib/src/widgets/rotation_suggestion/rotation_glyph.dart radius 1
+lib/src/widgets/rotation_suggestion/rotation_suggestion_style.dart duration 2
 lib/src/widgets/sampled_ink.dart duration 1
 lib/src/widgets/screenshot_selection_layer.dart size 1
 lib/src/widgets/screenshot_selection_layer.dart radius 3
