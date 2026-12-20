@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import '../runtime_paths.dart';
 import '../models/desktop_app.dart';
 import '../models/desktop_app_details.dart';
+import '../services/appimage_file.dart';
+import '../services/desktop_exec_parser.dart';
 
 part 'desktop_app_details_reader.dart';
 part 'desktop_entry_fields.dart';
