@@ -589,8 +589,9 @@ class _LockFingerprintFeedback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
+    final look = context.shellTokens.lock;
     return Positioned(
-      top: 76,
+      top: look.hintTop,
       left: 24,
       right: 24,
       child: SafeArea(
@@ -601,22 +602,25 @@ class _LockFingerprintFeedback extends StatelessWidget {
             child: AnimatedSwitcher(
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
-                  : const Duration(milliseconds: 150),
+                  : look.hintFade,
               child: visible
                   ? Semantics(
                       key: const ValueKey('fingerprint-rejected'),
                       liveRegion: true,
                       child: Container(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                        constraints: BoxConstraints(
+                          maxWidth: look.hintMaxWidth,
                         ),
+                        padding: look.hintPadding,
                         decoration: BoxDecoration(
                           color: colors.surfaceContainerHigh,
-                          borderRadius: context.shellTheme.borderRadius(16),
+                          borderRadius: context.shellTheme.borderRadius(
+                            look.hintRadius,
+                          ),
                           border: Border.all(
-                            color: colors.performanceBad.withValues(alpha: 0.6),
+                            color: colors.performanceBad.withValues(
+                              alpha: look.hintBorder,
+                            ),
                           ),
                         ),
                         child: Row(
@@ -626,17 +630,16 @@ class _LockFingerprintFeedback extends StatelessWidget {
                               child: Icon(
                                 Icons.fingerprint_rounded,
                                 color: colors.performanceBad,
-                                size: 24,
+                                size: look.hintGlyph,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: look.hintGap),
                             Flexible(
                               child: Text(
                                 context.l10n.lockFingerprintNotRecognized,
-                                style: ShellText.base.copyWith(
-                                  color: colors.textPrimary,
-                                  fontSize: 14,
-                                ),
+                                style: ShellText.base
+                                    .merge(look.hintText)
+                                    .copyWith(color: colors.textPrimary),
                               ),
                             ),
                           ],

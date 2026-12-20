@@ -612,7 +612,8 @@ class _PinStageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final message = this.message;
-    final scrim = ShellMediaColors.darkness.withValues(alpha: 0.42);
+    final look = context.shellTokens.lock;
+    final scrim = ShellMediaColors.darkness.withValues(alpha: look.stageScrim);
     final dock = this.dock;
     final docked = dock != null;
     return Positioned(
@@ -643,7 +644,7 @@ class _PinStageFrame extends StatelessWidget {
                 autofocus: true,
                 onKeyEvent: onKeyEvent,
                 child: SafeArea(
-                  minimum: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+                  minimum: look.stageInsets,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final keySize = math
@@ -666,23 +667,21 @@ class _PinStageFrame extends StatelessWidget {
                               children: [
                                 Icon(
                                   icon,
-                                  size: 20,
+                                  size: look.stageGlyph,
                                   color:
                                       ShellMediaColors.lightForegroundSecondary,
                                 ),
-                                const SizedBox(height: 12),
+                                SizedBox(height: look.stageGlyphGap),
                                 Text(
                                   title,
                                   textAlign: TextAlign.center,
-                                  style: ShellText.base.copyWith(
-                                    color: ShellMediaColors.lightForeground,
-                                    fontSize: 21,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: -0.2,
-                                  ),
+                                  style: ShellText.base
+                                      .merge(look.title)
+                                      .copyWith(
+                                        color: ShellMediaColors.lightForeground,
+                                      ),
                                 ),
-                                const SizedBox(height: 22),
+                                SizedBox(height: look.titleGap),
                                 CompositedTranslation(
                                   translation: shakeOffset,
                                   devicePixelRatio:
@@ -693,9 +692,9 @@ class _PinStageFrame extends StatelessWidget {
                                     error: error,
                                   ),
                                 ),
-                                const SizedBox(height: 16),
+                                SizedBox(height: look.dotsGap),
                                 SizedBox(
-                                  height: 18,
+                                  height: look.messageHeight,
                                   child: message == null
                                       ? null
                                       : Semantics(
@@ -705,11 +704,9 @@ class _PinStageFrame extends StatelessWidget {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             textAlign: TextAlign.center,
-                                            style: ShellText.base.copyWith(
-                                              color: messageColor,
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            style: ShellText.base
+                                                .merge(look.message)
+                                                .copyWith(color: messageColor),
                                           ),
                                         ),
                                 ),
@@ -717,7 +714,7 @@ class _PinStageFrame extends StatelessWidget {
                             ),
                           ),
                           if (docked)
-                            const SizedBox(height: 32)
+                            SizedBox(height: look.padGap)
                           else
                             Spacer(flex: compact ? 1 : 2),
                           _PinPad(

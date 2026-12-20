@@ -108,7 +108,9 @@ class _PinDotsState extends State<_PinDots> {
             children: [
               for (var index = 0; index < widget.length; index++)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.shellTokens.lock.dotSpacing,
+                  ),
                   child: _PinDot(
                     filled: index < widget.filled,
                     ink: ink!,
@@ -193,14 +195,16 @@ class _PinDotState extends State<_PinDot> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final look = context.shellTokens.lock;
     return RepaintBoundary(
       child: CustomPaint(
-        size: const Size.square(13),
+        size: Size.square(look.dot),
         painter: _PinDotPainter(
           fill: _fill,
           disc: _disc,
           ripple: _ripple,
           ink: widget.ink,
+          stroke: look.dotStroke,
         ),
       ),
     );
@@ -213,6 +217,7 @@ class _PinDotPainter extends CustomPainter {
     required this.disc,
     required this.ripple,
     required this.ink,
+    required this.stroke,
   }) : super(repaint: Listenable.merge([fill, ripple]));
 
   final AnimationController fill;
@@ -220,7 +225,8 @@ class _PinDotPainter extends CustomPainter {
   final Animation<double> ripple;
   final Color ink;
 
-  static const double _stroke = 1.4;
+  /// The outline's and ripple's width.
+  final double stroke;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -231,14 +237,14 @@ class _PinDotPainter extends CustomPainter {
     final bump = fill.status == AnimationStatus.reverse
         ? math.sin(math.pi * level) * 0.18
         : 0.0;
-    final outline = radius * (0.84 + 0.16 * level + bump) - _stroke / 2;
+    final outline = radius * (0.84 + 0.16 * level + bump) - stroke / 2;
     canvas.drawCircle(
       center,
       outline,
       Paint()
         ..isAntiAlias = true
         ..style = PaintingStyle.stroke
-        ..strokeWidth = _stroke
+        ..strokeWidth = stroke
         ..color = ink.withValues(alpha: ink.a * (0.55 + 0.45 * level)),
     );
     final discRadius = radius * disc.value;
@@ -260,7 +266,7 @@ class _PinDotPainter extends CustomPainter {
         Paint()
           ..isAntiAlias = true
           ..style = PaintingStyle.stroke
-          ..strokeWidth = _stroke
+          ..strokeWidth = stroke
           ..color = ink.withValues(alpha: ink.a * 0.5 * fade),
       );
     }
@@ -271,7 +277,8 @@ class _PinDotPainter extends CustomPainter {
       oldDelegate.fill != fill ||
       oldDelegate.disc != disc ||
       oldDelegate.ripple != ripple ||
-      oldDelegate.ink != ink;
+      oldDelegate.ink != ink ||
+      oldDelegate.stroke != stroke;
 }
 
 /// The keys' and dots' ink: light over the lock screen's darkened backdrop
@@ -396,9 +403,10 @@ class _PinPad extends StatelessWidget {
   /// [trailing].
   static const _slots = <int?>[1, 2, 3, 4, 5, 6, 7, 8, 9, null, 0, null];
 
-  Widget _grid(Widget Function(int slot) key) {
-    final columnGap = keySize * 0.3;
-    final rowGap = keySize * 0.18;
+  Widget _grid(BuildContext context, Widget Function(int slot) key) {
+    final look = context.shellTokens.lock;
+    final columnGap = keySize * look.columnGap;
+    final rowGap = keySize * look.rowGap;
     Widget row(int first) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -427,7 +435,7 @@ class _PinPad extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final glass = this.glass && theme.effectivePanelOpacity < 1.0;
-    final keys = _grid((slot) {
+    final keys = _grid(context, (slot) {
       final digit = _slots[slot];
       if (digit == null) return slot == 9 ? leading : trailing;
       return _PinDigitKey(
@@ -451,6 +459,7 @@ class _PinPad extends StatelessWidget {
       children: [
         BackdropGroup(
           child: _grid(
+            context,
             (slot) => SizedBox.square(
               dimension: keySize,
               child: _slots[slot] == null
@@ -499,8 +508,14 @@ class _PinKeyPressState extends State<_PinKeyPress>
     with SingleTickerProviderStateMixin {
   late final AnimationController _press = MotionController(
     vsync: this,
-    duration: Motion.scaled(const Duration(milliseconds: 260)),
+    duration: Motion.scaled(ShellLockTokens.denial.keyRelease),
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _press.duration = Motion.scaled(context.shellTokens.lock.keyRelease);
+  }
 
   @override
   void dispose() {
@@ -571,8 +586,11 @@ class _PinDigitKey extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = context.shellTokens.lock;
     final foreground = _PinInk.of(context);
-    final ink = enabled ? foreground : foreground.withValues(alpha: 0.38);
+    final ink = enabled
+        ? foreground
+        : foreground.withValues(alpha: look.keyDisabledInk);
     return _PinKeyPress(
       size: size,
       enabled: enabled,
@@ -582,9 +600,11 @@ class _PinDigitKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: foreground.withValues(
-            alpha: glass ? 0 : (enabled ? 0.11 : 0.06),
+            alpha: glass ? 0 : (enabled ? look.keyRest : look.keyRestDisabled),
           ),
-          pressed: foreground.withValues(alpha: glass ? 0.24 : 0.32),
+          pressed: foreground.withValues(
+            alpha: glass ? look.keyPressedGlass : look.keyPressed,
+          ),
         ),
         child: Center(
           child: Column(
@@ -594,24 +614,24 @@ class _PinDigitKey extends StatelessWidget {
                 '$digit',
                 style: ShellText.base.copyWith(
                   color: ink,
-                  fontSize: size * 0.42,
+                  fontSize: size * look.digitShare,
                   height: 1.0,
-                  fontWeight: FontWeight.w300,
+                  fontWeight: look.digitWeight,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               SizedBox(
-                height: size * 0.15,
+                height: size * look.lettersBox,
                 child: letters.isEmpty
                     ? null
                     : Text(
                         letters,
                         style: ShellText.base.copyWith(
-                          color: ink.withValues(alpha: ink.a * 0.72),
-                          fontSize: size * 0.12,
+                          color: ink.withValues(alpha: ink.a * look.lettersInk),
+                          fontSize: size * look.lettersShare,
                           height: 1.25,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: size * 0.024,
+                          fontWeight: look.lettersWeight,
+                          letterSpacing: size * look.lettersTracking,
                         ),
                       ),
               ),
@@ -641,6 +661,7 @@ class _PinIconKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = _PinInk.of(context);
+    final look = context.shellTokens.lock;
     return _PinKeyPress(
       size: size,
       enabled: true,
@@ -651,10 +672,10 @@ class _PinIconKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: 0.16),
+          pressed: ink.withValues(alpha: look.plainKeyPressed),
         ),
         child: Center(
-          child: Icon(icon, size: size * 0.32, color: ink),
+          child: Icon(icon, size: size * look.keyGlyphShare, color: ink),
         ),
       ),
     );
@@ -675,6 +696,7 @@ class _PinTextKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = _PinInk.of(context);
+    final look = context.shellTokens.lock;
     return _PinKeyPress(
       size: size,
       enabled: true,
@@ -684,7 +706,7 @@ class _PinTextKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: 0.16),
+          pressed: ink.withValues(alpha: look.plainKeyPressed),
         ),
         child: Center(
           child: Text(
@@ -692,11 +714,7 @@ class _PinTextKey extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.fade,
             softWrap: false,
-            style: ShellText.base.copyWith(
-              color: ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
+            style: ShellText.base.merge(look.textKey).copyWith(color: ink),
           ),
         ),
       ),
@@ -758,14 +776,14 @@ class _PinLink extends StatelessWidget {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              padding: context.shellTokens.lock.linkPadding,
               child: Text(
                 label,
-                style: ShellText.base.copyWith(
-                  color: color ?? context.shellColors.textSecondary,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: ShellText.base
+                    .merge(context.shellTokens.lock.link)
+                    .copyWith(
+                      color: color ?? context.shellColors.textSecondary,
+                    ),
               ),
             ),
           ),
