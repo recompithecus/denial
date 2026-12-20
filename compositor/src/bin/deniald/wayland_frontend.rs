@@ -721,6 +721,7 @@ pub(super) struct WaylandFrontend {
     foreign_toplevel_management: foreign_toplevel::ForeignToplevelManagement,
     security_context: security_context::SecurityContextManager,
     text_input: TextInputManager,
+    phone_split: Option<insets::split::PhoneSplit>,
     keyboard_insets: insets::KeyboardInsets,
     system_insets: insets::SystemInsets,
     input_method: InputMethodManager,
