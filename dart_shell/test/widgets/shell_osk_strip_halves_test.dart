@@ -28,6 +28,7 @@ double _panelHeight(Size view, {required bool halves}) =>
     ReferenceShellMetrics.edgePanelHeight(
       view,
       shortcuts: false,
+      split: true,
       stripOverHalves: halves,
     ) -
     ReferenceShellMetrics.oskHandleHeight;
@@ -46,7 +47,7 @@ Future<void> _show(
   tester.view.physicalSize = view * ratio;
   tester.view.devicePixelRatio = ratio;
   addTearDown(tester.view.reset);
-  expect(ReferenceShellMetrics.oskSplit(view), isTrue);
+  expect(ReferenceShellMetrics.oskSplit(view, split: true), isTrue);
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -110,10 +111,12 @@ void main() {
         final between = ReferenceShellMetrics.edgePanelHeight(
           view,
           shortcuts: false,
+          split: true,
         );
         final halves = ReferenceShellMetrics.edgePanelHeight(
           view,
           shortcuts: false,
+          split: true,
           stripOverHalves: true,
         );
         expect(halves - between, ReferenceShellMetrics.oskHalvesStripHeight);
@@ -251,7 +254,11 @@ void main() {
     expect(candidate.left, greaterThan(_key(tester, 't').right));
     expect(candidate.right, lessThan(_key(tester, 'y').left));
     expect(
-      ReferenceShellMetrics.edgePanelHeight(_wide.view, shortcuts: false),
+      ReferenceShellMetrics.edgePanelHeight(
+        _wide.view,
+        shortcuts: false,
+        split: true,
+      ),
       274,
     );
   });
