@@ -76,5 +76,9 @@ denial_plugin:
     label: Window frame
     min: 0
     max: 1
+  - contract: package:denial_flutter_sdk/themes.dart#ShellThemeContribution
+    label: Themes
+    min: 0
+    max: null
 flutter:
   uses-material-design: true
