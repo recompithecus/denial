@@ -452,6 +452,13 @@ class _ShadeHeaderStatusLayerState
     final dateColor = context.shellColors.textSecondary;
     final geometry = _StatusGeometry.of(context);
     final direction = Directionality.of(context);
+    // The grown clock and the date stop before the header actions.
+    final padding = MediaQuery.paddingOf(context);
+    final room = ShadeHeaderClock.room(
+      width: MediaQuery.sizeOf(context).width,
+      scale: geometry.referenceScale,
+      endPadding: direction == TextDirection.ltr ? padding.right : padding.left,
+    );
     if (_geometry != geometry || _direction != direction) {
       _geometry = geometry;
       _direction = direction;
@@ -503,12 +510,19 @@ class _ShadeHeaderStatusLayerState
                               ColorOsShadeMotion.translationFraction(
                                 widget.progress.value,
                               );
+                          final scale =
+                              1 +
+                              (ShadeHeaderClock.expandedScale - 1) * fraction;
+                          // It grows until it fills the room, then stops.
                           return Transform.scale(
-                            scale:
-                                1 +
-                                (ShadeHeaderClock.expandedScale - 1) * fraction,
+                            scale: scale,
                             alignment: AlignmentDirectional.topStart,
-                            child: child,
+                            // A smaller clock keeps its foot over the date.
+                            child: _FitWidth(
+                              width: room / scale,
+                              height: ShadeHeaderClock.fontSize,
+                              child: child!,
+                            ),
                           );
                         },
                       ),
@@ -523,12 +537,17 @@ class _ShadeHeaderStatusLayerState
                         valueListenable: _dateOpacity,
                         builder: (context, alpha, _) {
                           if (alpha <= 0) return const SizedBox.shrink();
-                          return _StatusDate(
-                            color: alpha >= 1
-                                ? dateColor
-                                : dateColor.withValues(
-                                    alpha: dateColor.a * alpha,
-                                  ),
+                          return _FitWidth(
+                            width: room,
+                            height: ShadeHeaderClock.dateFontSize,
+                            alignment: AlignmentDirectional.topStart,
+                            child: _StatusDate(
+                              color: alpha >= 1
+                                  ? dateColor
+                                  : dateColor.withValues(
+                                      alpha: dateColor.a * alpha,
+                                    ),
+                            ),
                           );
                         },
                       ),
@@ -539,6 +558,33 @@ class _ShadeHeaderStatusLayerState
       ),
     );
   }
+}
+
+/// Keeps [child], a line [height] tall, at its own size while it fits in
+/// [width] and scales it down when it does not, like the lock clock's time.
+/// The line keeps its height; the smaller text sits at [alignment] in it.
+class _FitWidth extends StatelessWidget {
+  const _FitWidth({
+    required this.width,
+    required this.height,
+    required this.child,
+    this.alignment = AlignmentDirectional.bottomStart,
+  });
+
+  final double width;
+  final double height;
+  final AlignmentDirectional alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: width,
+      minHeight: height,
+      maxHeight: height,
+    ),
+    child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child),
+  );
 }
 
 /// Rebuilds only when the status foreground's blended color actually changes
