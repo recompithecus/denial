@@ -1866,21 +1866,26 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
         child: strip,
       );
     }
-    if (widget.onStripDragStart != null ||
-        widget.onStripDragUpdate != null ||
-        widget.onStripDragEnd != null) {
-      strip = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
-        onVerticalDragUpdate: (details) =>
-            widget.onStripDragUpdate?.call(details.delta.dy),
-        onVerticalDragEnd: (details) =>
-            widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
-        onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
-        child: strip,
-      );
+    return _stripDrag(strip);
+  }
+
+  /// [strip], dragged down to close the keyboard.
+  Widget _stripDrag(Widget strip) {
+    if (widget.onStripDragStart == null &&
+        widget.onStripDragUpdate == null &&
+        widget.onStripDragEnd == null) {
+      return strip;
     }
-    return strip;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
+      onVerticalDragUpdate: (details) =>
+          widget.onStripDragUpdate?.call(details.delta.dy),
+      onVerticalDragEnd: (details) =>
+          widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
+      onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
+      child: strip,
+    );
   }
 }
 
