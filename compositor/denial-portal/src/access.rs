@@ -33,7 +33,7 @@ use zbus::object_server::ObjectServer;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 
 pub(crate) const SCHEMA: u32 = 1;
-const MAX_MESSAGE_BYTES: usize = 16_384;
+pub(crate) const MAX_MESSAGE_BYTES: usize = 16_384;
 /// The dialog connects within moments of starting. The bound only ends a
 /// request whose dialog never came up.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -96,7 +96,10 @@ impl AccessInterface {
         });
 
         let outcome = ask_user(server, &handle, &self.dialog, request).await;
-        let Outcome::Answered { granted, selected } = outcome else {
+        let Outcome::Answered {
+            granted, selected, ..
+        } = outcome
+        else {
             return (RESPONSE_ENDED, HashMap::new());
         };
         info!(app_id = %app_id, granted, "access answered");
@@ -148,6 +151,29 @@ pub(crate) async fn ask_through(
     request: Json,
     updates: Option<async_channel::Receiver<Json>>,
 ) -> Outcome {
+    ask_through_within(
+        server,
+        handle,
+        dialog,
+        argument,
+        request,
+        updates,
+        MAX_MESSAGE_BYTES,
+    )
+    .await
+}
+
+/// [`ask_through`], taking messages of at most `limit` bytes from the
+/// dialog: for an answer that may name many files.
+pub(crate) async fn ask_through_within(
+    server: &ObjectServer,
+    handle: &OwnedObjectPath,
+    dialog: &std::path::Path,
+    argument: &'static str,
+    request: Json,
+    updates: Option<async_channel::Receiver<Json>>,
+    limit: usize,
+) -> Outcome {
     let (closed, close_requested) = async_channel::bounded(1);
     let (answered, answer) = async_channel::bounded(1);
     if let Err(error) = server.at(handle, RequestInterface { closed }).await {
@@ -164,6 +190,7 @@ pub(crate) async fn ask_through(
                 &request,
                 &close_requested,
                 updates.as_ref(),
+                limit,
             )
             .unwrap_or_else(|error| {
                 warn!(%error, "access dialog failed");
@@ -203,6 +230,8 @@ pub(crate) enum Outcome {
     Answered {
         granted: bool,
         selected: HashMap<String, String>,
+        /// The whole answer, for a dialog that says more than its choices.
+        message: Json,
     },
     /// Closed by the caller, or the dialog went away without an answer.
     Ended,
@@ -215,6 +244,7 @@ fn ask(
     request: &Json,
     close_requested: &async_channel::Receiver<()>,
     updates: Option<&async_channel::Receiver<Json>>,
+    limit: usize,
 ) -> io::Result<Outcome> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is required"))?;
@@ -259,7 +289,7 @@ fn ask(
     stream.set_read_timeout(Some(POLL_INTERVAL))?;
     stream.set_write_timeout(Some(POLL_INTERVAL))?;
     let mut writer = stream.try_clone()?;
-    let mut reader = Lines::new(stream);
+    let mut reader = Lines::new(stream, limit);
     let mut greeted = false;
     loop {
         if closed() {
@@ -305,12 +335,14 @@ fn ask(
                 return Ok(Outcome::Answered {
                     granted: message["grant"].as_bool() == Some(true),
                     selected,
+                    message,
                 });
             }
             (true, Some("cancel")) => {
                 return Ok(Outcome::Answered {
                     granted: false,
                     selected: HashMap::new(),
+                    message,
                 });
             }
             (true, _) => return Err(io::Error::other("invalid access dialog message")),
@@ -338,13 +370,15 @@ impl Drop for Dialog {
 struct Lines {
     reader: BufReader<UnixStream>,
     buffer: Vec<u8>,
+    limit: usize,
 }
 
 impl Lines {
-    fn new(stream: UnixStream) -> Self {
+    fn new(stream: UnixStream, limit: usize) -> Self {
         Self {
             reader: BufReader::new(stream),
             buffer: Vec::new(),
+            limit,
         }
     }
 
@@ -369,7 +403,7 @@ impl Lines {
             .iter()
             .position(|byte| *byte == b'\n')
             .map_or(available.len(), |index| index + 1);
-        if self.buffer.len() + count > MAX_MESSAGE_BYTES {
+        if self.buffer.len() + count > self.limit {
             return Err(io::Error::other("access dialog message exceeds limit"));
         }
         self.buffer.extend_from_slice(&available[..count]);
@@ -393,7 +427,7 @@ mod tests {
         ours.set_read_timeout(Some(Duration::from_millis(20)))
             .unwrap();
         (&theirs).write_all(bytes).unwrap();
-        (Lines::new(ours), theirs)
+        (Lines::new(ours, MAX_MESSAGE_BYTES), theirs)
     }
 
     #[test]
