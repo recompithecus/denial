@@ -97,46 +97,22 @@ class _DesktopApplicationLauncherHostState
         LauncherApplication(
           id: entry.key,
           name: entry.value.titleFor(context),
-          searchableText: [
-            entry.value.id,
-            entry.value.titleFor(context),
-            ...entry.value.categoriesFor(context),
-          ].join(' ').toLowerCase(),
+          searchableText: entry.value.searchableTextFor(context),
         ),
     ]);
   }
 
   /// What the launcher sources found for the last search, by result ID.
   Map<String, LauncherResult> _results = const {};
-  int _searches = 0;
+  final _sourceSearch = LauncherSourceSearch();
 
   Future<List<LauncherApplication>> _search(String query) async {
-    final search = ++_searches;
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      _results = const {};
-      return const [];
-    }
-    final found = await Future.wait([
-      for (final source in ref.read(launcherSourcesProvider))
-        Future(() => source.search(trimmed))
-            .then(
-              (results) => [
-                for (final result in results)
-                  ('result:${source.id}:${result.id}', result),
-              ],
-            )
-            // One failing source must not hide what the others found.
-            .catchError((Object error) {
-              debugPrint('Launcher source ${source.id} failed: $error');
-              return const <(String, LauncherResult)>[];
-            }),
-    ]);
-    if (search != _searches) return const [];
-    _results = {
-      for (final results in found)
-        for (final (id, result) in results) id: result,
-    };
+    final hits = await _sourceSearch.search(
+      ref.read(launcherSourcesProvider),
+      query,
+    );
+    if (hits == null) return const [];
+    _results = {for (final hit in hits) hit.key: hit.result};
     return List.unmodifiable([
       for (final MapEntry(key: id, value: result) in _results.entries)
         LauncherApplication(
@@ -192,7 +168,7 @@ class _DesktopApplicationLauncherHostState
   void didUpdateWidget(covariant DesktopApplicationLauncher oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active && !widget.active) {
-      _searches++;
+      _sourceSearch.cancel();
       _results = const {};
     }
   }
