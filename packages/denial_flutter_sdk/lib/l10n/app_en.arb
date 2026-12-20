@@ -100,6 +100,123 @@
       }
     }
   },
+  "homeAppMenuAppInfo": "App info",
+  "@homeAppMenuAppInfo": {
+    "description": "Home and launcher app menu: opens Settings at the app's page."
+  },
+  "homeAppMenuRemoveFromFolder": "Remove from folder",
+  "@homeAppMenuRemoveFromFolder": {
+    "description": "Home app menu, in a folder: moves the app out of the folder onto home."
+  },
+  "homeAppMenuHide": "Hide app",
+  "@homeAppMenuHide": {
+    "description": "Launcher and app drawer menu: hides the app everywhere: home, the drawer and search."
+  },
+  "homeAppMenuAddToHome": "Add to home",
+  "@homeAppMenuAddToHome": {
+    "description": "App drawer menu: puts the app on home."
+  },
+  "homeAppMenuRemoveFromHome": "Remove from home",
+  "@homeAppMenuRemoveFromHome": {
+    "description": "Home app menu: takes the app off home; it stays in the app drawer and search."
+  },
+  "homeAppMenuRemoved": "{name} removed from home",
+  "@homeAppMenuRemoved": {
+    "description": "Message after taking an app off home from its menu, with Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuRemovedToDrawer": "{name} removed from home. Apps are in the drawer.",
+  "@homeAppMenuRemovedToDrawer": {
+    "description": "Message after taking an app off home while the app drawer was off: the drawer turned on so the app stays reachable. With Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuAddedToHome": "{name} added to home",
+  "@homeAppMenuAddedToHome": {
+    "description": "Message after adding an app to home from the app drawer.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstall": "Uninstall",
+  "@homeAppMenuUninstall": {
+    "description": "Home and launcher app menu: removes the app through its installer."
+  },
+  "homeAppMenuTapToUninstall": "Tap again to uninstall",
+  "@homeAppMenuTapToUninstall": {
+    "description": "Home app menu: the Uninstall row after its first tap, asking for a second."
+  },
+  "homeAppMenuClickToUninstall": "Click again to uninstall",
+  "@homeAppMenuClickToUninstall": {
+    "description": "Launcher app menu: the Uninstall row after its first click, asking for a second."
+  },
+  "homeAppMenuHidden": "{name} hidden",
+  "@homeAppMenuHidden": {
+    "description": "Message after hiding an app from its menu, with Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuHideFailed": "Couldn’t hide {name}",
+  "@homeAppMenuHideFailed": {
+    "description": "Message when hiding an app from its menu failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstalling": "Uninstalling {name}…",
+  "@homeAppMenuUninstalling": {
+    "description": "Message while an app is being uninstalled from its menu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstalled": "{name} uninstalled",
+  "@homeAppMenuUninstalled": {
+    "description": "Message after an app was uninstalled from its menu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUninstallFailed": "Couldn’t uninstall {name}",
+  "@homeAppMenuUninstallFailed": {
+    "description": "Message when uninstalling an app from its menu failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAppMenuUndo": "Undo",
+  "@homeAppMenuUndo": {
+    "description": "Button on the message after hiding an app: shows it again where it was."
+  },
+  "homeAppMenuSemantics": "{name} options",
+  "@homeAppMenuSemantics": {
+    "description": "Accessible label of an app's long-press or right-click menu.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "actionCancel": "Cancel",
   "@actionCancel": {
     "description": "English UI text for actionCancel."
@@ -7175,6 +7292,12 @@
   "@homeEditorSharedRow": {"description": "Home page editor: switch that keeps the bottom row of icons the same on every page."},
   "homeEditorSharedRowDetail": "The bottom row stays put when you change page",
   "@homeEditorSharedRowDetail": {"description": "Home page editor: what the fixed bottom row switch does."},
+  "homeEditorAddNewApps": "Add new apps to home",
+  "@homeEditorAddNewApps": {"description": "Home page editor: switch that puts apps installed later on home."},
+  "homeEditorAddNewAppsDetail": "Off: new apps are in the app drawer and search",
+  "@homeEditorAddNewAppsDetail": {"description": "Home page editor: what the add new apps switch does, and where new apps are when it is off."},
+  "homeEditorDrawerPutBack": "Some apps are only in the drawer. Tap again to put them on home",
+  "@homeEditorDrawerPutBack": {"description": "Home page editor: the app drawer switch after a tap that would turn it off while some apps are not on home; a second tap puts them on home and turns the drawer off."},
   "homeEditorDone": "Done",
   "@homeEditorDone": {"description": "Home page editor: button that closes the editor."},
   "homeDrawerSemantics": "All apps",

@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import '../../models/denial_window.dart';
 import '../../platform/denial_bridge.dart';
 import '../models/desktop_app.dart';
+import '../models/desktop_app_details.dart';
 import 'desktop_exec_parser.dart';
 
 class AppLauncher {
@@ -69,6 +70,25 @@ class AppLauncher {
 
   Future<bool> launch(DesktopApp app, {int? launchRequestId}) async {
     final argv = _execParser.parse(app.exec, app);
+    if (argv.isEmpty) {
+      return false;
+    }
+
+    return _bridge.launchDesktopApplication(
+      app.id,
+      argv,
+      launchRequestId: launchRequestId,
+    );
+  }
+
+  /// Runs one of [app]'s shortcuts. Its command's field codes expand as the
+  /// app's own do, and its window belongs to [app].
+  Future<bool> launchAction(
+    DesktopApp app,
+    DesktopAppAction action, {
+    int? launchRequestId,
+  }) async {
+    final argv = _execParser.parse(action.exec, app);
     if (argv.isEmpty) {
       return false;
     }
