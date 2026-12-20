@@ -50,6 +50,8 @@ class AppMenuPanel extends StatelessWidget {
     return switch (option.kind) {
       AppMenuOptionKind.shortcut => option.action!.name,
       AppMenuOptionKind.info => l10n.homeAppMenuAppInfo,
+      AppMenuOptionKind.store => l10n.homeAppMenuOpenInStore,
+      AppMenuOptionKind.website => l10n.homeAppMenuOpenWebsite,
       AppMenuOptionKind.removeFromFolder => l10n.homeAppMenuRemoveFromFolder,
       AppMenuOptionKind.addToHome => l10n.homeAppMenuAddToHome,
       AppMenuOptionKind.removeFromHome => l10n.homeAppMenuRemoveFromHome,
@@ -197,6 +199,8 @@ class _AppMenuRowState extends State<_AppMenuRow> {
 
   IconData get _glyph => switch (widget.option.kind) {
     AppMenuOptionKind.info => Icons.info_outline,
+    AppMenuOptionKind.store => Icons.storefront_outlined,
+    AppMenuOptionKind.website => Icons.open_in_new,
     AppMenuOptionKind.removeFromFolder => Icons.logout,
     AppMenuOptionKind.addToHome => Icons.add_to_home_screen,
     AppMenuOptionKind.removeFromHome => Icons.remove_circle_outline,

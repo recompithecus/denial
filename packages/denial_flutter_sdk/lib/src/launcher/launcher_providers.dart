@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/startup_environment.dart';
 import 'runtime_paths.dart';
+import 'services/app_store_pages.dart';
 import 'services/app_uninstaller.dart';
 import 'services/desktop_app_visibility.dart';
 import 'services/screen_power_service.dart';
@@ -23,5 +24,9 @@ final desktopAppVisibilityProvider = Provider<DesktopAppVisibility>((ref) {
 });
 
 final appUninstallerProvider = Provider<AppUninstaller>((ref) {
-  return const AppUninstaller();
+  return AppUninstaller(paths: ref.watch(runtimePathsProvider));
+});
+
+final appStorePagesProvider = Provider<AppStorePages>((ref) {
+  return const AppStorePages();
 });
