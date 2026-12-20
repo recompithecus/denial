@@ -998,6 +998,9 @@ impl Session<'_, '_> {
         if !scanout_rebased {
             ambient_display::hold_power_off(flutter, scheduler, scanouts, events, now);
         }
+        // A wake that waits for a fresh orientation stays queued, unapplied.
+        let held_wakes = wake_orientation::take_held_wakes(scanouts, events, now);
+        let hold_began = events.wake_orientation.take_began();
         if !scanout_rebased && !events.output_power_requests.is_empty() {
             let power_changed =
                 apply_output_power_requests(flutter, scheduler, swapchain, scanouts, events)?;
@@ -1010,6 +1013,7 @@ impl Session<'_, '_> {
                 bypass_tracker.mark_all_shell_dirty();
             }
         }
+        events.output_power_requests.extend(held_wakes);
         ambient_display::synchronize_wake(flutter, scanouts, events, now);
         release_sleep_delay_if_ready(scanouts, events);
         let lit = scanouts.iter().any(|scanout| {
@@ -1030,10 +1034,12 @@ impl Session<'_, '_> {
         // deliberately deferred while the old geometry is still resident. That
         // pre-existing dirty bit must not keep short-circuiting the loop before
         // the topology transaction which can actually complete the rollback.
-        Ok(output_control_publication_became_dirty(
-            output_control_was_dirty,
-            events.output_control_dirty,
-        ))
+        // The sensors are claimed on the loop's next turn.
+        Ok(hold_began
+            || output_control_publication_became_dirty(
+                output_control_was_dirty,
+                events.output_control_dirty,
+            ))
     }
 }
 
