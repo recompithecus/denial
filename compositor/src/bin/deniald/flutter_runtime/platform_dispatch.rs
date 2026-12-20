@@ -290,6 +290,11 @@ impl FlutterRuntime {
             } else {
                 warn!("rejected malformed always-on display message from Flutter");
             }
+        } else if message.channel.as_bytes() == crate::rotation_suggestion::CHANNEL.to_bytes() {
+            match crate::rotation_suggestion::decode_hold(&message.data) {
+                Some(rotation) => self.pending_rotation_hold = Some(rotation),
+                None => warn!("rejected malformed rotation hold request from Flutter"),
+            }
         } else if message.channel.as_bytes() == crate::user_verify::CHANNEL.to_bytes() {
             if self.pending_user_verification.len() < MAX_PENDING_USER_VERIFICATION {
                 self.pending_user_verification
