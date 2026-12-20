@@ -115,3 +115,8 @@ export 'src/settings/shell_settings.dart'
         vibrationStrengthMinimum;
 export 'src/settings/rotation_lock.dart'
     show RotationLockController, RotationLockState, rotationLockProvider;
+export 'src/settings/rotation_suggestion.dart'
+    show
+        RotationSuggestion,
+        RotationSuggestionController,
+        rotationSuggestionProvider;
