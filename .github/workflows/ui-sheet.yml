@@ -1,0 +1,151 @@
+name: UI sheet
+run-name: UI sheet from ${{ github.ref_name }} at ${{ github.sha }}
+
+# The design language's UI sheet, rebuilt from the theme code: on each
+# integration rebuild (its tag), on a push to the sheet's own branch, and on
+# a scratch branch, which publishes under preview/ instead of the root.
+on:
+  push:
+    branches:
+      - local/ui-sheet
+      - scratch/ui-sheet-*
+    tags:
+      - integration/*
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-sheet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sheet:
+    name: Build and publish the UI sheet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      NUTUS_REPO: recompithecus/nutus
+
+    steps:
+      - name: Check out the pushed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: denial
+          persist-credentials: false
+
+      # The apps' side: nutus' integration once it carries the export tool,
+      # its local/ui-sheet branch until then.
+      - name: Check out nutus
+        shell: bash
+        run: |
+          set -euo pipefail
+          for ref in integration local/ui-sheet; do
+            rm -rf nutus
+            git clone --quiet --depth 1 --branch "$ref" "https://github.com/$NUTUS_REPO.git" nutus
+            if [ -f nutus/tools/ui-sheet/Cargo.toml ]; then
+              echo "NUTUS_BRANCH=$ref" >>"$GITHUB_ENV"
+              echo "NUTUS_SHA=$(git -C nutus rev-parse HEAD)" >>"$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "No nutus branch has tools/ui-sheet" >&2
+          exit 1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31
+        with:
+          extra_nix_config: accept-flake-config = true
+          github_access_token: ${{ github.token }}
+
+      # Flutter as Denial pins it (prebuilt/flutter-engine/SOURCE_LOCK.json),
+      # with the stock engine artifacts its engine.version names.
+      - name: Install Flutter
+        shell: bash
+        run: |
+          set -euo pipefail
+          lock=denial/prebuilt/flutter-engine/SOURCE_LOCK.json
+          repo=$(jq -r .flutter.repository "$lock")
+          rev=$(jq -r .flutter.revision "$lock")
+          git init --quiet flutter
+          git -C flutter fetch --quiet --depth 1 "$repo" "$rev"
+          git -C flutter checkout --quiet FETCH_HEAD
+          echo "$PWD/flutter/bin" >>"$GITHUB_PATH"
+          echo "UI_SHEET_PATCH_TESTER=$PWD/flutter/bin/cache/artifacts/engine/linux-x64/flutter_tester" >>"$GITHUB_ENV"
+          flutter/bin/flutter --version
+          flutter/bin/flutter precache --no-android --no-ios --no-web --linux
+
+      - name: Restore the Settings stills
+        id: stills
+        uses: actions/cache@v4
+        with:
+          path: stills-cache
+          key: stills-${{ env.NUTUS_SHA }}-${{ hashFiles('denial/tools/ui-sheet/stills.sh', 'denial/tools/ui-sheet/settings.nix', 'denial/flake.lock', 'denial/nix/settings.nix') }}
+
+      # Settings is a GPUI app: built from nutus with Denial's own Nix
+      # expression, then drawn in a headless sway in software. Only when
+      # nutus or the stills' tools changed.
+      - name: Draw Settings
+        if: steps.stills.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          settings=$(nix build --impure --no-link --print-out-paths \
+            -f denial/tools/ui-sheet/settings.nix --arg nutusPath "$PWD/nutus")
+          mesa=$(nix build --no-link --print-out-paths nixpkgs#mesa | head -1)
+          fonts=$(nix build --no-link --print-out-paths nixpkgs#adwaita-fonts)
+          nix shell nixpkgs#python3Packages.fonttools -c \
+            denial/tools/ui-sheet/fonts.sh stills-fonts "$fonts/share/fonts/Adwaita"
+          FONTCONFIG_FILE=$PWD/stills-fonts/fonts.conf LVP_ICD="$mesa/share/vulkan/icd.d/lvp_icd.x86_64.json" \
+            nix shell nixpkgs#sway nixpkgs#grim nixpkgs#dbus -c \
+            denial/tools/ui-sheet/stills.sh stills-cache "$settings/lib/denial-apps/settings" nutus
+
+      - name: Build the sheet
+        shell: bash
+        env:
+          DENIAL_BRANCH: ${{ github.ref_name }}
+          UI_SHEET_HOST: GitHub Actions
+        run: |
+          set -euo pipefail
+          fonts=$(nix build --no-link --print-out-paths nixpkgs#adwaita-fonts)
+          mkdir -p work
+          if [ -d stills-cache ]; then cp -r stills-cache work/stills-in; fi
+          ADWAITA="$fonts/share/fonts/Adwaita" NUTUS="$PWD/nutus" WORK="$PWD/work" \
+            STILLS_FROM="$PWD/work/stills-in" \
+            nix shell nixpkgs#cargo nixpkgs#rustc nixpkgs#gcc nixpkgs#python3Packages.fonttools -c \
+            denial/tools/ui-sheet/build.sh site
+
+      - name: Publish to gh-pages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/heads/scratch/*) dest="preview/${GITHUB_REF_NAME#scratch/}" ;;
+            *) dest="." ;;
+          esac
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$url" gh-pages >/dev/null; then
+            git clone --quiet --depth 1 --branch gh-pages "$url" pages
+          else
+            git init --quiet pages
+            git -C pages checkout --quiet --orphan gh-pages
+          fi
+          if [ "$dest" = . ]; then
+            find pages -mindepth 1 -maxdepth 1 ! -name .git ! -name preview -exec rm -rf {} +
+          else
+            rm -rf "pages/$dest"
+          fi
+          mkdir -p "pages/$dest"
+          cp -r site/. "pages/$dest/"
+          touch pages/.nojekyll
+          cd pages
+          git add -A
+          git -c user.name="ui-sheet" -c user.email="ui-sheet@users.noreply.github.com" \
+            commit --quiet -m "UI sheet from ${GITHUB_REF_NAME} at ${GITHUB_SHA::8}" || exit 0
+          git push --quiet "$url" HEAD:gh-pages
+          owner=${GITHUB_REPOSITORY%%/*}
+          echo "Published https://${owner}.github.io/${GITHUB_REPOSITORY#*/}/${dest#.}" >>"$GITHUB_STEP_SUMMARY"
