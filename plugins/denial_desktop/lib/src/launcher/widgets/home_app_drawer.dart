@@ -299,29 +299,30 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
   /// Space under the last row: above the keyboard while it is up, so what
   /// was found stays in view; else above the home gesture pill.
   double _bottom(BuildContext context) {
+    final metrics = HomeDrawerMetrics.of(context);
     final keyboard = _keyboard!.read();
     if (!keyboard.up) {
-      return MediaQuery.viewPaddingOf(context).bottom +
-          HomeDrawerMetrics.pillArea;
+      return MediaQuery.viewPaddingOf(context).bottom + metrics.pillArea;
     }
     return ReferenceShellMetrics.edgePanelHeight(
           MediaQuery.sizeOf(context),
           shortcuts: keyboard.shortcuts,
           split: keyboard.split,
         ) +
-        HomeDrawerMetrics.aboveKeyboard;
+        metrics.aboveKeyboard;
   }
 
   /// The search field, which stays while the list scrolls under it.
   Widget _header(BuildContext context, double edge) {
+    final metrics = HomeDrawerMetrics.of(context);
     return ColoredBox(
       color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           edge,
-          MobileUiMetrics.belowStatusBar(context) + HomeDrawerMetrics.top,
+          MobileUiMetrics.belowStatusBar(context) + metrics.top,
           edge,
-          HomeDrawerMetrics.belowField,
+          metrics.belowField,
         ),
         child: HomeDrawerSearchField(search: _search, onSubmit: _openFirst),
       ),
@@ -330,7 +331,11 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
 
   /// What the launcher sources found, after the apps, and the line when
   /// nothing is found at all.
-  List<Widget> _hitSlivers(List<HomeGridItem> apps, double edge) {
+  List<Widget> _hitSlivers(
+    List<HomeGridItem> apps,
+    double edge,
+    double rowGap,
+  ) {
     final hits = _search.hits;
     final sides = EdgeInsets.symmetric(horizontal: edge);
     return [
@@ -345,7 +350,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
         SliverPadding(
           padding: sides,
           sliver: SliverGrid(
-            gridDelegate: _gridFor(widget.columns),
+            gridDelegate: _gridFor(widget.columns, rowGap),
             delegate: SliverChildBuilderDelegate(
               (context, index) => HomeDrawerHitTile(
                 key: ValueKey(hits[index].key),
@@ -361,11 +366,11 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
     ];
   }
 
-  static SliverGridDelegate _gridFor(int columns) =>
+  static SliverGridDelegate _gridFor(int columns, double rowGap) =>
       SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns,
         mainAxisExtent: HomeGridLayout.minTileHeight,
-        mainAxisSpacing: HomeDrawerMetrics.rowGap,
+        mainAxisSpacing: rowGap,
         crossAxisSpacing: HomeGridLayout.gridGap,
       );
 
@@ -382,7 +387,8 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
           _height = height;
           _syncTranslation();
         }
-        final edge = HomeDrawerMetrics.edgeFor(constraints.maxWidth);
+        final metrics = HomeDrawerMetrics.of(context);
+        final edge = metrics.edgeFor(constraints.maxWidth);
         // No fade: glass under an opacity layer has nothing to blur.
         // Closed, it paints nothing, yet a finger that pulled it down
         // holds it. Snap vertical offset to physical pixels so placed
@@ -428,7 +434,10 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                             SliverPadding(
                               padding: EdgeInsets.symmetric(horizontal: edge),
                               sliver: SliverGrid(
-                                gridDelegate: _gridFor(widget.columns),
+                                gridDelegate: _gridFor(
+                                  widget.columns,
+                                  metrics.rowGap,
+                                ),
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) => _DrawerTile(
                                     key: _tileKey(index, apps[index]),
@@ -441,7 +450,7 @@ class _HomeAppDrawerState extends State<HomeAppDrawer> {
                                 ),
                               ),
                             ),
-                            ..._hitSlivers(apps, edge),
+                            ..._hitSlivers(apps, edge, metrics.rowGap),
                             SliverToBoxAdapter(child: SizedBox(height: bottom)),
                             const SliverFillRemaining(
                               hasScrollBody: false,

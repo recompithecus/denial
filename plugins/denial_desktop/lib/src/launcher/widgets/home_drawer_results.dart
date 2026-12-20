@@ -16,19 +16,15 @@ class HomeDrawerNothingFound extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final metrics = HomeDrawerMetrics.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: HomeDrawerMetrics.emptyTop),
+      padding: EdgeInsets.only(top: metrics.emptyTop),
       child: Text(
         context.l10n.desktopNoApplicationsFound,
         textAlign: TextAlign.center,
-        style: ShellText.base.copyWith(
-          color: ShellColorScheme.dark.textSecondary,
-          fontSize: HomeDrawerMetrics.bodySize,
-          fontWeight: FontWeight.w400,
-          height: 1.3,
-          letterSpacing: 0,
-          decoration: TextDecoration.none,
-        ),
+        style: ShellText.base
+            .merge(metrics.emptyText)
+            .copyWith(color: ShellColorScheme.dark.textSecondary),
       ),
     );
   }
@@ -41,9 +37,11 @@ class HomeDrawerSectionLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: HomeDrawerMetrics.sectionGap),
-      child: SizedBox(
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: HomeDrawerMetrics.of(context).sectionGap,
+      ),
+      child: const SizedBox(
         height: 1,
         child: ColoredBox(color: ShellMediaColors.lightOutline),
       ),
@@ -91,7 +89,8 @@ class HomeDrawerHitTile extends ConsumerWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: HomeAppTile.labelStyle.copyWith(fontSize: labelSize),
+              style: HomeAppTile.labelStyleOf(context)
+                  .copyWith(fontSize: labelSize),
             ),
           ],
         ),

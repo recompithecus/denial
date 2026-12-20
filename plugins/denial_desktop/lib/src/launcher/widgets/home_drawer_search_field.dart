@@ -2,6 +2,7 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show ShellMouseCursors;
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,20 +32,16 @@ class HomeDrawerSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final metrics = HomeDrawerMetrics.of(context);
     final ink = _scheme.panelText;
-    final textStyle = ShellText.base.copyWith(
-      color: ink,
-      fontSize: HomeDrawerMetrics.textSize,
-      fontWeight: FontWeight.w500,
-      height: 1.25,
-      letterSpacing: 0,
-      decoration: TextDecoration.none,
-    );
+    final textStyle = ShellText.base
+        .merge(metrics.fieldText)
+        .copyWith(color: ink);
     return Semantics(
       textField: true,
       label: l10n.desktopSearchApplications,
       child: SizedBox(
-        height: HomeDrawerMetrics.fieldHeight,
+        height: metrics.fieldHeight,
         child: DecoratedBox(
           decoration: ShapeDecoration(
             color: _scheme.surfaceContainerHighest.withValues(alpha: 1),
@@ -52,9 +49,9 @@ class HomeDrawerSearchField extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const SizedBox(width: HomeDrawerMetrics.fieldInset),
+              SizedBox(width: metrics.fieldInset),
               _Glyph(_GlyphShape.search, color: _scheme.textSecondary),
-              const SizedBox(width: HomeDrawerMetrics.glyphGap),
+              SizedBox(width: metrics.glyphGap),
               Expanded(
                 child: ListenableBuilder(
                   listenable: search.controller,
@@ -69,7 +66,7 @@ class HomeDrawerSearchField extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: textStyle.copyWith(
                               color: _scheme.textTertiary,
-                              fontWeight: FontWeight.w400,
+                              fontWeight: metrics.placeholderWeight,
                             ),
                           ),
                         ),
@@ -92,7 +89,9 @@ class HomeDrawerSearchField extends StatelessWidget {
                       style: textStyle,
                       cursorColor: ink,
                       backgroundCursorColor: _scheme.textSecondary,
-                      selectionColor: ink.withValues(alpha: 0.16),
+                      selectionColor: ink.withValues(
+                        alpha: context.shellTokens.states.veil,
+                      ),
                     ),
                   ),
                 ),
@@ -100,7 +99,7 @@ class HomeDrawerSearchField extends StatelessWidget {
               ListenableBuilder(
                 listenable: search.controller,
                 builder: (context, _) => search.controller.text.isEmpty
-                    ? const SizedBox(width: HomeDrawerMetrics.fieldInset)
+                    ? SizedBox(width: metrics.fieldInset)
                     : _ClearButton(
                         label: l10n.desktopClearApplicationSearch,
                         onTap: search.clear,
@@ -131,7 +130,7 @@ class _ClearButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox.square(
-          dimension: HomeDrawerMetrics.clearTarget,
+          dimension: HomeDrawerMetrics.of(context).clearTarget,
           child: Center(
             child: _Glyph(_GlyphShape.clear, color: _scheme.textSecondary),
           ),
@@ -155,7 +154,7 @@ class _Glyph extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: CustomPaint(
-        size: const Size.square(HomeDrawerMetrics.glyph),
+        size: Size.square(HomeDrawerMetrics.of(context).glyph),
         painter: _GlyphPainter(shape, color),
       ),
     );

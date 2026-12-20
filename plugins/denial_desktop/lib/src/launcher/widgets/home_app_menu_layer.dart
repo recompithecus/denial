@@ -83,24 +83,26 @@ enum _Row {
 
 class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     with TickerProviderStateMixin {
-  static const double _width = 264;
-  static const double _rowHeight = 52;
-  static const double _dividerHeight = 13;
-  static const double _padding = 6;
-  static const double _iconGap = 12;
-  static const double _margin = 12;
-  static const double _radius = 26;
+  /// The theme's hold menu, read again whenever the theme changes.
+  ShellHoldMenuTokens _look = ShellHomeTokens.denial.holdMenu;
+  double get _width => _look.width;
+  double get _rowHeight => _look.row;
+  double get _dividerHeight => _look.divider;
+  double get _padding => _look.padding;
+  double get _iconGap => _look.iconGap;
+  double get _margin => _look.margin;
+  double get _radius => _look.radius;
 
   /// Home dims by 28 % beneath the menu.
-  static const Color _dim = Color(0x47000000);
+  Color get _dim => _look.dim;
 
   /// Handing the app to a drag, the menu gives way this quickly.
-  static const Duration _handOff = Duration(milliseconds: 120);
-  static const Duration _fold = Duration(milliseconds: 200);
+  Duration get _handOff => _look.handOff;
+  Duration get _fold => _look.fold;
 
   late final _open = MotionController(
     vsync: this,
-    duration: Motion.scaled(const Duration(milliseconds: 320)),
+    duration: Motion.scaled(_look.open),
   );
 
   /// The rows appear inside the island as it grows.
@@ -135,6 +137,12 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final look = context.shellTokens.home.holdMenu;
+    if (!identical(look, _look)) {
+      _look = look;
+      _open.duration = Motion.scaled(look.open);
+      _fade.duration = Motion.scaled(look.handOff);
+    }
     // Home hidden under an app: a menu on its way out is gone now, not
     // when home shows again. The build that follows draws nothing.
     if (_leaving && !TickerMode.valuesOf(context).enabled) {
@@ -410,7 +418,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                 onPointerDown: _pressOutside,
                 child: FadeTransition(
                   opacity: _dimming,
-                  child: const ColoredBox(color: _dim),
+                  child: ColoredBox(color: _dim),
                 ),
               ),
             ),
@@ -427,13 +435,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                     iconGlobal.width * HomeTileMetrics.iconRadiusFraction,
                 endRadius: radius,
                 transformChild: false,
-                shadows: const [
-                  BoxShadow(
-                    color: Color(0x38000000),
-                    blurRadius: 28,
-                    offset: Offset(0, 10),
-                  ),
-                ],
+                shadows: [_look.shadow],
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -449,6 +451,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                           child: RepaintBoundary(
                             child: _Island(
                               shape: shape,
+                              padding: _padding,
                               scrolls: scrolls,
                               children: [
                                 for (final action in actions)
@@ -464,8 +467,8 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                   ),
                                 if (divided)
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: _look.rowInset,
                                       vertical: (_dividerHeight - 1) / 2,
                                     ),
                                     child: SizedBox(
@@ -505,7 +508,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                         _Row.uninstall =>
                                           Icons.delete_outline_rounded,
                                       },
-                                      size: 22,
+                                      size: _look.glyph,
                                       color: row == _Row.uninstall && _armed
                                           ? AppMenuStyle.destructive
                                           : colors.panelText,
@@ -534,11 +537,15 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
 class _Island extends StatelessWidget {
   const _Island({
     required this.shape,
+    required this.padding,
     required this.scrolls,
     required this.children,
   });
 
   final BorderRadius shape;
+
+  /// The rows to the island's edge, all sides.
+  final double padding;
   final bool scrolls;
   final List<Widget> children;
 
@@ -561,7 +568,7 @@ class _Island extends StatelessWidget {
           child: ClipRRect(
             borderRadius: shape,
             child: Padding(
-              padding: const EdgeInsets.all(_HomeAppMenuLayerState._padding),
+              padding: EdgeInsets.all(padding),
               child: scrolls
                   ? SingleChildScrollView(
                       physics: const ClampingScrollPhysics(),
@@ -596,8 +603,6 @@ class _MenuRow extends StatefulWidget {
 }
 
 class _MenuRowState extends State<_MenuRow> {
-  static const double _icon = 26;
-
   bool _pressed = false;
 
   void _press(bool pressed) {
@@ -607,6 +612,7 @@ class _MenuRowState extends State<_MenuRow> {
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
+    final look = context.shellTokens.home.holdMenu;
     return Semantics(
       button: true,
       label: widget.label,
@@ -620,33 +626,30 @@ class _MenuRowState extends State<_MenuRow> {
           widget.onTap();
         },
         child: AnimatedContainer(
-          duration: Motion.scaled(const Duration(milliseconds: 90)),
+          duration: Motion.scaled(look.pressDuration),
           height: widget.height,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.symmetric(horizontal: look.rowInset),
           decoration: BoxDecoration(
             // Controls inside an island take the foreground at 8 %.
             color: _pressed
-                ? colors.panelText.withValues(alpha: 0.08)
+                ? colors.panelText.withValues(alpha: look.press)
                 : colors.panelText.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(
-              ShellTheme.of(context).scaledRadius(18),
+              ShellTheme.of(context).scaledRadius(look.rowRadius),
             ),
           ),
           child: Row(
             children: [
-              SizedBox.square(dimension: _icon, child: widget.icon),
-              const SizedBox(width: 14),
+              SizedBox.square(dimension: look.rowIcon, child: widget.icon),
+              SizedBox(width: look.rowInset),
               Expanded(
                 child: Text(
                   widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ShellText.base.copyWith(
-                    color: colors.panelText,
-                    fontSize: 16,
-                    height: 1.2,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: ShellText.base
+                      .merge(look.rowText)
+                      .copyWith(color: colors.panelText),
                 ),
               ),
             ],
