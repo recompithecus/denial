@@ -677,6 +677,12 @@ abstract class AppLocalizations {
   /// **'Brightness'**
   String get brightnessTitle;
 
+  /// What the brightness slider reads below the backlight's lowest level, where software dimming takes over: how far into extra dim it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra dim {percent}%'**
+  String brightnessExtraDim(int percent);
+
   /// English UI text for celsiusUnit.
   ///
   /// In en, this message translates to:
