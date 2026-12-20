@@ -314,6 +314,32 @@ void main() {
       expect(saved.seen, {'app:a', 'app:b'});
     });
 
+    test('saves made at once land whole, the last one last', () async {
+      final home = await Directory.systemTemp.createTemp('home-layout');
+      addTearDown(() => home.delete(recursive: true));
+      final repository = HomeLayoutRepository(
+        paths: RuntimePaths(environment: {'HOME': home.path}),
+      );
+      // Longest first: a short save over a long one left its tail behind.
+      await Future.wait([
+        for (var count = 40; count >= 1; count -= 1)
+          repository.saveLayouts(
+            HomeSavedLayouts(
+              layouts: {
+                HomeOrientation.portrait: [
+                  for (var i = 0; i < count; i += 1)
+                    HomeLayoutSlot(id: 'app:$i'),
+                ],
+              },
+            ),
+          ),
+      ]);
+      final saved = await repository.readSavedLayouts();
+      expect(saved.layouts[HomeOrientation.portrait]!.map((s) => s?.id), [
+        'app:0',
+      ]);
+    });
+
     test('a version 5 file has no seen apps and adds new apps', () async {
       final home = await Directory.systemTemp.createTemp('home-layout');
       addTearDown(() => home.delete(recursive: true));
