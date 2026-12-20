@@ -170,4 +170,43 @@ void main() {
       expect(back['portrait'], _portrait);
     },
   );
+
+  test('a home emptied in both orientations stays empty through starts, '
+      'turns and new apps, and the drawer lists every app', () async {
+    final home = await testHome();
+    await home.install(['a', 'b']);
+    await home.save({
+      'version': 6,
+      'portrait': <Object?>[],
+      'landscape': <Object?>[],
+      'pages': {'portrait': 1, 'landscape': 1},
+      'drawer': true,
+      'sharedBottomRow': false,
+      'addNewApps': false,
+      'seen': ['app:a.desktop', 'app:b.desktop'],
+    });
+    final (container, state) = await home.start();
+    expect(state.slots, isEmpty);
+    expect(state.drawer, isTrue);
+    expect(state.apps.map((app) => app.id), ['app:a.desktop', 'app:b.desktop']);
+    final controller = container.read(homeGridControllerProvider.notifier);
+    controller.arrange(HomeOrientation.portrait, 16);
+    controller.arrange(HomeOrientation.landscape, 24);
+    controller.conform();
+    controller.arrange(HomeOrientation.portrait, 16);
+    await home.install(['c']);
+    await controller.refreshDesktopApps();
+    expect(_read(container).slots, isEmpty);
+    expect(_read(container).apps, hasLength(3));
+    final saved = await savedWhen(
+      home,
+      (saved) => (saved['seen']! as List).contains('app:c.desktop'),
+    );
+    expect(saved['portrait'], isEmpty);
+    expect(saved['landscape'], isEmpty);
+    expect(saved['addNewApps'], isFalse);
+    expect(saved['drawer'], isTrue);
+    final (_, again) = await home.start();
+    expect(again.slots, isEmpty);
+  });
 }
