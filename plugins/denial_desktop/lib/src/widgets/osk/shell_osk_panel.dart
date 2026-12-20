@@ -2540,79 +2540,25 @@ class _OskGeometry {
           hit: Rect.fromLTRB(leftEdge, hitTop, rightEdge, hitBottom),
         ),
       );
-      if (sides != null && deckSides) {
-        final leftHit = Rect.fromLTRB(0, hitTop, leftEdge, hitBottom);
-        final rightHit = Rect.fromLTRB(
-          rightEdge,
-          hitTop,
-          size.width,
-          hitBottom,
-        );
-        final leftKeys = switch (index) {
-          0 => const [_tabKey],
-          1 => const [_ctrlKey],
-          2 => const [_altKey],
-          _ => const [_superKey],
-        };
+      final beside = _sideKeys(index, count, sides, deckSides, keyGap);
+      if (beside case (final leftKeys, final rightKeys, final rightInset)) {
         shortcuts.addAll(
-          _placeRow(
+          _placeSides(
             leftKeys,
-            left: padding.left,
-            width: block,
-            inset: 0,
-            y: y,
-            height: height,
-            keyGap: keyGap,
-            hit: leftHit,
-          ),
-        );
-        final (rightKeys, rightInset) = switch (index) {
-          0 => (const [_homeKey, _endKey], 0.0),
-          1 => (const [_pageUpKey, _pageDownKey], 0.0),
-          2 => (const [_upKey], sides.side + keyGap),
-          _ => (const [_leftKey, _downKey, _rightKey], 0.0),
-        };
-        shortcuts.addAll(
-          _placeRow(
             rightKeys,
-            left: size.width - padding.right - block,
-            width: block,
-            inset: rightInset,
-            y: y,
-            height: height,
+            rightInset: rightInset,
+            box: Rect.fromLTRB(
+              padding.left,
+              y,
+              size.width - padding.right,
+              y + height,
+            ),
+            block: block,
             keyGap: keyGap,
-            hit: rightHit,
+            hit: Rect.fromLTRB(leftEdge, hitTop, rightEdge, hitBottom),
+            width: size.width,
           ),
         );
-      } else if (sides != null && index >= count - 2) {
-        final upper = index == count - 2;
-        final hit = Rect.fromLTRB(0, hitTop, leftEdge, hitBottom);
-        shortcuts
-          ..addAll(
-            _placeRow(
-              upper ? const [_escapeKey, _tabKey] : const [_ctrlKey, _altKey],
-              left: padding.left,
-              width: block,
-              inset: 0,
-              y: y,
-              height: height,
-              keyGap: keyGap,
-              hit: hit,
-            ),
-          )
-          ..addAll(
-            _placeRow(
-              upper ? const [_upKey] : const [_leftKey, _downKey, _rightKey],
-              left: size.width - padding.right - block,
-              width: block,
-              // Up stands over Down, its touches across the block.
-              inset: upper ? sides.side + keyGap : 0,
-              y: y,
-              height: height,
-              keyGap: keyGap,
-              hit: Rect.fromLTRB(rightEdge, hitTop, size.width, hitBottom),
-            ),
-          );
       }
       y += height + rowGap;
     }
@@ -2637,31 +2583,23 @@ class _OskGeometry {
         ),
       );
       if (sides != null && deckSides) {
-        shortcuts
-          ..addAll(
-            _placeRow(
-              const [_escapeKey],
-              left: padding.left,
-              width: block,
-              inset: 0,
-              y: topY,
-              height: topRowHeight,
-              keyGap: keyGap,
-              hit: Rect.fromLTRB(0, 0, leftEdge, topHitBottom),
+        shortcuts.addAll(
+          _placeSides(
+            const [_escapeKey],
+            const [_deleteKey],
+            rightInset: 0,
+            box: Rect.fromLTRB(
+              padding.left,
+              topY,
+              size.width - padding.right,
+              topY + topRowHeight,
             ),
-          )
-          ..addAll(
-            _placeRow(
-              const [_deleteKey],
-              left: size.width - padding.right - block,
-              width: block,
-              inset: 0,
-              y: topY,
-              height: topRowHeight,
-              keyGap: keyGap,
-              hit: Rect.fromLTRB(rightEdge, 0, size.width, topHitBottom),
-            ),
-          );
+            block: block,
+            keyGap: keyGap,
+            hit: Rect.fromLTRB(leftEdge, 0, rightEdge, topHitBottom),
+            width: size.width,
+          ),
+        );
       }
     }
     // A finger must leave its key by a quarter key before it slides on.
@@ -2684,6 +2622,79 @@ class _OskGeometry {
       size,
       pitch,
       rowPitch,
+    );
+  }
+
+  /// [left] and [right] in side blocks [block] wide at [box]'s sides; their
+  /// touches reach from the screen's edges, [width] apart, to [hit]'s sides
+  /// and span its height.
+  static List<_PlacedKey> _placeSides(
+    List<_OskKeySpec> left,
+    List<_OskKeySpec> right, {
+    required double rightInset,
+    required Rect box,
+    required double block,
+    required double keyGap,
+    required Rect hit,
+    required double width,
+  }) => [
+    ..._placeRow(
+      left,
+      left: box.left,
+      width: block,
+      inset: 0,
+      y: box.top,
+      height: box.height,
+      keyGap: keyGap,
+      hit: Rect.fromLTRB(0, hit.top, hit.left, hit.bottom),
+    ),
+    ..._placeRow(
+      right,
+      left: box.right - block,
+      width: block,
+      inset: rightInset,
+      y: box.top,
+      height: box.height,
+      keyGap: keyGap,
+      hit: Rect.fromLTRB(hit.right, hit.top, width, hit.bottom),
+    ),
+  ];
+
+  /// The side blocks' keys beside row [index] of [count], left and right,
+  /// and the right block's inset. The deck's blocks stand beside every row;
+  /// otherwise Esc and Tab over Ctrl and Alt and the arrows as an inverted
+  /// T stand beside the two bottom rows. Up stands over Down, its touches
+  /// across the block. None without [sides].
+  static (List<_OskKeySpec>, List<_OskKeySpec>, double)? _sideKeys(
+    int index,
+    int count,
+    ({double keys, double side})? sides,
+    bool deckSides,
+    double keyGap,
+  ) {
+    if (sides == null) return null;
+    final upInset = sides.side + keyGap;
+    if (deckSides) {
+      final left = switch (index) {
+        0 => const [_tabKey],
+        1 => const [_ctrlKey],
+        2 => const [_altKey],
+        _ => const [_superKey],
+      };
+      final (right, inset) = switch (index) {
+        0 => (const [_homeKey, _endKey], 0.0),
+        1 => (const [_pageUpKey, _pageDownKey], 0.0),
+        2 => (const [_upKey], upInset),
+        _ => (const [_leftKey, _downKey, _rightKey], 0.0),
+      };
+      return (left, right, inset);
+    }
+    if (index < count - 2) return null;
+    final upper = index == count - 2;
+    return (
+      upper ? const [_escapeKey, _tabKey] : const [_ctrlKey, _altKey],
+      upper ? const [_upKey] : const [_leftKey, _downKey, _rightKey],
+      upper ? upInset : 0.0,
     );
   }
 
