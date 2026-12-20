@@ -3211,6 +3211,9 @@ fn render_document(document: &Map<String, Value>) -> Result<Vec<u8>, SettingsErr
 #[path = "settings/system_defaults.rs"]
 mod system_defaults;
 
+#[path = "settings/gamepad_wake.rs"]
+mod gamepad_wake;
+
 #[cfg(test)]
 #[path = "settings/tests.rs"]
 mod tests;
