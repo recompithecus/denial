@@ -1,5 +1,4 @@
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 
 import 'dart:async';
@@ -22,6 +21,7 @@ import 'wallpaper_search_controls.dart';
 import 'wallpaper_span_controls.dart';
 import 'wallpaper_target_selector.dart';
 import '../../state/phone_desk.dart';
+import '../../widgets/mobile_ui_metrics.dart';
 
 enum _MobileWallpaperMode { browse, position, preview }
 
@@ -603,10 +603,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     // Below the status bar strip: at 18 px the close button could not be
     // tapped on the 12R.
-    final top =
-        MediaQuery.viewPaddingOf(context).top +
-        ReferenceShellMetrics.statusBarHeight +
-        8;
+    final top = MobileUiMetrics.belowStatusBar(context) + 8;
     return Positioned(
       top: top,
       left: 18,
