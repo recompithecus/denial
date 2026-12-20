@@ -30,19 +30,19 @@ class HomeDrawerMetrics {
   /// Below this width the edge is [narrowEdge].
   double get narrowWidth => _drawer.narrowWidth;
 
-  /// Above the field, under the status bar (sp-m, the page top without a
-  /// bar).
-  double get top => _space.m;
+  /// `page-top` (sp-s): above the first row, under the status bar.
+  double get top => _space.s;
 
-  /// `gap-group` (sp-m): the field to the grid under it.
-  double get belowField => _space.m;
+  /// (sp-s): between the list and the field under it, which sits at the
+  /// bottom, by the thumb.
+  double get aboveField => _space.s;
 
-  /// Under the last row while the keyboard is down: room for the home
-  /// gesture pill (the drawer's clearance before search).
+  /// Under the field while the keyboard is down: room for the home gesture
+  /// pill.
   double get pillArea => _drawer.pillArea;
 
-  /// Under the last row while the keyboard is up (sp-m above its top).
-  double get aboveKeyboard => _space.m;
+  /// (sp-s): the field to the keyboard's top while the keyboard is up.
+  double get aboveKeyboard => _space.s;
 
   /// Between rows of icons (sp-m): as far apart as the columns are.
   double get rowGap => _space.m;
@@ -51,8 +51,23 @@ class HomeDrawerMetrics {
   /// (sp-m each).
   double get sectionGap => _space.m;
 
-  /// The "nothing found" line under the field (sp-l).
+  /// The "nothing found" line above the field (sp-l).
   double get emptyTop => _space.l;
+
+  /// `label-below` (sp-s): the Recent label to its row.
+  double get labelBelow => _space.labelBelow;
+
+  /// `hl` (u/4): how far the best match's pill stands out from its tile.
+  double get foundOutset => _space.xs;
+
+  /// How many recently opened apps the Recent row shows, at most: Simon's
+  /// choice, 20 Dec 2026. The SDK keeps 8 ([applicationRecentEntryLimit]).
+  static const int recentCount = 5;
+
+  /// How much of the accent the best match's pill takes over the sheet.
+  /// Proposal: the mock-up's value (app-drawer-design-mock, DIRECTION.md);
+  /// Simon chose "accent the best match only" and has not designed the mix.
+  static const double foundAccentShare = 0.34;
 
   // The field --------------------------------------------------------------
 

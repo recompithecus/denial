@@ -1040,24 +1040,39 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     _drawer.value -= down / height;
   }
 
+  /// The drawer follows the finger, then snaps (Simon, 20 Dec 2026): a
+  /// release faster than [_drawerFlick] goes its way, a slower one opens
+  /// past half way and closes short of it.
   void _settleDrawer(double downVelocity) {
     final open = downVelocity < -_drawerFlick
         ? true
         : downVelocity > _drawerFlick
         ? false
-        : _drawer.value > 0.4;
-    _animateDrawer(open ? 1 : 0);
+        : _drawer.value > _drawerOpensPast;
+    final height = context.size?.height ?? 0;
+    _animateDrawer(
+      open ? 1 : 0,
+      velocity: height > 0 ? -downVelocity / height : 0,
+    );
   }
 
-  void _animateDrawer(double target) {
+  static const double _drawerOpensPast = 0.5;
+
+  /// Snaps the drawer to [target] on the snappy spring, carrying on at the
+  /// finger's [velocity] (openness per second).
+  void _animateDrawer(double target, {double velocity = 0}) {
     if (_drawer.value == target) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _drawer.value = target;
+      return;
+    }
     unawaited(
-      _drawer.animateTo(
+      springTo(
+        _drawer,
         target,
-        curve: Curves.easeOutCubic,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : _drawer.duration,
+        velocity: velocity,
+        spring: Motion.snappy,
+        telemetryLabel: 'home_drawer_settle',
       ),
     );
   }
