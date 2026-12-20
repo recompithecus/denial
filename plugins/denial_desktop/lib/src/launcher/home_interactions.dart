@@ -16,6 +16,10 @@ abstract interface class HomeInteractions {
   /// The items window transitions draw in home's place.
   ValueListenable<Set<String>> get hiddenItems;
 
+  /// Apps leaving home from their menu, hidden or uninstalled: not shown
+  /// while the catalog catches up.
+  ValueListenable<Set<String>> get leavingItems;
+
   /// Opens [app] from its icon at [iconRect], in global coordinates.
   void launch(HomeGridItem app, Rect iconRect);
 
