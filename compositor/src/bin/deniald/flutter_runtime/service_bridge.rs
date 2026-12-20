@@ -187,6 +187,12 @@ impl FlutterRuntime {
         self.system_commands.take_screenshot_cancelled()
     }
 
+    /// The screenshot whose shell overlays are out of the way, if the shell
+    /// answered one since the last call.
+    pub fn take_screenshot_prepared(&mut self) -> Option<std::num::NonZeroU64> {
+        self.system_commands.take_screenshot_prepared()
+    }
+
     pub fn take_idle_policy(&mut self) -> Option<idle_policy::IdlePolicyConfiguration> {
         self.pending_idle_policy.take()
     }
@@ -436,6 +442,33 @@ impl FlutterRuntime {
         let event = self
             .wire
             .encode_screenshot_action(action, request_id, texture_id)?;
+        engine.send_platform_message(wire::TO_FLUTTER_CHANNEL, event)?;
+        Ok(())
+    }
+
+    /// Asks the shell to clear what must stay out of screenshot `request_id`.
+    pub fn send_screenshot_pending(&mut self, request_id: u64) -> Result<(), Box<dyn Error>> {
+        let engine = self
+            .host
+            .as_ref()
+            .expect("Flutter runtime is shutting down")
+            .engine();
+        let event = self.wire.encode_screenshot_pending(request_id)?;
+        engine.send_platform_message(wire::TO_FLUTTER_CHANNEL, event)?;
+        Ok(())
+    }
+
+    /// Tells the shell where a screenshot was saved.
+    pub fn send_screenshot_saved(
+        &mut self,
+        saved: &wire::SavedScreenshot,
+    ) -> Result<(), Box<dyn Error>> {
+        let engine = self
+            .host
+            .as_ref()
+            .expect("Flutter runtime is shutting down")
+            .engine();
+        let event = self.wire.encode_screenshot_saved(saved)?;
         engine.send_platform_message(wire::TO_FLUTTER_CHANNEL, event)?;
         Ok(())
     }

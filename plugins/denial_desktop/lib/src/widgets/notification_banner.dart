@@ -41,6 +41,8 @@ import 'package:denial_flutter_sdk/rendering.dart'
     show FadeSnapshot, WindowBackdropCache, WindowBackdropSlice;
 
 import 'shade/shade_backdrop_scene.dart';
+import 'screenshot_preview/screenshot_preview_controller.dart';
+import 'screenshot_preview/screenshot_preview_slot.dart';
 import '../state/phone_desk.dart';
 
 part 'notification_card.dart';
@@ -103,6 +105,7 @@ class NotificationBannerLayer extends ConsumerWidget {
             : layout?.shellScaleOf(mainOutput.monitorId) ?? 1.0,
       ),
     );
+    final preview = ref.watch(screenshotPreviewProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -133,20 +136,31 @@ class NotificationBannerLayer extends ConsumerWidget {
                         rect: localRect,
                         child: Align(
                           alignment: placement.anchor.alignment,
-                          child: SizedBox(
-                            width: rect.width,
-                            child: NotificationBannerView(
-                              notifications: notifications,
-                              previewMode: previewMode,
-                              interactive: !locked,
-                              entryOffset: _notificationEntryOffset(
-                                placement.anchor,
+                          // Banners stack above the screenshot preview card.
+                          child: _ColumnGap(
+                            top: placement.anchor.vertical < 0,
+                            gap: screenshotPreviewColumnInset(
+                              preview,
+                              monitorId: mainOutput?.monitorId,
+                              outputRect: output,
+                              shellScale: shellScale,
+                              placement: placement,
+                            ),
+                            child: SizedBox(
+                              width: rect.width,
+                              child: NotificationBannerView(
+                                notifications: notifications,
+                                previewMode: previewMode,
+                                interactive: !locked,
+                                entryOffset: _notificationEntryOffset(
+                                  placement.anchor,
+                                ),
+                                onHide: controller.hideBanner,
+                                onDismiss: controller.dismiss,
+                                onDefaultAction: (id) =>
+                                    openNotification(ref, id),
+                                onAction: controller.invokeAction,
                               ),
-                              onHide: controller.hideBanner,
-                              onDismiss: controller.dismiss,
-                              onDefaultAction: (id) =>
-                                  openNotification(ref, id),
-                              onAction: controller.invokeAction,
                             ),
                           ),
                         ),
@@ -161,6 +175,26 @@ class NotificationBannerLayer extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Moves the banner column [gap] away from its corner, in step with a
+/// banner's motion.
+class _ColumnGap extends StatelessWidget {
+  const _ColumnGap({required this.top, required this.gap, required this.child});
+
+  final bool top;
+  final double gap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedPadding(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Motion.notificationBanner,
+    curve: Curves.fastOutSlowIn,
+    padding: top ? EdgeInsets.only(top: gap) : EdgeInsets.only(bottom: gap),
+    child: child,
+  );
 }
 
 class NotificationBannerView extends StatefulWidget {
