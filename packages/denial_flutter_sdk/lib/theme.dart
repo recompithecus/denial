@@ -32,7 +32,16 @@ export 'src/theme/motion.dart'
 export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
 export 'src/theme/shell_density.dart' show ShellDensity, ShellDensityScope;
 export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
+export 'src/theme/shell_home_tokens.dart'
+    show
+        ShellDrawerTokens,
+        ShellFolderTokens,
+        ShellHoldMenuTokens,
+        ShellHomeEditorTokens,
+        ShellHomeTokens;
+export 'src/theme/shell_lock_tokens.dart' show ShellLockTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
+export 'src/theme/shell_notification_tokens.dart' show ShellNotificationTokens;
 export 'src/theme/shell_radius_scale.dart' show ShellRadiusScale;
 export 'src/theme/shell_press_state.dart' show ShellPressState;
 export 'src/theme/shell_shade_tokens.dart' show ShellShadeTokens;
