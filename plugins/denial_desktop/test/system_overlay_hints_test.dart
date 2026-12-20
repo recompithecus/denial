@@ -30,12 +30,14 @@ void main() {
         surface,
         0,
         shortcuts: false,
+        split: true,
       );
       final filling = ReferenceShellMetrics.systemOverlayRect(
         view,
         surface,
         0,
         shortcuts: false,
+        split: true,
         fillsScreen: true,
       );
       expect(card.top, ReferenceShellMetrics.statusBarHeight);
