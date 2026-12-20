@@ -42,11 +42,45 @@ HomeGridItem _app(String name) => HomeGridItem.app(
   ),
 );
 
+/// The open drawer: Files and Maps on home, Terminal taken off it. Built by
+/// name, so this test also runs where local/home-holds-placed-only gives
+/// the drawer the whole catalog as `apps` in place of `slots` and
+/// `offHome`.
+Widget _drawer({
+  required void Function(HomeGridItem app, Rect iconRect) onLaunch,
+  required void Function(HomeGridItem app, Rect tileRect, Offset global) onHold,
+}) {
+  final home = [_app('Files'), _app('Maps')];
+  final offHome = [_app('Terminal')];
+  final named = <Symbol, Object?>{
+    #openness: const AlwaysStoppedAnimation<double>(1),
+    #columns: 4,
+    #onLaunch: onLaunch,
+    #onHold: onHold,
+    #onDrag: (double _) {},
+    #onDragEnd: (double _) {},
+  };
+  try {
+    return Function.apply(HomeAppDrawer.new, const [], {
+      ...named,
+      #slots: home,
+      #offHome: offHome,
+    }) as Widget;
+  } on NoSuchMethodError {
+    return Function.apply(HomeAppDrawer.new, const [], {
+      ...named,
+      #apps: [...home, ...offHome],
+    }) as Widget;
+  }
+}
+
 /// Opens the drawer over a red home, with [topInset] above the shell.
 Future<GlobalKey> _pumpDrawer(
   WidgetTester tester, {
-  required ShellTransparencyMode transparency,
+  ShellTransparencyMode transparency = ShellTransparencyMode.off,
   double topInset = 0,
+  void Function(HomeGridItem app)? onLaunch,
+  void Function(HomeGridItem app)? onHold,
 }) async {
   tester.view.physicalSize = const Size(_width * 2, _height * 2);
   tester.view.devicePixelRatio = 2;
@@ -76,17 +110,9 @@ Future<GlobalKey> _pumpDrawer(
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: _home),
-                  HomeAppDrawer(
-                    openness: const AlwaysStoppedAnimation(1),
-                    slots: [
-                      for (final name in ['Files', 'Maps']) _app(name),
-                    ],
-                    offHome: [_app('Terminal')],
-                    columns: 4,
-                    onLaunch: (_, _) {},
-                    onHold: (_, _, _) {},
-                    onDrag: (_) {},
-                    onDragEnd: (_) {},
+                  _drawer(
+                    onLaunch: (app, _) => onLaunch?.call(app),
+                    onHold: (app, _, _) => onHold?.call(app),
                   ),
                 ],
               ),
@@ -141,5 +167,42 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('the search finds an app taken off home, and only what '
+      'matches', (tester) async {
+    await _pumpDrawer(tester);
+    expect(find.text('Files'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'term');
+    await tester.pump();
+    expect(find.text('Terminal'), findsOneWidget);
+    expect(find.text('Files'), findsNothing);
+    expect(find.text('Maps'), findsNothing);
+  });
+
+  testWidgets('Enter opens the best match', (tester) async {
+    final launched = <String>[];
+    await _pumpDrawer(tester, onLaunch: (app) => launched.add(app.id));
+    await tester.enterText(find.byType(EditableText), 'ma');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(launched, ['app:Maps.desktop']);
+  });
+
+  testWidgets('a hold on a found app hands it on, as in the whole list', (
+    tester,
+  ) async {
+    final held = <String>[];
+    await _pumpDrawer(tester, onHold: (app) => held.add(app.id));
+    await tester.enterText(find.byType(EditableText), 'term');
+    await tester.pump();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Terminal')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await finger.up();
+    await tester.pump();
+    expect(held, ['app:Terminal.desktop']);
   });
 }
