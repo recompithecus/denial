@@ -89,3 +89,18 @@ class OverviewCardLabel extends ConsumerWidget {
     );
   }
 }
+
+/// Same launcher identity as the recents label, on the split placeholder
+/// and while a resize covers a client's last frame.
+class SplitAppIcon extends ConsumerWidget {
+  const SplitAppIcon(this.window, {super.key});
+  final DenialWindow window;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final app = ref.watch(_cardApplication(window.appId));
+    return Semantics(
+      label: app.name ?? localizedWindowTitle(context, window),
+      child: AppIconImage(iconPath: app.iconPath),
+    );
+  }
+}
