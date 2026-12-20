@@ -237,6 +237,50 @@
   "@screenshotSelectionHint": {
     "description": "Instruction shown while selecting a desktop screenshot region."
   },
+  "screenshotPreviewEdit": "Edit",
+  "@screenshotPreviewEdit": {
+    "description": "Action on the preview card shown after a screenshot: open the screenshot in the editor."
+  },
+  "screenshotPreviewShare": "Share",
+  "@screenshotPreviewShare": {
+    "description": "Action on the preview card shown after a screenshot: open the editor at its Share sheet."
+  },
+  "screenshotPreviewDelete": "Delete",
+  "@screenshotPreviewDelete": {
+    "description": "Action on the preview card shown after a screenshot: delete the file."
+  },
+  "screenshotPreviewDeleted": "Screenshot deleted",
+  "@screenshotPreviewDeleted": {
+    "description": "Shown for four seconds after the preview card's Delete, with Undo."
+  },
+  "screenshotPreviewUndo": "Undo",
+  "@screenshotPreviewUndo": {
+    "description": "Restores a screenshot just deleted from the preview card."
+  },
+  "screenshotPreviewEditThumbnail": "Edit screenshot",
+  "@screenshotPreviewEditThumbnail": {
+    "description": "Accessibility label of the preview card's thumbnail, which opens the editor."
+  },
+  "recordingPreviewDeleted": "Recording deleted",
+  "@recordingPreviewDeleted": {
+    "description": "Shown for four seconds after Delete on the preview card of a screen recording, with Undo."
+  },
+  "recordingPreviewEditThumbnail": "Edit recording",
+  "@recordingPreviewEditThumbnail": {
+    "description": "Accessibility label of the thumbnail on a screen recording's preview card, which opens the editor."
+  },
+  "recordingPreviewFailed": "Could not record the screen",
+  "@recordingPreviewFailed": {
+    "description": "Shown for four seconds where the preview card would be when a screen recording did not start or left no video."
+  },
+  "capturePreviewEditorFailed": "Could not open the editor",
+  "@capturePreviewEditorFailed": {
+    "description": "Shown for four seconds where the preview card was when the screenshot or recording editor did not start or ended with an error."
+  },
+  "recordingPillStop": "Stop recording",
+  "@recordingPillStop": {
+    "description": "Accessibility label of the red pill in the status bar while the screen is recorded; a tap on it stops the recording."
+  },
   "anchorBottomCenter": "Bottom center",
   "@anchorBottomCenter": {
     "description": "English UI text for anchorBottomCenter."
@@ -2042,6 +2086,10 @@
   "quickSettingsScreenRecording": "Screen recording",
   "@quickSettingsScreenRecording": {
     "description": "Quick Settings tile that starts a screen recording, and stops it when tapped again."
+  },
+  "quickSettingsRecordScreen": "Record screen",
+  "@quickSettingsRecordScreen": {
+    "description": "Title of the Quick Settings tile that starts a screen recording, while none runs."
   },
   "quickSettingsRecording": "Recording",
   "@quickSettingsRecording": {

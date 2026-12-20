@@ -429,7 +429,10 @@ enum ShellActionKind {
   FocusUp(16),
   FocusDown(17),
   ScreenshotCaptured(18),
-  LockScreenEditor(19);
+  LockScreenEditor(19),
+  ScreenshotPending(20),
+  ScreenshotSaved(21),
+  ScreenRecordingToggle(22);
 
   final int value;
   const ShellActionKind(this.value);
@@ -456,6 +459,9 @@ enum ShellActionKind {
       case 17: return ShellActionKind.FocusDown;
       case 18: return ShellActionKind.ScreenshotCaptured;
       case 19: return ShellActionKind.LockScreenEditor;
+      case 20: return ShellActionKind.ScreenshotPending;
+      case 21: return ShellActionKind.ScreenshotSaved;
+      case 22: return ShellActionKind.ScreenRecordingToggle;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -464,7 +470,7 @@ enum ShellActionKind {
       value == null ? null : ShellActionKind.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 19;
+  static const int maxValue = 22;
   static const fb.Reader<ShellActionKind> reader = _ShellActionKindReader();
 }
 
@@ -3958,6 +3964,135 @@ class WindowEventObjectBuilder extends fb.ObjectBuilder {
     return fbBuilder.buffer;
   }
 }
+class SavedScreenshot {
+  SavedScreenshot._(this._bc, this._bcOffset);
+  factory SavedScreenshot(List<int> bytes) {
+    final rootRef = fb.BufferContext.fromBytes(bytes);
+    return reader.read(rootRef, 0);
+  }
+
+  static const fb.Reader<SavedScreenshot> reader = _SavedScreenshotReader();
+
+  final fb.BufferContext _bc;
+  final int _bcOffset;
+
+  String? get path => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 4);
+  WireRect? get rect => WireRect.reader.vTableGetNullable(_bc, _bcOffset, 6);
+  double get scale => const fb.Float64Reader().vTableGet(_bc, _bcOffset, 8, 1.0);
+  int get pixelWidth => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 10, 0);
+  int get pixelHeight => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 12, 0);
+  int get clipboardItemId => const fb.Uint64Reader().vTableGet(_bc, _bcOffset, 14, 0);
+  bool get region => const fb.BoolReader().vTableGet(_bc, _bcOffset, 16, false);
+
+  @override
+  String toString() {
+    return 'SavedScreenshot{path: ${path}, rect: ${rect}, scale: ${scale}, pixelWidth: ${pixelWidth}, pixelHeight: ${pixelHeight}, clipboardItemId: ${clipboardItemId}, region: ${region}}';
+  }
+}
+
+class _SavedScreenshotReader extends fb.TableReader<SavedScreenshot> {
+  const _SavedScreenshotReader();
+
+  @override
+  SavedScreenshot createObject(fb.BufferContext bc, int offset) => 
+    SavedScreenshot._(bc, offset);
+}
+
+class SavedScreenshotBuilder {
+  SavedScreenshotBuilder(this.fbBuilder);
+
+  final fb.Builder fbBuilder;
+
+  void begin() {
+    fbBuilder.startTable(7);
+  }
+
+  int addPathOffset(int? offset) {
+    fbBuilder.addOffset(0, offset);
+    return fbBuilder.offset;
+  }
+  int addRect(int offset) {
+    fbBuilder.addStruct(1, offset);
+    return fbBuilder.offset;
+  }
+  int addScale(double? scale) {
+    fbBuilder.addFloat64(2, scale);
+    return fbBuilder.offset;
+  }
+  int addPixelWidth(int? pixelWidth) {
+    fbBuilder.addUint32(3, pixelWidth);
+    return fbBuilder.offset;
+  }
+  int addPixelHeight(int? pixelHeight) {
+    fbBuilder.addUint32(4, pixelHeight);
+    return fbBuilder.offset;
+  }
+  int addClipboardItemId(int? clipboardItemId) {
+    fbBuilder.addUint64(5, clipboardItemId);
+    return fbBuilder.offset;
+  }
+  int addRegion(bool? region) {
+    fbBuilder.addBool(6, region);
+    return fbBuilder.offset;
+  }
+
+  int finish() {
+    return fbBuilder.endTable();
+  }
+}
+
+class SavedScreenshotObjectBuilder extends fb.ObjectBuilder {
+  final String? _path;
+  final WireRectObjectBuilder? _rect;
+  final double? _scale;
+  final int? _pixelWidth;
+  final int? _pixelHeight;
+  final int? _clipboardItemId;
+  final bool? _region;
+
+  SavedScreenshotObjectBuilder({
+    String? path,
+    WireRectObjectBuilder? rect,
+    double? scale,
+    int? pixelWidth,
+    int? pixelHeight,
+    int? clipboardItemId,
+    bool? region,
+  })
+      : _path = path,
+        _rect = rect,
+        _scale = scale,
+        _pixelWidth = pixelWidth,
+        _pixelHeight = pixelHeight,
+        _clipboardItemId = clipboardItemId,
+        _region = region;
+
+  /// Finish building, and store into the [fbBuilder].
+  @override
+  int finish(fb.Builder fbBuilder) {
+    final int? pathOffset = _path == null ? null
+        : fbBuilder.writeString(_path!);
+    fbBuilder.startTable(7);
+    fbBuilder.addOffset(0, pathOffset);
+    if (_rect != null) {
+      fbBuilder.addStruct(1, _rect!.finish(fbBuilder));
+    }
+    fbBuilder.addFloat64(2, _scale);
+    fbBuilder.addUint32(3, _pixelWidth);
+    fbBuilder.addUint32(4, _pixelHeight);
+    fbBuilder.addUint64(5, _clipboardItemId);
+    fbBuilder.addBool(6, _region);
+    return fbBuilder.endTable();
+  }
+
+  /// Convenience method to serialize to byte list.
+  @override
+  Uint8List toBytes([String? fileIdentifier]) {
+    final fbBuilder = fb.Builder(deduplicateTables: false);
+    fbBuilder.finish(finish(fbBuilder), fileIdentifier);
+    return fbBuilder.buffer;
+  }
+}
 class ShellAction {
   ShellAction._(this._bc, this._bcOffset);
   factory ShellAction(List<int> bytes) {
@@ -3975,10 +4110,11 @@ class ShellAction {
   bool get hasMonitorId => const fb.BoolReader().vTableGet(_bc, _bcOffset, 8, false);
   int get textureId => const fb.Int64Reader().vTableGet(_bc, _bcOffset, 10, 0);
   int get workspaceId => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 12, 1);
+  SavedScreenshot? get screenshot => SavedScreenshot.reader.vTableGetNullable(_bc, _bcOffset, 14);
 
   @override
   String toString() {
-    return 'ShellAction{action: ${action}, monitorId: ${monitorId}, hasMonitorId: ${hasMonitorId}, textureId: ${textureId}, workspaceId: ${workspaceId}}';
+    return 'ShellAction{action: ${action}, monitorId: ${monitorId}, hasMonitorId: ${hasMonitorId}, textureId: ${textureId}, workspaceId: ${workspaceId}, screenshot: ${screenshot}}';
   }
 }
 
@@ -3996,7 +4132,7 @@ class ShellActionBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(5);
+    fbBuilder.startTable(6);
   }
 
   int addAction(ShellActionKind? action) {
@@ -4019,6 +4155,10 @@ class ShellActionBuilder {
     fbBuilder.addUint32(4, workspaceId);
     return fbBuilder.offset;
   }
+  int addScreenshotOffset(int? offset) {
+    fbBuilder.addOffset(5, offset);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -4031,6 +4171,7 @@ class ShellActionObjectBuilder extends fb.ObjectBuilder {
   final bool? _hasMonitorId;
   final int? _textureId;
   final int? _workspaceId;
+  final SavedScreenshotObjectBuilder? _screenshot;
 
   ShellActionObjectBuilder({
     ShellActionKind? action,
@@ -4038,22 +4179,26 @@ class ShellActionObjectBuilder extends fb.ObjectBuilder {
     bool? hasMonitorId,
     int? textureId,
     int? workspaceId,
+    SavedScreenshotObjectBuilder? screenshot,
   })
       : _action = action,
         _monitorId = monitorId,
         _hasMonitorId = hasMonitorId,
         _textureId = textureId,
-        _workspaceId = workspaceId;
+        _workspaceId = workspaceId,
+        _screenshot = screenshot;
 
   /// Finish building, and store into the [fbBuilder].
   @override
   int finish(fb.Builder fbBuilder) {
-    fbBuilder.startTable(5);
+    final int? screenshotOffset = _screenshot?.getOrCreateOffset(fbBuilder);
+    fbBuilder.startTable(6);
     fbBuilder.addUint8(0, _action?.value);
     fbBuilder.addInt64(1, _monitorId);
     fbBuilder.addBool(2, _hasMonitorId);
     fbBuilder.addInt64(3, _textureId);
     fbBuilder.addUint32(4, _workspaceId);
+    fbBuilder.addOffset(5, screenshotOffset);
     return fbBuilder.endTable();
   }
 
