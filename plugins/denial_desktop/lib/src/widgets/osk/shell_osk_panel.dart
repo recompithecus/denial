@@ -17,6 +17,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_denial_mark.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_strip_halves.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -199,6 +200,7 @@ class ShellOskPanel extends StatefulWidget {
     this.onStripDragEnd,
     this.onStripDragCancel,
     this.touchpad,
+    this.stripOverHalves = false,
   });
 
   final ShellOskPresentation presentation;
@@ -276,6 +278,12 @@ class ShellOskPanel extends StatefulWidget {
   /// Shown between a split board's halves where it fits: the touchpad of
   /// desktop mode.
   final Widget? touchpad;
+
+  /// Layout C: a split board's suggestions run along its top edge, each
+  /// over a half ([OskHalvesStrip]), in
+  /// [ReferenceShellMetrics.oskHalvesStripHeight] more; the keys keep
+  /// their size.
+  final bool stripOverHalves;
 
   @override
   State<ShellOskPanel> createState() => _ShellOskPanelState();
@@ -1626,7 +1634,10 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       builder: (context, constraints) {
         final compact =
             constraints.maxWidth < 560 || constraints.maxHeight < 390;
-        final stripHeight = suggestions == null || split
+        final halves = split && widget.stripOverHalves;
+        final stripHeight = halves
+            ? ReferenceShellMetrics.oskHalvesStripHeight
+            : suggestions == null || split
             ? 0.0
             : deck
             ? (constraints.maxHeight * 0.13)
@@ -1734,7 +1745,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 sides: sides,
                 deckSides: deckSides,
               );
-        final strip = suggestions == null
+        final strip = halves
+            ? _halvesStrip(suggestions, geometry, height: stripHeight)
+            : suggestions == null
             ? null
             : _buildStrip(
                 suggestions,
@@ -1743,7 +1756,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 shortcuts: (deck || atSides || split) ? null : widget.shortcuts,
                 narrow: split,
               );
-        final stripRect = geometry.split?.strip;
+        final stripRect = halves ? null : geometry.split?.strip;
 
         final spaceLabel = _onNextLayout == null ? null : _layoutName;
         final keys = Listener(
@@ -1885,6 +1898,59 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
       onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
       child: strip,
+    );
+  }
+
+  /// Layout C: [suggestions] along the split [geometry]'s top edge, each
+  /// word over a half; while an input method composes, its candidates run
+  /// as one row from the first word's slot to the last.
+  Widget _halvesStrip(
+    ValueListenable<_StripSuggestions>? suggestions,
+    _OskGeometry geometry, {
+    required double height,
+  }) {
+    final edges = geometry.split?.rows.firstOrNull;
+    final row = geometry.rows.where((row) => row.isNotEmpty).firstOrNull;
+    if (suggestions == null || edges == null || row == null) {
+      return SizedBox(height: height);
+    }
+    final slots = OskHalvesSlots.over(
+      leftStart: row.first.rect.left,
+      leftEnd: edges.leftEnd,
+      rightStart: edges.rightStart,
+      rightEnd: row.last.rect.right,
+      height: height,
+    );
+    return ValueListenableBuilder<DenialInputMethodPanel>(
+      valueListenable: _candidates,
+      builder: (context, candidates, _) => candidates.composing
+          ? Padding(
+              padding: EdgeInsets.only(
+                left: slots.words.left,
+                right: geometry.size.width - slots.words.right,
+              ),
+              child: _buildStrip(
+                suggestions,
+                height: height,
+                deck: false,
+                shortcuts: null,
+                narrow: false,
+              ),
+            )
+          : _stripDrag(
+              SizedBox(
+                height: height,
+                child: ValueListenableBuilder<_StripSuggestions>(
+                  valueListenable: suggestions,
+                  builder: (context, stripState, _) => OskHalvesStrip(
+                    slots: slots,
+                    words: stripState.words,
+                    autoCommit: stripState.autoCommit,
+                    onSelected: _pickSuggestion,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
