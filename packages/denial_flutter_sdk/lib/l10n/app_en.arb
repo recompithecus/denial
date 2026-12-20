@@ -1897,6 +1897,14 @@
   "@quickSettingsAutoRotate": {
     "description": "Quick Settings toggle that is on while the screen follows the orientation sensor."
   },
+  "rotationSuggestionPortrait": "Turn the screen to portrait",
+  "@rotationSuggestionPortrait": {
+    "description": "Label of the round button that shows while rotation is locked and the phone is held upright: tapping it turns the screen and keeps the lock."
+  },
+  "rotationSuggestionLandscape": "Turn the screen to landscape",
+  "@rotationSuggestionLandscape": {
+    "description": "Label of the round button that shows while rotation is locked and the phone is held sideways: tapping it turns the screen and keeps the lock."
+  },
   "quickSettingsScreenRecording": "Screen recording",
   "@quickSettingsScreenRecording": {
     "description": "Quick Settings tile that starts a screen recording, and stops it when tapped again."
