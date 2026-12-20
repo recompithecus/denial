@@ -1026,9 +1026,9 @@ class _QuickSettingsTilesSection extends ConsumerWidget {
     final flashlightAvailable = ref.watch(
       flashlightProvider.select((state) => state.available),
     );
-    final singleOutput = ref.watch(
-      sceneDisplayLayoutProvider(ShellPart.of(context))
-          .select((layout) => (layout?.outputs.length ?? 0) <= 1),
+    final offersSwitch = offersPresentationSwitch(
+      desktopForced: ref.watch(desktopForcedProvider),
+      layout: ref.watch(sceneDisplayLayoutProvider(ShellPart.of(context))),
     );
     final triggersSupported = ref.watch(phoneTriggersAvailableProvider);
     // The shoulder triggers touch in the app in front: its spots are
@@ -1145,7 +1145,7 @@ class _QuickSettingsTilesSection extends ConsumerWidget {
         ),
       );
     }
-    if (singleOutput) {
+    if (offersSwitch) {
       addItem(
         const QuickSettingsGridItem(
           id: MobileQuickTileIds.desktopMode,
