@@ -447,6 +447,7 @@ impl WaylandFrontend {
             foreign_toplevel_management,
             security_context,
             text_input,
+            phone_split: None,
             keyboard_insets: Default::default(),
             system_insets: Default::default(),
             input_method,
