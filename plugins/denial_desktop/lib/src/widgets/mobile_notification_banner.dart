@@ -124,9 +124,11 @@ class _MobileNotificationBannerViewState
             : Padding(
                 key: ValueKey(notification.id),
                 padding: EdgeInsets.fromLTRB(
-                  padding.left + MobileNotificationCard.horizontalMargin,
+                  padding.left +
+                      MobileNotificationMetrics.of(context).horizontalMargin,
                   top,
-                  padding.right + MobileNotificationCard.horizontalMargin,
+                  padding.right +
+                      MobileNotificationMetrics.of(context).horizontalMargin,
                   12,
                 ),
                 child: SizedBox(

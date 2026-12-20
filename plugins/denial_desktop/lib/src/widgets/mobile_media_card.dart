@@ -148,10 +148,11 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
       decoration: mobileCardDecoration(context, radius),
       child: Padding(
         padding: metrics.visualInsets(
-          left: MobileNotificationMetrics.horizontalContentInset,
-          top: MobileNotificationMetrics.verticalContentInset,
-          right: MobileNotificationMetrics.horizontalContentInset,
-          bottom: MobileNotificationMetrics.verticalContentInset - 6,
+          left: MobileNotificationMetrics.of(context).horizontalContentInset,
+          top: MobileNotificationMetrics.of(context).verticalContentInset,
+          right: MobileNotificationMetrics.of(context).horizontalContentInset,
+          bottom:
+              MobileNotificationMetrics.of(context).verticalContentInset - 6,
         ),
         child: _body(context, heading, controls, position, length, playback),
       ),
@@ -208,7 +209,9 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
           size: visual(MobileMediaMetrics.artwork),
           radius: visual(MobileMediaMetrics.artworkRadius),
         ),
-        SizedBox(width: visual(MobileNotificationMetrics.leadingGap)),
+        SizedBox(
+          width: visual(MobileNotificationMetrics.of(context).leadingGap),
+        ),
         Expanded(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -227,28 +230,37 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
                   ),
                 ),
               if (details)
-                SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
+                SizedBox(
+                  height: visual(
+                    MobileNotificationMetrics.of(context).copySpacing,
+                  ),
+                ),
               Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ShellText.cardTitle.copyWith(
                   color: colors.textPrimary,
-                  fontSize: MobileNotificationMetrics.titleFontSize,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
+                  fontSize: MobileNotificationMetrics.of(context).titleFontSize,
+                  fontWeight: MobileNotificationMetrics.of(context).titleWeight,
+                  height: MobileNotificationMetrics.of(context).titleHeight,
                   letterSpacing: 0,
                 ),
               ),
               if (subtitle.isNotEmpty) ...[
-                SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
+                SizedBox(
+                  height: visual(
+                    MobileNotificationMetrics.of(context).copySpacing,
+                  ),
+                ),
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ShellText.base.copyWith(
                     color: colors.textSecondary,
-                    fontSize: MobileNotificationMetrics.bodyFontSize,
+                    fontSize: MobileNotificationMetrics.of(context)
+                        .bodyFontSize,
                     fontWeight: FontWeight.w400,
                     height: 1.25,
                   ),
@@ -311,7 +323,9 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         heading,
-        SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
+        SizedBox(
+          height: visual(MobileNotificationMetrics.of(context).copySpacing),
+        ),
         // A new track can arrive before its duration. Keep the controls
         // below the bar and the scaled time labels while they are hidden.
         Visibility(

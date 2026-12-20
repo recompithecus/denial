@@ -70,10 +70,16 @@ class _LockNotifications extends ConsumerWidget {
                   Padding(
                     key: ValueKey(group.key),
                     padding: EdgeInsets.fromLTRB(
-                      metrics.visual(MobileNotificationCard.horizontalMargin),
+                      metrics.visual(
+                        MobileNotificationMetrics.of(context).horizontalMargin,
+                      ),
                       0,
-                      metrics.visual(MobileNotificationCard.horizontalMargin),
-                      metrics.visual(MobileNotificationMetrics.rowSpacing),
+                      metrics.visual(
+                        MobileNotificationMetrics.of(context).horizontalMargin,
+                      ),
+                      metrics.visual(
+                        MobileNotificationMetrics.of(context).rowSpacing,
+                      ),
                     ),
                     // Swiped aside, it leaves the history; a swipe up still
                     // opens the phone.
@@ -143,10 +149,10 @@ class _LockMediaCard extends ConsumerWidget {
     return Padding(
       key: const ValueKey(mediaPlayerOpenKey),
       padding: EdgeInsets.fromLTRB(
-        metrics.visual(MobileNotificationCard.horizontalMargin),
+        metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
         0,
-        metrics.visual(MobileNotificationCard.horizontalMargin),
-        metrics.visual(MobileNotificationMetrics.rowSpacing),
+        metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
+        metrics.visual(MobileNotificationMetrics.of(context).rowSpacing),
       ),
       child: _LockNotificationPress(
         onTap: () {
