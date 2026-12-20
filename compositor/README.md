@@ -242,6 +242,17 @@ startup, after a VT switch, and after system sleep; libinput reports it
 otherwise. With no output it can light, Denial keeps the session alive and
 begins presenting when one appears, including at login.
 
+A connected external output covers the built-in panels as a closed lid
+does when the settings document sets `power.phoneScreenWithMonitor` to
+`false`, once a page flip on that output has carried a physical scanout
+time. The same rules apply: the panels turn off only while another
+enabled output stays lit, the decision is never written to the output file,
+and the panels light again when the last external output leaves. An
+output whose flips stall, or complete eight times in a row without a
+scanout time, stops covering the panels until it reconnects. The
+setting defaults to `true`, which keeps the panel lit beside a monitor
+([docs/PHONE_AND_MONITOR.md](../docs/PHONE_AND_MONITOR.md)).
+
 Command-line position assignments override the file:
 
 ```text
