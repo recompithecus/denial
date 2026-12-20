@@ -1,6 +1,7 @@
 import 'package:denial_desktop/src/state/osk_split.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/osk_strip_halves.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/theme.dart';
@@ -45,6 +46,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
       ),
     );
     final split = ref.watch(oskSplitProvider);
+    final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
     final edgePanelDrag = ref
         .read(referenceShellProvider.notifier)
         .edgePanelDrag;
@@ -82,6 +84,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     viewSize,
                     overlay.geometry!.size,
                     keyboard,
+                    stripOverHalves: stripOverHalves,
                     shortcuts: shortcuts,
                     split: split,
                   );
