@@ -111,11 +111,14 @@ class ShadeReferenceViewport extends StatelessWidget {
           viewInsets: _divideInsets(media.viewInsets, scale),
           systemGestureInsets: _divideInsets(media.systemGestureInsets, scale),
         );
+        // The reference box is laid out at its own size, also when it is
+        // larger than the viewport (a scale below 1), and then drawn to fill
+        // the viewport exactly.
         return ClipRect(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Transform.scale(
-              scale: scale,
+          child: SizedBox.fromSize(
+            size: viewport,
+            child: FittedBox(
+              fit: BoxFit.fill,
               alignment: Alignment.topLeft,
               child: SizedBox.fromSize(
                 size: referenceSize,
