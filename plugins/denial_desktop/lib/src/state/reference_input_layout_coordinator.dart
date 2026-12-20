@@ -162,6 +162,8 @@ class ReferenceInputLayoutCoordinator {
       appsMoving,
       resizeApps,
       softwareKeyboardRegions,
+      splitKeyboard: splitKeyboard,
+      homeWidgetRegions: homeWidgetRegions,
     );
   }
 
@@ -176,8 +178,10 @@ class ReferenceInputLayoutCoordinator {
     bool appsMoving,
     bool resizeApps,
     List<Rect> Function({required bool scrollStripVisible})
-    softwareKeyboardRegions,
-  ) {
+    softwareKeyboardRegions, {
+    required bool splitKeyboard,
+    required HomeWidgetRegionsSnapshot homeWidgetRegions,
+  }) {
     final quickSettingsActive = state.quickSettingsEngaged;
     final shortcuts = state.oskShortcuts;
     // An app laid out around the keyboard stays in place, so its input
