@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
 
+import '../app_menu_style.dart';
 import '../home_drag_controller.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
@@ -31,6 +32,11 @@ class _HomeDragLayerState extends State<HomeDragLayer>
     vsync: this,
     duration: const Duration(milliseconds: 240),
   )..addStatusListener(_landed);
+
+  /// What is left of a jump the icon springs over instead: 1 at the jump,
+  /// 0 at the finger.
+  late final _catchUp = AnimationController.unbounded(vsync: this);
+  Offset _catchUpFrom = Offset.zero;
   final _rect = ValueNotifier(Rect.zero);
   late final _opacity = _land.drive(
     Animatable<double>.fromCallback(
@@ -48,6 +54,7 @@ class _HomeDragLayerState extends State<HomeDragLayer>
     super.initState();
     _lift.addListener(_place);
     _land.addListener(_place);
+    _catchUp.addListener(_place);
   }
 
   @override
@@ -74,6 +81,7 @@ class _HomeDragLayerState extends State<HomeDragLayer>
     _detach();
     _lift.dispose();
     _land.dispose();
+    _catchUp.dispose();
     _rect.dispose();
     super.dispose();
   }
@@ -87,9 +95,13 @@ class _HomeDragLayerState extends State<HomeDragLayer>
     }
     if (previous == null || previous.item.id != drag.item.id) {
       _land.value = 0;
+      _catchUp.value = 0;
       _lift.forward(from: 0);
       setState(() => _shown = drag);
     } else {
+      if (drag.catchUp != previous.catchUp && drag.landing == null) {
+        _springFrom(drag.catchUpFrom);
+      }
       _shown = drag;
     }
     final landing = drag.landing;
@@ -101,6 +113,21 @@ class _HomeDragLayerState extends State<HomeDragLayer>
     _place();
   }
 
+  void _springFrom(Offset from) {
+    _catchUpFrom = from + _catchUpFrom * _catchUp.value;
+    _catchUp.value = 1;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _catchUp.value = 0;
+      return;
+    }
+    springTo(
+      _catchUp,
+      0,
+      spring: AppMenuStyle.catchUp,
+      telemetryLabel: 'home-drag-catch-up',
+    );
+  }
+
   void _landed(AnimationStatus status) {
     if (status == AnimationStatus.completed && _drag.drag.value != null) {
       _drag.landed();
@@ -108,7 +135,10 @@ class _HomeDragLayerState extends State<HomeDragLayer>
   }
 
   Rect _liftedRect(HomeDrag drag) {
-    final rect = HomeDragController.visualRectFor(drag, _drag.pointer.value);
+    final rect = HomeDragController.visualRectFor(
+      drag,
+      _drag.pointer.value,
+    ).shift(_catchUpFrom * _catchUp.value);
     if (drag.item.resizable) return rect;
     final scale = 1 + (_liftScale - 1) * Motion.standard.transform(_lift.value);
     return Rect.fromCenter(

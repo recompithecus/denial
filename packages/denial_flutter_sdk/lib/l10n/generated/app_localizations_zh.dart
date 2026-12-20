@@ -83,6 +83,78 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get homeAppMenuAppInfo => '应用信息';
+
+  @override
+  String get homeAppMenuRemoveFromFolder => '移出文件夹';
+
+  @override
+  String get homeAppMenuHide => '隐藏应用';
+
+  @override
+  String get homeAppMenuAddToHome => '添加到主屏幕';
+
+  @override
+  String get homeAppMenuRemoveFromHome => '从主屏幕移除';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '已从主屏幕移除$name';
+  }
+
+  @override
+  String homeAppMenuRemovedToDrawer(String name) {
+    return '已从主屏幕移除$name。应用在抽屉中。';
+  }
+
+  @override
+  String homeAppMenuAddedToHome(String name) {
+    return '已将$name添加到主屏幕';
+  }
+
+  @override
+  String get homeAppMenuUninstall => '卸载';
+
+  @override
+  String get homeAppMenuTapToUninstall => '再次点按以卸载';
+
+  @override
+  String get homeAppMenuClickToUninstall => '再次点击以卸载';
+
+  @override
+  String homeAppMenuHidden(String name) {
+    return '已隐藏$name';
+  }
+
+  @override
+  String homeAppMenuHideFailed(String name) {
+    return '无法隐藏$name';
+  }
+
+  @override
+  String homeAppMenuUninstalling(String name) {
+    return '正在卸载$name…';
+  }
+
+  @override
+  String homeAppMenuUninstalled(String name) {
+    return '已卸载$name';
+  }
+
+  @override
+  String homeAppMenuUninstallFailed(String name) {
+    return '无法卸载$name';
+  }
+
+  @override
+  String get homeAppMenuUndo => '撤销';
+
+  @override
+  String homeAppMenuSemantics(String name) {
+    return '$name选项';
+  }
+
+  @override
   String get actionCancel => '取消';
 
   @override
@@ -5277,6 +5349,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeEditorSharedRowDetail => '切换页面时底栏保持不变';
+
+  @override
+  String get homeEditorAddNewApps => '将新应用添加到主屏幕';
+
+  @override
+  String get homeEditorAddNewAppsDetail => '关闭后，新应用在应用抽屉和搜索中';
+
+  @override
+  String get homeEditorDrawerPutBack => '部分应用只在抽屉中。再次点按将它们放到主屏幕';
 
   @override
   String get homeEditorDone => '完成';
