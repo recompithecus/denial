@@ -1,6 +1,11 @@
+import 'package:denial_flutter_sdk/glass_configuration.dart'
+    show ShellTransparencyMode;
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
 
+import '../state/reference_shell_metrics.dart';
 import 'shade/shade_reference_geometry.dart';
 
 /// Resolves painted mobile dimensions independently of reference-page scale.
@@ -14,6 +19,27 @@ final class MobileUiMetrics {
   /// How dark a full-screen sheet of glass on a phone is, such as home's
   /// app drawer and the shade, so they read as one material.
   static const double sheetDarkness = 0.55;
+
+  /// The fill of a full-screen sheet on a phone. Over a blurred backdrop it
+  /// is [sheetDarkness] black, glass; with no blur (transparency off) it is
+  /// the opaque ground, so nothing under the sheet shows through it.
+  static Color sheetBacking(ShellThemeData theme) {
+    final blurred =
+        theme.backdropBlurEnabled &&
+        (theme.transparencyMode == ShellTransparencyMode.glass ||
+            theme.backdropBlurSigma > 0) &&
+        theme.effectivePanelOpacity < 1.0;
+    return blurred
+        ? ShellMediaColors.darkness.withValues(alpha: sheetDarkness)
+        : ShellColorScheme.dark.panelBackground.withValues(alpha: 1);
+  }
+
+  /// Where a shell surface that covers the screen starts its content: under
+  /// the system inset and the shell's own status bar, which draws over it
+  /// and is not part of [MediaQuery]'s padding.
+  static double belowStatusBar(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).top +
+      ReferenceShellMetrics.statusBarHeight;
 
   const MobileUiMetrics._(this._visualScale);
 
