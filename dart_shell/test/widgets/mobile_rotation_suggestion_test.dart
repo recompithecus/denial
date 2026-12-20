@@ -4,11 +4,18 @@
 // session is locked.
 import 'dart:math' as math;
 
+import 'package:denial_desktop/src/state/reference_input_layout_coordinator.dart';
+import 'package:denial_desktop/src/state/reference_shell_state.dart';
 import 'package:denial_desktop/src/widgets/mobile_rotation_suggestion.dart';
 import 'package:denial_desktop/src/widgets/rotation_suggestion/rotation_suggestion_place.dart';
+import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/state.dart' show ShellState;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The phone's panel at its scale: 1216 x 2688 px at 2.25.
@@ -37,6 +44,7 @@ class _Harness {
   _Harness(this.tester);
 
   final WidgetTester tester;
+  final container = ProviderContainer();
   final holds = <int>[];
   RotationSuggestion suggestion = RotationSuggestion.none;
   bool covered = false;
@@ -45,28 +53,35 @@ class _Harness {
   bool reduced = false;
 
   Future<void> pump() => tester.pumpWidget(
-    DenialLocalizationScope(
-      locale: const Locale('en'),
-      child: MediaQuery(
-        data: MediaQueryData(size: _portrait, disableAnimations: reduced),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RotationSuggestionOverlay(
-                suggestion: suggestion,
-                covered: covered,
-                app: app,
-                keyboard: keyboard,
-                onHold: holds.add,
-              ),
-            ],
+    UncontrolledProviderScope(
+      container: container,
+      child: DenialLocalizationScope(
+        locale: const Locale('en'),
+        child: MediaQuery(
+          data: MediaQueryData(size: _portrait, disableAnimations: reduced),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RotationSuggestionOverlay(
+                  suggestion: suggestion,
+                  covered: covered,
+                  app: app,
+                  keyboard: keyboard,
+                  onHold: holds.add,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     ),
   );
+
+  /// The shell's input regions, as the mobile input layout reads them.
+  ShellInteractionSnapshot get regions =>
+      container.read(shellInteractionRegistryProvider);
 
   Future<void> offer(int? offered, {int held = 0}) {
     suggestion = RotationSuggestion(held: held, offered: offered);
@@ -99,6 +114,7 @@ Future<_Harness> _harness(WidgetTester tester) async {
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final harness = _Harness(tester);
+  addTearDown(harness.container.dispose);
   await harness.pump();
   return harness;
 }
@@ -249,4 +265,87 @@ void main() {
     await h.offer(null);
     expect(h.shown, isFalse);
   });
+
+  testWidgets('a touch on the button reaches no app: its hit area is the '
+      'shell\'s', (tester) async {
+    final h = await _harness(tester);
+    await h.offer(1);
+    await h.settle();
+    final hit = Rect.fromCenter(
+      center: const Offset(471, 69),
+      width: 72,
+      height: 72,
+    );
+    expect(h.regions.childRegionsAboveWindows, [hit]);
+
+    // With an app in front, the input layout gives the shell that rect
+    // over the app, so Denial routes a touch there to the shell alone.
+    final app = _app();
+    final state = ReferenceShellState.initial(
+      ShellState(
+        windows: [app],
+        windowSnapshotSequence: 1,
+        locked: false,
+        foregroundObjectId: app.objectId,
+      ),
+    ).copyWith(foregroundObjectId: app.objectId);
+    expect(state.inputWindow, isNotNull);
+    final bridge = _RecordingBridge();
+    ReferenceInputLayoutCoordinator(bridge)
+        .publish(state: state, viewSize: _portrait, interactions: h.regions);
+    final layout = bridge.published.last;
+    expect(layout.shellRegions, contains(hit));
+    expect(layout.windows.single.window.objectId, app.objectId);
+
+    // Gone, it leaves the touch to the app again.
+    await h.offer(null);
+    await h.settle();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    await tester.pump();
+    expect(h.shown, isFalse);
+    expect(h.regions.childRegionsAboveWindows, isEmpty);
+  });
+}
+
+DenialWindow _app() => DenialWindow(
+  objectId: 7,
+  objectKind: 'xdg',
+  surfaceId: 7,
+  windowId: 7,
+  textureId: 7,
+  title: 'app',
+  appId: 'app',
+  width: 540,
+  height: 1195,
+  surfaceX: 0,
+  surfaceY: 0,
+  surfaceWidth: 540,
+  surfaceHeight: 1195,
+  textureSourceX: 0,
+  textureSourceY: 0,
+  textureSourceWidth: 540,
+  textureSourceHeight: 1195,
+  geometryX: 0,
+  geometryY: 0,
+  geometryWidth: 540,
+  geometryHeight: 1195,
+  monitorId: 1,
+  transform: 0,
+  scale120: 120,
+  contentX: 0,
+  contentY: 0,
+  contentWidth: 540,
+  contentHeight: 1195,
+  contentKind: DenialWindowContentKind.surfaceTree,
+);
+
+class _RecordingBridge extends DenialBridge {
+  final published = <InputLayoutSnapshot>[];
+
+  @override
+  bool publishInputLayout(InputLayoutSnapshot snapshot) {
+    published.add(snapshot);
+    return true;
+  }
 }

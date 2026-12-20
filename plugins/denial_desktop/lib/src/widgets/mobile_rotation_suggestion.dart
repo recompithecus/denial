@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -21,7 +22,8 @@ import 'rotation_suggestion/rotation_suggestion_style.dart';
 /// with Denial's own turn; the lock stays on and holds the new way.
 ///
 /// It sits above the gesture layers so its hit area wins there, and so above
-/// the lock screen too: it hides itself whenever the session is locked.
+/// the lock screen too: it hides itself whenever the session is locked. Its
+/// hit area is a [ShellInputRegion], so a touch on it reaches no app.
 class MobileRotationSuggestion extends ConsumerWidget {
   const MobileRotationSuggestion({super.key});
 
@@ -257,9 +259,14 @@ class _RotationSuggestionOverlayState extends State<RotationSuggestionOverlay>
                 top: spot.center.dy - hit / 2,
                 width: hit,
                 height: hit,
-                child: Transform.rotate(
-                  angle: spot.turn,
-                  child: _button(context, spot, disc),
+                // The whole hit area is the shell's: Denial gives a touch
+                // there to the shell alone, never to the app below.
+                child: ShellInputRegion(
+                  debugLabel: 'Rotation suggestion',
+                  child: Transform.rotate(
+                    angle: spot.turn,
+                    child: _button(context, spot, disc),
+                  ),
                 ),
               ),
             ],
