@@ -1,0 +1,1337 @@
+{
+  "appZoom": 0.8999999761581421,
+  "presets": [
+    {
+      "argb": "#ffc7b7fa",
+      "name": "Lavender"
+    },
+    {
+      "argb": "#ffa9bfd8",
+      "name": "Mist"
+    },
+    {
+      "argb": "#ffa9c8a2",
+      "name": "Sage"
+    },
+    {
+      "argb": "#ffd8c39c",
+      "name": "Sand"
+    },
+    {
+      "argb": "#ffe0ad9f",
+      "name": "Clay"
+    },
+    {
+      "argb": "#ffe2adc6",
+      "name": "Rose"
+    },
+    {
+      "argb": "#ffd0bcff",
+      "name": "Lavender, bright"
+    },
+    {
+      "argb": "#ff8ab4f8",
+      "name": "Blue"
+    },
+    {
+      "argb": "#ff5ec4c0",
+      "name": "Teal"
+    },
+    {
+      "argb": "#ff8fd9a8",
+      "name": "Green"
+    },
+    {
+      "argb": "#fff2b35e",
+      "name": "Amber"
+    },
+    {
+      "argb": "#fff28aa8",
+      "name": "Rose, bright"
+    }
+  ],
+  "themes": [
+    {
+      "accentRule": "Readable",
+      "accents": {
+        "dark": [
+          {
+            "accent": "#d0bcff",
+            "accentText": "#d0bcff",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Your accent",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.648,
+            "onControl": 6.983
+          },
+          {
+            "accent": "#c7b7fa",
+            "accentText": "#c7b7fa",
+            "chosen": "#c7b7fa",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Lavender",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.131,
+            "onControl": 6.565
+          },
+          {
+            "accent": "#a9bfd8",
+            "accentText": "#a9bfd8",
+            "chosen": "#a9bfd8",
+            "chroma": 0.184,
+            "moved": false,
+            "name": "Mist",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.814,
+            "onControl": 6.309
+          },
+          {
+            "accent": "#a9c8a2",
+            "accentText": "#a9c8a2",
+            "chosen": "#a9c8a2",
+            "chroma": 0.149,
+            "moved": false,
+            "name": "Sage",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.052,
+            "onControl": 6.502
+          },
+          {
+            "accent": "#d8c39c",
+            "accentText": "#d8c39c",
+            "chosen": "#d8c39c",
+            "chroma": 0.235,
+            "moved": false,
+            "name": "Sand",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.568,
+            "onControl": 6.919
+          },
+          {
+            "accent": "#e0ad9f",
+            "accentText": "#e0ad9f",
+            "chosen": "#e0ad9f",
+            "chroma": 0.255,
+            "moved": false,
+            "name": "Clay",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.474,
+            "onControl": 6.035
+          },
+          {
+            "accent": "#e2adc6",
+            "accentText": "#e2adc6",
+            "chosen": "#e2adc6",
+            "chroma": 0.208,
+            "moved": false,
+            "name": "Rose",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.741,
+            "onControl": 6.25
+          },
+          {
+            "accent": "#d0bcff",
+            "accentText": "#d0bcff",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Lavender, bright",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.648,
+            "onControl": 6.983
+          },
+          {
+            "accent": "#8ab4f8",
+            "accentText": "#8ab4f8",
+            "chosen": "#8ab4f8",
+            "chroma": 0.431,
+            "moved": false,
+            "name": "Blue",
+            "onAccent": "#292825",
+            "onAccentContrast": 6.995,
+            "onControl": 5.648
+          },
+          {
+            "accent": "#5ec4c0",
+            "accentText": "#5ec4c0",
+            "chosen": "#5ec4c0",
+            "chroma": 0.4,
+            "moved": false,
+            "name": "Teal",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.113,
+            "onControl": 5.744
+          },
+          {
+            "accent": "#8fd9a8",
+            "accentText": "#8fd9a8",
+            "chosen": "#8fd9a8",
+            "chroma": 0.29,
+            "moved": false,
+            "name": "Green",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.886,
+            "onControl": 7.175
+          },
+          {
+            "accent": "#f2b35e",
+            "accentText": "#f2b35e",
+            "chosen": "#f2b35e",
+            "chroma": 0.58,
+            "moved": false,
+            "name": "Amber",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.992,
+            "onControl": 6.453
+          },
+          {
+            "accent": "#f28aa8",
+            "accentText": "#f28aa8",
+            "chosen": "#f28aa8",
+            "chroma": 0.408,
+            "moved": false,
+            "name": "Rose, bright",
+            "onAccent": "#292825",
+            "onAccentContrast": 6.301,
+            "onControl": 5.088
+          }
+        ],
+        "light": [
+          {
+            "accent": "#d0bcff",
+            "accentText": "#746a88",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Your accent",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.648,
+            "onControl": 1.444
+          },
+          {
+            "accent": "#c7b7fa",
+            "accentText": "#716986",
+            "chosen": "#c7b7fa",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Lavender",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.131,
+            "onControl": 1.536
+          },
+          {
+            "accent": "#a9bfd8",
+            "accentText": "#636d76",
+            "chosen": "#a9bfd8",
+            "chroma": 0.184,
+            "moved": false,
+            "name": "Mist",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.814,
+            "onControl": 1.598
+          },
+          {
+            "accent": "#a9c8a2",
+            "accentText": "#63705e",
+            "chosen": "#a9c8a2",
+            "chroma": 0.149,
+            "moved": false,
+            "name": "Sage",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.052,
+            "onControl": 1.551
+          },
+          {
+            "accent": "#d8c39c",
+            "accentText": "#796e5b",
+            "chosen": "#d8c39c",
+            "chroma": 0.235,
+            "moved": false,
+            "name": "Sand",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.568,
+            "onControl": 1.457
+          },
+          {
+            "accent": "#e0ad9f",
+            "accentText": "#7c645c",
+            "chosen": "#e0ad9f",
+            "chroma": 0.255,
+            "moved": false,
+            "name": "Clay",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.474,
+            "onControl": 1.671
+          },
+          {
+            "accent": "#e2adc6",
+            "accentText": "#7d646e",
+            "chosen": "#e2adc6",
+            "chroma": 0.208,
+            "moved": false,
+            "name": "Rose",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.741,
+            "onControl": 1.613
+          },
+          {
+            "accent": "#d0bcff",
+            "accentText": "#746a88",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Lavender, bright",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.648,
+            "onControl": 1.444
+          },
+          {
+            "accent": "#8ab4f8",
+            "accentText": "#556784",
+            "chosen": "#8ab4f8",
+            "chroma": 0.431,
+            "moved": false,
+            "name": "Blue",
+            "onAccent": "#292825",
+            "onAccentContrast": 6.995,
+            "onControl": 1.785
+          },
+          {
+            "accent": "#5ec4c0",
+            "accentText": "#416f6b",
+            "chosen": "#5ec4c0",
+            "chroma": 0.4,
+            "moved": false,
+            "name": "Teal",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.113,
+            "onControl": 1.755
+          },
+          {
+            "accent": "#8fd9a8",
+            "accentText": "#587860",
+            "chosen": "#8fd9a8",
+            "chroma": 0.29,
+            "moved": false,
+            "name": "Green",
+            "onAccent": "#292825",
+            "onAccentContrast": 8.886,
+            "onControl": 1.405
+          },
+          {
+            "accent": "#f2b35e",
+            "accentText": "#84663f",
+            "chosen": "#f2b35e",
+            "chroma": 0.58,
+            "moved": false,
+            "name": "Amber",
+            "onAccent": "#292825",
+            "onAccentContrast": 7.992,
+            "onControl": 1.562
+          },
+          {
+            "accent": "#f28aa8",
+            "accentText": "#985e6d",
+            "chosen": "#f28aa8",
+            "chroma": 0.408,
+            "moved": false,
+            "name": "Rose, bright",
+            "onAccent": "#292825",
+            "onAccentContrast": 6.301,
+            "onControl": 1.982
+          }
+        ]
+      },
+      "elevation": {
+        "floating": {
+          "alpha": 0.18,
+          "blur": {
+            "pointer": 17.0,
+            "pointerLp": 15.3,
+            "touch": 17.0,
+            "touchLp": 15.3
+          },
+          "offset": {
+            "pointer": 4.0,
+            "pointerLp": 3.6,
+            "touch": 4.0,
+            "touchLp": 3.6
+          }
+        },
+        "hairline": 0.5,
+        "islandShadow": true,
+        "rowDividers": true
+      },
+      "fonts": [
+        "Noto Sans",
+        "Adwaita Sans",
+        "Inter",
+        "Cantarell",
+        "DejaVu Sans"
+      ],
+      "id": "denial",
+      "palettes": {
+        "dark": {
+          "canvas": "#22211f",
+          "control": "#383734",
+          "edgeAlpha": 0.12,
+          "error": "#ff8a80",
+          "foreground": "#f2f1ef",
+          "panel": "#2c2b29",
+          "raised": "#2c2b29",
+          "secondary": "#bbb9b5",
+          "separator": "#b5b2ab",
+          "separatorAlpha": 0.141,
+          "shadowAlpha": 0.18,
+          "success": "#81c995",
+          "tertiary": "#bbb9b5"
+        },
+        "light": {
+          "canvas": "#f7f6f3",
+          "control": "#eeece7",
+          "edgeAlpha": 0.1,
+          "error": "#b3261e",
+          "foreground": "#292825",
+          "panel": "#ffffff",
+          "raised": "#ffffff",
+          "secondary": "#625f59",
+          "separator": "#625f59",
+          "separatorAlpha": 0.16,
+          "shadowAlpha": 0.08,
+          "success": "#188038",
+          "tertiary": "#625f59"
+        }
+      },
+      "radii": {
+        "base": 20.0,
+        "baseLp": 18.0,
+        "groupInset": 6.0,
+        "groupPointerLp": 16.2,
+        "groupShare": 0.7,
+        "groupTouchLp": 16.2,
+        "min": 3.0,
+        "nestedPointerLp": 8.91,
+        "nestedShare": 0.55,
+        "nestedTouchLp": 8.91,
+        "pointerShare": 1.0
+      },
+      "sizes": {
+        "bar": {
+          "pointer": 56.0,
+          "pointerLp": 50.4,
+          "touch": 56.0,
+          "touchLp": 50.4
+        },
+        "chevron": {
+          "pointer": 20.0,
+          "pointerLp": 18.0,
+          "touch": 20.0,
+          "touchLp": 18.0
+        },
+        "dot": {
+          "pointer": 16.0,
+          "pointerLp": 14.4,
+          "touch": 16.0,
+          "touchLp": 14.4
+        },
+        "field": {
+          "pointer": 40.0,
+          "pointerLp": 36.0,
+          "touch": 48.0,
+          "touchLp": 43.2
+        },
+        "glyph": {
+          "pointer": 22.0,
+          "pointerLp": 19.8,
+          "touch": 22.0,
+          "touchLp": 19.8
+        },
+        "knob": {
+          "pointer": 20.0,
+          "pointerLp": 18.0,
+          "touch": 20.0,
+          "touchLp": 18.0
+        },
+        "option": {
+          "pointer": 48.0,
+          "pointerLp": 43.2,
+          "touch": 48.0,
+          "touchLp": 43.2
+        },
+        "plate": {
+          "pointer": 33.0,
+          "pointerLp": 29.7,
+          "touch": 40.0,
+          "touchLp": 36.0
+        },
+        "rail": {
+          "pointer": 26.0,
+          "pointerLp": 23.4,
+          "touch": 26.0,
+          "touchLp": 23.4
+        },
+        "segment": {
+          "pointer": 36.0,
+          "pointerLp": 32.4,
+          "touch": 36.0,
+          "touchLp": 32.4
+        },
+        "sliderHit": {
+          "pointer": 48.0,
+          "pointerLp": 43.2,
+          "touch": 48.0,
+          "touchLp": 43.2
+        },
+        "switchHeight": {
+          "pointer": 26.0,
+          "pointerLp": 23.4,
+          "touch": 26.0,
+          "touchLp": 23.4
+        },
+        "switchWidth": {
+          "pointer": 45.0,
+          "pointerLp": 40.5,
+          "touch": 45.0,
+          "touchLp": 40.5
+        },
+        "target": {
+          "pointer": 48.0,
+          "pointerLp": 43.2,
+          "touch": 48.0,
+          "touchLp": 43.2
+        },
+        "thumb": {
+          "pointer": 3.0,
+          "pointerLp": 2.7,
+          "touch": 3.0,
+          "touchLp": 2.7
+        }
+      },
+      "space": {
+        "edge": {
+          "pointer": 12.0,
+          "pointerLp": 10.8,
+          "touch": 12.0,
+          "touchLp": 10.8
+        },
+        "edgeTight": {
+          "pointer": 12.0,
+          "pointerLp": 10.8,
+          "touch": 12.0,
+          "touchLp": 10.8
+        },
+        "gapControl": {
+          "pointer": 4.0,
+          "pointerLp": 3.6,
+          "touch": 4.0,
+          "touchLp": 3.6
+        },
+        "gapGlyph": {
+          "pointer": 14.0,
+          "pointerLp": 12.6,
+          "touch": 14.0,
+          "touchLp": 12.6
+        },
+        "gapLine": {
+          "pointer": 2.0,
+          "pointerLp": 1.8,
+          "touch": 2.0,
+          "touchLp": 1.8
+        },
+        "groupGap": {
+          "pointer": 10.0,
+          "pointerLp": 9.0,
+          "touch": 10.0,
+          "touchLp": 9.0
+        },
+        "gutter": 6.0,
+        "highlight": {
+          "pointer": 0.0,
+          "pointerLp": 0.0,
+          "touch": 0.0,
+          "touchLp": 0.0
+        },
+        "inset": {
+          "pointer": 12.0,
+          "pointerLp": 10.8,
+          "touch": 16.0,
+          "touchLp": 14.4
+        },
+        "insetY": {
+          "pointer": 12.0,
+          "pointerLp": 10.8,
+          "touch": 12.0,
+          "touchLp": 10.8
+        },
+        "labelAbove": {
+          "pointer": 10.0,
+          "pointerLp": 9.0,
+          "touch": 10.0,
+          "touchLp": 9.0
+        },
+        "labelBelow": {
+          "pointer": 6.0,
+          "pointerLp": 5.4,
+          "touch": 6.0,
+          "touchLp": 5.4
+        },
+        "narrow": {
+          "pointer": 0.0,
+          "pointerLp": 0.0,
+          "touch": 0.0,
+          "touchLp": 0.0
+        },
+        "pageTop": {
+          "pointer": 10.0,
+          "pointerLp": 9.0,
+          "touch": 10.0,
+          "touchLp": 9.0
+        },
+        "panelPad": {
+          "pointer": 6.0,
+          "pointerLp": 5.4,
+          "touch": 6.0,
+          "touchLp": 5.4
+        },
+        "rowFloor": {
+          "pointer": 0.0,
+          "pointerLp": 0.0,
+          "touch": 0.0,
+          "touchLp": 0.0
+        }
+      },
+      "states": {
+        "control": {
+          "alpha": 0.08,
+          "kind": "ink"
+        },
+        "disabled": 0.5,
+        "hover": {
+          "alpha": 0.05,
+          "kind": "ink"
+        },
+        "picked": {
+          "kind": "accent"
+        },
+        "pressed": {
+          "alpha": 0.16,
+          "kind": "ink"
+        },
+        "quantity": {
+          "kind": "accent"
+        },
+        "segmentTrack": {
+          "alpha": 0.08,
+          "kind": "ink"
+        },
+        "selected": {
+          "alpha": 0.08,
+          "kind": "ink"
+        },
+        "veil": {
+          "alpha": 0.16,
+          "kind": "ink"
+        }
+      },
+      "timing": {
+        "arrive": 240,
+        "control": {
+          "damping": 60.0,
+          "stiffness": 900.0
+        },
+        "dim": 160,
+        "dimAlpha": 0.28,
+        "fade": 160,
+        "launch": 380,
+        "out": 160,
+        "pressHold": 0,
+        "quick": 160,
+        "settle": 200,
+        "slide": 300
+      },
+      "type": {
+        "body": {
+          "pointer": 14.0,
+          "pointerLp": 12.6,
+          "touch": 14.0,
+          "touchLp": 12.6
+        },
+        "caption": {
+          "pointer": 12.0,
+          "pointerLp": 10.8,
+          "touch": 12.0,
+          "touchLp": 10.8
+        },
+        "display": {
+          "pointer": 28.0,
+          "pointerLp": 25.2,
+          "touch": 28.0,
+          "touchLp": 25.2
+        },
+        "heading": {
+          "pointer": 20.0,
+          "pointerLp": 18.0,
+          "touch": 20.0,
+          "touchLp": 18.0
+        },
+        "title": {
+          "pointer": 16.0,
+          "pointerLp": 14.4,
+          "touch": 16.0,
+          "touchLp": 14.4
+        }
+      },
+      "weights": {
+        "medium": 400.0,
+        "regular": 400.0,
+        "strong": 600.0
+      }
+    },
+    {
+      "accentRule": "Floor { ratio: 4.5 }",
+      "accents": {
+        "dark": [
+          {
+            "accent": "#d0bcff",
+            "accentText": "#d0bcff",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Your accent",
+            "onAccent": "#28174f",
+            "onAccentContrast": 9.293,
+            "onControl": 6.706
+          },
+          {
+            "accent": "#c7b7fa",
+            "accentText": "#c7b7fa",
+            "chosen": "#c7b7fa",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Lavender",
+            "onAccent": "#24174f",
+            "onAccentContrast": 8.838,
+            "onControl": 6.304
+          },
+          {
+            "accent": "#a9bfd8",
+            "accentText": "#a9bfd8",
+            "chosen": "#a9bfd8",
+            "chroma": 0.184,
+            "moved": false,
+            "name": "Mist",
+            "onAccent": "#203246",
+            "onAccentContrast": 6.93,
+            "onControl": 6.059
+          },
+          {
+            "accent": "#a9c8a2",
+            "accentText": "#a9c8a2",
+            "chosen": "#a9c8a2",
+            "chroma": 0.149,
+            "moved": false,
+            "name": "Sage",
+            "onAccent": "#2b4026",
+            "onAccentContrast": 6.153,
+            "onControl": 6.244
+          },
+          {
+            "accent": "#d8c39c",
+            "accentText": "#d8c39c",
+            "chosen": "#d8c39c",
+            "chroma": 0.235,
+            "moved": false,
+            "name": "Sand",
+            "onAccent": "#493a1d",
+            "onAccentContrast": 6.403,
+            "onControl": 6.644
+          },
+          {
+            "accent": "#e0ad9f",
+            "accentText": "#e0ad9f",
+            "chosen": "#e0ad9f",
+            "chroma": 0.255,
+            "moved": false,
+            "name": "Clay",
+            "onAccent": "#4d2419",
+            "onAccentContrast": 6.731,
+            "onControl": 5.796
+          },
+          {
+            "accent": "#e2adc6",
+            "accentText": "#e2adc6",
+            "chosen": "#e2adc6",
+            "chroma": 0.208,
+            "moved": false,
+            "name": "Rose",
+            "onAccent": "#4b1b32",
+            "onAccentContrast": 7.341,
+            "onControl": 6.002
+          },
+          {
+            "accent": "#d0bcff",
+            "accentText": "#d0bcff",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": false,
+            "name": "Lavender, bright",
+            "onAccent": "#28174f",
+            "onAccentContrast": 9.293,
+            "onControl": 6.706
+          },
+          {
+            "accent": "#8ab4f8",
+            "accentText": "#8ab4f8",
+            "chosen": "#8ab4f8",
+            "chroma": 0.431,
+            "moved": false,
+            "name": "Blue",
+            "onAccent": "#172c4f",
+            "onAccentContrast": 6.601,
+            "onControl": 5.424
+          },
+          {
+            "accent": "#5ec4c0",
+            "accentText": "#5ec4c0",
+            "chosen": "#5ec4c0",
+            "chroma": 0.4,
+            "moved": false,
+            "name": "Teal",
+            "onAccent": "#1b4b49",
+            "onAccentContrast": 4.715,
+            "onControl": 5.516
+          },
+          {
+            "accent": "#8fd9a8",
+            "accentText": "#8fd9a8",
+            "chosen": "#8fd9a8",
+            "chroma": 0.29,
+            "moved": false,
+            "name": "Green",
+            "onAccent": "#1a4c2b",
+            "onAccentContrast": 5.992,
+            "onControl": 6.89
+          },
+          {
+            "accent": "#f2b35e",
+            "accentText": "#f2b35e",
+            "chosen": "#f2b35e",
+            "chroma": 0.58,
+            "moved": false,
+            "name": "Amber",
+            "onAccent": "#4f3717",
+            "onAccentContrast": 6.02,
+            "onControl": 6.197
+          },
+          {
+            "accent": "#f28aa8",
+            "accentText": "#f28aa8",
+            "chosen": "#f28aa8",
+            "chroma": 0.408,
+            "moved": false,
+            "name": "Rose, bright",
+            "onAccent": "#4f1727",
+            "onAccentContrast": 6.047,
+            "onControl": 4.886
+          }
+        ],
+        "light": [
+          {
+            "accent": "#655095",
+            "accentText": "#655095",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": true,
+            "name": "Your accent",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.699,
+            "onControl": 4.92
+          },
+          {
+            "accent": "#615095",
+            "accentText": "#615095",
+            "chosen": "#c7b7fa",
+            "chroma": 0.263,
+            "moved": true,
+            "name": "Lavender",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.797,
+            "onControl": 4.992
+          },
+          {
+            "accent": "#476484",
+            "accentText": "#476484",
+            "chosen": "#a9bfd8",
+            "chroma": 0.184,
+            "moved": true,
+            "name": "Mist",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.133,
+            "onControl": 4.504
+          },
+          {
+            "accent": "#466a3e",
+            "accentText": "#466a3e",
+            "chosen": "#a9c8a2",
+            "chroma": 0.149,
+            "moved": true,
+            "name": "Sage",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.192,
+            "onControl": 4.547
+          },
+          {
+            "accent": "#705e3c",
+            "accentText": "#705e3c",
+            "chosen": "#d8c39c",
+            "chroma": 0.235,
+            "moved": true,
+            "name": "Sand",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.259,
+            "onControl": 4.597
+          },
+          {
+            "accent": "#845447",
+            "accentText": "#845447",
+            "chosen": "#e0ad9f",
+            "chroma": 0.255,
+            "moved": true,
+            "name": "Clay",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.287,
+            "onControl": 4.617
+          },
+          {
+            "accent": "#8e4c6c",
+            "accentText": "#8e4c6c",
+            "chosen": "#e2adc6",
+            "chroma": 0.208,
+            "moved": true,
+            "name": "Rose",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.176,
+            "onControl": 4.536
+          },
+          {
+            "accent": "#655095",
+            "accentText": "#655095",
+            "chosen": "#d0bcff",
+            "chroma": 0.263,
+            "moved": true,
+            "name": "Lavender, bright",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.699,
+            "onControl": 4.92
+          },
+          {
+            "accent": "#496188",
+            "accentText": "#496188",
+            "chosen": "#8ab4f8",
+            "chroma": 0.431,
+            "moved": true,
+            "name": "Blue",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.271,
+            "onControl": 4.606
+          },
+          {
+            "accent": "#376764",
+            "accentText": "#376764",
+            "chosen": "#5ec4c0",
+            "chroma": 0.4,
+            "moved": true,
+            "name": "Teal",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.39,
+            "onControl": 4.693
+          },
+          {
+            "accent": "#396a4a",
+            "accentText": "#396a4a",
+            "chosen": "#8fd9a8",
+            "chroma": 0.29,
+            "moved": true,
+            "name": "Green",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.298,
+            "onControl": 4.625
+          },
+          {
+            "accent": "#745d3e",
+            "accentText": "#745d3e",
+            "chosen": "#f2b35e",
+            "chroma": 0.58,
+            "moved": true,
+            "name": "Amber",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.217,
+            "onControl": 4.566
+          },
+          {
+            "accent": "#8e4c60",
+            "accentText": "#8e4c60",
+            "chosen": "#f28aa8",
+            "chroma": 0.408,
+            "moved": true,
+            "name": "Rose, bright",
+            "onAccent": "#ffffff",
+            "onAccentContrast": 6.263,
+            "onControl": 4.6
+          }
+        ]
+      },
+      "elevation": {
+        "floating": {
+          "alpha": 0.42,
+          "blur": {
+            "pointer": 28.889,
+            "pointerLp": 26.0,
+            "touch": 37.778,
+            "touchLp": 34.0
+          },
+          "offset": {
+            "pointer": 8.889,
+            "pointerLp": 8.0,
+            "touch": 11.111,
+            "touchLp": 10.0
+          }
+        },
+        "hairline": 1.111,
+        "islandShadow": false,
+        "rowDividers": false
+      },
+      "fonts": [
+        "Adwaita Sans",
+        "Inter",
+        "Noto Sans",
+        "DejaVu Sans"
+      ],
+      "id": "design-language",
+      "palettes": {
+        "dark": {
+          "canvas": "#14171d",
+          "control": "#343a45",
+          "edgeAlpha": 0.0,
+          "error": "#ff8a80",
+          "foreground": "#f4eff4",
+          "panel": "#1b1f27",
+          "raised": "#22262d",
+          "secondary": "#cac4d0",
+          "separator": "#938f99",
+          "separatorAlpha": 0.24,
+          "shadowAlpha": 0.42,
+          "success": "#81c995",
+          "tertiary": "#a9a3af"
+        },
+        "light": {
+          "canvas": "#f5f5f9",
+          "control": "#dcdce6",
+          "edgeAlpha": 0.0,
+          "error": "#b3261e",
+          "foreground": "#1b1b21",
+          "panel": "#eeeef4",
+          "raised": "#ebebf2",
+          "secondary": "#45454f",
+          "separator": "#686873",
+          "separatorAlpha": 0.32,
+          "shadowAlpha": 0.18,
+          "success": "#188038",
+          "tertiary": "#686873"
+        }
+      },
+      "radii": {
+        "base": 23.333,
+        "baseLp": 21.0,
+        "groupInset": 0.0,
+        "groupPointerLp": 12.6,
+        "groupShare": 1.0,
+        "groupTouchLp": 25.2,
+        "min": 3.0,
+        "nestedPointerLp": 6.93,
+        "nestedShare": 0.55,
+        "nestedTouchLp": 13.86,
+        "pointerShare": 0.5
+      },
+      "sizes": {
+        "bar": {
+          "pointer": 53.333,
+          "pointerLp": 48.0,
+          "touch": 97.778,
+          "touchLp": 88.0
+        },
+        "chevron": {
+          "pointer": 14.4,
+          "pointerLp": 12.96,
+          "touch": 22.4,
+          "touchLp": 20.16
+        },
+        "dot": {
+          "pointer": 15.556,
+          "pointerLp": 14.0,
+          "touch": 24.444,
+          "touchLp": 22.0
+        },
+        "field": {
+          "pointer": 40.0,
+          "pointerLp": 36.0,
+          "touch": 66.667,
+          "touchLp": 60.0
+        },
+        "glyph": {
+          "pointer": 20.0,
+          "pointerLp": 18.0,
+          "touch": 31.111,
+          "touchLp": 28.0
+        },
+        "knob": {
+          "pointer": 15.556,
+          "pointerLp": 14.0,
+          "touch": 26.667,
+          "touchLp": 24.0
+        },
+        "option": {
+          "pointer": 42.222,
+          "pointerLp": 38.0,
+          "touch": 80.0,
+          "touchLp": 72.0
+        },
+        "plate": {
+          "pointer": 0.0,
+          "pointerLp": 0.0,
+          "touch": 0.0,
+          "touchLp": 0.0
+        },
+        "rail": {
+          "pointer": 4.444,
+          "pointerLp": 4.0,
+          "touch": 6.667,
+          "touchLp": 6.0
+        },
+        "segment": {
+          "pointer": 35.556,
+          "pointerLp": 32.0,
+          "touch": 53.333,
+          "touchLp": 48.0
+        },
+        "sliderHit": {
+          "pointer": 26.667,
+          "pointerLp": 24.0,
+          "touch": 53.333,
+          "touchLp": 48.0
+        },
+        "switchHeight": {
+          "pointer": 22.222,
+          "pointerLp": 20.0,
+          "touch": 37.778,
+          "touchLp": 34.0
+        },
+        "switchWidth": {
+          "pointer": 37.778,
+          "pointerLp": 34.0,
+          "touch": 64.444,
+          "touchLp": 58.0
+        },
+        "target": {
+          "pointer": 35.556,
+          "pointerLp": 32.0,
+          "touch": 80.0,
+          "touchLp": 72.0
+        },
+        "thumb": {
+          "pointer": 17.778,
+          "pointerLp": 16.0,
+          "touch": 31.111,
+          "touchLp": 28.0
+        }
+      },
+      "space": {
+        "edge": {
+          "pointer": 13.333,
+          "pointerLp": 12.0,
+          "touch": 24.444,
+          "touchLp": 22.0
+        },
+        "edgeTight": {
+          "pointer": 6.667,
+          "pointerLp": 6.0,
+          "touch": 12.222,
+          "touchLp": 11.0
+        },
+        "gapControl": {
+          "pointer": 6.667,
+          "pointerLp": 6.0,
+          "touch": 12.222,
+          "touchLp": 11.0
+        },
+        "gapGlyph": {
+          "pointer": 10.0,
+          "pointerLp": 9.0,
+          "touch": 18.333,
+          "touchLp": 16.5
+        },
+        "gapLine": {
+          "pointer": 1.667,
+          "pointerLp": 1.5,
+          "touch": 3.056,
+          "touchLp": 2.75
+        },
+        "groupGap": {
+          "pointer": 13.333,
+          "pointerLp": 12.0,
+          "touch": 24.444,
+          "touchLp": 22.0
+        },
+        "gutter": 24.444,
+        "highlight": {
+          "pointer": 3.333,
+          "pointerLp": 3.0,
+          "touch": 6.111,
+          "touchLp": 5.5
+        },
+        "inset": {
+          "pointer": 13.333,
+          "pointerLp": 12.0,
+          "touch": 24.444,
+          "touchLp": 22.0
+        },
+        "insetY": {
+          "pointer": 13.333,
+          "pointerLp": 12.0,
+          "touch": 24.444,
+          "touchLp": 22.0
+        },
+        "labelAbove": {
+          "pointer": 26.667,
+          "pointerLp": 24.0,
+          "touch": 48.889,
+          "touchLp": 44.0
+        },
+        "labelBelow": {
+          "pointer": 6.667,
+          "pointerLp": 6.0,
+          "touch": 12.222,
+          "touchLp": 11.0
+        },
+        "narrow": {
+          "pointer": 400.0,
+          "pointerLp": 360.0,
+          "touch": 444.444,
+          "touchLp": 400.0
+        },
+        "pageTop": {
+          "pointer": 6.667,
+          "pointerLp": 6.0,
+          "touch": 12.222,
+          "touchLp": 11.0
+        },
+        "panelPad": {
+          "pointer": 6.667,
+          "pointerLp": 6.0,
+          "touch": 12.222,
+          "touchLp": 11.0
+        },
+        "rowFloor": {
+          "pointer": 48.889,
+          "pointerLp": 44.0,
+          "touch": 86.667,
+          "touchLp": 78.0
+        }
+      },
+      "states": {
+        "control": {
+          "kind": "tier",
+          "tier": "control"
+        },
+        "disabled": 0.5,
+        "hover": {
+          "alpha": 0.05,
+          "kind": "ink"
+        },
+        "picked": {
+          "kind": "tier",
+          "tier": "control"
+        },
+        "pressed": {
+          "kind": "tier",
+          "tier": "control"
+        },
+        "quantity": {
+          "kind": "secondary"
+        },
+        "segmentTrack": {
+          "kind": "clear"
+        },
+        "selected": {
+          "kind": "tier",
+          "tier": "control"
+        },
+        "veil": {
+          "alpha": 0.16,
+          "kind": "ink"
+        }
+      },
+      "timing": {
+        "arrive": 90,
+        "control": {
+          "damping": 44.0,
+          "stiffness": 520.0
+        },
+        "dim": 150,
+        "dimAlpha": 0.28,
+        "fade": 150,
+        "launch": 0,
+        "out": 60,
+        "pressHold": 90,
+        "quick": 150,
+        "settle": 200,
+        "slide": 300
+      },
+      "type": {
+        "body": {
+          "pointer": 13.333,
+          "pointerLp": 12.0,
+          "touch": 17.778,
+          "touchLp": 16.0
+        },
+        "caption": {
+          "pointer": 13.333,
+          "pointerLp": 12.0,
+          "touch": 15.556,
+          "touchLp": 14.0
+        },
+        "display": {
+          "pointer": 24.444,
+          "pointerLp": 22.0,
+          "touch": 37.778,
+          "touchLp": 34.0
+        },
+        "heading": {
+          "pointer": 18.889,
+          "pointerLp": 17.0,
+          "touch": 28.889,
+          "touchLp": 26.0
+        },
+        "title": {
+          "pointer": 15.556,
+          "pointerLp": 14.0,
+          "touch": 22.222,
+          "touchLp": 20.0
+        }
+      },
+      "weights": {
+        "medium": 500.0,
+        "regular": 400.0,
+        "strong": 500.0
+      }
+    }
+  ],
+  "user": {
+    "customAccentColor": "#d0bcff",
+    "interfaceCornerRadiusScale": 1.2,
+    "transparencyMode": "off"
+  }
+}
