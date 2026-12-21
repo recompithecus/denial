@@ -83,4 +83,31 @@ void main() {
       'osk': {'split': false},
     });
   });
+
+  test('landscapeStrip is between by default and survives a save', () {
+    expect(
+      const ShellOskSettings().landscapeStrip,
+      ShellOskLandscapeStrip.between,
+    );
+    expect(
+      ShellOskSettings.fromJson({'landscapeStrip': 'sideways'}).landscapeStrip,
+      ShellOskLandscapeStrip.between,
+    );
+
+    final halves = ShellOskSettings.fromJson({'landscapeStrip': 'halves'});
+    expect(halves.landscapeStrip, ShellOskLandscapeStrip.halves);
+    expect(halves.toJson()['landscapeStrip'], 'halves');
+    expect(
+      halves.cyclePredictionLanguage().landscapeStrip,
+      ShellOskLandscapeStrip.halves,
+    );
+
+    const between = ShellSettings();
+    final on = between.copyWith(
+      osk: between.osk.copyWith(landscapeStrip: ShellOskLandscapeStrip.halves),
+    );
+    expect(on.differenceFrom(between), {
+      'osk': {'landscapeStrip': 'halves'},
+    });
+  });
 }
