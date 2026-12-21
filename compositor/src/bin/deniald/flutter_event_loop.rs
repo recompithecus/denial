@@ -18,6 +18,8 @@ mod frames;
 mod output_apply;
 #[path = "flutter_event_loop/reconfiguration.rs"]
 mod reconfiguration;
+#[path = "flutter_event_loop/rotation_suggestion.rs"]
+mod rotation_suggestion;
 #[path = "flutter_event_loop/screenshots.rs"]
 mod screenshots;
 #[path = "flutter_event_loop/services.rs"]
@@ -609,6 +611,7 @@ impl Session<'_, '_> {
             if self.acknowledge_render_events()? {
                 continue;
             }
+            self.synchronize_rotation_suggestion()?;
             self.apply_pending_sensor_orientation(iteration_now)?;
             self.events.fingerprint.synchronize_sensor_transform(
                 self.events.authentication.as_deref(),
