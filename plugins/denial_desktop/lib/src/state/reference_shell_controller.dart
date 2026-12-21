@@ -19,6 +19,7 @@ import 'phone_split.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
 import 'left_app.dart';
+import 'opened_over.dart';
 import 'osk_split.dart';
 import 'over_lock_window.dart';
 import 'phone_desk.dart';
@@ -181,11 +182,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       return;
     }
     final windows = next.openAppWindowsByObjectId;
+    // A window the shell opened over an app counts as that app's dialog.
+    final openedOver = ref.read(openedOverProvider);
     final left = leaveApps(
       previous: previous,
       front: next.foregroundObjectId,
       held: _heldBehind,
-      parentOf: (id) => windows[id]?.transientParentObjectId,
+      parentOf: (id) =>
+          windows[id]?.transientParentObjectId ?? openedOver?.parentOf(id),
     );
     _heldBehind = left.held;
     for (final id in left.minimize) {
