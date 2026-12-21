@@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'overview_card_label.dart';
 import 'overview_chrome.dart';
 import 'recents_stats_panel.dart';
+import 'recents_card_room.dart';
 
 /// Draws the open apps wherever the [deck] has them, while it presents:
 /// switching, lifting into recents, recents itself, a card opening, and
@@ -133,13 +134,26 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncGeometry();
+  }
+
+  /// The deck's geometry for this screen, theme and load.
+  void _syncGeometry() {
     final theme = context.shellTheme;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final geometry = DeckGeometry(
-      size: MediaQuery.sizeOf(context),
-      padding: MediaQuery.paddingOf(context),
+      size: size,
+      padding: padding,
       windowRadius: theme.windowRadius,
       switchRadius: theme.scaledRadius(18),
       ltr: Directionality.of(context) == TextDirection.ltr,
+      room: recentsCardRoom(
+        context,
+        size: size,
+        padding: padding,
+        showsLoad: widget.showSystemStats,
+      ),
     );
     if (geometry != widget.deck.geometry) {
       widget.deck.geometry = geometry;
@@ -160,6 +174,8 @@ class _AppDeckLayerState extends State<AppDeckLayer> {
     if (fullyOpen != _recentsFullyOpen) {
       _recentsFullyOpen = fullyOpen;
     }
+    // The load's room under the card comes and goes with it.
+    if (widget.showSystemStats != oldWidget.showSystemStats) _syncGeometry();
   }
 
   @override

@@ -37,6 +37,14 @@ class RecentsLoadStrip extends StatelessWidget {
   /// upright. The strip adds the rest of the theme's small space below it.
   static double slotGap(Size screen) => screen.width > screen.height ? 6 : 8;
 
+  /// The strip's least distance from the sides of a [width] wide slot: the
+  /// touch unit, or the small space under 400 (the edge yields before the
+  /// strip wraps).
+  static double edge(BuildContext context, double width) {
+    final space = ShellTheme.of(context).space(ShellDensity.touch);
+    return width < 400 ? space.s : space.m;
+  }
+
   /// The rows the strip takes in [width]: one, or two of two.
   static int rowsFor(
     BuildContext context,
@@ -63,8 +71,10 @@ class RecentsLoadStrip extends StatelessWidget {
     final values = recentsLoadValues(stats);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final side = edge(context, constraints.maxWidth);
         final oneRow =
-            m.oneRowWidth(opensApp: opensApp) <= constraints.maxWidth;
+            m.oneRowWidth(opensApp: opensApp) <=
+            constraints.maxWidth - 2 * side;
         final column = m.widestItem;
         Widget item(RecentsLoadValue v) => Padding(
           padding: EdgeInsets.symmetric(horizontal: m.space.s),
@@ -140,10 +150,17 @@ class RecentsLoadStrip extends StatelessWidget {
           ),
         );
         // Narrower than two rows: the readout shrinks rather than clip.
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topCenter,
-          child: strip,
+        // Kept off the sides without padding: a tap beside the strip stays
+        // the scrim's.
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: math.max(0.0, constraints.maxWidth - 2 * side),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: strip,
+          ),
         );
       },
     );
