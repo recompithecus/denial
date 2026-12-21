@@ -25,6 +25,7 @@ import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import '../widgets/fingerprint_mark.dart';
 import '../widgets/input_layout_publisher.dart';
+import '../widgets/mobile_rotation_suggestion.dart';
 import '../widgets/mobile_screenshot_flash.dart';
 import '../widgets/mobile_volume_hud.dart';
 import '../widgets/low_battery_notification_binding.dart';
@@ -354,6 +355,9 @@ class _ProfileScene extends StatelessWidget {
             // Above the keyboard so any gesture on the navigation pill closes
             // the keyboard and performs the gesture normally.
             const BottomGestureHandle(),
+            // Over the gesture layers, so its hit area wins in its corner.
+            // It hides itself while locked: the lock screen is below it.
+            const MobileRotationSuggestion(),
             // Over everything on the phone, like the lock screen it comes
             // from.
             const UnlockedAmbientDisplay(),

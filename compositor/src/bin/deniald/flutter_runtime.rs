@@ -589,6 +589,10 @@ pub struct FlutterRuntime {
     pending_backdrop_redraw: bool,
     pending_user_verification: VecDeque<Vec<u8>>,
     pending_vm_service_uri: Option<String>,
+    /// The rotate button: the way the shell asked the lock to hold, and the
+    /// suggestion it was last told (`rotation_suggestion.rs`).
+    pending_rotation_hold: Option<denial_core::topology::OutputTransform>,
+    published_rotation_suggestion: Option<[u8; 2]>,
     generation: u64,
     scheduled_tasks: BinaryHeap<QueuedPlatformTask>,
     platform_task_scratch: Vec<PendingPlatformTask>,
