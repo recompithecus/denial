@@ -1,8 +1,9 @@
 //! Gamepads keep the session awake. libinput leaves them to the compositor,
 //! so deniald reads their evdev nodes itself, read only and never grabbed.
-//! They keep a lit screen on, but only the home button lights a dark one:
-//! a pocket presses a phone's shoulder triggers, a bag a controller's
-//! buttons.
+//! They keep a lit screen on, but by default only the home button lights a
+//! dark one: a pocket presses a phone's shoulder triggers, a bag a
+//! controller's buttons. `power.gamepadWakesDisplay` can choose no gamepad
+//! input or any instead.
 //! No seat backend hands out joydev nodes (`js*`): logind and seatd open
 //! evdev, DRM and a few others, and revoke what they gave on a pause.
 
@@ -144,7 +145,8 @@ fn watch(
                     }
                 }
             }
-            if activity.home || (activity.any && !screen_dark(state)) {
+            let wake = state.frontend().settings.gamepad_wakes_display();
+            if wake.lights(activity.home, activity.any) || (activity.any && !screen_dark(state)) {
                 state.note_user_activity();
             }
             Ok(PostAction::Continue)
