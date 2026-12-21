@@ -94,8 +94,12 @@ jobs:
       # Settings is a GPUI app: built from nutus with Denial's own Nix
       # expression, then drawn in a headless sway in software. Only when
       # nutus or the stills' tools changed.
+      # sway-unwrapped: the wrapped sway starts its own dbus, which reads
+      # /etc/dbus-1 (NixOS only).
       - name: Draw Settings
         if: steps.stills.outputs.cache-hit != 'true'
+        # The sheet still publishes without them, and says so.
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -106,8 +110,9 @@ jobs:
           nix shell nixpkgs#python3Packages.fonttools -c \
             denial/tools/ui-sheet/fonts.sh stills-fonts "$fonts/share/fonts/Adwaita"
           FONTCONFIG_FILE=$PWD/stills-fonts/fonts.conf LVP_ICD="$mesa/share/vulkan/icd.d/lvp_icd.x86_64.json" \
-            nix shell nixpkgs#sway nixpkgs#grim nixpkgs#dbus -c \
-            denial/tools/ui-sheet/stills.sh stills-cache "$settings/lib/denial-apps/settings" nutus
+            nix shell nixpkgs#sway-unwrapped nixpkgs#grim nixpkgs#dbus -c \
+            denial/tools/ui-sheet/stills.sh stills-cache "$settings/lib/denial-apps/settings" nutus \
+            || { rm -rf stills-cache; exit 1; }  # never cache half a set
 
       - name: Build the sheet
         shell: bash

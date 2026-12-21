@@ -9,6 +9,9 @@ out=$1 settings=$2 nutus=$3
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 work=$(mktemp -d)
+# dbus-run-session reads /etc/dbus-1, which only NixOS fills: name dbus's own.
+DBUS_SESSION_CONF=${DBUS_SESSION_CONF:-$(dirname "$(readlink -f "$(command -v dbus-daemon)")")/../share/dbus-1/session.conf}
+export DBUS_SESSION_CONF
 trap 'rm -rf "$work"' EXIT
 
 # Where: phone is the phone's window (540 x 1123 app units at APP_ZOOM 0.9)
@@ -45,7 +48,7 @@ EOF
       fi
       DENIAL_SHELL_PROFILE=$profile SETTLE="${SETTLE:-5}" \
         "$nutus/tools/headless/still.sh" "$out/$name.png" "$width" "$height" 2 -- \
-        sh -c 'for d in "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"; do mkdir -p "$d/denial" && cp "$0" "$d/denial/settings.json"; done && exec dbus-run-session -- "$@"' \
+        sh -c 'for d in "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"; do mkdir -p "$d/denial" && cp "$0" "$d/denial/settings.json"; done && exec dbus-run-session --config-file="$DBUS_SESSION_CONF" -- "$@"' \
         "$settings_json" "$settings" "${args[@]}"
       covers_json=$(printf "%s" "$covers" | awk -v RS=";" -v ORS="," '{ printf "%s\"%s\"", (NR>1?",":""), $0 }')
       [ "$index" = "{" ] || index+=","
