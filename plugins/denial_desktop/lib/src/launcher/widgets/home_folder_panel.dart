@@ -32,22 +32,24 @@ class HomeFolderPanel extends ConsumerStatefulWidget {
 class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     with SingleTickerProviderStateMixin
     implements HomeFolderLayout {
-  static const double _margin = 24;
-  static const double _padding = 22;
-  static const double _gap = 14;
-  static const double _maxTileWidth = 118;
-  static const double _tileHeight = 134;
-  static const double _titleHeight = 72;
-  static const double _radius = 34;
+  /// The theme's folder, read again whenever the theme changes.
+  ShellFolderTokens _look = ShellHomeTokens.denial.folder;
+  double get _margin => _look.margin;
+  double get _padding => _look.padding;
+  double get _gap => _look.gap;
+  double get _maxTileWidth => _look.maxTileWidth;
+  double get _tileHeight => _look.tileHeight;
+  double get _titleHeight => _look.titleHeight;
+  double get _radius => _look.radius;
 
   /// Dims home beneath the frost; the panel itself is lighter.
-  static const Color _scrim = Color(0x47000000);
-  static const Color _tint = Color(0x24ffffff);
+  Color get _scrim => _look.scrim;
+  Color get _tint => _look.tint;
 
   late final _open = MotionController(
     vsync: this,
-    duration: Motion.scaled(const Duration(milliseconds: 380)),
-    reverseDuration: Motion.scaled(const Duration(milliseconds: 300)),
+    duration: Motion.scaled(_look.open),
+    reverseDuration: Motion.scaled(_look.close),
   );
 
   /// The name above the panel appears once the panel has mostly grown, and
@@ -72,7 +74,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
   // The current layout, in this panel's coordinates.
   Rect _card = Rect.zero;
   int _columns = 4;
-  Size _tile = const Size(_maxTileWidth, _tileHeight);
+  late Size _tile = Size(_maxTileWidth, _tileHeight);
 
   @override
   void initState() {
@@ -90,6 +92,13 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final look = context.shellTokens.home.folder;
+    if (!identical(look, _look)) {
+      _look = look;
+      _open
+        ..duration = Motion.scaled(look.open)
+        ..reverseDuration = Motion.scaled(look.close);
+    }
     final folders = HomeInteractionScope.of(context).folders;
     if (_attached && identical(folders, _folders)) return;
     if (_attached) _folders.open.removeListener(_openChanged);
@@ -199,7 +208,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     final local =
         (box?.globalToLocal(global) ?? global) -
         _card.topLeft -
-        const Offset(_padding, _padding);
+        Offset(_padding, _padding);
     final rows = (count / _columns).ceil();
     final column = ((local.dx + _gap / 2) / (_tile.width + _gap)).floor().clamp(
       0,
@@ -277,7 +286,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                     shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                 endRadius: context.shellTheme.scaledRadius(_radius),
                 transformChild: false,
-                child: const HomeFrost(overlay: _tint),
+                child: HomeFrost(overlay: _tint),
               ),
               // A tap between the apps stays on the panel, not the scrim.
               if (_folders.open.value != null)
@@ -302,7 +311,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                               name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: _NameField.style,
+                              style: _NameField.styleOf(context),
                             ),
                           ),
                   ),
@@ -360,14 +369,13 @@ class _NameField extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onCancel;
 
-  static const TextStyle style = TextStyle(
-    color: ShellMediaColors.lightForeground,
-    fontSize: 28,
-    height: 1.15,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0,
-    shadows: HomeAppTile.labelShadows,
-  );
+  /// The folder's name: the theme's folder title in light ink, over the
+  /// labels' shadow.
+  static TextStyle styleOf(BuildContext context) =>
+      context.shellTokens.home.folder.title.copyWith(
+        color: ShellMediaColors.lightForeground,
+        shadows: HomeAppTile.labelShadowsOf(context),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +393,7 @@ class _NameField extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLength: 40,
             maxLines: 1,
-            style: style,
+            style: styleOf(context),
             cursorColor: ShellMediaColors.lightForeground,
             textInputAction: TextInputAction.done,
             decoration: const InputDecoration.collapsed(hintText: null)
