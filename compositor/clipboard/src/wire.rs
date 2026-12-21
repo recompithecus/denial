@@ -14,10 +14,12 @@ pub(crate) const COMMAND_DELETE: u8 = 4;
 pub(crate) const COMMAND_CLEAR: u8 = 5;
 pub(crate) const COMMAND_SET_PAUSED: u8 = 6;
 pub(crate) const COMMAND_START_DRAG: u8 = 7;
+pub(crate) const COMMAND_REPLACE_IMAGE: u8 = 8;
 
 pub(crate) const RESPONSE_ACK: u8 = 0;
 pub(crate) const RESPONSE_SNAPSHOT: u8 = 1;
 pub(crate) const RESPONSE_DATA: u8 = 2;
+pub(crate) const RESPONSE_REPLACED: u8 = 3;
 pub(crate) const RESPONSE_ERROR: u8 = u8::MAX;
 
 pub(crate) const STATUS_OK: u8 = 0;
@@ -41,6 +43,7 @@ pub(crate) enum ClipboardRequest {
     Clear,
     SetPaused { paused: bool },
     StartDrag { item_id: u64 },
+    ReplaceImage { item_id: u64, path: String },
 }
 
 pub(crate) fn decode_request(packet: &[u8]) -> Result<ClipboardRequest, ClipboardError> {
@@ -50,7 +53,7 @@ pub(crate) fn decode_request(packet: &[u8]) -> Result<ClipboardRequest, Clipboar
     let mut decoder = Decoder::new(packet);
     if decoder.take(4)? != REQUEST_MAGIC
         || decoder.u16()? != PROTOCOL_VERSION
-        || decoder.u8()? > COMMAND_START_DRAG
+        || decoder.u8()? > COMMAND_REPLACE_IMAGE
     {
         return Err(ClipboardError::BadRequest);
     }
@@ -84,6 +87,10 @@ pub(crate) fn decode_request(packet: &[u8]) -> Result<ClipboardRequest, Clipboar
         COMMAND_START_DRAG => ClipboardRequest::StartDrag {
             item_id: decoder.nonzero_u64()?,
         },
+        COMMAND_REPLACE_IMAGE => ClipboardRequest::ReplaceImage {
+            item_id: decoder.nonzero_u64()?,
+            path: decoder.string_u16(super::replace::MAX_PATH_BYTES)?,
+        },
         _ => return Err(ClipboardError::BadRequest),
     };
     if !decoder.is_empty() {
@@ -104,6 +111,14 @@ pub(crate) fn encode_header(kind: u8, status: u8) -> Encoder {
 pub(crate) fn encode_ack(revision: u64) -> Vec<u8> {
     let mut encoder = encode_header(RESPONSE_ACK, STATUS_OK);
     encoder.u64(revision);
+    encoder.finish()
+}
+
+/// A replaced item: the revision, then the new item's id.
+pub(crate) fn encode_replaced(revision: u64, item_id: u64) -> Vec<u8> {
+    let mut encoder = encode_header(RESPONSE_REPLACED, STATUS_OK);
+    encoder.u64(revision);
+    encoder.u64(item_id);
     encoder.finish()
 }
 

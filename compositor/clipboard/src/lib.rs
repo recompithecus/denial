@@ -626,6 +626,12 @@ impl ClipboardManager {
             Ok(ClipboardRequest::StartDrag { item_id }) => self
                 .start_drag(item_id)
                 .map_or_else(encode_error, encode_ack),
+            Ok(ClipboardRequest::ReplaceImage { item_id, path }) => {
+                match self.replace_image_file(item_id, &path) {
+                    Ok(new_id) => encode_replaced(self.revision(), new_id),
+                    Err(error) => encode_error(error),
+                }
+            }
             Err(error) => encode_error(error),
         }
     }
@@ -1089,10 +1095,14 @@ impl ClipboardError {
 }
 
 mod image;
+mod replace;
 mod wire;
 
 use image::*;
+pub use replace::MAX_PATH_BYTES;
 use wire::*;
 
+#[cfg(test)]
+mod replace_tests;
 #[cfg(test)]
 mod tests;
