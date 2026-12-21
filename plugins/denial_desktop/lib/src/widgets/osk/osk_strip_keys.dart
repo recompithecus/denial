@@ -25,8 +25,8 @@ const _stripKeySpecs = <OskStripKey, _OskKeySpec>{
   OskStripKey.delete: _deleteKey,
 };
 
-/// The strip while the terminal row shows: the slot the suggestions leave
-/// on the left, the row, and the toggle on the right.
+/// The strip while the terminal row shows: the row from the strip's left
+/// edge to the toggle on the right.
 class _StripKeysBar extends StatelessWidget {
   const _StripKeysBar({
     required this.geometry,
@@ -51,10 +51,14 @@ class _StripKeysBar extends StatelessWidget {
     final gap = letters == null
         ? 6.0
         : math.max(0.0, letters[1].rect.left - letters[0].rect.right);
+    // The letter rows' edge: the row's first key lines up with q.
+    final edge = letters?.first.rect.left ?? gap;
+    // A slot over the row's start, such as the mic once dictation lands:
+    // its width here, its widget stacked over the row's left end. The
+    // first key stands past it, and keys scrolled under it fade out.
+    const leading = 0.0;
     return Row(
       children: [
-        // The left slot stays: the middle keeps its place over the keys.
-        const SizedBox(width: _SuggestionStrip._toggleWidth),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) => _StripKeys(
@@ -62,7 +66,9 @@ class _StripKeysBar extends StatelessWidget {
                 width: constraints.maxWidth,
                 letterPitch: letterPitch,
                 gap: gap,
+                start: math.max(edge, leading + gap),
               ),
+              leading: leading,
               ctrlArmed: ctrlArmed,
               altArmed: altArmed,
               onDown: onDown,
@@ -86,6 +92,7 @@ class _StripKeysBar extends StatelessWidget {
 class _StripKeys extends StatefulWidget {
   const _StripKeys({
     required this.plan,
+    required this.leading,
     required this.ctrlArmed,
     required this.altArmed,
     required this.onDown,
@@ -93,6 +100,10 @@ class _StripKeys extends StatefulWidget {
   });
 
   final OskStripRowPlan plan;
+
+  /// The width of a slot over the row's start; keys scrolled under it
+  /// fade out at its right edge.
+  final double leading;
   final bool ctrlArmed;
   final bool altArmed;
   final VoidCallback onDown;
@@ -125,7 +136,7 @@ class _StripKeysState extends State<_StripKeys> {
     final list = ListView.builder(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.only(left: plan.gap),
+      padding: EdgeInsets.only(left: plan.start),
       itemExtent: plan.pitch,
       itemCount: plan.keys.length,
       itemBuilder: (context, index) {
@@ -183,14 +194,18 @@ class _StripKeysState extends State<_StripKeys> {
     final max = position?.hasContentDimensions == true
         ? position!.maxScrollExtent
         : widget.plan.contentWidth - bounds.width;
-    final width = math.max(1.0, bounds.width);
-    final left = offset > 1 ? _StripKeys.fade / width : 0.0;
-    final right = offset < max - 1 ? _StripKeys.fade / width : 0.0;
+    final fade = OskStripRowPlan.fadeAt(
+      width: bounds.width,
+      offset: offset,
+      maxOffset: max,
+      leading: widget.leading,
+      fade: _StripKeys.fade,
+    );
     const shown = Color(0xFFFFFFFF);
     const gone = Color(0x00FFFFFF);
     return LinearGradient(
-      colors: const [gone, shown, shown, gone],
-      stops: [0, left, 1 - right, 1],
+      colors: const [gone, gone, shown, shown, gone],
+      stops: [0, fade.hiddenTo, fade.shownFrom, fade.shownTo, 1],
     ).createShader(bounds);
   }
 }

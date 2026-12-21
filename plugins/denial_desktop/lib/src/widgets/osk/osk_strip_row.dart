@@ -25,12 +25,15 @@ enum OskStripKey {
 /// keys a letter key's pitch apart, or closer so the first eight fit, but
 /// never closer than [minPitch]. The keyboard keeps its height.
 ///
-/// A pure function of the room the strip's middle has, the board's letter
-/// pitch and its key gap.
+/// A pure function of the row's width (from the strip's left edge to the
+/// toggle), where its first key stands at rest ([start]: the letter rows'
+/// edge, or past a leading slot such as the mic), the board's letter pitch
+/// and its key gap.
 class OskStripRowPlan {
   const OskStripRowPlan._({
     required this.pitch,
     required this.gap,
+    required this.start,
     required this.keys,
   });
 
@@ -38,13 +41,37 @@ class OskStripRowPlan {
     required double width,
     required double letterPitch,
     required double gap,
+    required double start,
   }) {
-    final room = math.max(0.0, width);
+    // The room the keys see at rest, with a gap after the last.
+    final room = math.max(0.0, width - start + gap);
     final pitch = math.max(minPitch, math.min(letterPitch, room / restKeys));
     return OskStripRowPlan._(
       pitch: pitch,
       gap: gap,
+      start: start,
       keys: room / pitch < atRest ? narrowOrder : order,
+    );
+  }
+
+  /// Where the row fades, as fractions of its [width]: keys scrolled out
+  /// to the left go under the [leading] slot (zero without one) and fade
+  /// in over [fade] past it; keys still to come fade over [fade] before
+  /// the right edge. At rest the left edge does not fade.
+  static OskStripFade fadeAt({
+    required double width,
+    required double offset,
+    required double maxOffset,
+    double leading = 0,
+    double fade = 20,
+  }) {
+    final w = math.max(1.0, width);
+    double at(double x) => (x / w).clamp(0.0, 1.0).toDouble();
+    final scrolled = offset > 1;
+    return (
+      hiddenTo: scrolled ? at(leading) : 0.0,
+      shownFrom: scrolled ? at(leading + fade) : 0.0,
+      shownTo: offset < maxOffset - 1 ? at(w - fade) : 1.0,
     );
   }
 
@@ -90,15 +117,22 @@ class OskStripRowPlan {
   /// From one key's left edge to the next.
   final double pitch;
 
-  /// Between two keys, and before the first and after the last.
+  /// Between two keys, and after the last.
   final double gap;
+
+  /// The first key's left edge at rest.
+  final double start;
   final List<OskStripKey> keys;
 
   double get capWidth => pitch - gap;
 
-  /// The whole row, with a gap at each end.
-  double get contentWidth => keys.length * pitch + gap;
+  /// The whole row, from the strip's left edge to a gap after the last key.
+  double get contentWidth => start + keys.length * pitch;
 
-  /// The left edge of the key at [index].
-  double capLeft(int index) => gap + index * pitch;
+  /// The left edge of the key at [index], at rest.
+  double capLeft(int index) => start + index * pitch;
 }
+
+/// A row's fade: transparent up to [hiddenTo], opaque from [shownFrom] to
+/// [shownTo], transparent again at the right edge; fractions of its width.
+typedef OskStripFade = ({double hiddenTo, double shownFrom, double shownTo});

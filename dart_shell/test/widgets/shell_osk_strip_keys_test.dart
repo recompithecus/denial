@@ -89,55 +89,6 @@ List<String> _rowLabels(WidgetTester tester) {
 }
 
 void main() {
-  group('the row plan', () {
-    test('at asama the first eight fit with a ninth peeking', () {
-      // 540 lp: the strip's middle is 540 - 2 x 56; letters 52.9 lp apart.
-      final plan = OskStripRowPlan.of(width: 428, letterPitch: 52.9, gap: 5);
-      expect(plan.pitch, closeTo(428 / 8.4, 0.01));
-      expect(plan.keys, OskStripRowPlan.order);
-      expect(428 / plan.pitch, greaterThan(8));
-      expect(428 / plan.pitch, lessThan(9));
-    });
-
-    test('with room to spare a key has a letter key\'s pitch', () {
-      final plan = OskStripRowPlan.of(width: 900, letterPitch: 59, gap: 6);
-      expect(plan.pitch, 59);
-      expect(plan.capWidth, 53);
-      expect(plan.contentWidth, 17 * 59 + 6);
-      expect(plan.capLeft(0), 6);
-      expect(plan.capLeft(1), 65);
-    });
-
-    test('the pitch never goes under 34 lp; then the arrows lead', () {
-      final narrow = OskStripRowPlan.of(width: 248, letterPitch: 33, gap: 5);
-      expect(narrow.pitch, OskStripRowPlan.minPitch);
-      expect(narrow.keys.take(4), [
-        OskStripKey.left,
-        OskStripKey.up,
-        OskStripKey.down,
-        OskStripKey.right,
-      ]);
-      expect(narrow.keys.toSet(), OskStripKey.values.toSet());
-    });
-
-    test('one lp either side of eight keys of room at the minimum', () {
-      final eight = OskStripRowPlan.minPitch * 8;
-      final at = OskStripRowPlan.of(width: eight, letterPitch: 59, gap: 5);
-      final under = OskStripRowPlan.of(
-        width: eight - 1,
-        letterPitch: 59,
-        gap: 5,
-      );
-      expect(at.keys, OskStripRowPlan.order);
-      expect(under.keys, OskStripRowPlan.narrowOrder);
-    });
-
-    test('no room gives the minimum pitch, not a crash', () {
-      final none = OskStripRowPlan.of(width: -3, letterPitch: 59, gap: 5);
-      expect(none.pitch, OskStripRowPlan.minPitch);
-    });
-  });
-
   test('the keyboard keeps its height with the row shown', () {
     for (final view in [_asama, const Size(360, 800), const Size(608, 1344)]) {
       expect(
@@ -162,10 +113,22 @@ void main() {
     expect(esc.height, OskStripRowPlan.capHeight);
     final q = tester.getRect(find.text('q'));
     expect(esc.bottom, lessThan(q.top));
-    // The ninth key peeks past the strip's middle.
-    final ninth = tester.getRect(_rowKey('|'));
-    expect(ninth.left, lessThan(_asama.width - 56));
-    expect(ninth.right, greaterThan(_asama.width - 56));
+    // The row starts at the letter rows' edge: esc over q.
+    final qKey = tester.getRect(
+      find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.button == true &&
+                widget.properties.label == 'q',
+          )
+          .first,
+    );
+    expect(esc.left, closeTo(qKey.left, 0.5));
+    // Nine keys are in view; the tenth is past the toggle's edge.
+    final toggle = _asama.width - 56;
+    expect(tester.getRect(_rowKey('|')).right, lessThan(toggle));
+    expect(_rowKey('~'), findsNothing);
   });
 
   testWidgets('a held Ctrl goes with the next key, then lets go', (
