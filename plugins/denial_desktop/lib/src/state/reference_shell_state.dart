@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/state.dart' show ShellState;
 
+import 'phone_split.dart';
+import 'phone_split_layout.dart';
+
 /// Which way the bottom gesture drags the shell's visuals, if at all.
 ///
 /// The drag itself changes on every frame of a swipe. It lives in
@@ -54,6 +57,9 @@ class ReferenceShellState {
     required this.homeTransitionActive,
     required this.appSwitchOrder,
     required this._deckCache,
+    this.phoneSplit,
+    this.phoneLayout = true,
+    this.splitSelection,
     required this._behindPrimaryCache,
   });
 
@@ -82,6 +88,33 @@ class ReferenceShellState {
       behindPrimaryCache: _BehindPrimaryCache(),
     );
   }
+
+  final bool phoneLayout;
+  final PhoneSplit? phoneSplit;
+  final int? splitSelection;
+
+  SplitWindows? get availableSplit {
+    final pair = phoneSplit;
+    if (!phoneLayout || pair == null) return null;
+    final first = openAppWindowsByObjectId[pair.first];
+    final second = openAppWindowsByObjectId[pair.second];
+    if (first == null || second == null) return null;
+    return (pair: pair, first: first, second: second);
+  }
+
+  SplitWindows? get activeSplit {
+    final split = availableSplit;
+    return split != null && split.pair.contains(primaryWindow?.objectId)
+        ? split
+        : null;
+  }
+
+  bool canPair(DenialWindow window) =>
+      !window.isLocalFlutter &&
+      window.isUserApp &&
+      window.transientParentObjectId == null &&
+      deckWindowsOver(window.objectId).isEmpty &&
+      availableSplit == null;
 
   final _DeckCache _deckCache;
   final _BehindPrimaryCache _behindPrimaryCache;
@@ -179,6 +212,11 @@ class ReferenceShellState {
   ReferenceShellState copyWith({
     ShellState? platform,
     ShellState? desk,
+    PhoneSplit? phoneSplit,
+    bool? phoneLayout,
+    int? splitSelection,
+    bool clearPhoneSplit = false,
+    bool clearSelection = false,
     bool? overviewVisible,
     GestureDragPhase? gesture,
     bool? quickSettingsVisible,
@@ -217,6 +255,15 @@ class ReferenceShellState {
         (nextLaunchRequest != null) == (this.launchRequest != null);
     return ReferenceShellState._(
       platform: nextPlatform,
+      phoneLayout: phoneLayout ?? this.phoneLayout,
+      phoneSplit: clearPhoneSplit ? null : phoneSplit ?? this.phoneSplit,
+      splitSelection:
+          clearSelection ||
+              phoneLayout == false ||
+              overviewVisible == false ||
+              lockLayerVisible == true
+          ? null
+          : splitSelection ?? this.splitSelection,
       desk: desk ?? this.desk,
       overviewVisible: overviewVisible ?? this.overviewVisible,
       gesture: gesture ?? this.gesture,
@@ -314,7 +361,8 @@ class ReferenceShellState {
 
   /// The app on screen asked for full screen: the status bar steps aside,
   /// and its strip only pulls the shade down from the top edge.
-  bool get statusBarHidden => inputWindow?.fullscreen ?? false;
+  bool get statusBarHidden =>
+      activeSplit == null && (inputWindow?.fullscreen ?? false);
 
   /// Over a full-screen app the gesture pills step aside with the status
   /// bar, as Android's immersive mode: touches at the bottom go to the app,
@@ -351,16 +399,31 @@ class ReferenceShellState {
   /// The phone's apps as the deck shows them, one card each: a window opened
   /// over an open app, such as a dialog Android runs in a task of its own,
   /// rides on that app's card.
-  List<DenialWindow> get deckApps =>
-      _deckCache.deckApps(openAppWindows, openAppWindowsByObjectId);
+  List<DenialWindow> get deckApps {
+    final all = _deckCache.deckApps(openAppWindows, openAppWindowsByObjectId);
+    final hidden = splitSelection ?? availableSplit?.pair.partner;
+    return hidden == null
+        ? all
+        : all.where((window) => window.objectId != hidden).toList();
+  }
 
-  Map<int, DenialWindow> get deckAppsByObjectId =>
-      _deckCache.deckAppsByObjectId(openAppWindows, openAppWindowsByObjectId);
+  Map<int, DenialWindow> get deckAppsByObjectId {
+    if (splitSelection == null && availableSplit == null) {
+      return _deckCache.deckAppsByObjectId(
+        openAppWindows,
+        openAppWindowsByObjectId,
+      );
+    }
+    return {for (final window in deckApps) window.objectId: window};
+  }
 
   /// The app whose card shows window [objectId]: its farthest open parent,
   /// or itself.
-  int? deckAppOf(int? objectId) =>
-      _DeckCache.deckAppOf(openAppWindowsByObjectId, objectId);
+  int? deckAppOf(int? objectId) {
+    final root = _DeckCache.deckAppOf(openAppWindowsByObjectId, objectId);
+    final pair = availableSplit?.pair;
+    return pair != null && pair.contains(root) ? pair.anchor : root;
+  }
 
   /// The windows riding on app [objectId]'s card, in stacking order.
   List<DenialWindow> deckWindowsOver(int objectId) =>
