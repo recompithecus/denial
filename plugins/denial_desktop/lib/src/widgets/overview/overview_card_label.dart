@@ -36,6 +36,14 @@ final _cardApplication = Provider.autoDispose.family<_CardApplication, String>((
   return (name: null, iconPath: null, icon: null);
 });
 
+/// The theme's name above a card ([ShellRecentsTokens.cardLabel]), or its
+/// touch title step.
+TextStyle _nameStyle(BuildContext context) {
+  final theme = ShellTheme.of(context);
+  return theme.tokens.recents.cardLabel ??
+      theme.type(ShellDensity.touch).title.style;
+}
+
 /// The app icon and name above a card, aligned to its start edge.
 class OverviewCardLabel extends ConsumerWidget {
   const OverviewCardLabel({
@@ -74,13 +82,7 @@ class OverviewCardLabel extends ConsumerWidget {
               application.name ?? localizedWindowTitle(context, window),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 17,
-                fontWeight: FontWeight.w400,
-                height: 1,
-                decoration: TextDecoration.none,
-              ),
+              style: _nameStyle(context).copyWith(color: colors.textPrimary),
             ),
           ),
           if (trailingSpace > 0) SizedBox(width: trailingSpace),
