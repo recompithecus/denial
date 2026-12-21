@@ -41,6 +41,7 @@ import 'package:denial_flutter_sdk/shell.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
 
 import 'shell_runtime_bindings.dart';
+import 'shell_themes.dart';
 import 'shell_secure_stage.dart';
 import '../features/setup/first_user_setup_layer.dart';
 import '../widgets/lock/lock_screen_layer.dart';
@@ -147,6 +148,7 @@ class DenialShell extends ConsumerWidget {
           ? 1
           : appearance.unfocusedWindowOpacity,
       liquidAnimations: appearance.liquidAnimations,
+      tokens: ref.watch(shellThemeCatalogProvider).resolve(appearance.theme),
     );
     final scene = effectivePresentation == ReferenceShellProfile.mobile
         ? _PhoneDeskScene(
@@ -317,8 +319,16 @@ class _ProfileScene extends StatelessWidget {
   /// software keyboard.
   final bool besidePhone;
 
+  // A finger on the phone, a pointer on the desk.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ShellDensityScope(
+    density: profile == ReferenceShellProfile.mobile
+        ? ShellDensity.touch
+        : ShellDensity.pointer,
+    child: _buildProfile(context),
+  );
+
+  Widget _buildProfile(BuildContext context) {
     return switch (profile) {
       ReferenceShellProfile.mobile => InputLayoutPublisher(
         child: Stack(
