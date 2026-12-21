@@ -24,6 +24,13 @@ Set<int> weightsInUse(Json theme) {
   for (final role in obj(theme['roles']).values) {
     weights.add((obj(role)['weight'] as num).toInt());
   }
+  // The phone's home, lock and notification cards.
+  for (final surface in obj(theme['surfaces']).values) {
+    for (final style in obj(surface).values) {
+      final weight = obj(style)['weight'];
+      if (weight is num) weights.add(weight.toInt());
+    }
+  }
   return weights;
 }
 
@@ -57,7 +64,7 @@ $rows
 <div class="facts">
 ${kv('Face', face)}
 ${kv('Regular, medium', '${w['regular']}, ${w['medium']}')}
-${kv('Weights in use', weights.join(', '), note: '${weights.length} weights across steps and roles')}
+${kv('Weights in use', weights.join(', '), note: '${weights.length} weights across the type scale, named roles, home, lock and notification cards')}
 </div>''';
   }
 

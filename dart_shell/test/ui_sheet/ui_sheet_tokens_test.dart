@@ -8,6 +8,7 @@ import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'surface_json.dart';
 import 'token_json.dart';
 import 'user_layer.dart';
 
@@ -35,7 +36,11 @@ void main() {
     final chosen = _chosen();
     final json = {
       'themes': [
-        for (final id in catalog.ids) themeJson(catalog.resolve(id), chosen),
+        for (final id in catalog.ids)
+          {
+            ...themeJson(catalog.resolve(id), chosen),
+            'surfaces': surfacesJson(catalog.resolve(id)),
+          },
       ],
       'curves': curves(),
       'user': userLayerJson,
