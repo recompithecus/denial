@@ -122,6 +122,7 @@ class InputWindowRegion {
     this.visible = true,
     this.hitTest = true,
     this.geometryLocked = false,
+    this.phoneSplit,
   });
 
   final DenialWindow window;
@@ -133,6 +134,10 @@ class InputWindowRegion {
   final bool hitTest;
   final bool geometryLocked;
 
+  /// The two roots alone carry phone placement, in ten-thousandths of the
+  /// space left after the divider. Desks never supply it.
+  final ({bool first, int share, bool lowerFocused})? phoneSplit;
+
   int get targetSurfaceId => surfaceId ?? window.surfaceId;
 
   bool hasSameRoutingAs(InputWindowRegion other) {
@@ -143,6 +148,7 @@ class InputWindowRegion {
         visible == other.visible &&
         hitTest == other.hitTest &&
         geometryLocked == other.geometryLocked &&
+        phoneSplit == other.phoneSplit &&
         _sameWireRect(rect, other.rect) &&
         _sameWireRect(sourceRect, other.sourceRect);
   }
