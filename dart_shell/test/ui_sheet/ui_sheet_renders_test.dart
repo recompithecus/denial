@@ -1,10 +1,10 @@
 // Renders the shell's components under every theme, dark and light, for
 // the UI sheet (tools/ui-sheet). Runs only when UI_SHEET_OUT is set.
-import 'package:denial_desktop/src/core/shell_themes.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'contributed_themes.dart';
 import 'render_harness.dart';
 import 'shell_components.dart';
 import 'user_layer.dart';
@@ -55,7 +55,9 @@ void main() {
   });
   tearDownAll(writeRenderIndex);
 
-  final catalog = ShellThemeCatalog(builtInShellThemes);
+  final catalog = ShellThemeCatalog(
+    contributedThemes.map((theme) => theme.tokens),
+  );
   for (final id in catalog.ids) {
     for (final colors in [ShellColorScheme.dark, ShellColorScheme.light]) {
       final theme = userLayer(catalog.resolve(id), colors);

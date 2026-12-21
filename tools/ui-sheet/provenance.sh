@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # provenance.sh DENIAL NUTUS FLUTTER_VERSION: where the sheet's inputs came
-# from, as JSON: each checkout's commit, branch, tag and subject, the time,
-# the host and the hash of upstream's glass guide.
+# from, as JSON: each checkout's commit, branch, tag and subject (the theme
+# repository's too when THEMES names its checkout), the time, the host and
+# the hash of upstream's glass guide.
 set -euo pipefail
 denial=$1 nutus=$2 flutter=$3
 
@@ -24,6 +25,10 @@ repo() {
 printf '{\n "denial": %s,\n "nutus": %s,\n' \
   "$(repo "$denial" recompithecus/denial https://github.com/recompithecus/denial "${DENIAL_BRANCH:-}")" \
   "$(repo "$nutus" recompithecus/nutus https://github.com/recompithecus/nutus "${NUTUS_BRANCH:-}")"
+if [ -n "${THEMES:-}" ]; then
+  themes_repo=${THEMES_REPO:-simonwjackson/acceptance}
+  printf ' "themes": %s,\n' "$(repo "$THEMES" "$themes_repo" "https://github.com/$themes_repo" main)"
+fi
 printf ' "generated": "%s",\n "host": %s,\n "flutter": %s,\n "glassDocSha256": "%s"\n}\n' \
   "$(date -u +%Y-%m-%dT%H:%MZ)" "$(json_string "${UI_SHEET_HOST:-a local build}")" \
   "$(json_string "$flutter")" \

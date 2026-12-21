@@ -9,6 +9,9 @@
 #
 # Environment:
 #   NUTUS        the nutus checkout (default: ../nutus beside this checkout)
+#   THEMES       the theme repository's checkout, for provenance; run
+#                add-themes.sh on both checkouts first, or the sheet shows
+#                Denial's own theme only
 #   ADWAITA      a directory holding AdwaitaSans-Regular.ttf (required)
 #   FLUTTER      the flutter command (default: flutter): one with Denial's
 #                engine whose tester draws real faces, as flutter-kit.sh makes

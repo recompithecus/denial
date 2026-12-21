@@ -3,11 +3,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:denial_desktop/src/core/shell_themes.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'contributed_themes.dart';
 import 'surface_json.dart';
 import 'token_json.dart';
 import 'user_layer.dart';
@@ -32,7 +32,9 @@ List<(String, Color)> _chosen() {
 
 void main() {
   test('exports every theme in the catalog', () {
-    final catalog = ShellThemeCatalog(builtInShellThemes);
+    final catalog = ShellThemeCatalog(
+      contributedThemes.map((theme) => theme.tokens),
+    );
     final chosen = _chosen();
     final json = {
       'themes': [
@@ -49,6 +51,6 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsStringSync(const JsonEncoder.withIndent('  ').convert(json));
     expect(file.existsSync(), isTrue);
-    expect(catalog.ids, contains('design-language'));
+    expect(catalog.ids.length, contributedThemes.length + 1);
   }, skip: _out == null ? 'UI_SHEET_OUT is not set' : false);
 }

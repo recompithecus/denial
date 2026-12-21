@@ -8,7 +8,7 @@ theme code so it cannot drift. Published at
 
 | Part | Source | Kind |
 |---|---|---|
-| Shell tokens | `dart_shell/test/ui_sheet/ui_sheet_tokens_test.dart` dumps every theme in `ShellThemeCatalog` (Denial's and the built-in ones) through `ShellThemeData` | exported |
+| Shell tokens | `dart_shell/test/ui_sheet/ui_sheet_tokens_test.dart` dumps every theme in `ShellThemeCatalog` (Denial's and the contributed ones, `contributed_themes.dart`) through `ShellThemeData` | exported |
 | Shell components | `dart_shell/test/ui_sheet/ui_sheet_renders_test.dart` renders the real widgets under each theme, dark and light | Flutter renders |
 | App tokens and accent presets | nutus `tools/ui-sheet` dumps `denial_look::theme::THEMES` and Settings' `ACCENTS` | exported |
 | Settings | `stills.sh` draws the GPUI app in a headless sway, in software | GPUI stills |
@@ -21,8 +21,13 @@ roundness 1.2, transparency off), in `user_layer.dart` and `stills.sh`.
 
 ## Build it
 
+The fork has no theme of its own beside Denial's. `add-themes.sh` compiles a
+theme repository's themes into both checkouts first, as the shell and apps
+builds would (CI uses simonwjackson/acceptance):
+
 ```sh
-NUTUS=../nutus ADWAITA=/path/to/fonts/Adwaita \
+tools/ui-sheet/add-themes.sh path:$PWD/../acceptance . ../nutus
+THEMES=../acceptance NUTUS=../nutus ADWAITA=/path/to/fonts/Adwaita \
 SETTINGS=$(nix build --impure --no-link --print-out-paths \
   -f tools/ui-sheet/settings.nix --arg nutusPath "$PWD/../nutus")/lib/denial-apps/settings \
   tools/ui-sheet/build.sh site
@@ -38,4 +43,5 @@ command it prints).
 `.github/workflows/ui-sheet.yml` runs on each `integration/*` tag (every
 rebuild of the fork), on a push to `local/ui-sheet`, and on a push to a
 `scratch/ui-sheet-*` branch, which publishes under `preview/<name>/`. Settings
-is built and drawn again only when nutus or the stills' tools changed.
+is built and drawn again only when nutus, the themes or the stills' tools
+changed.

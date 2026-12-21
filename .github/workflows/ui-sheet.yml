@@ -27,6 +27,10 @@ jobs:
     timeout-minutes: 120
     env:
       NUTUS_REPO: recompithecus/nutus
+      # The themes the sheet shows beside Denial's own: a repository whose
+      # flake gives lib.localPlugins and lib.denialLookThemes
+      # (tools/ui-sheet/add-themes.sh).
+      THEMES_REPO: simonwjackson/acceptance
 
     steps:
       - name: Check out the pushed commit
@@ -54,6 +58,13 @@ jobs:
           echo "No nutus branch has tools/ui-sheet" >&2
           exit 1
 
+      - name: Check out the themes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 "https://github.com/$THEMES_REPO.git" themes
+          echo "THEMES_SHA=$(git -C themes rev-parse HEAD)" >>"$GITHUB_ENV"
+
       # Building Settings (GPUI) needs more disk than the runner leaves free.
       - name: Free disk
         shell: bash
@@ -66,6 +77,16 @@ jobs:
         with:
           extra_nix_config: accept-flake-config = true
           github_access_token: ${{ github.token }}
+
+      # Compiled in as the shell build and the apps' build would: the
+      # theme plugins join dart_shell, the apps' themes fill denial-look's
+      # slot.
+      - name: Add the themes
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix shell nixpkgs#jq nixpkgs#yq-go -c \
+            denial/tools/ui-sheet/add-themes.sh "path:$PWD/themes" denial nutus
 
       # Denial's Flutter needs Denial's engine: the plugin build kit from
       # the newest release built on this checkout's engine lock.
@@ -85,7 +106,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: stills-cache
-          key: stills-${{ env.NUTUS_SHA }}-${{ hashFiles('denial/tools/ui-sheet/stills.sh', 'denial/tools/ui-sheet/settings.nix', 'denial/flake.lock', 'denial/nix/settings.nix') }}
+          key: stills-${{ env.NUTUS_SHA }}-${{ env.THEMES_SHA }}-${{ hashFiles('denial/tools/ui-sheet/stills.sh', 'denial/tools/ui-sheet/settings.nix', 'denial/flake.lock', 'denial/nix/settings.nix') }}
 
       # Settings is a GPUI app: built from nutus with Denial's own Nix
       # expression, then drawn in a headless sway in software. Only when
@@ -123,7 +144,7 @@ jobs:
           fonts=$(nix build --no-link --print-out-paths nixpkgs#adwaita-fonts)
           mkdir -p work
           if [ -d stills-cache ]; then cp -r stills-cache work/stills-in; fi
-          ADWAITA="$fonts/share/fonts/Adwaita" NUTUS="$PWD/nutus" WORK="$PWD/work" \
+          ADWAITA="$fonts/share/fonts/Adwaita" NUTUS="$PWD/nutus" THEMES="$PWD/themes" WORK="$PWD/work" \
             STILLS_FROM="$PWD/work/stills-in" \
             nix shell nixpkgs#cargo nixpkgs#rustc nixpkgs#gcc nixpkgs#python3Packages.fonttools -c \
             denial/tools/ui-sheet/build.sh site
