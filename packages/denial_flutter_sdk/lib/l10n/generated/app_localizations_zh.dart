@@ -5433,4 +5433,54 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetNeedsSetup => '点按以设置';
+
+  @override
+  String get homeAppMenuHide => '隐藏应用';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '已从主屏幕移除$name';
+  }
+
+  @override
+  String get homeAppMenuUninstall => '卸载';
+
+  @override
+  String get homeAppMenuTapToUninstall => '再次点按以卸载';
+
+  @override
+  String get homeAppMenuClickToUninstall => '再次点击以卸载';
+
+  @override
+  String homeAppMenuHidden(String name) {
+    return '已隐藏$name';
+  }
+
+  @override
+  String homeAppMenuHideFailed(String name) {
+    return '无法隐藏$name';
+  }
+
+  @override
+  String homeAppMenuUninstalling(String name) {
+    return '正在卸载$name…';
+  }
+
+  @override
+  String homeAppMenuUninstalled(String name) {
+    return '已卸载$name';
+  }
+
+  @override
+  String homeAppMenuUninstallFailed(String name) {
+    return '无法卸载$name';
+  }
+
+  @override
+  String get homeAppMenuUndo => '撤销';
+
+  @override
+  String homeAppMenuSemantics(String name) {
+    return '$name选项';
+  }
 }
