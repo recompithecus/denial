@@ -156,6 +156,36 @@
   "@recordingPillStop": {
     "description": "Accessibility label of the red pill in the status bar while the screen is recorded; a tap on it stops the recording."
   },
+  "screenshotPreviewHide": "Hide {count}",
+  "@screenshotPreviewHide": {
+    "description": "The preview card's action that hides the private details found in a screenshot.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenshotPreviewReview": "Review",
+  "@screenshotPreviewReview": {
+    "description": "The preview card's action that opens the screenshot in the editor to look at the private details found."
+  },
+  "screenshotPreviewNotNow": "Not now",
+  "@screenshotPreviewNotNow": {
+    "description": "Closes the preview card without hiding the private details found; the screenshot stays."
+  },
+  "screenshotPreviewHidden": "{count, plural, =1{1 detail hidden} other{{count} details hidden}}",
+  "@screenshotPreviewHidden": {
+    "description": "The preview card's title after private details were hidden in a screenshot.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenshotPreviewHiddenWhere": "In the saved file and the clipboard",
+  "@screenshotPreviewHiddenWhere": {
+    "description": "Under the hidden title: where the private details were hidden."
+  },
   "anchorBottomCenter": "Bottom center",
   "@anchorBottomCenter": {
     "description": "English UI text for anchorBottomCenter."

@@ -13,6 +13,9 @@ class ScreenshotPreviewTimer {
   /// The mobile banner's time on screen.
   static const Duration shown = Duration(seconds: 5);
 
+  /// A card with private details found: the words take longer to read.
+  static const Duration withFinds = Duration(seconds: 8);
+
   /// What is left at least when a held card is let go.
   static const Duration afterHold = Duration(seconds: 2);
 
@@ -37,6 +40,11 @@ class ScreenshotPreviewTimer {
     final since = _since;
     return since == null ? null : since + _left;
   }
+
+  /// Starts again with [length] from [now]; a held card stays held.
+  ScreenshotPreviewTimer restart(Duration now, Duration length) => held
+      ? ScreenshotPreviewTimer._(length, null)
+      : ScreenshotPreviewTimer._(length, now);
 
   /// A finger or the pointer is on the card.
   ScreenshotPreviewTimer hold(Duration now) =>

@@ -67,6 +67,42 @@ and Delete.
   "Screenshot deleted" offers Undo for 4 s, which writes the file back;
   the clipboard item stays gone.
 
+### Private details
+
+When Settings › Privacy › "Private details in images" › After a
+screenshot is on (`privacy.details.screenshot` in
+`$XDG_CONFIG_HOME/denial/settings.json`, on by default), the shell runs
+
+```sh
+denial-redact check PATH --json --context screenshot --preview OUT --scale S
+```
+
+through deniald's launcher once the capture is saved (nutus
+`apps/redact`; found on `PATH`, else at
+`/usr/lib/denial-apps/denial-redact`). Only `status: "found"` changes the
+card; nothing found, a skip, the switch off, a failure or a missing tool
+leave today's card as it is.
+
+- With finds the card grows in place (460 lp wide on the phone, 560 on a
+  desk; the thumbnail up to 300 lp tall, at most 26 % of the screen's
+  height) and stays 8 s. The thumbnail shows each find as the pixelation
+  Hide writes (the tool's preview), outlined in white. Beside it: the
+  tool's title and kinds ("3 private details", "Email, phone number and
+  card number") with Not now, then Hide 3, Review, Share and Delete. Under
+  380 lp of card the words go across the top; when four rows do not fit
+  in 42 % of the height they go two by two.
+- Hide runs `denial-redact hide PATH --json --keep-original --scale S
+  --boxes -` with the check's object on stdin, which replaces the file in
+  place and keeps the original for 24 h. The clipboard item is then
+  replaced with the hidden file and the old one dropped (clipboard command
+  8, `docs/protocol/CHANNEL_INVENTORY.md`); if the clipboard refuses, the
+  old item is deleted. The card reads "3 details hidden · In the saved
+  file and the clipboard" with Undo, then Edit, Share and Delete, for
+  another 8 s.
+- Undo runs `denial-redact restore PATH --json` and puts the original on
+  the clipboard the same way; the card shows the finds again.
+- Review opens the editor, whose Redact tool finds the same details.
+
 ### What deniald tells the shell
 
 - `ScreenshotPending` (with a request id) before a screenshot without

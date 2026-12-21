@@ -134,6 +134,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingPillStop => 'Stop recording';
 
   @override
+  String screenshotPreviewHide(int count) {
+    return 'Hide $count';
+  }
+
+  @override
+  String get screenshotPreviewReview => 'Review';
+
+  @override
+  String get screenshotPreviewNotNow => 'Not now';
+
+  @override
+  String screenshotPreviewHidden(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count details hidden',
+      one: '1 detail hidden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get screenshotPreviewHiddenWhere =>
+      'In the saved file and the clipboard';
+
+  @override
   String get anchorBottomCenter => 'Bottom center';
 
   @override

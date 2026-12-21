@@ -57,10 +57,9 @@ class ScreenshotPreviewCard extends StatefulWidget {
     required this.from,
     required this.output,
     required this.leaving,
+    required this.parts,
     this.slides = false,
     required this.onEdit,
-    required this.onShare,
-    required this.onDelete,
     required this.onHold,
     required this.onRelease,
     required this.onSwiped,
@@ -87,10 +86,13 @@ class ScreenshotPreviewCard extends StatefulWidget {
   /// of the thumbnail flying in from [from]: a recording's card.
   final bool slides;
 
-  /// Null without the editor; [onShare] likewise.
+  /// What the card holds beside its thumbnail, each in its rect relative to
+  /// the card: the rows, or the grown card's words and rows. They enter
+  /// after the thumbnail.
+  final List<(Rect, Widget)> parts;
+
+  /// A tap on the thumbnail; null without the editor.
   final VoidCallback? onEdit;
-  final VoidCallback? onShare;
-  final VoidCallback onDelete;
   final VoidCallback onHold;
   final VoidCallback onRelease;
   final VoidCallback onSwiped;
@@ -337,26 +339,23 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
                           fade: _surfaceFade,
                         ),
                       ),
-                      Positioned.fromRect(
-                        rect: layout.column,
-                        child: Opacity(
-                          opacity: body * (1 - leave),
-                          child: Transform.translate(
-                            offset: Offset(
-                              slides
-                                  ? 0
-                                  : -ScreenshotPreviewMotion.actionsTravel *
-                                        (1 - body),
-                              0,
-                            ),
-                            child: ScreenshotPreviewActions(
-                              onEdit: widget.onEdit,
-                              onShare: widget.onShare,
-                              onDelete: widget.onDelete,
+                      for (final (rect, part) in widget.parts)
+                        Positioned.fromRect(
+                          rect: rect,
+                          child: Opacity(
+                            opacity: body * (1 - leave),
+                            child: Transform.translate(
+                              offset: Offset(
+                                slides
+                                    ? 0
+                                    : -ScreenshotPreviewMotion.actionsTravel *
+                                          (1 - body),
+                                0,
+                              ),
+                              child: part,
                             ),
                           ),
                         ),
-                      ),
                       Positioned.fromRect(
                         rect: slides
                             ? layout.thumbnailSlot
@@ -381,8 +380,15 @@ class _ScreenshotPreviewCardState extends State<ScreenshotPreviewCard>
   }
 
   Widget _thumbnail(BuildContext context, double radius) {
+    final details = widget.capture.privateDetails;
+    final proposed = details != null && !details.hidden;
     final thumbnail = ScreenshotPreviewThumbnail(
-      bytes: widget.capture.bytes,
+      // The finds drawn as the pixelation Hide writes, outlined.
+      bytes: proposed
+          ? details.preview ?? widget.capture.bytes
+          : widget.capture.bytes,
+      marks: proposed ? details.check.unitBoxes : const [],
+      fillMarks: proposed && details.preview == null,
       thumbnail: widget.layout.thumbnail,
       radius: radius,
       widest: widget.slides

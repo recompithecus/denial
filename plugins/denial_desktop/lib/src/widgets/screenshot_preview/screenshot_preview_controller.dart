@@ -16,7 +16,31 @@ import 'capture_removal.dart';
 import 'clip_editor.dart';
 import 'markup_editor.dart';
 import 'markup_launch.dart';
+import 'private_details.dart';
+import 'private_details_tool.dart';
 import 'screenshot_preview_state.dart';
+
+/// `denial-redact`, run through deniald's launcher; null when it is not
+/// installed, and the card never grows.
+final privateDetailsToolProvider = Provider<PrivateDetailsTool?>((ref) {
+  final program = DenialRedact.tool.resolve(
+    Platform.environment['PATH'],
+    _isExecutable,
+  );
+  if (program == null) return null;
+  final bridge = ref.watch(denialBridgeProvider);
+  final command = LaunchedCommand(
+    launch: bridge.launchApplication,
+    directory: '${_runtimeDirectory()}/denial',
+  );
+  return DenialRedactTool(program, command.call);
+});
+
+/// Settings › Privacy › After a screenshot, read at each screenshot.
+final privateDetailsSwitchProvider = Provider<Future<bool> Function()>(
+  (ref) =>
+      () => PrivateDetailsSwitch.read(Platform.environment),
+);
 
 /// The post-capture preview card's state, and the work its buttons do.
 final screenshotPreviewProvider =
@@ -28,6 +52,9 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   final Stopwatch _clock = Stopwatch()..start();
   Timer? _timer;
   int _serial = 0;
+
+  /// Hide or its Undo is running: a second tap waits for it.
+  bool _hiding = false;
 
   /// The windows deniald last listed, and those open when the editor
   /// started: a window not among them is the editor's.
@@ -168,6 +195,37 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
       fresh: true,
     );
     _set(ScreenshotPreviewMachine.captured(capture, _now));
+    unawaited(_check(capture));
+  }
+
+  /// Looks for private details in [capture]; finds grow its card. Every
+  /// other outcome leaves today's card, to the pixel.
+  Future<void> _check(ScreenshotCapture capture) async {
+    final tool = ref.read(privateDetailsToolProvider);
+    if (tool == null || !await ref.read(privateDetailsSwitchProvider)()) {
+      return;
+    }
+    final preview =
+        '${_runtimeDirectory()}/denial/redact-preview-$pid-${capture.serial}.png';
+    final check = await tool.check(
+      capture.path,
+      scale: capture.scale,
+      preview: preview,
+    );
+    if (check == null || !ref.mounted) return;
+    Uint8List? bytes;
+    final written = check.previewPath;
+    if (written != null) {
+      try {
+        bytes = await File(written).readAsBytes();
+        await File(written).delete();
+      } on FileSystemException catch (error) {
+        debugPrint('screenshot preview: no preview of the finds: $error');
+      }
+    }
+    if (!ref.mounted) return;
+    final details = PrivateDetails(check, preview: bytes);
+    _set(ScreenshotPreviewMachine.found(state, capture.serial, details, _now));
   }
 
   /// Takes the card off screen for screenshot [requestId], then tells
@@ -218,6 +276,65 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
           shown,
         _ => null,
       };
+
+  /// Hides the finds in the file, in place, and puts the hidden image on
+  /// the clipboard in the unhidden one's place.
+  Future<void> hide() => _changeDetails(hidden: true);
+
+  /// Puts the original back, in the file and on the clipboard.
+  Future<void> unhide() => _changeDetails(hidden: false);
+
+  Future<void> _changeDetails({required bool hidden}) async {
+    final current = state;
+    if (current is! ScreenshotPreviewShown || _hiding) return;
+    final capture = current.capture;
+    final details = capture.privateDetails;
+    final tool = ref.read(privateDetailsToolProvider);
+    if (details == null || details.hidden == hidden || tool == null) return;
+    _hiding = true;
+    try {
+      final done = hidden
+          ? await tool.hide(
+              capture.path,
+              check: details.check,
+              scale: capture.scale,
+            )
+          : await tool.restore(capture.path);
+      if (!done || !ref.mounted) return;
+      final bytes = await File(capture.path).readAsBytes();
+      final itemId = await _replaceClipboardItem(
+        capture.clipboardItemId,
+        capture.path,
+      );
+      if (!ref.mounted) return;
+      final changed = capture.withDetails(
+        details.withHidden(hidden),
+        bytes: bytes,
+        clipboardItemId: itemId,
+      );
+      _set(ScreenshotPreviewMachine.changed(state, changed, _now));
+    } on FileSystemException catch (error) {
+      debugPrint('screenshot preview: cannot read ${capture.path}: $error');
+    } finally {
+      _hiding = false;
+    }
+  }
+
+  /// The clipboard item [itemId] now holds the file at [path]; returns its
+  /// new ID. When the clipboard cannot take it, the item goes: an image
+  /// the file no longer matches must not stay one paste away.
+  Future<int?> _replaceClipboardItem(int? itemId, String path) async {
+    if (itemId == null) return null;
+    try {
+      return await ref
+          .read(clipboardHistoryServiceProvider)
+          .replaceImage(itemId, path);
+    } on Object catch (error) {
+      debugPrint('screenshot preview: clipboard item $itemId: $error');
+      await _forgetClipboardItem(itemId);
+      return null;
+    }
+  }
 
   void hold() => _set(ScreenshotPreviewMachine.hold(state, _now));
 
@@ -319,10 +436,7 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
   Future<File?> _resultPath(ScreenshotCapture capture) async {
     final serial = capture.serial;
     final name = _editorOf(capture.kind).resultName;
-    final runtime = Platform.environment['XDG_RUNTIME_DIR'];
-    final base = runtime == null || runtime.isEmpty
-        ? Directory.systemTemp.path
-        : runtime;
+    final base = _runtimeDirectory();
     try {
       final directory = await Directory('$base/denial').create(recursive: true);
       return File('${directory.path}/$name-$pid-$serial.result');
@@ -445,6 +559,14 @@ class ScreenshotPreviewController extends Notifier<ScreenshotPreviewState> {
       if (ref.mounted) _set(ScreenshotPreviewMachine.tick(state, _now));
     });
   }
+}
+
+/// `$XDG_RUNTIME_DIR`, else the system's temporary folder.
+String _runtimeDirectory() {
+  final runtime = Platform.environment['XDG_RUNTIME_DIR'];
+  return runtime == null || runtime.isEmpty
+      ? Directory.systemTemp.path
+      : runtime;
 }
 
 bool _isExecutable(String path) {
