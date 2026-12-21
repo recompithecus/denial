@@ -21,7 +21,7 @@ use smithay::wayland::shell::xdg::{
     XdgToplevelSurfaceData, XdgToplevelSurfaceRoleAttributes,
 };
 #[cfg(feature = "xwayland")]
-use smithay::xwayland::xwm::{MwmDecorationsHint, WmWindowType, X11Surface};
+use smithay::xwayland::xwm::{MwmDecorationsHint, WmInputModel, WmWindowType, X11Surface};
 #[cfg(feature = "xwayland")]
 use tracing::warn;
 
@@ -347,6 +347,37 @@ fn x11_draws_own_shape(surface: &X11Surface) -> bool {
         .is_some_and(|shape| shape.asks_frameless.get() && shape.alpha.get())
 }
 
+/// EWMH window types that a window manager never frames: popups and
+/// menus, tooltips and notifications, docks and panels, the desktop, and
+/// splash screens.
+#[cfg(feature = "xwayland")]
+fn window_type_is_frameless(window_type: Option<WmWindowType>) -> bool {
+    matches!(
+        window_type,
+        Some(
+            WmWindowType::Combo
+                | WmWindowType::Desktop
+                | WmWindowType::Dnd
+                | WmWindowType::Dock
+                | WmWindowType::DropdownMenu
+                | WmWindowType::Menu
+                | WmWindowType::Notification
+                | WmWindowType::PopupMenu
+                | WmWindowType::Splash
+                | WmWindowType::Tooltip
+        )
+    )
+}
+
+/// Whether an X11 window takes keyboard focus (ICCCM 4.1.7). A window that
+/// sets `WM_HINTS.input` to false and does not offer `WM_TAKE_FOCUS` (the
+/// No Input model) is never focused or activated, as an on-screen keyboard
+/// or a click-through overlay asks.
+#[cfg(feature = "xwayland")]
+pub(super) fn x11_input_model_takes_focus(model: WmInputModel) -> bool {
+    model != WmInputModel::None
+}
+
 #[cfg(feature = "xwayland")]
 fn x11_click_through(surface: &X11Surface) -> bool {
     surface
@@ -444,18 +475,6 @@ impl<'a> ManagedWindow<'a> {
             #[cfg(feature = "xwayland")]
             ManagedWindowProtocol::X11(surface) => {
                 let auxiliary = !matches!(surface.window_type(), None | Some(WmWindowType::Normal));
-                let protocol_popup = matches!(
-                    surface.window_type(),
-                    Some(
-                        WmWindowType::Combo
-                            | WmWindowType::Dnd
-                            | WmWindowType::DropdownMenu
-                            | WmWindowType::Menu
-                            | WmWindowType::Notification
-                            | WmWindowType::PopupMenu
-                            | WmWindowType::Tooltip
-                    )
-                );
                 ManagedWindowFacts {
                     client_state: ClientWindowState {
                         fullscreen: surface.is_fullscreen(),
@@ -464,13 +483,14 @@ impl<'a> ManagedWindow<'a> {
                     },
                     // Motif hints take only Denial's title bar away
                     // (`client_title_bar`), except from a window that draws
-                    // its own shape. Protocol-level popups and override-redirect surfaces are
+                    // its own shape. Window types a window manager never
+                    // frames and override-redirect surfaces are
                     // excluded from the managed toplevel frame, and so is a
                     // window that lets clicks through part of its rectangle:
                     // a frame around a desktop pet's transparent area would
                     // float on the screen.
                     server_side_decorated: !surface.is_override_redirect()
-                        && !protocol_popup
+                        && !window_type_is_frameless(surface.window_type())
                         && !x11_click_through(surface)
                         && !x11_draws_own_shape(surface),
                     client_title_bar: motif_hides_title_bar(surface.motif_hints().decorations),
@@ -497,7 +517,11 @@ impl<'a> ManagedWindow<'a> {
                 // Override-redirect windows are client-owned popups, not XWM
                 // activation targets. Focusing one dismisses clients such as
                 // Steam when their managed owner receives FocusOut.
-                if surface.is_override_redirect() {
+                // Nor does a window in the ICCCM No Input model take the
+                // keyboard.
+                if surface.is_override_redirect()
+                    || !x11_input_model_takes_focus(surface.input_model())
+                {
                     return None;
                 }
                 // Preserve X11Surface so Smithay performs the ICCCM focus
@@ -1024,6 +1048,45 @@ pub(super) fn set_client_title_bar(surface: &ToplevelSurface, draws: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "xwayland")]
+    #[test]
+    fn panels_splashes_and_popups_are_frameless_but_dialogs_and_utilities_are_not() {
+        for frameless in [
+            WmWindowType::Desktop,
+            WmWindowType::Dock,
+            WmWindowType::Splash,
+            WmWindowType::Notification,
+            WmWindowType::Tooltip,
+            WmWindowType::PopupMenu,
+            WmWindowType::DropdownMenu,
+            WmWindowType::Menu,
+            WmWindowType::Combo,
+            WmWindowType::Dnd,
+        ] {
+            assert!(window_type_is_frameless(Some(frameless)), "{frameless:?}");
+        }
+        for framed in [
+            WmWindowType::Normal,
+            WmWindowType::Dialog,
+            WmWindowType::Utility,
+            WmWindowType::Toolbar,
+        ] {
+            assert!(!window_type_is_frameless(Some(framed)), "{framed:?}");
+        }
+        assert!(!window_type_is_frameless(None));
+    }
+
+    #[cfg(feature = "xwayland")]
+    #[test]
+    fn only_the_no_input_model_refuses_keyboard_focus() {
+        assert!(!x11_input_model_takes_focus(WmInputModel::None));
+        assert!(x11_input_model_takes_focus(WmInputModel::Passive));
+        assert!(x11_input_model_takes_focus(WmInputModel::LocallyActive));
+        // Globally Active: input false, but WM_TAKE_FOCUS lets the client
+        // decide; Smithay sends it the message.
+        assert!(x11_input_model_takes_focus(WmInputModel::GloballyActive));
+    }
 
     #[cfg(feature = "xwayland")]
     #[test]
