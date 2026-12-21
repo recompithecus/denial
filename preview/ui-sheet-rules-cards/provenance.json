@@ -1,0 +1,8 @@
+{
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "733f917d9e5b3b641c53919e64f79be610a4097c", "short": "733f917d", "branch": "scratch/ui-sheet-rules-cards", "tag": null, "subject": "ui-sheet: rules cards in the hand-built sheet's form, and a token reference"},
+ "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "71107d88dc93d5a9b62e40975e7c9b46fe195e12", "short": "71107d88", "branch": "integration", "tag": "integration/2026-12-21-71107d88dc93", "subject": "Write integration status"},
+ "generated": "2026-12-21T20:20Z",
+ "host": "GitHub Actions",
+ "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
+ "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
+}

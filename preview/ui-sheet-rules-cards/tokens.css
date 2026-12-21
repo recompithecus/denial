@@ -1,0 +1,59 @@
+/* Token reference: a lookup table, no prose. Columns on a wide card; under
+   600 wide each row stacks (path, then each theme's value, labelled), so
+   nothing scrolls sideways. Spacing is the unit's steps. */
+.tref .tbar { display: flex; flex-wrap: wrap; gap: var(--s) var(--m); align-items: center; }
+.tref .tfilter {
+  flex: 1 1 240px; min-width: 0; height: 48px; padding: 0 var(--m);
+  font: inherit; color: var(--ink); background: var(--tier1); border: 0; border-radius: 24px;
+}
+.tref .tfilter::placeholder { color: var(--ink3); }
+.tref .tfilter:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tref label.tonlyl { display: flex; gap: var(--xs); align-items: center; color: var(--ink2); }
+.tref .tshown { color: var(--ink3); font-size: var(--caption); }
+.tsource { display: flex; flex-direction: column; gap: var(--s); }
+.tsource + .tsource { margin-top: var(--xl); }
+.tsource h3 { font-size: var(--title); line-height: var(--title-lh); font-weight: var(--medium); }
+.tsource h3 code { font-size: var(--body); color: var(--ink3); }
+.tnote { color: var(--ink3); font-size: var(--caption); }
+.tgroup { border-radius: var(--R-nested); background: var(--tier1); }
+.tgroup > summary {
+  display: flex; gap: var(--s); align-items: baseline; cursor: pointer;
+  padding: var(--s) var(--m); font-weight: var(--medium);
+}
+.tgroup .gcount, .tgroup .gdiff { color: var(--ink3); font-weight: var(--regular); font-size: var(--caption); }
+.tgroup[open] > summary { border-bottom: 1px solid var(--tier2); }
+.thead, .tr {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--m); padding: var(--xs) var(--m); align-items: baseline;
+}
+.thead { color: var(--ink3); font-size: var(--caption); }
+.tr + .tr { border-top: 1px solid var(--tier2); }
+.tr .tc.shared { grid-column: 2 / -1; }
+.tr.differs { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.tp { display: flex; flex-wrap: wrap; gap: var(--xxs) var(--s); align-items: baseline; min-width: 0; }
+.tp code {
+  font-family: "Adwaita Mono", "DejaVu Sans Mono", ui-monospace, monospace; font-size: var(--caption);
+  color: var(--ink); overflow-wrap: anywhere;
+}
+.tier, .dmark { font-size: 12px; color: var(--ink3); }
+.tier::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 3px; margin-right: var(--xxs); vertical-align: 1px; background: var(--ink3); }
+.t-semantic::before { background: var(--ink2); }
+.t-component::before { background: var(--ink); }
+.dmark { color: var(--ink2); font-weight: var(--medium); }
+.tv { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.tv.none, .tv.null { color: var(--ink3); }
+.tv.list { font-size: var(--caption); }
+.tsw {
+  display: inline-block; width: 16px; height: 16px; border-radius: 4px; margin-right: var(--xs); vertical-align: -3px;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  background-image: none;
+}
+@container (max-width: 600px) {
+  .thead { display: none; }
+  .tr { grid-template-columns: minmax(0, 1fr); gap: var(--xxs); padding-block: var(--s); }
+  .tr .tc.shared { grid-column: auto; }
+  .tr .tc { display: flex; gap: var(--s); }
+  .tr .tc::before { content: attr(data-k); flex: none; width: 8.5em; color: var(--ink3); font-size: var(--caption); }
+}
+.tref [hidden] { display: none !important; }
+.t-none { color: var(--ink3); font-style: normal; } .t-none::before { background: transparent; box-shadow: inset 0 0 0 1px var(--ink3); }

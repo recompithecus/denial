@@ -1,0 +1,1603 @@
+{
+  "themes": [
+    {
+      "id": "denial",
+      "fontFamily": "",
+      "effectiveFont": "",
+      "fallbackFonts": [
+        "Ubuntu",
+        "Adwaita Sans",
+        "Cantarell",
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+        "Source Han Sans CN",
+        "Noto Sans CJK SC"
+      ],
+      "weights": {
+        "regular": 400,
+        "medium": 600
+      },
+      "touch": {
+        "type": {
+          "display": {
+            "size": 28.0,
+            "weight": 600,
+            "height": null
+          },
+          "heading": {
+            "size": 20.0,
+            "weight": 600,
+            "height": null
+          },
+          "title": {
+            "size": 16.0,
+            "weight": 600,
+            "height": null
+          },
+          "body": {
+            "size": 14.0,
+            "weight": 400,
+            "height": null
+          },
+          "caption": {
+            "size": 12.0,
+            "weight": 400,
+            "height": null
+          }
+        },
+        "space": {
+          "unit": 22.0,
+          "steps": {
+            "xxs": 2.75,
+            "xs": 5.5,
+            "s": 11.0,
+            "sm": 16.5,
+            "m": 22.0,
+            "l": 33.0,
+            "xl": 44.0
+          },
+          "roles": {
+            "inset": 22.0,
+            "edge": 22.0,
+            "gapGroup": 22.0,
+            "labelAbove": 44.0,
+            "labelBelow": 11.0,
+            "pageTop": 11.0,
+            "gapControl": 11.0,
+            "gapGlyph": 16.5,
+            "gapLine": 2.75,
+            "panelPad": 11.0
+          }
+        },
+        "highlightInset": 0.0,
+        "radius": {
+          "base": 25.2,
+          "nested": 13.86,
+          "highlight": 25.2,
+          "nestedInNested": 7.623
+        }
+      },
+      "pointer": {
+        "type": {
+          "display": {
+            "size": 21.0,
+            "weight": 600,
+            "height": null
+          },
+          "heading": {
+            "size": 17.0,
+            "weight": 600,
+            "height": null
+          },
+          "title": {
+            "size": 14.0,
+            "weight": 600,
+            "height": null
+          },
+          "body": {
+            "size": 13.0,
+            "weight": 400,
+            "height": null
+          },
+          "caption": {
+            "size": 11.0,
+            "weight": 400,
+            "height": null
+          }
+        },
+        "space": {
+          "unit": 12.0,
+          "steps": {
+            "xxs": 1.5,
+            "xs": 3.0,
+            "s": 6.0,
+            "sm": 9.0,
+            "m": 12.0,
+            "l": 18.0,
+            "xl": 24.0
+          },
+          "roles": {
+            "inset": 12.0,
+            "edge": 12.0,
+            "gapGroup": 12.0,
+            "labelAbove": 24.0,
+            "labelBelow": 6.0,
+            "pageTop": 6.0,
+            "gapControl": 6.0,
+            "gapGlyph": 9.0,
+            "gapLine": 1.5,
+            "panelPad": 6.0
+          }
+        },
+        "highlightInset": 0.0,
+        "radius": {
+          "base": 25.2,
+          "nested": 13.86,
+          "highlight": 25.2,
+          "nestedInNested": 7.623
+        }
+      },
+      "roles": {
+        "base": {
+          "family": null,
+          "size": 14.0,
+          "weight": 400,
+          "height": null,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "statusClock": {
+          "family": null,
+          "size": 18.0,
+          "weight": 800,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "systemBarValue": {
+          "family": "packages/denial_flutter_sdk/JetBrainsMono",
+          "size": 13.0,
+          "weight": 700,
+          "height": 1.0,
+          "letterSpacing": 0.3,
+          "tabular": false
+        },
+        "systemBarCaption": {
+          "family": "packages/denial_flutter_sdk/JetBrainsMono",
+          "size": 11.0,
+          "weight": 500,
+          "height": 1.0,
+          "letterSpacing": 0.2,
+          "tabular": false
+        },
+        "shadeClock": {
+          "family": null,
+          "size": 64.0,
+          "weight": 800,
+          "height": 1.0,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "shadeDate": {
+          "family": null,
+          "size": 16.0,
+          "weight": 700,
+          "height": 1.0,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "lockClock": {
+          "family": null,
+          "size": 124.0,
+          "weight": 300,
+          "height": 0.95,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "lockDate": {
+          "family": null,
+          "size": 24.0,
+          "weight": 600,
+          "height": 1.15,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "lockStatus": {
+          "family": null,
+          "size": 18.0,
+          "weight": 700,
+          "height": 1.1,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "lockChip": {
+          "family": null,
+          "size": 12.0,
+          "weight": 800,
+          "height": 1.0,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "cardTitle": {
+          "family": null,
+          "size": 13.0,
+          "weight": 600,
+          "height": null,
+          "letterSpacing": 0,
+          "tabular": false
+        }
+      },
+      "radii": {
+        "raw": {
+          "base": 21.0,
+          "panel": 28.0,
+          "notification": 18.0,
+          "tile": 24.0,
+          "tileWide": 24.0,
+          "chip": 21.0,
+          "roundButton": 21.0,
+          "pointerShare": 1.0,
+          "nestedShare": 0.55
+        },
+        "scaled": {
+          "window": 14.0,
+          "panel": 14.0,
+          "notification": 21.6,
+          "tile": 28.8,
+          "tileWide": 28.8,
+          "chip": 25.2,
+          "roundButton": 25.2
+        }
+      },
+      "states": {
+        "opaqueTiers": false,
+        "inFlowOutlines": true,
+        "highlightShare": 0.0,
+        "accentFills": true,
+        "pressTier": false,
+        "stateEchoes": true,
+        "veil": 0.16,
+        "hover": 0.05,
+        "scrim": 0.28
+      },
+      "motion": {
+        "pressHold": 90,
+        "microIn": 90,
+        "microOut": 90,
+        "quick": 160,
+        "settle": 220,
+        "structural": 300,
+        "liquid": true,
+        "spring": {
+          "mass": 1.0,
+          "stiffness": 520.0,
+          "damping": 44.0,
+          "zeta": 0.965,
+          "ms90": 163.0,
+          "ms99": 268.0,
+          "frames60": [
+            0.0,
+            0.057,
+            0.179,
+            0.321,
+            0.458,
+            0.579,
+            0.679,
+            0.76,
+            0.823,
+            0.871,
+            0.907,
+            0.934,
+            0.954,
+            0.968,
+            0.978,
+            0.985,
+            0.99,
+            0.993,
+            0.995,
+            0.997,
+            0.998,
+            0.999,
+            0.999,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "shade": {
+        "tileRadius": 20.0,
+        "wideGlyphBox": 38.0,
+        "wideGlyph": 24.0,
+        "smallGlyph": 30.0,
+        "glyphGap": 2.0,
+        "lineGap": 3.0,
+        "title": {
+          "family": null,
+          "size": 18.0,
+          "weight": 600,
+          "height": 1.08,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "subtitle": {
+          "family": null,
+          "size": 14.0,
+          "weight": 400,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "roundButtonSize": 36.0,
+        "roundButtonRadius": 18.0,
+        "roundButtonGlyph": 20.0,
+        "actionGap": 12.0,
+        "border": 1.0,
+        "focusBorder": 1.5
+      },
+      "accentRule": {
+        "contrast": 0.0
+      },
+      "colors": {
+        "dark": {
+          "tiers": {
+            "ground": "#14171d80",
+            "tier1": "#22262d71",
+            "tier2": "#343a4571"
+          },
+          "panelGradient": [
+            "#14171d80",
+            "#1b1f2780"
+          ],
+          "raw": {
+            "background": "#0f1115",
+            "panelBackground": "#14171dee",
+            "panelBackgroundBottom": "#1b1f27f2",
+            "surfaceContainerLow": "#1a1d23f2",
+            "surfaceContainer": "#22262df2",
+            "surfaceContainerHigh": "#2a2f38f5",
+            "surfaceContainerHighest": "#343a45f6",
+            "textPrimary": "#f4eff4",
+            "textSecondary": "#cac4d0",
+            "textTertiary": "#a9a3af",
+            "hairline": "#938f993d",
+            "hairlineSoft": "#938f9926",
+            "tileOff": "#2a2f38f5",
+            "chip": "#2a2f38f5",
+            "shadow": "#00000076",
+            "gesturePill": "#8a8a8a"
+          }
+        },
+        "light": {
+          "tiers": {
+            "ground": "#f5f5f980",
+            "tier1": "#ebebf271",
+            "tier2": "#dcdce671"
+          },
+          "panelGradient": [
+            "#f5f5f980",
+            "#eeeef480"
+          ],
+          "raw": {
+            "background": "#f7f7fb",
+            "panelBackground": "#f5f5f9ee",
+            "panelBackgroundBottom": "#eeeef4f2",
+            "surfaceContainerLow": "#f1f1f7f2",
+            "surfaceContainer": "#ebebf2f2",
+            "surfaceContainerHigh": "#e4e4ecf5",
+            "surfaceContainerHighest": "#dcdce6f6",
+            "textPrimary": "#1b1b21",
+            "textSecondary": "#45454f",
+            "textTertiary": "#686873",
+            "hairline": "#68687352",
+            "hairlineSoft": "#68687333",
+            "tileOff": "#e4e4ecf5",
+            "chip": "#e4e4ecf5",
+            "shadow": "#0000003d",
+            "gesturePill": "#1b1b21df"
+          }
+        }
+      },
+      "accents": {
+        "dark": [
+          {
+            "name": "Your accent",
+            "chosen": "#d0bcff",
+            "accent": "#d0bcff",
+            "onAccent": "#000000",
+            "onTier2": 6.706,
+            "onAccentContrast": 12.319,
+            "moved": false
+          },
+          {
+            "name": "Lavender",
+            "chosen": "#c7b7fa",
+            "accent": "#c7b7fa",
+            "onAccent": "#000000",
+            "onTier2": 6.304,
+            "onAccentContrast": 11.582,
+            "moved": false
+          },
+          {
+            "name": "Mist",
+            "chosen": "#a9bfd8",
+            "accent": "#a9bfd8",
+            "onAccent": "#000000",
+            "onTier2": 6.059,
+            "onAccentContrast": 11.131,
+            "moved": false
+          },
+          {
+            "name": "Sage",
+            "chosen": "#a9c8a2",
+            "accent": "#a9c8a2",
+            "onAccent": "#000000",
+            "onTier2": 6.244,
+            "onAccentContrast": 11.47,
+            "moved": false
+          },
+          {
+            "name": "Sand",
+            "chosen": "#d8c39c",
+            "accent": "#d8c39c",
+            "onAccent": "#000000",
+            "onTier2": 6.644,
+            "onAccentContrast": 12.206,
+            "moved": false
+          },
+          {
+            "name": "Clay",
+            "chosen": "#e0ad9f",
+            "accent": "#e0ad9f",
+            "onAccent": "#000000",
+            "onTier2": 5.796,
+            "onAccentContrast": 10.648,
+            "moved": false
+          },
+          {
+            "name": "Rose",
+            "chosen": "#e2adc6",
+            "accent": "#e2adc6",
+            "onAccent": "#000000",
+            "onTier2": 6.002,
+            "onAccentContrast": 11.027,
+            "moved": false
+          },
+          {
+            "name": "Lavender, bright",
+            "chosen": "#d0bcff",
+            "accent": "#d0bcff",
+            "onAccent": "#000000",
+            "onTier2": 6.706,
+            "onAccentContrast": 12.319,
+            "moved": false
+          },
+          {
+            "name": "Blue",
+            "chosen": "#8ab4f8",
+            "accent": "#8ab4f8",
+            "onAccent": "#000000",
+            "onTier2": 5.424,
+            "onAccentContrast": 9.965,
+            "moved": false
+          },
+          {
+            "name": "Teal",
+            "chosen": "#5ec4c0",
+            "accent": "#5ec4c0",
+            "onAccent": "#000000",
+            "onTier2": 5.516,
+            "onAccentContrast": 10.133,
+            "moved": false
+          },
+          {
+            "name": "Green",
+            "chosen": "#8fd9a8",
+            "accent": "#8fd9a8",
+            "onAccent": "#000000",
+            "onTier2": 6.89,
+            "onAccentContrast": 12.659,
+            "moved": false
+          },
+          {
+            "name": "Amber",
+            "chosen": "#f2b35e",
+            "accent": "#f2b35e",
+            "onAccent": "#000000",
+            "onTier2": 6.197,
+            "onAccentContrast": 11.385,
+            "moved": false
+          },
+          {
+            "name": "Rose, bright",
+            "chosen": "#f28aa8",
+            "accent": "#f28aa8",
+            "onAccent": "#000000",
+            "onTier2": 4.886,
+            "onAccentContrast": 8.976,
+            "moved": false
+          }
+        ],
+        "light": [
+          {
+            "name": "Your accent",
+            "chosen": "#d0bcff",
+            "accent": "#d0bcff",
+            "onAccent": "#000000",
+            "onTier2": 1.252,
+            "onAccentContrast": 12.319,
+            "moved": false
+          },
+          {
+            "name": "Lavender",
+            "chosen": "#c7b7fa",
+            "accent": "#c7b7fa",
+            "onAccent": "#000000",
+            "onTier2": 1.332,
+            "onAccentContrast": 11.582,
+            "moved": false
+          },
+          {
+            "name": "Mist",
+            "chosen": "#a9bfd8",
+            "accent": "#a9bfd8",
+            "onAccent": "#000000",
+            "onTier2": 1.386,
+            "onAccentContrast": 11.131,
+            "moved": false
+          },
+          {
+            "name": "Sage",
+            "chosen": "#a9c8a2",
+            "accent": "#a9c8a2",
+            "onAccent": "#000000",
+            "onTier2": 1.345,
+            "onAccentContrast": 11.47,
+            "moved": false
+          },
+          {
+            "name": "Sand",
+            "chosen": "#d8c39c",
+            "accent": "#d8c39c",
+            "onAccent": "#000000",
+            "onTier2": 1.264,
+            "onAccentContrast": 12.206,
+            "moved": false
+          },
+          {
+            "name": "Clay",
+            "chosen": "#e0ad9f",
+            "accent": "#e0ad9f",
+            "onAccent": "#000000",
+            "onTier2": 1.449,
+            "onAccentContrast": 10.648,
+            "moved": false
+          },
+          {
+            "name": "Rose",
+            "chosen": "#e2adc6",
+            "accent": "#e2adc6",
+            "onAccent": "#000000",
+            "onTier2": 1.399,
+            "onAccentContrast": 11.027,
+            "moved": false
+          },
+          {
+            "name": "Lavender, bright",
+            "chosen": "#d0bcff",
+            "accent": "#d0bcff",
+            "onAccent": "#000000",
+            "onTier2": 1.252,
+            "onAccentContrast": 12.319,
+            "moved": false
+          },
+          {
+            "name": "Blue",
+            "chosen": "#8ab4f8",
+            "accent": "#8ab4f8",
+            "onAccent": "#000000",
+            "onTier2": 1.548,
+            "onAccentContrast": 9.965,
+            "moved": false
+          },
+          {
+            "name": "Teal",
+            "chosen": "#5ec4c0",
+            "accent": "#5ec4c0",
+            "onAccent": "#000000",
+            "onTier2": 1.522,
+            "onAccentContrast": 10.133,
+            "moved": false
+          },
+          {
+            "name": "Green",
+            "chosen": "#8fd9a8",
+            "accent": "#8fd9a8",
+            "onAccent": "#000000",
+            "onTier2": 1.218,
+            "onAccentContrast": 12.659,
+            "moved": false
+          },
+          {
+            "name": "Amber",
+            "chosen": "#f2b35e",
+            "accent": "#f2b35e",
+            "onAccent": "#000000",
+            "onTier2": 1.355,
+            "onAccentContrast": 11.385,
+            "moved": false
+          },
+          {
+            "name": "Rose, bright",
+            "chosen": "#f28aa8",
+            "accent": "#f28aa8",
+            "onAccent": "#000000",
+            "onTier2": 1.718,
+            "onAccentContrast": 8.976,
+            "moved": false
+          }
+        ]
+      },
+      "surfaces": {
+        "home": {
+          "label": {
+            "family": null,
+            "size": null,
+            "weight": 600,
+            "height": 1.06,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "drawerField": {
+            "family": null,
+            "size": 20.0,
+            "weight": 500,
+            "height": 1.25,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "drawerPlaceholder": {
+            "weight": 400
+          },
+          "drawerEmpty": {
+            "family": null,
+            "size": 16.0,
+            "weight": 400,
+            "height": 1.3,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "folderTitle": {
+            "family": null,
+            "size": 28.0,
+            "weight": 600,
+            "height": 1.15,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "holdMenuRow": {
+            "family": null,
+            "size": 16.0,
+            "weight": 500,
+            "height": 1.2,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "editorDetail": {
+            "family": null,
+            "size": 12.0,
+            "weight": 500,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          }
+        },
+        "lock": {
+          "title": {
+            "family": null,
+            "size": 21.0,
+            "weight": 500,
+            "height": 1.15,
+            "letterSpacing": -0.2,
+            "tabular": false
+          },
+          "message": {
+            "family": null,
+            "size": 13.5,
+            "weight": 600,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "digit": {
+            "weight": 300
+          },
+          "letters": {
+            "weight": 600
+          },
+          "textKey": {
+            "family": null,
+            "size": 15.0,
+            "weight": 500,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "link": {
+            "family": null,
+            "size": 14.5,
+            "weight": 600,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "hint": {
+            "family": null,
+            "size": 14.0,
+            "weight": 400,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          }
+        },
+        "notifications": {
+          "groupHeader": {
+            "size": 15.0,
+            "weight": 600
+          },
+          "title": {
+            "size": 20.0,
+            "weight": 700,
+            "height": 1.2
+          },
+          "body": {
+            "size": 18.0,
+            "weight": 400,
+            "height": 1.34
+          },
+          "groupLine": {
+            "weight": 600
+          },
+          "action": {
+            "size": 17.0,
+            "weight": 700,
+            "radius": 12.0,
+            "height": 48.0
+          },
+          "inset": {
+            "horizontal": 20.0,
+            "vertical": 20.0
+          }
+        }
+      }
+    },
+    {
+      "id": "design-language",
+      "fontFamily": "Adwaita Sans",
+      "effectiveFont": "Adwaita Sans",
+      "fallbackFonts": [
+        "Ubuntu",
+        "Adwaita Sans",
+        "Cantarell",
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+        "Source Han Sans CN",
+        "Noto Sans CJK SC"
+      ],
+      "weights": {
+        "regular": 400,
+        "medium": 500
+      },
+      "touch": {
+        "type": {
+          "display": {
+            "size": 34.0,
+            "weight": 500,
+            "height": 1.15
+          },
+          "heading": {
+            "size": 26.0,
+            "weight": 500,
+            "height": 1.25
+          },
+          "title": {
+            "size": 20.0,
+            "weight": 500,
+            "height": 1.25
+          },
+          "body": {
+            "size": 16.0,
+            "weight": 400,
+            "height": 1.3
+          },
+          "caption": {
+            "size": 14.0,
+            "weight": 400,
+            "height": 1.3
+          }
+        },
+        "space": {
+          "unit": 22.0,
+          "steps": {
+            "xxs": 2.75,
+            "xs": 5.5,
+            "s": 11.0,
+            "sm": 16.5,
+            "m": 22.0,
+            "l": 33.0,
+            "xl": 44.0
+          },
+          "roles": {
+            "inset": 22.0,
+            "edge": 22.0,
+            "gapGroup": 22.0,
+            "labelAbove": 44.0,
+            "labelBelow": 11.0,
+            "pageTop": 11.0,
+            "gapControl": 11.0,
+            "gapGlyph": 16.5,
+            "gapLine": 2.75,
+            "panelPad": 11.0
+          }
+        },
+        "highlightInset": 5.5,
+        "radius": {
+          "base": 25.2,
+          "nested": 13.86,
+          "highlight": 19.7,
+          "nestedInNested": 7.623
+        }
+      },
+      "pointer": {
+        "type": {
+          "display": {
+            "size": 22.0,
+            "weight": 500,
+            "height": 1.15
+          },
+          "heading": {
+            "size": 17.0,
+            "weight": 500,
+            "height": 1.25
+          },
+          "title": {
+            "size": 14.0,
+            "weight": 500,
+            "height": 1.25
+          },
+          "body": {
+            "size": 12.0,
+            "weight": 400,
+            "height": 1.3
+          },
+          "caption": {
+            "size": 12.0,
+            "weight": 400,
+            "height": 1.3
+          }
+        },
+        "space": {
+          "unit": 12.0,
+          "steps": {
+            "xxs": 1.5,
+            "xs": 3.0,
+            "s": 6.0,
+            "sm": 9.0,
+            "m": 12.0,
+            "l": 18.0,
+            "xl": 24.0
+          },
+          "roles": {
+            "inset": 12.0,
+            "edge": 12.0,
+            "gapGroup": 12.0,
+            "labelAbove": 24.0,
+            "labelBelow": 6.0,
+            "pageTop": 6.0,
+            "gapControl": 6.0,
+            "gapGlyph": 9.0,
+            "gapLine": 1.5,
+            "panelPad": 6.0
+          }
+        },
+        "highlightInset": 3.0,
+        "radius": {
+          "base": 12.6,
+          "nested": 6.93,
+          "highlight": 9.6,
+          "nestedInNested": 3.812
+        }
+      },
+      "roles": {
+        "base": {
+          "family": null,
+          "size": 14.0,
+          "weight": 400,
+          "height": null,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "statusClock": {
+          "family": null,
+          "size": 18.0,
+          "weight": 500,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": true
+        },
+        "systemBarValue": {
+          "family": null,
+          "size": 13.0,
+          "weight": 500,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": true
+        },
+        "systemBarCaption": {
+          "family": null,
+          "size": 11.0,
+          "weight": 400,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "shadeClock": {
+          "family": null,
+          "size": 64.0,
+          "weight": 400,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": true
+        },
+        "shadeDate": {
+          "family": null,
+          "size": 16.0,
+          "weight": 400,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "lockClock": {
+          "family": null,
+          "size": 124.0,
+          "weight": 300,
+          "height": 0.95,
+          "letterSpacing": 0.0,
+          "tabular": false
+        },
+        "lockDate": {
+          "family": null,
+          "size": 24.0,
+          "weight": 400,
+          "height": 1.15,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "lockStatus": {
+          "family": null,
+          "size": 18.0,
+          "weight": 400,
+          "height": 1.1,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "lockChip": {
+          "family": null,
+          "size": 12.0,
+          "weight": 500,
+          "height": 1.0,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "cardTitle": {
+          "family": null,
+          "size": 13.0,
+          "weight": 500,
+          "height": null,
+          "letterSpacing": 0,
+          "tabular": false
+        }
+      },
+      "radii": {
+        "raw": {
+          "base": 21.0,
+          "panel": 28.0,
+          "notification": 21.0,
+          "tile": 21.0,
+          "tileWide": 21.0,
+          "chip": 21.0,
+          "roundButton": 21.0,
+          "pointerShare": 0.5,
+          "nestedShare": 0.55
+        },
+        "scaled": {
+          "window": 14.0,
+          "panel": 14.0,
+          "notification": 25.2,
+          "tile": 25.2,
+          "tileWide": 25.2,
+          "chip": 25.2,
+          "roundButton": 25.2
+        }
+      },
+      "states": {
+        "opaqueTiers": true,
+        "inFlowOutlines": false,
+        "highlightShare": 0.25,
+        "accentFills": false,
+        "pressTier": true,
+        "stateEchoes": false,
+        "veil": 0.16,
+        "hover": 0.05,
+        "scrim": 0.28
+      },
+      "motion": {
+        "pressHold": 90,
+        "microIn": 80,
+        "microOut": 60,
+        "quick": 150,
+        "settle": 200,
+        "structural": 300,
+        "liquid": false,
+        "spring": {
+          "mass": 1.0,
+          "stiffness": 520.0,
+          "damping": 44.0,
+          "zeta": 0.965,
+          "ms90": 163.0,
+          "ms99": 268.0,
+          "frames60": [
+            0.0,
+            0.057,
+            0.179,
+            0.321,
+            0.458,
+            0.579,
+            0.679,
+            0.76,
+            0.823,
+            0.871,
+            0.907,
+            0.934,
+            0.954,
+            0.968,
+            0.978,
+            0.985,
+            0.99,
+            0.993,
+            0.995,
+            0.997,
+            0.998,
+            0.999,
+            0.999,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "shade": {
+        "tileRadius": 21.0,
+        "wideGlyphBox": 38.0,
+        "wideGlyph": 24.0,
+        "smallGlyph": 30.0,
+        "glyphGap": 2.0,
+        "lineGap": 3.0,
+        "title": {
+          "family": null,
+          "size": 18.0,
+          "weight": 500,
+          "height": 1.25,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "subtitle": {
+          "family": null,
+          "size": 14.0,
+          "weight": 400,
+          "height": 1.3,
+          "letterSpacing": 0,
+          "tabular": false
+        },
+        "roundButtonSize": 36.0,
+        "roundButtonRadius": 18.0,
+        "roundButtonGlyph": 20.0,
+        "actionGap": 12.0,
+        "border": 1.0,
+        "focusBorder": 1.5
+      },
+      "accentRule": {
+        "contrast": 4.5
+      },
+      "colors": {
+        "dark": {
+          "tiers": {
+            "ground": "#14171d",
+            "tier1": "#22262d",
+            "tier2": "#343a45"
+          },
+          "panelGradient": [
+            "#14171d",
+            "#1b1f27"
+          ],
+          "raw": {
+            "background": "#0f1115",
+            "panelBackground": "#14171dee",
+            "panelBackgroundBottom": "#1b1f27f2",
+            "surfaceContainerLow": "#1a1d23f2",
+            "surfaceContainer": "#22262df2",
+            "surfaceContainerHigh": "#2a2f38f5",
+            "surfaceContainerHighest": "#343a45f6",
+            "textPrimary": "#f4eff4",
+            "textSecondary": "#cac4d0",
+            "textTertiary": "#a9a3af",
+            "hairline": "#938f993d",
+            "hairlineSoft": "#938f9926",
+            "tileOff": "#2a2f38f5",
+            "chip": "#2a2f38f5",
+            "shadow": "#00000076",
+            "gesturePill": "#8a8a8a"
+          }
+        },
+        "light": {
+          "tiers": {
+            "ground": "#f5f5f9",
+            "tier1": "#ebebf2",
+            "tier2": "#dcdce6"
+          },
+          "panelGradient": [
+            "#f5f5f9",
+            "#eeeef4"
+          ],
+          "raw": {
+            "background": "#f7f7fb",
+            "panelBackground": "#f5f5f9ee",
+            "panelBackgroundBottom": "#eeeef4f2",
+            "surfaceContainerLow": "#f1f1f7f2",
+            "surfaceContainer": "#ebebf2f2",
+            "surfaceContainerHigh": "#e4e4ecf5",
+            "surfaceContainerHighest": "#dcdce6f6",
+            "textPrimary": "#1b1b21",
+            "textSecondary": "#45454f",
+            "textTertiary": "#686873",
+            "hairline": "#68687352",
+            "hairlineSoft": "#68687333",
+            "tileOff": "#e4e4ecf5",
+            "chip": "#e4e4ecf5",
+            "shadow": "#0000003d",
+            "gesturePill": "#1b1b21df"
+          }
+        }
+      },
+      "accents": {
+        "dark": [
+          {
+            "name": "Your accent",
+            "chosen": "#d0bcff",
+            "accent": "#d0bcff",
+            "onAccent": "#28174f",
+            "onTier2": 6.706,
+            "onAccentContrast": 9.293,
+            "moved": false
+          },
+          {
+            "name": "Lavender",
+            "chosen": "#c7b7fa",
+            "accent": "#c7b7fa",
+            "onAccent": "#24174f",
+            "onTier2": 6.304,
+            "onAccentContrast": 8.838,
+            "moved": false
+          },
+          {
+            "name": "Mist",
+            "chosen": "#a9bfd8",
+            "accent": "#a9bfd8",
+            "onAccent": "#203246",
+            "onTier2": 6.059,
+            "onAccentContrast": 6.93,
+            "moved": false
+          },
+          {
+            "name": "Sage",
+            "chosen": "#a9c8a2",
+            "accent": "#a9c8a2",
+            "onAccent": "#2b4026",
+            "onTier2": 6.244,
+            "onAccentContrast": 6.153,
+            "moved": false
+          },
+          {
+            "name": "Sand",
+            "chosen": "#d8c39c",
+            "accent": "#d8c39c",
+            "onAccent": "#493a1d",
+            "onTier2": 6.644,
+            "onAccentContrast": 6.403,
+            "moved": false
+          },
+          {
+            "name": "Clay",
+            "chosen": "#e0ad9f",
+            "accent": "#e0ad9f",
+            "onAccent": "#4d2419",
+            "onTier2": 5.796,
+            "onAccentContrast": 6.731,
+            "moved": false
+          },
+          {
+            "name": "Rose",
+            "chosen": "#e2adc6",
+            "accent": "#e2adc6",
+            "onAccent": "#4b1b32",
+            "onTier2": 6.002,
+            "onAccentContrast": 7.341,
+            "moved": false
+          },
+          {
+            "name": "Lavender, bright",
+            "chosen": "#d0bcff",
+            "accent": "#d0bcff",
+            "onAccent": "#28174f",
+            "onTier2": 6.706,
+            "onAccentContrast": 9.293,
+            "moved": false
+          },
+          {
+            "name": "Blue",
+            "chosen": "#8ab4f8",
+            "accent": "#8ab4f8",
+            "onAccent": "#172c4f",
+            "onTier2": 5.424,
+            "onAccentContrast": 6.601,
+            "moved": false
+          },
+          {
+            "name": "Teal",
+            "chosen": "#5ec4c0",
+            "accent": "#5ec4c0",
+            "onAccent": "#1b4b49",
+            "onTier2": 5.516,
+            "onAccentContrast": 4.715,
+            "moved": false
+          },
+          {
+            "name": "Green",
+            "chosen": "#8fd9a8",
+            "accent": "#8fd9a8",
+            "onAccent": "#1a4c2b",
+            "onTier2": 6.89,
+            "onAccentContrast": 5.992,
+            "moved": false
+          },
+          {
+            "name": "Amber",
+            "chosen": "#f2b35e",
+            "accent": "#f2b35e",
+            "onAccent": "#4f3717",
+            "onTier2": 6.197,
+            "onAccentContrast": 6.02,
+            "moved": false
+          },
+          {
+            "name": "Rose, bright",
+            "chosen": "#f28aa8",
+            "accent": "#f28aa8",
+            "onAccent": "#4f1727",
+            "onTier2": 4.886,
+            "onAccentContrast": 6.047,
+            "moved": false
+          }
+        ],
+        "light": [
+          {
+            "name": "Your accent",
+            "chosen": "#d0bcff",
+            "accent": "#655095",
+            "onAccent": "#ffffff",
+            "onTier2": 4.92,
+            "onAccentContrast": 6.699,
+            "moved": true
+          },
+          {
+            "name": "Lavender",
+            "chosen": "#c7b7fa",
+            "accent": "#615095",
+            "onAccent": "#ffffff",
+            "onTier2": 4.992,
+            "onAccentContrast": 6.797,
+            "moved": true
+          },
+          {
+            "name": "Mist",
+            "chosen": "#a9bfd8",
+            "accent": "#476484",
+            "onAccent": "#ffffff",
+            "onTier2": 4.504,
+            "onAccentContrast": 6.133,
+            "moved": true
+          },
+          {
+            "name": "Sage",
+            "chosen": "#a9c8a2",
+            "accent": "#466a3e",
+            "onAccent": "#ffffff",
+            "onTier2": 4.547,
+            "onAccentContrast": 6.192,
+            "moved": true
+          },
+          {
+            "name": "Sand",
+            "chosen": "#d8c39c",
+            "accent": "#705e3c",
+            "onAccent": "#ffffff",
+            "onTier2": 4.597,
+            "onAccentContrast": 6.259,
+            "moved": true
+          },
+          {
+            "name": "Clay",
+            "chosen": "#e0ad9f",
+            "accent": "#845447",
+            "onAccent": "#ffffff",
+            "onTier2": 4.617,
+            "onAccentContrast": 6.287,
+            "moved": true
+          },
+          {
+            "name": "Rose",
+            "chosen": "#e2adc6",
+            "accent": "#8e4c6c",
+            "onAccent": "#ffffff",
+            "onTier2": 4.536,
+            "onAccentContrast": 6.176,
+            "moved": true
+          },
+          {
+            "name": "Lavender, bright",
+            "chosen": "#d0bcff",
+            "accent": "#655095",
+            "onAccent": "#ffffff",
+            "onTier2": 4.92,
+            "onAccentContrast": 6.699,
+            "moved": true
+          },
+          {
+            "name": "Blue",
+            "chosen": "#8ab4f8",
+            "accent": "#496188",
+            "onAccent": "#ffffff",
+            "onTier2": 4.606,
+            "onAccentContrast": 6.271,
+            "moved": true
+          },
+          {
+            "name": "Teal",
+            "chosen": "#5ec4c0",
+            "accent": "#376764",
+            "onAccent": "#ffffff",
+            "onTier2": 4.693,
+            "onAccentContrast": 6.39,
+            "moved": true
+          },
+          {
+            "name": "Green",
+            "chosen": "#8fd9a8",
+            "accent": "#396a4a",
+            "onAccent": "#ffffff",
+            "onTier2": 4.625,
+            "onAccentContrast": 6.298,
+            "moved": true
+          },
+          {
+            "name": "Amber",
+            "chosen": "#f2b35e",
+            "accent": "#745d3e",
+            "onAccent": "#ffffff",
+            "onTier2": 4.566,
+            "onAccentContrast": 6.217,
+            "moved": true
+          },
+          {
+            "name": "Rose, bright",
+            "chosen": "#f28aa8",
+            "accent": "#8e4c60",
+            "onAccent": "#ffffff",
+            "onTier2": 4.6,
+            "onAccentContrast": 6.263,
+            "moved": true
+          }
+        ]
+      },
+      "surfaces": {
+        "home": {
+          "label": {
+            "family": null,
+            "size": null,
+            "weight": 600,
+            "height": 1.06,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "drawerField": {
+            "family": null,
+            "size": 20.0,
+            "weight": 500,
+            "height": 1.25,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "drawerPlaceholder": {
+            "weight": 400
+          },
+          "drawerEmpty": {
+            "family": null,
+            "size": 16.0,
+            "weight": 400,
+            "height": 1.3,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "folderTitle": {
+            "family": null,
+            "size": 28.0,
+            "weight": 600,
+            "height": 1.15,
+            "letterSpacing": 0.0,
+            "tabular": false
+          },
+          "holdMenuRow": {
+            "family": null,
+            "size": 16.0,
+            "weight": 500,
+            "height": 1.2,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "editorDetail": {
+            "family": null,
+            "size": 12.0,
+            "weight": 500,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          }
+        },
+        "lock": {
+          "title": {
+            "family": null,
+            "size": 21.0,
+            "weight": 500,
+            "height": 1.15,
+            "letterSpacing": -0.2,
+            "tabular": false
+          },
+          "message": {
+            "family": null,
+            "size": 13.5,
+            "weight": 600,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "digit": {
+            "weight": 300
+          },
+          "letters": {
+            "weight": 600
+          },
+          "textKey": {
+            "family": null,
+            "size": 15.0,
+            "weight": 500,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "link": {
+            "family": null,
+            "size": 14.5,
+            "weight": 600,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          },
+          "hint": {
+            "family": null,
+            "size": 14.0,
+            "weight": 400,
+            "height": null,
+            "letterSpacing": 0,
+            "tabular": false
+          }
+        },
+        "notifications": {
+          "groupHeader": {
+            "size": 15.0,
+            "weight": 600
+          },
+          "title": {
+            "size": 20.0,
+            "weight": 700,
+            "height": 1.2
+          },
+          "body": {
+            "size": 18.0,
+            "weight": 400,
+            "height": 1.34
+          },
+          "groupLine": {
+            "weight": 600
+          },
+          "action": {
+            "size": 17.0,
+            "weight": 700,
+            "radius": 12.0,
+            "height": 48.0
+          },
+          "inset": {
+            "horizontal": 20.0,
+            "vertical": 20.0
+          }
+        }
+      }
+    }
+  ],
+  "curves": {
+    "emphasized": {
+      "kind": "cubic",
+      "a": 0.2,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 1.0
+    },
+    "decelerate": {
+      "kind": "cubic",
+      "a": 0.05,
+      "b": 0.7,
+      "c": 0.1,
+      "d": 1.0
+    },
+    "accelerate": {
+      "kind": "cubic",
+      "a": 0.3,
+      "b": 0.0,
+      "c": 0.8,
+      "d": 0.15
+    },
+    "standard": {
+      "kind": "cubic",
+      "a": 0.215,
+      "b": 0.61,
+      "c": 0.355,
+      "d": 1.0
+    },
+    "denialEmphasized": {
+      "kind": "cubic",
+      "a": 0.165,
+      "b": 0.84,
+      "c": 0.44,
+      "d": 1.0
+    }
+  },
+  "user": {
+    "accentSource": "custom",
+    "customAccentColor": "#d0bcff",
+    "interfaceCornerRadiusScale": 1.2,
+    "windowCornerRadiusScale": 0.5,
+    "panelOpacity": 0.5,
+    "cardOpacity": 0.4421052631578947,
+    "transparencyMode": "off",
+    "fontFamily": ""
+  }
+}
