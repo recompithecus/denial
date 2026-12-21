@@ -1,5 +1,4 @@
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
-import 'package:denial_desktop/src/theme/design_language_theme.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_field.dart';
@@ -327,9 +326,9 @@ void main() {
     expect(held, ['app:Terminal.desktop']);
   });
 
-  testWidgets('under the design language the drawer draws its own denser '
-      'grid: five columns of 60 lp icons upright', (tester) async {
-    await _pumpDrawer(tester, tokens: designLanguageTheme);
+  testWidgets('a theme can ask the drawer for its own denser grid: five '
+      'columns of 60 lp icons upright', (tester) async {
+    await _pumpDrawer(tester, tokens: _denseDrawer);
     final files = tester.getRect(find.bySemanticsLabel('Files'));
     final maps = tester.getRect(find.bySemanticsLabel('Maps'));
     final terminal = tester.getRect(find.bySemanticsLabel('Terminal'));
@@ -352,3 +351,18 @@ void main() {
     expect(find.bySemanticsLabel('Files'), findsOneWidget);
   });
 }
+
+/// A theme that asks the drawer for a denser grid: icons 60 in columns at
+/// most 88 wide, half a 22 lp unit apart, at least five.
+const _denseDrawer = ShellDesignTokens(
+  id: 'dense-drawer',
+  space: ShellSpaceScale(touchUnit: 22, pointerUnit: 12),
+  home: ShellHomeTokens(
+    drawer: ShellDrawerTokens(
+      icon: 60,
+      tileMaxWidth: 88,
+      minColumns: 5,
+      columnGap: 11,
+    ),
+  ),
+);
