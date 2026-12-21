@@ -40,6 +40,14 @@ class RecentsStatsPanel extends StatefulWidget {
   )?
   sessionBuilder;
 
+  /// Test seam for a panel the test does not build itself, such as the
+  /// one recents places under its card; [sessionBuilder] comes first.
+  @visibleForTesting
+  static RecentsStatsSession Function(
+    void Function(RecentsSystemStats stats) onStats,
+  )?
+  debugSessionBuilder;
+
   @override
   State<RecentsStatsPanel> createState() => _RecentsStatsPanelState();
 }
@@ -95,6 +103,7 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
     _paintAnimation = Listenable.merge([_entranceCurve, _blendCurve]);
     _session =
         widget.sessionBuilder?.call(_onStats) ??
+        RecentsStatsPanel.debugSessionBuilder?.call(_onStats) ??
         RecentsStatsSession(onStats: _onStats);
     _displayVisible = _isLifecycleVisible(
       WidgetsBinding.instance.lifecycleState,
