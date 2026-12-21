@@ -1,7 +1,6 @@
 // Recents open on a phone, as AppDeckLayer draws it: three apps, the newest
 // in the middle, the load under its card. The apps are in-bundle ones that
 // draw a flat surface: a test has no compositor textures.
-import 'package:denial_desktop/src/core/shell_themes.dart';
 import 'package:denial_desktop/src/state/app_deck.dart';
 import 'package:denial_desktop/src/state/input_deck.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
@@ -26,6 +25,20 @@ const recentsDeckBoard = ValueKey('recents-deck');
 /// Asama's screen in logical pixels, upright and turned.
 const recentsUpright = Size(540, 1195);
 const recentsTurned = Size(1195, 540);
+
+/// A theme that asks recents for the load as a strip of numbers, the card
+/// fitted so its name clears the status bar, new samples written at once,
+/// and the name in the theme's title step; on a 22 lp touch unit.
+const recentsStripTokens = ShellDesignTokens(
+  id: 'recents-strip',
+  space: ShellSpaceScale(touchUnit: 22, pointerUnit: 12),
+  recents: ShellRecentsTokens(
+    load: ShellRecentsLoad.strip,
+    cardLabel: null,
+    cardFitsRoom: true,
+    sampleBlend: Duration.zero,
+  ),
+);
 
 /// Asama's load, read on 21 Dec 2026 07:00.
 const recentsCalmSample = RecentsStatsSample(
@@ -86,21 +99,21 @@ DesktopApp _app(String id, String name) => DesktopApp(
 );
 
 /// Simon's settings on asama: accent, roundness 1.2, transparency off.
-ShellThemeData recentsTheme(String id) => ShellThemeData(
+ShellThemeData recentsTheme(ShellDesignTokens tokens) => ShellThemeData(
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
   transparencyMode: ShellTransparencyMode.off,
   panelOpacity: 0.5,
   cardOpacity: 0.4421052631578947,
-  tokens: ShellThemeCatalog(builtInShellThemes).resolve(id),
+  tokens: tokens,
 );
 
 /// Pumps recents fully open on [screen] under [theme] with [sample] as the
 /// load, and returns its deck. [face] names the UI face for a picture.
 Future<AppDeck> pumpRecentsDeck(
   WidgetTester tester, {
-  required String theme,
+  required ShellDesignTokens theme,
   required Size screen,
   RecentsStatsSample sample = recentsCalmSample,
   String? face,

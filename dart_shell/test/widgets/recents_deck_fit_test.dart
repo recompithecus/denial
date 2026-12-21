@@ -1,11 +1,12 @@
 // Where recents puts the card, its name and the load, under each theme, as
 // AppDeckLayer draws them on asama's screen.
 import 'package:denial_desktop/src/widgets/overview/recents_load_strip.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/recents_deck_scene.dart';
 
-/// ReferenceShellMetrics.statusBarHeight, and the design language's small
+/// ReferenceShellMetrics.statusBarHeight, and recentsStripTokens' small
 /// space and touch unit.
 const _statusBar = 48.0;
 const _s = 11.0;
@@ -19,11 +20,11 @@ void main() {
     ('upright', recentsUpright),
     ('turned', recentsTurned),
   ]) {
-    testWidgets('design language, $side: the name clears the status bar, '
+    testWidgets('the strip, $side: the name clears the status bar, '
         'the strip sits the small space under the card', (tester) async {
       final deck = await pumpRecentsDeck(
         tester,
-        theme: 'design-language',
+        theme: recentsStripTokens,
         screen: screen,
       );
       final card = deck.geometry.card;
@@ -37,7 +38,7 @@ void main() {
     testWidgets("Denial, $side: the card is upstream's", (tester) async {
       final deck = await pumpRecentsDeck(
         tester,
-        theme: 'denial',
+        theme: ShellDesignTokens.denial,
         screen: screen,
       );
       final card = deck.geometry.card;
@@ -47,12 +48,10 @@ void main() {
     });
   }
 
-  testWidgets('design language, turned: the card shrinks to fit', (
-    tester,
-  ) async {
+  testWidgets('the strip, turned: the card shrinks to fit', (tester) async {
     final deck = await pumpRecentsDeck(
       tester,
-      theme: 'design-language',
+      theme: recentsStripTokens,
       screen: recentsTurned,
     );
     final card = deck.geometry.card;

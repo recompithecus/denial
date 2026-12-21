@@ -1,12 +1,12 @@
 // The load under a recents card under each theme. Denial's goldens were
 // drawn on local/recents-load-strip's base (c269bc62), before recents read
-// the theme, so Denial's panel must stay exactly as it was; the design
-// language's are its strip (recents mock-up C, as Simon decided it). Test
-// font, so the goldens are the same on every host.
+// the theme, so Denial's panel must stay exactly as it was. The strip is
+// checked under a theme that asks for it (recentsStripTokens); a theme
+// package draws its own goldens. Test font, so the goldens are the same on
+// every host.
 //
 // To redraw after a deliberate change: flutter test --update-goldens
 // test/widgets/recents_load_strip_test.dart
-import 'package:denial_desktop/src/core/shell_themes.dart';
 import 'package:denial_desktop/src/state/input_deck.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/recents_stats_action.dart';
@@ -22,6 +22,8 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/recents_deck_scene.dart';
 
 class _Recents implements ApplicationRecentsStore {
   @override
@@ -60,14 +62,14 @@ const _hot = RecentsStatsSample(
 );
 
 /// Simon's settings on asama: accent, roundness 1.2, transparency off.
-ShellThemeData _theme(String id) => ShellThemeData(
+ShellThemeData _theme(ShellDesignTokens tokens) => ShellThemeData(
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
   transparencyMode: ShellTransparencyMode.off,
   panelOpacity: 0.5,
   cardOpacity: 0.4421052631578947,
-  tokens: ShellThemeCatalog(builtInShellThemes).resolve(id),
+  tokens: tokens,
 );
 
 /// Asama's screen, upright and turned, and the slot the deck gives the load
@@ -79,7 +81,7 @@ const _sides = [
 
 Future<void> _pump(
   WidgetTester tester,
-  String theme,
+  ShellDesignTokens theme,
   RecentsStatsSample sample, {
   required Size screen,
   required Size slot,
@@ -170,14 +172,16 @@ Future<void> _pump(
 Finder _text(String s) => find.text(s, findRichText: true);
 
 void main() {
-  for (final theme in ['denial', 'design-language']) {
+  for (final theme in [ShellDesignTokens.denial]) {
     for (final (name, sample) in [('calm', _calm), ('hot', _hot)]) {
       for (final (side, screen, slot) in _sides) {
-        testWidgets('$theme-load-$name-$side', (tester) async {
+        testWidgets('${theme.id}-load-$name-$side', (tester) async {
           await _pump(tester, theme, sample, screen: screen, slot: slot);
           await expectLater(
             find.byKey(const ValueKey('load')),
-            matchesGoldenFile('goldens/recents/$theme-load-$name-$side.png'),
+            matchesGoldenFile(
+              'goldens/recents/${theme.id}-load-$name-$side.png',
+            ),
           );
           await tester.pumpWidget(const SizedBox.shrink());
         });
@@ -187,7 +191,7 @@ void main() {
 
   testWidgets('the strip shows one value each', (tester) async {
     final (_, screen, slot) = _sides.first;
-    await _pump(tester, 'design-language', _calm, screen: screen, slot: slot);
+    await _pump(tester, recentsStripTokens, _calm, screen: screen, slot: slot);
     expect(_text('CPU 19%'), findsOneWidget);
     expect(_text('GPU 27%'), findsOneWidget);
     expect(_text('RAM 6.3 GB'), findsOneWidget);
@@ -200,7 +204,7 @@ void main() {
     tester,
   ) async {
     final (_, screen, slot) = _sides.first;
-    await _pump(tester, 'design-language', _hot, screen: screen, slot: slot);
+    await _pump(tester, recentsStripTokens, _hot, screen: screen, slot: slot);
     expect(_text('GPU 1.20 GHz'), findsOneWidget);
     Color? ink(String value) {
       final rich = tester.widget<RichText>(
@@ -228,7 +232,7 @@ void main() {
     final (_, screen, slot) = _sides.first;
     await _pump(
       tester,
-      'design-language',
+      recentsStripTokens,
       _calm,
       screen: screen,
       slot: slot,
@@ -242,7 +246,7 @@ void main() {
   testWidgets('a narrow screen takes two rows of two', (tester) async {
     await _pump(
       tester,
-      'design-language',
+      recentsStripTokens,
       _calm,
       screen: const Size(360, 800),
       slot: const Size(360, 172),
