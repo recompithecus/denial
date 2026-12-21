@@ -34,7 +34,7 @@ Rect? recentsCardRoom(
   if (showsLoad && recents.load == ShellRecentsLoad.strip) {
     final rows = RecentsLoadStrip.rowsFor(
       context,
-      size.width - 2 * RecentsLoadStrip.edge(context, size.width),
+      size.width,
       opensApp: true,
       gpuClock: true,
     );

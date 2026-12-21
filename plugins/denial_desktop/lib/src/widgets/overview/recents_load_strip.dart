@@ -13,9 +13,12 @@ import 'recents_system_stats.dart';
 ///
 /// Each item is padded half the touch unit on each side, so neighbours'
 /// words are one unit apart; the strip is its lines plus one unit above,
-/// between and below them. It is as wide as its widest values, so it keeps
-/// its place and width as the values change, and lays out in two rows of
-/// two when one row does not fit. A chevron ends it when it opens an app.
+/// between and below them. A chevron follows the numbers when it opens an
+/// app. As in the mock-up, the strip's box is as wide as its widest values
+/// and its contents start at its start edge, so the box keeps its place and
+/// width as the values change; the room a shorter value leaves falls at the
+/// end. It lays out in two rows of two, in two columns, when one row does
+/// not fit.
 class RecentsLoadStrip extends StatelessWidget {
   const RecentsLoadStrip({
     super.key,
@@ -37,15 +40,7 @@ class RecentsLoadStrip extends StatelessWidget {
   /// upright. The strip adds the rest of the theme's small space below it.
   static double slotGap(Size screen) => screen.width > screen.height ? 6 : 8;
 
-  /// The strip's least distance from the sides of a [width] wide slot: the
-  /// touch unit, or the small space under 400 (the edge yields before the
-  /// strip wraps).
-  static double edge(BuildContext context, double width) {
-    final space = ShellTheme.of(context).space(ShellDensity.touch);
-    return width < 400 ? space.s : space.m;
-  }
-
-  /// The rows the strip takes in [width]: one, or two of two.
+  /// The rows the strip takes in a [width] wide slot: one, or two of two.
   static int rowsFor(
     BuildContext context,
     double width, {
@@ -53,7 +48,7 @@ class RecentsLoadStrip extends StatelessWidget {
     required bool gpuClock,
   }) {
     final m = _Metrics.of(context, gpuClock: gpuClock);
-    return m.oneRowWidth(opensApp: opensApp) <= width ? 1 : 2;
+    return m.fit(width, opensApp: opensApp).rows;
   }
 
   /// The strip's height for [rows].
@@ -71,10 +66,9 @@ class RecentsLoadStrip extends StatelessWidget {
     final values = recentsLoadValues(stats);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final side = edge(context, constraints.maxWidth);
-        final oneRow =
-            m.oneRowWidth(opensApp: opensApp) <=
-            constraints.maxWidth - 2 * side;
+        final fit = m.fit(constraints.maxWidth, opensApp: opensApp);
+        final side = fit.side;
+        final oneRow = fit.rows == 1;
         final column = m.widestItem;
         Widget item(RecentsLoadValue v) => Padding(
           padding: EdgeInsets.symmetric(horizontal: m.space.s),
@@ -101,52 +95,53 @@ class RecentsLoadStrip extends StatelessWidget {
         final rows = oneRow
             ? [values]
             : [values.sublist(0, 2), values.sublist(2)];
-        final body = SizedBox(
-          width: oneRow ? m.itemsWidth : 2 * column,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (i, row) in rows.indexed) ...[
-                if (i > 0) SizedBox(height: m.space.m),
-                Row(
-                  children: [
-                    for (final v in row)
-                      oneRow
-                          ? item(v)
-                          : SizedBox(width: column, child: item(v)),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        );
-        final strip = DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
-            color: pressed
-                ? theme.surface(ShellSurfaceTier.tier1)
-                : const Color(0x00000000),
-          ),
-          // The unit above and below belongs to the numbers; the chevron
-          // centres on them and adds no height.
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: m.space.m),
-                child: body,
+        final body = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) SizedBox(height: m.space.m),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final v in row)
+                    oneRow ? item(v) : SizedBox(width: column, child: item(v)),
+                ],
               ),
-              if (opensApp)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: m.space.s),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: recents.chevron,
-                    color: colors.textTertiary,
-                  ),
-                ),
             ],
+          ],
+        );
+        final width =
+            (oneRow ? m.itemsWidth : 2 * column) +
+            (opensApp ? m.chevron + m.space.m : 0);
+        final strip = SizedBox(
+          width: width,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: const StadiumBorder(),
+              color: pressed
+                  ? theme.surface(ShellSurfaceTier.tier1)
+                  : const Color(0x00000000),
+            ),
+            // The unit above and below belongs to the numbers; the chevron
+            // centres on them and adds no height.
+            child: Row(
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: m.space.m),
+                  child: body,
+                ),
+                if (opensApp)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: m.space.s),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: recents.chevron,
+                      color: colors.textTertiary,
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
         // Narrower than two rows: the readout shrinks rather than clip.
@@ -181,22 +176,24 @@ class _Metrics {
     final scaler =
         MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
     final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
-    double width(String s) {
+    Size measure(String s) {
       final painter = TextPainter(
         text: TextSpan(text: s, style: text),
         textDirection: direction,
         textScaler: scaler,
         maxLines: 1,
       )..layout();
-      final w = painter.width;
+      final size = painter.size;
       painter.dispose();
-      return w;
+      return size;
     }
+
+    double width(String s) => measure(s).width;
 
     return _Metrics._(
       space,
       text,
-      scaler.scale(text.fontSize ?? 14) * (text.height ?? 1.2),
+      measure('CPU').height,
       theme.tokens.recents.chevron,
       [
         for (final candidates in recentsLoadWidest(gpuClock: gpuClock))
@@ -224,4 +221,16 @@ class _Metrics {
   /// One row: the four numbers and the chevron.
   double oneRowWidth({required bool opensApp}) =>
       itemsWidth + (opensApp ? chevron + space.m : 0);
+
+  /// The rows the strip takes in a [width] wide slot, and its least
+  /// distance from the slot's sides. The edge is the touch unit; it yields
+  /// to the small space under 400 wide, or when that keeps one row, before
+  /// the strip wraps into two.
+  ({int rows, double side}) fit(double width, {required bool opensApp}) {
+    final one = oneRowWidth(opensApp: opensApp);
+    if (width >= 400 && one <= width - 2 * space.m) {
+      return (rows: 1, side: space.m);
+    }
+    return (rows: one <= width - 2 * space.s ? 1 : 2, side: space.s);
+  }
 }
