@@ -16,7 +16,6 @@ import '../../features/default_shell/panel_composition.dart'
 import '../../state/reference_shell_controller.dart';
 import '../../widgets/mobile_ui_metrics.dart';
 import '../home_drawer_search.dart';
-import '../home_grid_geometry.dart';
 import 'home_app_tile.dart';
 import 'home_drawer_keyboard.dart';
 import 'home_drawer_metrics.dart';
@@ -24,7 +23,9 @@ import 'home_drawer_recent.dart';
 import 'home_drawer_results.dart';
 import 'home_drawer_scroll_view.dart';
 import 'home_drawer_search_field.dart';
+import 'home_drawer_tile.dart';
 import 'home_grid_page.dart' show HomeSlidingTile;
+import 'home_item_icon.dart';
 import 'home_tiles.dart';
 
 /// Every app, by name: those on home, folders opened, and those taken off
@@ -327,7 +328,9 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     if (_search.apps.firstOrNull case final app?) {
       final tile = _firstFound.currentContext;
       final rect = tile == null ? null : _DrawerTile._rectOf(tile);
-      if (rect != null) widget.onLaunch(app, HomeTileMetrics.iconRectIn(rect));
+      if (rect != null) {
+        widget.onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
+      }
     } else if (_search.hits.firstOrNull case final hit?) {
       _activate(hit);
     }
@@ -363,30 +366,29 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         metrics.fieldHeight +
         keyboardHeight;
     final room = size.height - fixed;
-    if (room - roomy.gaps >= _tileHeight(labels: labels)) return roomy;
+    if (room - roomy.gaps >= metrics.tileHeight(labels: labels)) return roomy;
     final tight = _DrawerSpaces(
       top: 0,
       aboveField: 0,
       aboveKeyboard: 0,
       labels: labels,
     );
-    if (room >= _tileHeight(labels: labels)) return tight;
+    if (room >= metrics.tileHeight(labels: labels)) return tight;
     return tight.withoutLabels();
   }
 
-  static double _tileHeight({required bool labels}) =>
-      labels ? HomeGridLayout.minTileHeight : HomeTileMetrics.iconBox;
+  /// The grid's columns, for the width the last layout gave it.
+  int _columns = 4;
 
-  static SliverGridDelegate _gridFor(
-    int columns,
-    double rowGap, {
-    bool labels = true,
-  }) => SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: columns,
-    mainAxisExtent: _tileHeight(labels: labels),
-    mainAxisSpacing: rowGap,
-    crossAxisSpacing: HomeGridLayout.gridGap,
-  );
+  SliverGridDelegate _gridFor(double rowGap, {bool labels = true}) {
+    final metrics = HomeDrawerMetrics.of(context);
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: _columns,
+      mainAxisExtent: metrics.tileHeight(labels: labels),
+      mainAxisSpacing: rowGap,
+      crossAxisSpacing: metrics.columnGap,
+    );
+  }
 
   /// The field, over the space that keeps it above the gesture pill, or
   /// above the keyboard while it rises.
@@ -428,7 +430,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     double edge,
     _DrawerSpaces spaces,
   ) {
-    final columns = widget.columns;
+    final columns = _columns;
     final recent = homeDrawerRecentApps(
       ref.watch(applicationRecentsProvider),
       apps,
@@ -446,7 +448,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
       SliverPadding(
         padding: sides,
         sliver: SliverGrid(
-          gridDelegate: _gridFor(columns, 0, labels: spaces.labels),
+          gridDelegate: _gridFor(0, labels: spaces.labels),
           delegate: SliverChildBuilderDelegate(
             (context, index) => _DrawerTile(
               key: ValueKey('recent:${recent[index].id}'),
@@ -490,7 +492,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           // A source's results keep their names: their icons are often one
           // plugin's own, the same for each.
           sliver: SliverGrid(
-            gridDelegate: _gridFor(widget.columns, rowGap),
+            gridDelegate: _gridFor(rowGap),
             delegate: SliverChildBuilderDelegate(
               (context, index) => HomeDrawerHitTile(
                 key: ValueKey(hits[index].key),
@@ -544,6 +546,10 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         }
         final metrics = HomeDrawerMetrics.of(context);
         final edge = metrics.edgeFor(constraints.maxWidth);
+        _columns = metrics.columnsFor(
+          constraints.maxWidth - 2 * edge,
+          widget.columns,
+        );
         final spaces = _spacesFor(context, constraints.biggest, showLabels);
         final searching = _search.active;
         final backing = MobileUiMetrics.sheetBacking(theme);
@@ -603,7 +609,6 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                               padding: EdgeInsets.symmetric(horizontal: edge),
                               sliver: SliverGrid(
                                 gridDelegate: _gridFor(
-                                  widget.columns,
                                   metrics.rowGap,
                                   labels: spaces.labels,
                                 ),
@@ -730,7 +735,7 @@ class _DrawerTile extends StatelessWidget {
               (tap) => tap.onTap = () {
                 final rect = _rectOf(context);
                 if (rect != null) {
-                  onLaunch(app, HomeTileMetrics.iconRectIn(rect));
+                  onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
                 }
               },
             ),
@@ -746,11 +751,17 @@ class _DrawerTile extends StatelessWidget {
                 },
               ),
       },
-      child: HomeGridItemCard(
-        item: app,
-        allowMerge: false,
-        showLabel: showLabel,
-      ),
+      child: HomeDrawerMetrics.of(context).ownTiles
+          ? HomeDrawerTileFace(
+              icon: HomeItemIcon(item: app),
+              name: HomeAppTile.nameOf(context, app),
+              showLabel: showLabel,
+            )
+          : HomeGridItemCard(
+              item: app,
+              allowMerge: false,
+              showLabel: showLabel,
+            ),
     );
   }
 }

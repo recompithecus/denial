@@ -1,7 +1,9 @@
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
+import 'package:denial_desktop/src/theme/design_language_theme.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_field.dart';
+import 'package:denial_desktop/src/launcher/widgets/launcher_icon.dart';
 import 'package:denial_desktop/src/state/osk_split.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
@@ -83,6 +85,7 @@ Future<GlobalKey> _pumpDrawer(
   double topInset = 0,
   bool keyboard = false,
   bool showLabels = true,
+  ShellDesignTokens? tokens,
   List<String> recent = const [],
   void Function(HomeGridItem app)? onLaunch,
   void Function(HomeGridItem app)? onHold,
@@ -115,6 +118,7 @@ Future<GlobalKey> _pumpDrawer(
             data: ShellThemeData(
               transparencyMode: transparency,
               panelOpacity: 0.5,
+              tokens: tokens ?? ShellDesignTokens.denial,
             ),
             child: RepaintBoundary(
               key: shot,
@@ -321,6 +325,25 @@ void main() {
     await finger.up();
     await tester.pump();
     expect(held, ['app:Terminal.desktop']);
+  });
+
+  testWidgets('under the design language the drawer draws its own denser '
+      'grid: five columns of 60 lp icons upright', (tester) async {
+    await _pumpDrawer(tester, tokens: designLanguageTheme);
+    final files = tester.getRect(find.bySemanticsLabel('Files'));
+    final maps = tester.getRect(find.bySemanticsLabel('Maps'));
+    final terminal = tester.getRect(find.bySemanticsLabel('Terminal'));
+    // Files, Maps and Terminal share the first row of five columns.
+    expect(maps.top, files.top);
+    expect(terminal.top, files.top);
+    final column = maps.left - files.left;
+    // (608 - 2 × 22 + 11) / 5 = 115 per column.
+    expect(column, closeTo(115, 0.5));
+    expect(find.byType(LauncherIcon), findsWidgets);
+    expect(
+      tester.getSize(find.byType(LauncherIcon).first).width,
+      closeTo(60, 0.5),
+    );
   });
 
   testWidgets('with names off the drawer shows icons only', (tester) async {
