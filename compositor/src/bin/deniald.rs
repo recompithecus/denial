@@ -106,6 +106,8 @@ mod plugin_bundle;
 mod portal_ipc;
 #[path = "deniald/presentation_clock.rs"]
 mod presentation_clock;
+#[path = "deniald/rotation_suggestion.rs"]
+mod rotation_suggestion;
 #[path = "deniald/runtime_state.rs"]
 mod runtime_state;
 #[path = "deniald/scene_sync.rs"]
