@@ -363,6 +363,9 @@ struct WireSize {
 //   bit 2: compositor geometry is locked
 //   bit 3: shared touch with shell (delivers to client while Flutter observes;
 //          shell claims with WidgetRequest.ClaimTouch -> denial_widget_v1.cancel_touch)
+//   bits 4, 5: first or second phone split root, respectively
+//   bit 6: second root has focus (keyboard lifts a vertical pair)
+//   bits 16..31: first share of available space in ten-thousandths
 // Receivers ignore unknown input flag bits. A newer sender must not leave an
 // older compositor stuck on its previous input snapshot.
 struct InputWindowRegion {
