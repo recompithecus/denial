@@ -1,6 +1,9 @@
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
+import 'package:denial_desktop/src/theme/design_language_theme.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_field.dart';
+import 'package:denial_desktop/src/launcher/widgets/launcher_icon.dart';
 import 'package:denial_desktop/src/state/osk_split.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
@@ -15,11 +18,40 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The shell with the keyboard down, or up when [keyboard].
 class _Shell extends ReferenceShellController {
+  _Shell({this.keyboard = false});
+
+  final bool keyboard;
+
   @override
   ReferenceShellState build() => ReferenceShellState.initial(
     ShellState(windows: const [], windowSnapshotSequence: 0, locked: false),
-  );
+  ).copyWith(edgePanelVisible: keyboard);
+}
+
+/// Home with the user's drawer choices.
+class _Grid extends HomeGridController {
+  _Grid({required this.showLabels});
+
+  final bool showLabels;
+
+  @override
+  Future<HomeGridState> build() async =>
+      HomeGridState(slots: const [], drawer: true, showLabels: showLabels);
+}
+
+/// A launch history in memory.
+class _Recents implements ApplicationRecentsStore {
+  _Recents(this.entries);
+
+  final List<String> entries;
+
+  @override
+  Future<List<String>> readEntries() async => entries;
+
+  @override
+  Future<void> saveEntries(List<String> entries) async {}
 }
 
 /// Home under the drawer: nothing of it may show through.
@@ -29,8 +61,10 @@ const _home = Color(0xffff0000);
 const _ground = [0x14, 0x17, 0x1d];
 
 /// The phone upright, 608 × 1344 lp at Denial's scale 2.
-const _width = 608;
-const _height = 1344;
+const _upright = Size(608, 1344);
+
+/// The phone turned.
+const _turned = Size(1344, 608);
 
 HomeGridItem _app(String name) => HomeGridItem.app(
   DesktopApp(
@@ -42,47 +76,21 @@ HomeGridItem _app(String name) => HomeGridItem.app(
   ),
 );
 
-/// The open drawer: Files and Maps on home, Terminal taken off it. Built by
-/// name, so this test also runs where local/home-holds-placed-only gives
-/// the drawer the whole catalog as `apps` in place of `slots` and
-/// `offHome`.
-Widget _drawer({
-  required void Function(HomeGridItem app, Rect iconRect) onLaunch,
-  required void Function(HomeGridItem app, Rect tileRect, Offset global) onHold,
-}) {
-  final home = [_app('Files'), _app('Maps')];
-  final offHome = [_app('Terminal')];
-  final named = <Symbol, Object?>{
-    #openness: const AlwaysStoppedAnimation<double>(1),
-    #columns: 4,
-    #onLaunch: onLaunch,
-    #onHold: onHold,
-    #onDrag: (double _) {},
-    #onDragEnd: (double _) {},
-  };
-  try {
-    return Function.apply(HomeAppDrawer.new, const [], {
-      ...named,
-      #slots: home,
-      #offHome: offHome,
-    }) as Widget;
-  } on NoSuchMethodError {
-    return Function.apply(HomeAppDrawer.new, const [], {
-      ...named,
-      #apps: [...home, ...offHome],
-    }) as Widget;
-  }
-}
-
-/// Opens the drawer over a red home, with [topInset] above the shell.
+/// Opens the drawer over a red home: Files and Maps on home, Terminal
+/// taken off it, Welcome hidden by the user.
 Future<GlobalKey> _pumpDrawer(
   WidgetTester tester, {
+  Size size = _upright,
   ShellTransparencyMode transparency = ShellTransparencyMode.off,
   double topInset = 0,
+  bool keyboard = false,
+  bool showLabels = true,
+  ShellDesignTokens? tokens,
+  List<String> recent = const [],
   void Function(HomeGridItem app)? onLaunch,
   void Function(HomeGridItem app)? onHold,
 }) async {
-  tester.view.physicalSize = const Size(_width * 2, _height * 2);
+  tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   tester.view.viewPadding = FakeViewPadding(top: topInset * 2);
   addTearDown(tester.view.reset);
@@ -90,9 +98,16 @@ Future<GlobalKey> _pumpDrawer(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        referenceShellProvider.overrideWith(_Shell.new),
+        referenceShellProvider.overrideWith(() => _Shell(keyboard: keyboard)),
         launcherSourcesProvider.overrideWithValue(const []),
         oskSplitProvider.overrideWithValue(false),
+        homeGridControllerProvider.overrideWith(
+          () => _Grid(showLabels: showLabels),
+        ),
+        applicationRecentsStoreProvider.overrideWithValue(_Recents(recent)),
+        homeDrawerHiddenAppsProvider.overrideWith(
+          (ref) async => [_app('Welcome')],
+        ),
       ],
       child: Localizations(
         locale: const Locale('en'),
@@ -103,6 +118,7 @@ Future<GlobalKey> _pumpDrawer(
             data: ShellThemeData(
               transparencyMode: transparency,
               panelOpacity: 0.5,
+              tokens: tokens ?? ShellDesignTokens.denial,
             ),
             child: RepaintBoundary(
               key: shot,
@@ -110,9 +126,15 @@ Future<GlobalKey> _pumpDrawer(
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: _home),
-                  _drawer(
+                  HomeAppDrawer(
+                    openness: const AlwaysStoppedAnimation<double>(1),
+                    slots: [_app('Files'), _app('Maps')],
+                    offHome: [_app('Terminal')],
+                    columns: size.width > size.height ? 6 : 4,
                     onLaunch: (app, _) => onLaunch?.call(app),
                     onHold: (app, _, _) => onHold?.call(app),
+                    onDrag: (_) {},
+                    onDragEnd: (_) {},
                   ),
                 ],
               ),
@@ -123,43 +145,76 @@ Future<GlobalKey> _pumpDrawer(
     ),
   );
   await tester.pump();
+  await tester.pump();
   return shot;
 }
 
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(EditableText), text);
+  await tester.pump();
+}
+
 void main() {
+  testWidgets('the search field sits at the bottom, above the gesture pill', (
+    tester,
+  ) async {
+    await _pumpDrawer(tester);
+    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    expect(field.bottom, lessThan(_upright.height));
+    expect(field.top, greaterThan(_upright.height / 2));
+  });
+
   for (final topInset in [0.0, 24.0]) {
-    testWidgets('the search field starts below the status bar '
+    testWidgets('the first row starts below the status bar '
         '(system inset $topInset)', (tester) async {
-      await _pumpDrawer(
-        tester,
-        transparency: ShellTransparencyMode.off,
-        topInset: topInset,
-      );
-      final field = tester.getRect(find.byType(HomeDrawerSearchField));
+      await _pumpDrawer(tester, topInset: topInset);
       expect(
-        field.top,
+        tester.getTopLeft(find.text('Files')).dy,
         greaterThanOrEqualTo(topInset + ReferenceShellMetrics.statusBarHeight),
       );
     });
   }
 
+  testWidgets('with the keyboard up the field stands on it', (tester) async {
+    await _pumpDrawer(tester, keyboard: true);
+    final keyboardTop =
+        _upright.height -
+        ReferenceShellMetrics.edgePanelHeight(
+          _upright,
+          // The initial shell state has no shortcut row.
+          shortcuts: false,
+          split: false,
+        );
+    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    expect(field.bottom, lessThanOrEqualTo(keyboardTop));
+    expect(field.bottom, greaterThan(keyboardTop - 40));
+  });
+
+  testWidgets('turned with the keyboard up, a whole row of apps still shows '
+      'between the status bar and the field', (tester) async {
+    await _pumpDrawer(tester, size: _turned, keyboard: true);
+    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final room = field.top - ReferenceShellMetrics.statusBarHeight;
+    // An icon and its name (131) or, failing that, an icon (92).
+    expect(room, greaterThanOrEqualTo(92));
+    final files = tester.getRect(find.bySemanticsLabel('Files'));
+    expect(files.top, greaterThanOrEqualTo(48));
+    expect(files.bottom, lessThanOrEqualTo(field.top));
+  });
+
   testWidgets('with transparency off the sheet is opaque over the whole '
       'drawer', (tester) async {
-    final shot = await _pumpDrawer(
-      tester,
-      transparency: ShellTransparencyMode.off,
-    );
+    final shot = await _pumpDrawer(tester);
     final boundary =
         shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final pixels = (await tester.runAsync(() async {
       final image = await boundary.toImage();
       return image.toByteData();
     }))!;
-    // Beside the grid, from the top edge, under the status bar, to the
-    // bottom edge: the field's row and the list's alike.
-    for (final y in [1, 40, 100, 400, 800, 1200, _height - 2]) {
-      for (final x in [1, _width - 2]) {
-        final at = (y * _width + x) * 4;
+    final width = _upright.width.toInt();
+    for (final y in [1, 40, 100, 400, 800, 1200, _upright.height.toInt() - 2]) {
+      for (final x in [1, width - 2]) {
+        final at = (y * width + x) * 4;
         expect(
           [for (var i = 0; i < 3; i += 1) pixels.getUint8(at + i)],
           _ground,
@@ -169,25 +224,92 @@ void main() {
     }
   });
 
+  testWidgets('the Recent row shows the apps opened last that the drawer '
+      'lists, newest first', (tester) async {
+    await _pumpDrawer(
+      tester,
+      recent: [
+        'desktop:Terminal.desktop',
+        'desktop:Gone.desktop',
+        'desktop:Welcome.desktop',
+        'desktop:Maps.desktop',
+      ],
+    );
+    expect(find.text('Recent'), findsOneWidget);
+    final terminal = find.byKey(const ValueKey('recent:app:Terminal.desktop'));
+    final maps = find.byKey(const ValueKey('recent:app:Maps.desktop'));
+    expect(terminal, findsOneWidget);
+    expect(maps, findsOneWidget);
+    expect(
+      tester.getTopLeft(terminal).dx,
+      lessThan(tester.getTopLeft(maps).dx),
+    );
+    // Uninstalled and hidden apps are skipped.
+    expect(find.byKey(const ValueKey('recent:app:Gone.desktop')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('recent:app:Welcome.desktop')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('without a history there is no Recent row', (tester) async {
+    await _pumpDrawer(tester);
+    expect(find.text('Recent'), findsNothing);
+  });
+
   testWidgets('the search finds an app taken off home, and only what '
       'matches', (tester) async {
     await _pumpDrawer(tester);
     expect(find.text('Files'), findsOneWidget);
-    await tester.enterText(find.byType(EditableText), 'term');
-    await tester.pump();
+    await _type(tester, 'term');
     expect(find.text('Terminal'), findsOneWidget);
     expect(find.text('Files'), findsNothing);
     expect(find.text('Maps'), findsNothing);
   });
 
+  testWidgets('a hidden app shows only in a search, after the shown ones', (
+    tester,
+  ) async {
+    await _pumpDrawer(tester);
+    expect(find.text('Welcome'), findsNothing);
+    await _type(tester, 'welc');
+    expect(find.text('Welcome'), findsOneWidget);
+  });
+
+  testWidgets('the best match sits next to the field, on the found pill', (
+    tester,
+  ) async {
+    await _pumpDrawer(tester);
+    await _type(tester, 'f');
+    final pill = find.byType(HomeDrawerFoundPill);
+    expect(pill, findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('Files')),
+      findsOneWidget,
+    );
+    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final files = tester.getRect(find.text('Files'));
+    expect(files.bottom, lessThan(field.top));
+    expect(field.top - files.bottom, lessThan(80));
+  });
+
   testWidgets('Enter opens the best match', (tester) async {
     final launched = <String>[];
     await _pumpDrawer(tester, onLaunch: (app) => launched.add(app.id));
-    await tester.enterText(find.byType(EditableText), 'ma');
-    await tester.pump();
+    await _type(tester, 'ma');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     expect(launched, ['app:Maps.desktop']);
+  });
+
+  testWidgets('Enter prefers a shown app to a hidden one', (tester) async {
+    final launched = <String>[];
+    await _pumpDrawer(tester, onLaunch: (app) => launched.add(app.id));
+    // "e" finds Files, Terminal and Welcome; Welcome is hidden.
+    await _type(tester, 'e');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(launched.single, isNot('app:Welcome.desktop'));
   });
 
   testWidgets('a hold on a found app hands it on, as in the whole list', (
@@ -195,8 +317,7 @@ void main() {
   ) async {
     final held = <String>[];
     await _pumpDrawer(tester, onHold: (app) => held.add(app.id));
-    await tester.enterText(find.byType(EditableText), 'term');
-    await tester.pump();
+    await _type(tester, 'term');
     final finger = await tester.startGesture(
       tester.getCenter(find.text('Terminal')),
     );
@@ -204,5 +325,30 @@ void main() {
     await finger.up();
     await tester.pump();
     expect(held, ['app:Terminal.desktop']);
+  });
+
+  testWidgets('under the design language the drawer draws its own denser '
+      'grid: five columns of 60 lp icons upright', (tester) async {
+    await _pumpDrawer(tester, tokens: designLanguageTheme);
+    final files = tester.getRect(find.bySemanticsLabel('Files'));
+    final maps = tester.getRect(find.bySemanticsLabel('Maps'));
+    final terminal = tester.getRect(find.bySemanticsLabel('Terminal'));
+    // Files, Maps and Terminal share the first row of five columns.
+    expect(maps.top, files.top);
+    expect(terminal.top, files.top);
+    final column = maps.left - files.left;
+    // (608 - 2 × 22 + 11) / 5 = 115 per column.
+    expect(column, closeTo(115, 0.5));
+    expect(find.byType(LauncherIcon), findsWidgets);
+    expect(
+      tester.getSize(find.byType(LauncherIcon).first).width,
+      closeTo(60, 0.5),
+    );
+  });
+
+  testWidgets('with names off the drawer shows icons only', (tester) async {
+    await _pumpDrawer(tester, showLabels: false);
+    expect(find.text('Files'), findsNothing);
+    expect(find.bySemanticsLabel('Files'), findsOneWidget);
   });
 }
