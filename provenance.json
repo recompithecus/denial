@@ -1,7 +1,7 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "92c84b11b5bb61c82973a33e8d25a7c27f96f7da", "short": "92c84b11", "branch": "integration/2026-12-21-92c84b11b5bb", "tag": null, "subject": "Write integration status"},
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "7ca288b28be5fc258c3bea65d40a34d03d1e5b33", "short": "7ca288b2", "branch": "local/ui-sheet", "tag": null, "subject": "ui-sheet: the kit's release lookup authenticates in CI"},
  "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "7e510b4ba4a802ed53c68f4eaa8ce5550ccd766f", "short": "7e510b4b", "branch": "integration", "tag": "integration/2026-12-21-7e510b4ba4a8", "subject": "Write integration status"},
- "generated": "2026-12-21T03:17Z",
+ "generated": "2026-12-21T03:49Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
