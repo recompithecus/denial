@@ -3,7 +3,6 @@
 // editor, the lock screen (bare, with notifications, with its PIN stage),
 // the PIN pad, the notification cards and the shade's history. Simon's
 // settings: dark, his accent, roundness 1.2, transparency off.
-import 'package:denial_desktop/src/core/shell_themes.dart';
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
 import 'package:denial_desktop/src/launcher/home_drag_controller.dart';
 import 'package:denial_desktop/src/launcher/home_grid_geometry.dart';
@@ -53,30 +52,30 @@ class SurfaceProps {
   final interactions = _Interactions();
 }
 
-ShellThemeData surfaceTheme(String id) => ShellThemeData(
+ShellThemeData surfaceTheme(ShellDesignTokens tokens) => ShellThemeData(
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
   transparencyMode: ShellTransparencyMode.off,
   panelOpacity: 0.5,
   cardOpacity: 0.4421052631578947,
-  tokens: ShellThemeCatalog(builtInShellThemes).resolve(id),
+  tokens: tokens,
 );
 
-/// Pumps [scene] at [size] under the theme [themeId]. [face] is the family
+/// Pumps [scene] at [size] under the theme [tokens]. [face] is the family
 /// text with none of its own resolves to, as the phone's fallback list
 /// does; null keeps the test font.
 Future<void> pumpSurface(
   WidgetTester tester,
   SurfaceScene scene,
   Size size,
-  String themeId, {
+  ShellDesignTokens tokens, {
   String? face,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final theme = surfaceTheme(themeId);
+  final theme = surfaceTheme(tokens);
   final props = SurfaceProps();
   await tester.pumpWidget(
     ProviderScope(
