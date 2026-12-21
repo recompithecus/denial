@@ -120,6 +120,7 @@ class PhoneDeskInputComposer {
     visible: region.visible,
     hitTest: region.hitTest,
     geometryLocked: region.geometryLocked,
+    phoneSplit: region.phoneSplit,
   );
 }
 
