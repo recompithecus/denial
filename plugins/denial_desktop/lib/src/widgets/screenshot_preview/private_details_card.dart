@@ -6,7 +6,6 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
-import '../mobile_ui_metrics.dart';
 import 'private_details.dart';
 import 'private_details_plan.dart';
 import 'screenshot_preview_parts.dart';
@@ -35,9 +34,25 @@ class PrivateDetailsActions {
   final VoidCallback onDelete;
 }
 
-/// The grown card's words and rows in [grown]'s rects: "3 private details"
-/// with the kinds and Not now, then Hide 3, Review, Share, Delete; once
-/// hidden, "3 details hidden" with Undo, then Edit, Share, Delete.
+/// The caution tone: the shell's `performanceWarning` ("take care"; the
+/// lock screen and wallpaper search use it too). It marks private details
+/// that are exposed now, never a thing done: once hidden, the card is
+/// neutral. No new colour.
+abstract final class PrivateDetailsTone {
+  static Color of(ShellColorScheme colors) => colors.performanceWarning;
+
+  /// Ink on the tone: the card's own dark on the dark scheme's amber,
+  /// white on the light scheme's dark amber.
+  static Color inkOn(ShellColorScheme colors) =>
+      colors.brightness == Brightness.dark
+      ? colors.panelBackground.withValues(alpha: 1)
+      : const Color(0xFFFFFFFF);
+}
+
+/// The grown card's parts in [grown]'s rects: "3 private details" (the
+/// caution tone, a shield) with the kinds and Not now, then Review, Share,
+/// Delete, and under all of it the full-width Hide button; once hidden,
+/// "3 details hidden" with Undo, then Edit, Share, Delete, and no button.
 List<(Rect, Widget)> privateDetailsParts(
   ScreenshotPreviewGrown grown,
   PrivateDetails details,
@@ -53,9 +68,10 @@ List<(Rect, Widget)> privateDetailsParts(
     actions: actions,
     grid: grown.rowsInGrid,
   );
+  final hide = grown.hide;
   final rowsRect = grown.rows;
-  if (rowsRect == null) {
-    return [
+  return [
+    if (rowsRect == null)
       (
         grown.words,
         Column(
@@ -66,10 +82,20 @@ List<(Rect, Widget)> privateDetailsParts(
             rows,
           ],
         ),
+      )
+    else ...[
+      (grown.words, words),
+      (rowsRect, rows),
+    ],
+    if (hide != null && !details.hidden)
+      (
+        hide,
+        PrivateDetailsHideButton(
+          count: details.check.count,
+          onTap: actions.onHide,
+        ),
       ),
-    ];
-  }
-  return [(grown.words, words), (rowsRect, rows)];
+  ];
 }
 
 /// The title, what it is about, and the one word to tap beside it.
@@ -87,19 +113,33 @@ class PrivateDetailsWords extends StatelessWidget {
   /// The kinds wrap to this many lines, then end in an ellipsis.
   final int kindsLines;
 
+  /// The shield beside the title, and the space after it.
+  static const double shieldSize = 22;
+  static const double shieldGap = 8;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
     final l10n = context.l10n;
     final check = details.check;
     final hidden = details.hidden;
+    final tone = PrivateDetailsTone.of(colors);
     return Padding(
-      padding: const EdgeInsets.only(
-        left: MobileNotificationMetrics.actionHorizontalInset,
-      ),
+      padding: EdgeInsets.only(left: hidden ? 12 : shieldGap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!hidden) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Icon(
+                Icons.gpp_maybe_outlined,
+                size: shieldSize,
+                color: tone,
+              ),
+            ),
+            const SizedBox(width: shieldGap),
+          ],
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -116,7 +156,7 @@ class PrivateDetailsWords extends StatelessWidget {
                       fontSize: 17,
                       height: 1.25,
                       fontWeight: FontWeight.w500,
-                      color: colors.panelText,
+                      color: hidden ? colors.panelText : tone,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -153,8 +193,8 @@ class PrivateDetailsWords extends StatelessWidget {
   }
 }
 
-/// Hide, Review, Share, Delete (or, once hidden, Edit, Share, Delete); two
-/// by two on a short screen.
+/// Review, Share, Delete (or, once hidden, Edit, Share, Delete), stacked;
+/// side by side on a short screen.
 class PrivateDetailsRows extends StatelessWidget {
   const PrivateDetailsRows({
     required this.details,
@@ -174,11 +214,6 @@ class PrivateDetailsRows extends StatelessWidget {
     final onEdit = actions.onEdit;
     final onShare = actions.onShare;
     final rows = <Widget>[
-      if (!details.hidden)
-        ScreenshotPreviewHideRow(
-          count: details.check.count,
-          onTap: actions.onHide,
-        ),
       if (!details.hidden && onReview != null)
         ScreenshotPreviewRow(
           icon: Icons.manage_search_rounded,
@@ -210,30 +245,14 @@ class PrivateDetailsRows extends StatelessWidget {
         children: rows,
       );
     }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < rows.length; i += 2)
-          Row(
-            children: [
-              Expanded(child: rows[i]),
-              Expanded(
-                child: i + 1 < rows.length ? rows[i + 1] : const SizedBox(),
-              ),
-            ],
-          ),
-      ],
-    );
+    return Row(children: [for (final row in rows) Expanded(child: row)]);
   }
 }
 
-/// Hide N, the one filled row: the card's primary action.
-///
-/// PROVISIONAL: its look waits for the revised mock (Simon asked for Hide
-/// to read as a security action). Every value of that look is in
-/// [_HideLook]; change it there only.
-class ScreenshotPreviewHideRow extends StatelessWidget {
-  const ScreenshotPreviewHideRow({
+/// "Hide 3 details": the card's primary action, a full-width button in the
+/// caution tone, set apart under the rest (round 2 of the mock, option 1).
+class PrivateDetailsHideButton extends StatelessWidget {
+  const PrivateDetailsHideButton({
     required this.count,
     required this.onTap,
     super.key,
@@ -242,32 +261,36 @@ class ScreenshotPreviewHideRow extends StatelessWidget {
   final int count;
   final VoidCallback onTap;
 
+  static const double iconSize = 22;
+  static const double iconGap = 10;
+  static const double fontSize = 17;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
     final label = context.l10n.screenshotPreviewHide(count);
-    final look = _HideLook.of(colors);
+    final ink = PrivateDetailsTone.inkOn(colors);
     return ScreenshotPreviewPressable(
       label: label,
       onTap: onTap,
-      fill: look.fill,
+      fill: PrivateDetailsTone.of(colors),
+      // Pressed, the tone stays; only its ink dims a little.
+      pressedFill: PrivateDetailsTone.of(colors).withValues(alpha: 0.85),
+      height: PrivateDetailsMetrics.hideHeight,
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.visibility_off_rounded,
-            size: ScreenshotPreviewMetrics.rowIcon,
-            color: look.ink,
-          ),
-          const SizedBox(width: MobileNotificationMetrics.contentGap),
-          Expanded(
+          Icon(Icons.visibility_off_outlined, size: iconSize, color: ink),
+          const SizedBox(width: iconGap),
+          Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: ShellText.base.copyWith(
-                fontSize: ScreenshotPreviewMetrics.labelFontSize,
-                fontWeight: look.weight,
-                color: look.ink,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
+                color: ink,
               ),
             ),
           ),
@@ -275,25 +298,4 @@ class ScreenshotPreviewHideRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Hide's look, in one place (see [ScreenshotPreviewHideRow]). Today the
-/// approved mock's: the control tier's fill, never the accent (the accent
-/// marks a switch that is on), primary ink, medium weight.
-class _HideLook {
-  const _HideLook({
-    required this.fill,
-    required this.ink,
-    required this.weight,
-  });
-
-  factory _HideLook.of(ShellColorScheme colors) => _HideLook(
-    fill: colors.tileOff,
-    ink: colors.panelText,
-    weight: FontWeight.w500,
-  );
-
-  final Color fill;
-  final Color ink;
-  final FontWeight weight;
 }

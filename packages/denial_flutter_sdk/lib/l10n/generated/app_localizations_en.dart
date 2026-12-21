@@ -135,7 +135,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String screenshotPreviewHide(int count) {
-    return 'Hide $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hide $count details',
+      one: 'Hide 1 detail',
+    );
+    return '$_temp0';
   }
 
   @override

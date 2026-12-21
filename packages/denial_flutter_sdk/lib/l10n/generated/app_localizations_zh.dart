@@ -126,7 +126,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String screenshotPreviewHide(int count) {
-    return '隐藏 $count 项';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '隐藏 $count 项信息',
+    );
+    return '$_temp0';
   }
 
   @override

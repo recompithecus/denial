@@ -220,6 +220,8 @@ class ScreenshotPreviewPressable extends StatefulWidget {
     required this.onTap,
     required this.child,
     this.fill,
+    this.pressedFill,
+    this.height = ScreenshotPreviewMetrics.rowHeight,
     super.key,
   });
 
@@ -229,6 +231,11 @@ class ScreenshotPreviewPressable extends StatefulWidget {
 
   /// Its fill at rest; null for none (only pressed or under the pointer).
   final Color? fill;
+
+  /// Its fill pressed or under the pointer; null for the control tier's.
+  final Color? pressedFill;
+
+  final double height;
 
   @override
   State<ScreenshotPreviewPressable> createState() =>
@@ -259,7 +266,7 @@ class _ScreenshotPreviewPressableState
           onTapUp: (_) => setState(() => _pressed = false),
           onTap: widget.onTap,
           child: Container(
-            height: ScreenshotPreviewMetrics.rowHeight,
+            height: widget.height,
             constraints: const BoxConstraints(
               minWidth: MobileNotificationMetrics.actionMinimumWidth,
             ),
@@ -268,7 +275,7 @@ class _ScreenshotPreviewPressableState
             ),
             decoration: BoxDecoration(
               color: _pressed || _hovered
-                  ? colors.surfaceContainerHighest
+                  ? widget.pressedFill ?? colors.surfaceContainerHighest
                   : widget.fill,
               borderRadius: theme.borderRadius(
                 MobileNotificationMetrics.actionRadius,

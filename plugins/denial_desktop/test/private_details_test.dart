@@ -200,22 +200,39 @@ void main() {
   });
 
   group('grown card plan (the mock cardPlan)', () {
-    ScreenshotPreviewLayout phone(Size output, Size capture) =>
-        planPrivateDetails(
-          capture,
-          ScreenshotPreviewPlace.phone(output: output),
-        );
+    ScreenshotPreviewLayout phone(
+      Size output,
+      Size capture, {
+      bool hidden = false,
+    }) => planPrivateDetails(
+      capture,
+      ScreenshotPreviewPlace.phone(output: output),
+      hidden: hidden,
+    );
 
-    test('asama, 544 × 1209: a 460 × 324 card, the thumbnail 135 × 300', () {
+    test('asama, 544 × 1209: a 460 × 352 card, the thumbnail 117 × 260', () {
       final layout = phone(const Size(544, 1209), const Size(544, 1209));
-      expect(layout.card.size, const Size(460, 324));
+      expect(layout.card.size, const Size(460, 352));
       expect(layout.card.left, 16);
       expect(layout.card.bottom, 1209 - 24 - 16);
-      expect(layout.thumbnailSlot, const Rect.fromLTWH(12, 12, 135, 300));
+      expect(layout.thumbnailSlot, const Rect.fromLTWH(12, 12, 117, 260));
       final grown = layout.grown!;
       expect((grown.top, grown.rowsInGrid, grown.rows), (false, false, null));
-      expect(grown.words.left, 12 + 135 + 8);
+      expect(grown.words.left, 12 + 117 + 8);
       expect(grown.words.right, 460 - 12);
+      // Hide: full width, 56 lp, 12 lp under the thumbnail.
+      expect(grown.hide, const Rect.fromLTWH(12, 284, 436, 56));
+    });
+
+    test('once hidden the button goes and the card is 68 lp shorter', () {
+      final layout = phone(
+        const Size(544, 1209),
+        const Size(544, 1209),
+        hidden: true,
+      );
+      expect(layout.grown!.hide, isNull);
+      expect(layout.card.size, const Size(460, 284));
+      expect(layout.card.bottom, 1209 - 24 - 16);
     });
 
     test('under 380 lp of card the words go across the top', () {
@@ -231,23 +248,26 @@ void main() {
     });
 
     test(
-      'a turned phone puts the rows two by two inside 42 % of the height',
+      'a turned phone: 560 lp wide, the three rows side by side, under 42 %',
       () {
         final turned = phone(const Size(1209, 544), const Size(1209, 544));
+        expect(turned.card.width, 560);
         expect(turned.grown!.rowsInGrid, isTrue);
+        expect(turned.card.height, 218);
         expect(turned.card.height, lessThanOrEqualTo(544 * 0.42));
-        expect(turned.thumbnailSlot.size, const Size(188, 85));
+        expect(turned.thumbnailSlot.size, const Size(198, 89));
+        expect(turned.grown!.hide!.width, 560 - 24);
       },
     );
 
-    test('the grid starts where four rows no longer fit the height cap', () {
-      // header 72 + rows 192 + padding 24 = 288 lp; 288 / 0.42 = 685.7.
+    test('the rows go side by side where the stack passes the height cap', () {
+      // header 72 + rows 144 + Hide 68 + padding 24 = 308 lp; / 0.42 = 733.3.
       expect(
-        phone(const Size(544, 686), const Size(544, 686)).grown!.rowsInGrid,
+        phone(const Size(544, 734), const Size(544, 734)).grown!.rowsInGrid,
         isFalse,
       );
       expect(
-        phone(const Size(544, 685), const Size(544, 685)).grown!.rowsInGrid,
+        phone(const Size(544, 733), const Size(544, 733)).grown!.rowsInGrid,
         isTrue,
       );
     });

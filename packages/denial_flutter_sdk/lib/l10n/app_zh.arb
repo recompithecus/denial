@@ -37,7 +37,7 @@
   "recordingPreviewFailed": "无法录制屏幕",
   "capturePreviewEditorFailed": "无法打开编辑器",
   "recordingPillStop": "停止录制",
-  "screenshotPreviewHide": "隐藏 {count} 项",
+  "screenshotPreviewHide": "{count, plural, other{隐藏 {count} 项信息}}",
   "screenshotPreviewReview": "查看",
   "screenshotPreviewNotNow": "暂不",
   "screenshotPreviewHidden": "{count, plural, other{已隐藏 {count} 项信息}}",

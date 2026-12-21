@@ -243,6 +243,7 @@ class ScreenshotPreviewGrown {
   const ScreenshotPreviewGrown({
     required this.words,
     required this.rows,
+    required this.hide,
     required this.top,
     required this.rowsInGrid,
   });
@@ -254,10 +255,13 @@ class ScreenshotPreviewGrown {
   final Rect words;
   final Rect? rows;
 
+  /// Hide's full-width button under the rest; null once hidden.
+  final Rect? hide;
+
   /// Narrow: the words go across the top.
   final bool top;
 
-  /// Short: the rows go two by two.
+  /// Short: the three rows go side by side.
   final bool rowsInGrid;
 }
 

@@ -320,7 +320,7 @@ abstract class AppLocalizations {
   /// The preview card's action that hides the private details found in a screenshot.
   ///
   /// In en, this message translates to:
-  /// **'Hide {count}'**
+  /// **'{count, plural, =1{Hide 1 detail} other{Hide {count} details}}'**
   String screenshotPreviewHide(int count);
 
   /// The preview card's action that opens the screenshot in the editor to look at the private details found.

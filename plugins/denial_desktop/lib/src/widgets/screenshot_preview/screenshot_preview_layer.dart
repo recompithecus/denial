@@ -289,13 +289,15 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     ScreenshotCapture? capture,
     ScreenshotPreviewPlace place,
   ) {
-    if (capture == null || capture.privateDetails == null) {
+    final details = capture?.privateDetails;
+    if (capture == null || details == null) {
       return planScreenshotPreview(_thumbnailOf(capture), place);
     }
     final scale = capture.scale;
     return planPrivateDetails(
       capture.pixelSize / (scale.isFinite && scale > 0 ? scale : 1),
       place,
+      hidden: details.hidden,
     );
   }
 
