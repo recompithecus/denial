@@ -2487,6 +2487,18 @@ abstract class AppLocalizations {
   /// **'Auto-rotate'**
   String get quickSettingsAutoRotate;
 
+  /// Label of the round button that shows while rotation is locked and the phone is held upright: tapping it turns the screen and keeps the lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the screen to portrait'**
+  String get rotationSuggestionPortrait;
+
+  /// Label of the round button that shows while rotation is locked and the phone is held sideways: tapping it turns the screen and keeps the lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the screen to landscape'**
+  String get rotationSuggestionLandscape;
+
   /// Quick Settings tile that starts a screen recording, and stops it when tapped again.
   ///
   /// In en, this message translates to:
