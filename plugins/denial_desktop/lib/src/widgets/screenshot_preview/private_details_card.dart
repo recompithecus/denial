@@ -61,7 +61,7 @@ List<(Rect, Widget)> privateDetailsParts(
   final words = PrivateDetailsWords(
     details: details,
     actions: actions,
-    kindsLines: grown.top ? 2 : 3,
+    kindsLines: PrivateDetailsWords.kindsLinesFor(top: grown.top),
   );
   final rows = PrivateDetailsRows(
     details: details,
@@ -117,11 +117,94 @@ class PrivateDetailsWords extends StatelessWidget {
   static const double shieldSize = 22;
   static const double shieldGap = 8;
 
+  /// The title wraps to two lines at most, then ends in an ellipsis.
+  static const int titleLines = 2;
+
+  /// The kinds' lines at most, beside the thumbnail or across the top:
+  /// the words are measured, so they take the height they need.
+  static int kindsLinesFor({required bool top}) => 3;
+
+  static const double _textTop = 4;
+  static const double _titleGap = 2;
+  static const double _beforeWord = 4;
+
+  static String _title(BuildContext context, PrivateDetails details) =>
+      details.hidden
+      ? context.l10n.screenshotPreviewHidden(details.check.count)
+      : details.check.title;
+
+  static String _kinds(BuildContext context, PrivateDetails details) =>
+      details.hidden
+      ? context.l10n.screenshotPreviewHiddenWhere
+      : details.check.kindsText;
+
+  static String _word(BuildContext context, PrivateDetails details) =>
+      details.hidden
+      ? context.l10n.screenshotPreviewUndo
+      : context.l10n.screenshotPreviewNotNow;
+
+  static TextStyle _titleStyle(Color color) => ShellText.base.copyWith(
+    fontSize: 17,
+    height: 1.25,
+    fontWeight: FontWeight.w500,
+    color: color,
+  );
+
+  static TextStyle _kindsStyle(Color color) =>
+      ShellText.base.copyWith(height: 1.3, color: color);
+
+  static double _lead(bool hidden) =>
+      hidden ? 12 : shieldGap + shieldSize + shieldGap;
+
+  /// How tall the words lay out in [width]: the plan gives them this much,
+  /// so a title or kinds that wrap make the card taller instead of being cut.
+  static double measure(
+    BuildContext context,
+    PrivateDetails details, {
+    required double width,
+    required int kindsLines,
+  }) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final style = DefaultTextStyle.of(context).style;
+    TextPainter painter(String text, TextStyle textStyle, int lines) =>
+        TextPainter(
+          text: TextSpan(text: text, style: style.merge(textStyle)),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: lines,
+          ellipsis: '…',
+        );
+    final word = painter(
+      _word(context, details),
+      ScreenshotPreviewTextButton.style(const Color(0xFF000000)),
+      1,
+    )..layout();
+    final wordWidth = (word.width + 2 * ScreenshotPreviewTextButton.inset)
+        .clamp(ScreenshotPreviewTextButton.minimumWidth, double.infinity);
+    final text = (width - _lead(details.hidden) - _beforeWord - wordWidth)
+        .clamp(1.0, double.infinity)
+        .toDouble();
+    final title = painter(
+      _title(context, details),
+      _titleStyle(const Color(0xFF000000)),
+      titleLines,
+    )..layout(maxWidth: text);
+    final kinds = painter(
+      _kinds(context, details),
+      _kindsStyle(const Color(0xFF000000)),
+      kindsLines,
+    )..layout(maxWidth: text);
+    final height = _textTop + title.height + _titleGap + kinds.height;
+    for (final p in [word, title, kinds]) {
+      p.dispose();
+    }
+    return height.ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
-    final l10n = context.l10n;
-    final check = details.check;
     final hidden = details.hidden;
     final tone = PrivateDetailsTone.of(colors);
     return Padding(
@@ -142,48 +225,34 @@ class PrivateDetailsWords extends StatelessWidget {
           ],
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: _textTop),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    hidden
-                        ? l10n.screenshotPreviewHidden(check.count)
-                        : check.title,
-                    maxLines: 1,
+                    _title(context, details),
+                    maxLines: titleLines,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.base.copyWith(
-                      fontSize: 17,
-                      height: 1.25,
-                      fontWeight: FontWeight.w500,
-                      color: hidden ? colors.panelText : tone,
-                    ),
+                    style: _titleStyle(hidden ? colors.panelText : tone),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: _titleGap),
                   Text(
-                    hidden
-                        ? l10n.screenshotPreviewHiddenWhere
-                        : check.kindsText,
+                    _kinds(context, details),
                     maxLines: kindsLines,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.base.copyWith(
-                      height: 1.3,
-                      color: colors.textSecondary,
-                    ),
+                    style: _kindsStyle(colors.textSecondary),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: _beforeWord),
           // The word sits on the title's line; its 48 lp target reaches past
           // the column's corner, as the mock's.
           Transform.translate(
             offset: const Offset(4, -8),
             child: ScreenshotPreviewTextButton(
-              label: hidden
-                  ? l10n.screenshotPreviewUndo
-                  : l10n.screenshotPreviewNotNow,
+              label: _word(context, details),
               onTap: hidden ? actions.onUndo : actions.onNotNow,
             ),
           ),

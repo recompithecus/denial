@@ -55,10 +55,16 @@ abstract final class PrivateDetailsMetrics {
 /// The grown card for a capture of [logical] size (its logical pixels) at
 /// [place]: `cardPlan` in the mock. Once [hidden], Hide's button is gone
 /// and the card is that much shorter.
+///
+/// [wordsHeight] is the words' measured height at the width this plan
+/// gives them (null: the mock's 72-lp budget). The card's structure and
+/// the thumbnail are decided on the budget, as the mock does; the words
+/// then take their own height, as the mock's text does.
 ScreenshotPreviewLayout planPrivateDetails(
   Size logical,
   ScreenshotPreviewPlace place, {
   bool hidden = false,
+  double? wordsHeight,
 }) {
   const pad = ScreenshotPreviewMetrics.padding;
   const row = ScreenshotPreviewMetrics.rowHeight;
@@ -106,16 +112,17 @@ ScreenshotPreviewLayout planPrivateDetails(
     logical,
     Size(math.max(1, boxWidth), math.max(1, boxHeight)),
   );
-  final bodyTop = top ? pad + header + gap : pad;
+  final wordsTall = wordsHeight ?? header;
+  final bodyTop = top ? pad + wordsTall + gap : pad;
   final body = top
       ? math.max(thumb.height, rowsHeight)
       : math.max(
           thumb.height,
-          header + PrivateDetailsMetrics.wordsGap + rowsHeight,
+          wordsTall + PrivateDetailsMetrics.wordsGap + rowsHeight,
         );
   final slot = Offset(pad, bodyTop) & thumb;
   final words = top
-      ? Rect.fromLTWH(pad, pad, cardWidth - 2 * pad, header)
+      ? Rect.fromLTWH(pad, pad, cardWidth - 2 * pad, wordsTall)
       : Rect.fromLTRB(slot.right + gap, pad, cardWidth - pad, pad + body);
   final rowsRect = top
       ? Rect.fromLTRB(

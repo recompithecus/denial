@@ -272,6 +272,25 @@ void main() {
       );
     });
 
+    test('the words take their measured height; the structure keeps 72', () {
+      // Two lines of kinds measure 64 lp: the turned card is the mock's 210.
+      final turned = planPrivateDetails(
+        const Size(1209, 544),
+        const ScreenshotPreviewPlace.phone(output: Size(1209, 544)),
+        wordsHeight: 64,
+      );
+      expect(turned.card.height, 12 + 64 + 6 + 48 + 68 + 12);
+      expect(turned.grown!.rowsInGrid, isTrue);
+      // A title that wraps on a narrow card pushes the body down.
+      final narrow = planPrivateDetails(
+        const Size(300, 1000),
+        const ScreenshotPreviewPlace.phone(output: Size(300, 1000)),
+        wordsHeight: 100,
+      );
+      expect(narrow.grown!.words.height, 100);
+      expect(narrow.thumbnailSlot.top, 12 + 100 + 8);
+    });
+
     test('a small region is never zoomed past 2×', () {
       final tiny = phone(const Size(544, 1209), const Size(40, 20));
       expect(tiny.thumbnailSlot.size, const Size(80, 40));

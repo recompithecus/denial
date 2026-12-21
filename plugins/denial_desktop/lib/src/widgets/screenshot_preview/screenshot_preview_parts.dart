@@ -451,19 +451,23 @@ class ScreenshotPreviewTextButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// Its label's look, and the press target around it: a notification
+  /// action's inset and minimum width.
+  static TextStyle style(Color color) => ShellText.cardTitle.copyWith(
+    fontSize: ShellText.base.fontSize,
+    color: color,
+  );
+  static const double inset = MobileNotificationMetrics.actionHorizontalInset;
+  static const double minimumWidth =
+      MobileNotificationMetrics.actionMinimumWidth;
+
   @override
   Widget build(BuildContext context) => ScreenshotPreviewPressable(
     label: label,
     onTap: onTap,
     child: Center(
       widthFactor: 1,
-      child: Text(
-        label,
-        style: ShellText.cardTitle.copyWith(
-          fontSize: ShellText.base.fontSize,
-          color: context.shellColors.panelText,
-        ),
-      ),
+      child: Text(label, style: style(context.shellColors.panelText)),
     ),
   );
 }

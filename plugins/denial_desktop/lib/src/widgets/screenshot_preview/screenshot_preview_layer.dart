@@ -84,6 +84,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final layout = _plan(
+      context,
       capture,
       ScreenshotPreviewPlace.phone(
         output: size,
@@ -126,6 +127,7 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     final rect = output.logicalRect;
     final size = rect.size / shellScale;
     final layout = _plan(
+      context,
       capture,
       deskPreviewPlace(
         placement,
@@ -284,8 +286,11 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     ),
   );
 
-  /// Today's card, or the grown one when private details were found.
+  /// Today's card, or the grown one when private details were found. The
+  /// grown card is planned twice: once for the words' width, then with
+  /// their measured height.
   static ScreenshotPreviewLayout _plan(
+    BuildContext context,
     ScreenshotCapture? capture,
     ScreenshotPreviewPlace place,
   ) {
@@ -294,10 +299,21 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
       return planScreenshotPreview(_thumbnailOf(capture), place);
     }
     final scale = capture.scale;
+    final logical =
+        capture.pixelSize / (scale.isFinite && scale > 0 ? scale : 1);
+    final first = planPrivateDetails(logical, place, hidden: details.hidden);
+    final grown = first.grown!;
+    final words = PrivateDetailsWords.measure(
+      context,
+      details,
+      width: grown.words.width,
+      kindsLines: PrivateDetailsWords.kindsLinesFor(top: grown.top),
+    );
     return planPrivateDetails(
-      capture.pixelSize / (scale.isFinite && scale > 0 ? scale : 1),
+      logical,
       place,
       hidden: details.hidden,
+      wordsHeight: words,
     );
   }
 
