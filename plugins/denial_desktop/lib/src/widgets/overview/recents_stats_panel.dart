@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'recents_load_strip.dart';
 import 'recents_stats_action.dart';
 import 'recents_system_stats.dart';
 
@@ -62,6 +63,12 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
   bool _displayVisible = true;
   bool _reduceMotion = false;
 
+  /// The theme glides a new sample from the last ([ShellRecentsTokens]).
+  bool _blends = true;
+
+  /// The theme draws the load as a strip of numbers.
+  bool _strip = false;
+
   @override
   void initState() {
     super.initState();
@@ -107,6 +114,10 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final recents = ShellTheme.of(context).tokens.recents;
+    _blends = recents.sampleBlend > Duration.zero;
+    if (_blends) _sampleBlend.duration = Motion.scaled(recents.sampleBlend);
+    _strip = recents.load == ShellRecentsLoad.strip;
   }
 
   @override
@@ -178,7 +189,7 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
       _previousStats = _currentStats;
       _currentStats = next;
     });
-    if (_reduceMotion) {
+    if (_reduceMotion || !_blends) {
       _sampleBlend.value = 1;
     } else {
       _sampleBlend.forward(from: 0);
@@ -190,6 +201,7 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
     if (!widget.active && _entrance.isDismissed) {
       return const SizedBox.shrink();
     }
+    if (_strip) return _buildStrip(context);
     if (widget.availableWidth < 220 || widget.availableHeight < 36) {
       return const SizedBox.shrink();
     }
@@ -231,6 +243,41 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
                             blend: blend,
                             opacity: t,
                           ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The load as one strip of numbers ([ShellRecentsLoad.strip]): the theme's
+  /// small space under the card, centred, fading in with the panel.
+  Widget _buildStrip(BuildContext context) {
+    final space = ShellTheme.of(context).space(ShellDensity.touch);
+    final gap = space.s - RecentsLoadStrip.slotGap(MediaQuery.sizeOf(context));
+    return IgnorePointer(
+      ignoring: !widget.active,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _entranceCurve,
+          builder: (context, _) {
+            final t = _entranceCurve.value.clamp(0.0, 1.0);
+            if (t <= 0.0) return const SizedBox.shrink();
+            return Opacity(
+              opacity: t,
+              child: Padding(
+                padding: EdgeInsets.only(top: math.max(0.0, gap)),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: RecentsStatsAction.builder(
+                    builder: (context, pressed, opensApp) => RecentsLoadStrip(
+                      stats: _currentStats,
+                      opensApp: opensApp,
+                      pressed: pressed,
+                    ),
                   ),
                 ),
               ),
