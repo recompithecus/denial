@@ -1,4 +1,4 @@
-// 05 Components: real renders of the real widgets. Shell widgets are
+// 09 Components: real renders of the real widgets. Shell widgets are
 // Flutter renders (dart_shell/test/ui_sheet); Settings' are stills of the
 // GPUI app in a headless compositor. Nothing here is drawn in CSS.
 import 'data.dart';
@@ -123,7 +123,7 @@ String componentsSection(SheetData data) {
       .toSet();
   final missing = wanted.keys.where((k) => !covered.contains(k)).toList();
   return card(
-    number: '05',
+    number: '09',
     title: 'Components',
     id: 'components',
     span: 'wide',

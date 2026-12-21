@@ -12,8 +12,9 @@ theme code so it cannot drift. Published at
 | Shell components | `dart_shell/test/ui_sheet/ui_sheet_renders_test.dart` renders the real widgets under each theme, dark and light | Flutter renders |
 | App tokens and accent presets | nutus `tools/ui-sheet` dumps `denial_look::theme::THEMES` and Settings' `ACCENTS` | exported |
 | Settings | `stills.sh` draws the GPUI app in a headless sway, in software | GPUI stills |
-| Type, spacing and shape drawings | `lib/sections_form.dart`, from the exported values | drawn, and marked so |
-| The rules in 07 | the design language spec, written into `lib/sections_rules.dart`, each checked against every theme's tokens | computed |
+| Rules cards 01–08, in the hand-built design language sheet's form | `lib/rules_*.dart` and `assets/rules.css`, every number from the design-language theme's export; a value the exports lack is marked "spec" | drawn from the export |
+| Type, spacing and shape drawings, both themes (folded, 11–15) | `lib/sections_form.dart`, from the exported values | drawn, and marked so |
+| The rules in 10 | the design language spec, written into `lib/sections_rules.dart`, each checked against every theme's tokens | computed |
 | Beside the glass guide | `content/glass-compare.html`, written by hand; flagged stale when `docs/GLASS_UI_DESIGN_SKILL.md` changes | written |
 
 Every theme is drawn under one user layer (Simon's: accent #d0bcff,

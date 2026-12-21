@@ -32,9 +32,18 @@ void main(List<String> args) {
   }
   Directory(output).createSync(recursive: true);
   File('$output/index.html').writeAsStringSync(page(data, toolDir));
-  for (final asset in ['sheet.css', 'sheet.js']) {
+  File('$output/tokens.html').writeAsStringSync(tokensPage(data));
+  for (final asset in [
+    'sheet.css',
+    'rules.css',
+    'tokens.css',
+    'sheet.js',
+    'tokens.js',
+  ]) {
     File('$toolDir/assets/$asset').copySync('$output/$asset');
   }
+  File('$toolDir/../../assets/branding/denial-mark.svg')
+      .copySync('$output/denial-mark.svg');
   _copyDir('$input/renders', '$output/renders');
   _copyDir('$input/stills', '$output/stills');
   _copyDir('$input/site-fonts', '$output/fonts');

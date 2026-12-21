@@ -105,7 +105,7 @@ ${_demo('sx$k', 'Screen change, structural, emphasized', num_(m['structural']).r
     );
   }
   return card(
-    number: '06',
+    number: '16',
     title: 'Motion',
     id: 'motion',
     span: 'wide',

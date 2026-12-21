@@ -69,7 +69,7 @@ ${kv('Weights in use', weights.join(', '), note: '${weights.length} weights acro
   }
 
   return card(
-    number: '01',
+    number: '12',
     title: 'Type',
     id: 'type',
     body: '''
@@ -123,7 +123,7 @@ ${roles.entries.map((e) => kv(e.key, n(num_(e.value)))).join()}
   }
 
   return card(
-    number: '02',
+    number: '13',
     title: 'Spacing',
     id: 'spacing',
     body: '''
@@ -163,7 +163,7 @@ ${appR.isEmpty ? '' : kv('Apps: group, touch / pointer', '${n(num_(appR['groupTo
   }
 
   return card(
-    number: '03',
+    number: '14',
     title: 'Shape',
     id: 'shape',
     body: '''

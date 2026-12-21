@@ -170,7 +170,7 @@ ${example == null ? '' : '<img class="example" src="renders/$example.png" width=
     return '<div class="rule"><h3>${esc(rule.title)}</h3><p class="small">${esc(rule.why)}</p>$verdicts</div>';
   }).join();
   return card(
-    number: '07',
+    number: '10',
     title: 'Do not',
     id: 'rules',
     span: 'wide',

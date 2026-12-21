@@ -2,11 +2,8 @@
 // read from the same export, so the sheet is drawn in what it documents.
 import 'data.dart';
 import 'html.dart';
-import 'sections_colour.dart';
-import 'sections_components.dart';
-import 'sections_form.dart';
-import 'sections_motion.dart';
-import 'sections_rules.dart';
+import 'page_body.dart';
+import 'sections_tokens.dart';
 
 /// CSS custom properties from the design-language theme's tokens, for
 /// [appearance].
@@ -27,6 +24,8 @@ String _vars(SheetData data, String appearance) {
     '--hairline:${raw['hairline']}',
     '--hairline-soft:${raw['hairlineSoft']}',
     '--panel-bottom:${(c['panelGradient'] as List).last}',
+    '--page:${raw['background']}',
+    '--error:${obj(obj(data.appTheme('design-language')['palettes'])[appearance])['error']}',
     '--float-shadow:${_floating(data)}',
     '--accent:${accent['accent']}',
     '--on-accent:${accent['onAccent']}',
@@ -106,9 +105,10 @@ ${repo('nutus', 'App tokens, presets and Settings stills')}
 </footer>''';
 }
 
-String page(SheetData data, String toolDir) {
+/// The document around [body]: the theme's custom properties, the style
+/// sheets and scripts, with a per-build stamp so no cache shows old ones.
+String _document(SheetData data, String title, String body) {
   final denial = obj(data.provenance['denial']);
-  // A new build is a new address for the assets, so no cache shows old ones.
   final stamp =
       '${denial['short'] ?? ''}-${data.provenance['generated'] ?? ''}';
   return '''
@@ -117,39 +117,44 @@ String page(SheetData data, String toolDir) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Denial UI sheet</title>
+<title>${esc(title)}</title>
 <style>
 @font-face{font-family:"Adwaita Sans";src:url(fonts/AdwaitaSans-Regular.ttf) format("truetype");font-weight:100 900}
 :root{${_metrics(data)};${_vars(data, 'dark')}}
 :root[data-appearance=light]{${_vars(data, 'light')}}
 </style>
 <link rel="stylesheet" href="sheet.css?v=${esc(stamp)}">
+<link rel="stylesheet" href="rules.css?v=${esc(stamp)}">
+<link rel="stylesheet" href="tokens.css?v=${esc(stamp)}">
 </head>
 <body>
-<header class="top">
-  <div class="title">
-    <h1>Denial UI sheet</h1>
-    <p class="standfirst">Every value and picture below comes from the theme code at denial ${esc(denial['short'] ?? '?')}. Pick a theme to compare.</p>
-    <p class="standfirst small">Every theme is drawn under your saved layer: accent <span class="dot" style="background:${esc(data.user['customAccentColor'] ?? '')}"></span>${esc(data.user['customAccentColor'] ?? '?')} (custom), roundness ${esc(data.user['interfaceCornerRadiusScale'] ?? '?')}, transparency ${esc(data.user['transparencyMode'] ?? '?')}.</p>
-  </div>
-  <div class="controls">
-    ${_segmented('mode', 'Theme', [('denial', 'Denial'), ('design-language', 'Design language'), ('both', 'Both')], 'both')}
-    ${_segmented('appearance', 'Appearance', [('dark', 'Dark'), ('light', 'Light')], 'dark')}
-  </div>
-</header>
-<main class="cards">
-${typeSection(data)}
-${spacingSection(data)}
-${shapeSection(data)}
-${colourSection(data)}
-${componentsSection(data)}
-${motionSection(data)}
-${rulesSection(data)}
-${compareSection(data, toolDir)}
-</main>
-${_footer(data)}
+$body
 <script src="sheet.js?v=${esc(stamp)}"></script>
+<script src="tokens.js?v=${esc(stamp)}"></script>
 </body>
 </html>
 ''';
 }
+
+String _strip({bool renders = true}) =>
+    '''
+<div class="strip">
+  <div class="controls">
+    ${_segmented('appearance', 'Appearance', [('dark', 'Dark'), ('light', 'Light')], 'dark')}
+    ${renders ? _segmented('mode', 'Theme in the renders', [('denial', 'Denial'), ('design-language', 'Design language'), ('both', 'Both')], 'both') : ''}
+  </div>
+</div>''';
+
+String page(SheetData data, String toolDir) => _document(
+  data,
+  'Denial design language',
+  '${pageHeader(data)}\n${_strip()}\n${pageMain(data, toolDir)}\n${_footer(data)}',
+);
+
+/// The token reference alone, for a quick lookup.
+String tokensPage(SheetData data) => _document(
+  data,
+  'Denial token reference',
+  '${pageHeader(data, title: 'Denial token reference')}\n${_strip(renders: false)}\n'
+      '<main class="cards">${tokenSection()}</main>\n${_footer(data)}',
+);

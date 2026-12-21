@@ -162,7 +162,7 @@ ${kv('Disabled', '${n(num_(states['disabled']) * 100)} % opacity')}
 }
 
 String colourSection(SheetData data) => card(
-  number: '04',
+  number: '15',
   title: 'Colour',
   id: 'colour',
   span: 'wide',
