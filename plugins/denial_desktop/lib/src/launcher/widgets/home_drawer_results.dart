@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../home_grid_geometry.dart';
 import 'home_app_tile.dart';
 import 'home_drawer_metrics.dart';
+import 'home_drawer_tile.dart';
 
 /// The line under the field when a search finds nothing.
 class HomeDrawerNothingFound extends StatelessWidget {
@@ -65,6 +66,16 @@ class HomeDrawerHitTile extends ConsumerWidget {
       ),
     );
     final result = hit.result;
+    if (HomeDrawerMetrics.of(context).ownTiles) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: HomeDrawerTileFace(
+          icon: FittedBox(child: result.buildIcon(context)),
+          name: result.name,
+        ),
+      );
+    }
     return Semantics(
       button: true,
       label: result.name,
