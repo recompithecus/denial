@@ -19,7 +19,10 @@ kit=$dir/usr/lib/denial/plugin-build-kit
 if [ ! -f "$kit/kit.json" ] || ! grep -q "\"engine_source_lock_sha256\": \"$lock\"" "$kit/kit.json"; then
   rm -rf "$dir/usr"
   found=
-  for tag in $(curl -fsSL 'https://api.github.com/repos/denialwm/denial/releases?per_page=6' | jq -r '.[].tag_name'); do
+  # GH_TOKEN, when set, lifts the API's limit for anonymous callers.
+  auth=()
+  if [ -n "${GH_TOKEN:-}" ]; then auth=(-H "Authorization: Bearer $GH_TOKEN"); fi
+  for tag in $(curl -fsSL "${auth[@]}" 'https://api.github.com/repos/denialwm/denial/releases?per_page=6' | jq -r '.[].tag_name'); do
     version=${tag#v}
     curl -fsSL -o "$dir/pm.pkg.tar.zst" \
       "https://github.com/denialwm/denial/releases/download/$tag/denial-plugin-manager-$version-1-x86_64.pkg.tar.zst" || continue

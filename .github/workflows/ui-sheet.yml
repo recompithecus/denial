@@ -71,6 +71,8 @@ jobs:
       # the newest release built on this checkout's engine lock.
       - name: Install Flutter
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           flutter=$(denial/tools/ui-sheet/flutter-kit.sh "$RUNNER_TEMP/kit" | tail -1)
