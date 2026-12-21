@@ -74,6 +74,25 @@ const ShellDesignTokens designLanguageTheme = ShellDesignTokens(
     ),
   ),
   accent: ShellAccentRule(contrast: 4.5),
+  // The drawer's denser grid (Simon, mock-up direction D): icons 60 in
+  // columns at most 88 wide, half a unit apart, at least five; names in the
+  // caption step. The search field and its text stay Denial's.
+  home: ShellHomeTokens(
+    drawer: ShellDrawerTokens(
+      icon: 60,
+      tileMaxWidth: 88,
+      minColumns: 5,
+      columnGap: 11,
+      label: TextStyle(
+        fontFamilyFallback: ShellText.fallbackFontFamilies,
+        fontSize: 14,
+        height: 1.3,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0,
+        decoration: TextDecoration.none,
+      ),
+    ),
+  ),
 );
 
 /// Denial's named text roles in two weights: the sizes stay, the clocks and
