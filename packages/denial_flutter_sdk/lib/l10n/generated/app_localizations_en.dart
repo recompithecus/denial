@@ -5752,4 +5752,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String homeAppMenuSemantics(String name) {
     return '$name options';
   }
+
+  @override
+  String get homeAppMenuOpenInStore => 'Open in store';
+
+  @override
+  String get homeAppMenuOpenWebsite => 'Open website';
 }
