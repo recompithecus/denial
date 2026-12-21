@@ -28,9 +28,10 @@ SETTINGS=$(nix build --impure --no-link --print-out-paths \
   tools/ui-sheet/build.sh site
 ```
 
-`build.sh` lists what it needs. Its Flutter must draw real faces, not the
-test font: `UI_SHEET_PATCH_TESTER` wraps a `flutter_tester` to drop
-`--use-test-fonts`.
+`build.sh` lists what it needs. Its Flutter must have Denial's engine and
+draw real faces, not the test font: `flutter-kit.sh DIR` makes one from the
+plugin build kit in Denial's newest matching release (set `FLUTTER` to the
+command it prints).
 
 ## When it rebuilds
 

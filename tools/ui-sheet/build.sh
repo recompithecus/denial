@@ -10,9 +10,8 @@
 # Environment:
 #   NUTUS        the nutus checkout (default: ../nutus beside this checkout)
 #   ADWAITA      a directory holding AdwaitaSans-Regular.ttf (required)
-#   FLUTTER      the flutter command (default: flutter). Its flutter_tester
-#                must draw real faces: set UI_SHEET_PATCH_TESTER to the path
-#                of a flutter_tester to wrap it so (this edits that SDK).
+#   FLUTTER      the flutter command (default: flutter): one with Denial's
+#                engine whose tester draws real faces, as flutter-kit.sh makes
 #   SETTINGS     a built Settings binary (tools/ui-sheet/settings.nix)
 #   STILLS_FROM  instead of SETTINGS, stills drawn before (stills.sh's OUT)
 #   WORK         a scratch directory (default: a new temporary one)
@@ -34,17 +33,6 @@ icons=$(dirname "$(command -v "$flutter")")/cache/artifacts/material_fonts/Mater
 cp "$icons" "$work/fonts/MaterialIcons__Regular.otf"
 # Text that names no face gets the system's: Adwaita Sans alone.
 export FONTCONFIG_FILE="$work/fonts.conf"
-
-if [ -n "${UI_SHEET_PATCH_TESTER:-}" ] && [ ! -e "$UI_SHEET_PATCH_TESTER.real" ]; then
-  mv "$UI_SHEET_PATCH_TESTER" "$UI_SHEET_PATCH_TESTER.real"
-  cat >"$UI_SHEET_PATCH_TESTER" <<EOF
-#!/bin/sh
-# The UI sheet draws with real faces: drop the test font.
-for a; do shift; [ "\$a" = --use-test-fonts ] || set -- "\$@" "\$a"; done
-exec "$UI_SHEET_PATCH_TESTER.real" "\$@"
-EOF
-  chmod +x "$UI_SHEET_PATCH_TESTER"
-fi
 
 echo "== apps' tokens (nutus $(git -C "$nutus" rev-parse --short HEAD))"
 cargo run -q --manifest-path "$nutus/tools/ui-sheet/Cargo.toml" -- \

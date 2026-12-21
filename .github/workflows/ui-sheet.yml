@@ -67,26 +67,16 @@ jobs:
           extra_nix_config: accept-flake-config = true
           github_access_token: ${{ github.token }}
 
-      # Flutter as Denial pins it (prebuilt/flutter-engine/SOURCE_LOCK.json),
-      # with the stock engine artifacts its engine.version names.
+      # Denial's Flutter needs Denial's engine: the plugin build kit from
+      # the newest release built on this checkout's engine lock.
       - name: Install Flutter
         shell: bash
         run: |
           set -euo pipefail
-          lock=denial/prebuilt/flutter-engine/SOURCE_LOCK.json
-          repo=$(jq -r .flutter.repository "$lock")
-          rev=$(jq -r .flutter.revision "$lock")
-          git init --quiet flutter
-          git -C flutter fetch --quiet --depth 1 "$repo" "$rev"
-          git -C flutter checkout --quiet FETCH_HEAD
-          # A fetch by commit has no tags, and Flutter reads its version from
-          # one: tag it with the version Denial's pubspecs require.
-          version=$(sed -n 's/^  flutter: *//p' denial/dart_shell/pubspec.yaml)
-          git -C flutter tag "$version"
-          echo "$PWD/flutter/bin" >>"$GITHUB_PATH"
-          echo "UI_SHEET_PATCH_TESTER=$PWD/flutter/bin/cache/artifacts/engine/linux-x64/flutter_tester" >>"$GITHUB_ENV"
-          flutter/bin/flutter --version
-          flutter/bin/flutter precache --no-android --no-ios --no-web --linux
+          flutter=$(denial/tools/ui-sheet/flutter-kit.sh "$RUNNER_TEMP/kit" | tail -1)
+          dirname "$flutter" >>"$GITHUB_PATH"
+          echo "$RUNNER_TEMP/kit/usr/lib/denial/dart-sdk/bin" >>"$GITHUB_PATH"
+          "$flutter" --version
 
       - name: Restore the Settings stills
         id: stills
