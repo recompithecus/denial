@@ -79,6 +79,10 @@ jobs:
           git init --quiet flutter
           git -C flutter fetch --quiet --depth 1 "$repo" "$rev"
           git -C flutter checkout --quiet FETCH_HEAD
+          # A fetch by commit has no tags, and Flutter reads its version from
+          # one: tag it with the version Denial's pubspecs require.
+          version=$(sed -n 's/^  flutter: *//p' denial/dart_shell/pubspec.yaml)
+          git -C flutter tag "$version"
           echo "$PWD/flutter/bin" >>"$GITHUB_PATH"
           echo "UI_SHEET_PATCH_TESTER=$PWD/flutter/bin/cache/artifacts/engine/linux-x64/flutter_tester" >>"$GITHUB_ENV"
           flutter/bin/flutter --version
