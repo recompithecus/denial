@@ -99,10 +99,13 @@ jobs:
           set -euo pipefail
           settings=$(nix build --impure --no-link --print-out-paths \
             -f denial/tools/ui-sheet/settings.nix --arg nutusPath "$PWD/nutus")
-          mesa=$(nix build --no-link --print-out-paths nixpkgs#mesa | head -1)
+          # Mesa from the nixpkgs Denial pins, as Settings is built from.
+          pinned=$(nix eval --raw --impure --expr "(builtins.getFlake (toString ./denial)).inputs.nixpkgs.outPath")
+          mesa=$(nix build --no-link --print-out-paths "path:$pinned#mesa" | head -1)
           fonts=$(nix build --no-link --print-out-paths nixpkgs#adwaita-fonts)
           nix shell nixpkgs#python3Packages.fonttools -c \
             denial/tools/ui-sheet/fonts.sh stills-fonts "$fonts/share/fonts/Adwaita"
+          VK_LOADER_DEBUG=error,warn STILL_KEEP=1 \
           FONTCONFIG_FILE=$PWD/stills-fonts/fonts.conf LVP_ICD="$mesa/share/vulkan/icd.d/lvp_icd.x86_64.json" \
             nix shell nixpkgs#sway-unwrapped nixpkgs#grim nixpkgs#dbus -c \
             denial/tools/ui-sheet/stills.sh stills-cache "$settings/lib/denial-apps/settings" nutus \
