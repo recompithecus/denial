@@ -13,7 +13,10 @@ import 'home_drawer_tile.dart';
 
 /// The line under the field when a search finds nothing.
 class HomeDrawerNothingFound extends StatelessWidget {
-  const HomeDrawerNothingFound({super.key});
+  const HomeDrawerNothingFound({super.key, this.text});
+
+  /// Today's words when null: no app found.
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +24,7 @@ class HomeDrawerNothingFound extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: metrics.emptyTop),
       child: Text(
-        context.l10n.desktopNoApplicationsFound,
+        text ?? context.l10n.desktopNoApplicationsFound,
         textAlign: TextAlign.center,
         style: ShellText.base
             .merge(metrics.emptyText)
