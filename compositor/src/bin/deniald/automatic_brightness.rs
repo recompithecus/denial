@@ -12,7 +12,7 @@ use super::system_sensor::{ProxySensor, Reading, SystemSensor};
 
 /// The light around the device in lux, where a sensor reads it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Light(Option<f64>);
+pub(super) struct Light(pub(super) Option<f64>);
 
 impl Reading for Light {
     const SENSOR: &'static str = "light";
@@ -58,7 +58,26 @@ impl AutomaticBrightness {
     }
 }
 
-pub(super) fn synchronize(sensor: &SystemSensor, scanouts: &[Scanout], events: &mut RuntimeState) {
+/// The built-in panel while it is lit for the user: not for an always-on
+/// refresh, nor for the fingerprint sensor alone.
+pub(super) fn lit_panel<'a>(scanouts: &'a [Scanout], events: &RuntimeState) -> Option<&'a Scanout> {
+    scanouts
+        .iter()
+        .find(|scanout| output_policy::is_internal_panel(&scanout.output.name))
+        .filter(|panel| {
+            panel.powered
+                && !events.ambient_display.refreshing(panel.output.id)
+                && !events.fingerprint.exclusive_for(panel.output.id)
+        })
+}
+
+/// `also_wanted`: something else follows the light sensor too.
+pub(super) fn synchronize(
+    sensor: &SystemSensor,
+    scanouts: &[Scanout],
+    events: &mut RuntimeState,
+    also_wanted: bool,
+) {
     let settings = &events.frontend().settings;
     let revision = settings.revision();
     let mut turned_off = false;
@@ -75,19 +94,13 @@ pub(super) fn synchronize(sensor: &SystemSensor, scanouts: &[Scanout], events: &
     let on = events.automatic_brightness.on;
     let reading = events.automatic_brightness.reading.take();
     if !on && !turned_off {
-        sensor.set_wanted(false);
+        sensor.set_wanted(also_wanted);
         return;
     }
     let panel = scanouts
         .iter()
         .find(|scanout| output_policy::is_internal_panel(&scanout.output.name));
-    sensor.set_wanted(
-        on && panel.is_some_and(|panel| {
-            panel.powered
-                && !events.ambient_display.refreshing(panel.output.id)
-                && !events.fingerprint.exclusive_for(panel.output.id)
-        }),
-    );
+    sensor.set_wanted((on && lit_panel(scanouts, events).is_some()) || also_wanted);
     let target = if turned_off {
         Some(None)
     } else if let Some(Light(Some(lux))) = reading {
