@@ -1893,6 +1893,10 @@
       }
     }
   },
+  "rotateScreen": "Rotate the screen",
+  "@rotateScreen": {
+    "description": "Label of the button that appears when the phone is held another way while rotation is locked."
+  },
   "quickSettingsAutoRotate": "Auto-rotate",
   "@quickSettingsAutoRotate": {
     "description": "Quick Settings toggle that is on while the screen follows the orientation sensor."
@@ -1998,6 +2002,14 @@
   "quickSettingsSettingsUnavailable": "Settings are unavailable.",
   "@quickSettingsSettingsUnavailable": {
     "description": "English UI text for quickSettingsSettingsUnavailable."
+  },
+  "quickSettingsNightLight": "Night light",
+  "@quickSettingsNightLight": {
+    "description": "Title of the quick settings tile that turns night light (a warmer screen at night) on and off."
+  },
+  "quickSettingsNightLightSun": "Sunset to sunrise",
+  "@quickSettingsNightLightSun": {
+    "description": "Night light tile subtitle while it is on and follows sunset and sunrise."
   },
   "quickSettingsSilent": "Silent",
   "@quickSettingsSilent": {
@@ -7310,5 +7322,15 @@
   "homeAppMenuOpenInStore": "Open in store",
   "@homeAppMenuOpenInStore": {"description": "Home and launcher app menu: opens the app's page in the store it came from (Play Store, Flathub, a software centre)."},
   "homeAppMenuOpenWebsite": "Open website",
-  "@homeAppMenuOpenWebsite": {"description": "Home and launcher app menu: opens the website of an app no store carries, such as an AppImage's releases page."}
+  "@homeAppMenuOpenWebsite": {"description": "Home and launcher app menu: opens the website of an app no store carries, such as an AppImage's releases page."},
+  "selectionActionCopy": "Copy",
+  "@selectionActionCopy": {"description": "Action button on the mobile text selection overlay that copies selected text."},
+  "selectionActionCut": "Cut",
+  "@selectionActionCut": {"description": "Action button on the mobile text selection overlay that cuts selected text."},
+  "selectionActionPaste": "Paste",
+  "@selectionActionPaste": {"description": "Action button on the mobile text selection overlay or keyboard strip that pastes clipboard text."},
+  "selectionActionSelectAll": "Select all",
+  "@selectionActionSelectAll": {"description": "Action button on the mobile text selection overlay that selects all text in the focused field."},
+  "selectionActionDismiss": "Dismiss selection actions",
+  "@selectionActionDismiss": {"description": "Accessible label for the button that hides the mobile text selection overlay."}
 }
