@@ -20,8 +20,10 @@ import 'package:denial_desktop/src/widgets/osk/osk_denial_mark.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_strip_halves.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_strip_row.dart';
 
 part 'osk_sheet_look.dart';
+part 'osk_strip_keys.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -1444,6 +1446,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     widget.onSuperChanged?.call(held);
   }
 
+  /// Lets go of a held Ctrl or Alt, as before a key that must not take
+  /// them: dictation calls this as it starts, so the first word it types
+  /// is not a shortcut. True when one was held.
+  bool releaseModifiers() {
+    if (!_ctrlArmed && !_altArmed) return false;
+    setState(() {
+      _ctrlArmed = false;
+      _altArmed = false;
+    });
+    return true;
+  }
+
   /// Ctrl or Alt holds for the next key, or lets go. Shift starts
   /// over: a capital typed after it is Shift with the modifier.
   void _toggleModifier(_OskControl control) {
@@ -1640,8 +1654,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     final atSides =
         !deck &&
         ReferenceShellMetrics.oskShortcutsAtSides(view, split: widget.split);
-    final shortcutRow = !deck && widget.shortcuts && !atSides && !split;
-    _ctrlOnSymbols = !deck && !atSides && !shortcutRow && !split;
+    // The shortcut keys fill the strip's middle; only a sheet without a
+    // strip still has them in a row above the keys.
+    final shortcutKeys = !deck && widget.shortcuts && !atSides && !split;
+    final shortcutRow = shortcutKeys && suggestions == null;
+    _ctrlOnSymbols = !deck && !atSides && !shortcutKeys && !split;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1883,6 +1900,15 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               onShortcuts: _toggleShortcuts,
               narrow: narrow,
               sheet: !deck,
+            )
+          : shortcuts == true
+          ? _StripKeysBar(
+              geometry: _geometry,
+              ctrlArmed: _ctrlArmed,
+              altArmed: _altArmed,
+              onDown: () => widget.onKeyDown?.call(),
+              onKey: _commit,
+              onShortcuts: _toggleShortcuts,
             )
           : ValueListenableBuilder<_StripSuggestions>(
               valueListenable: suggestions,
