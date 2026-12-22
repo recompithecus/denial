@@ -124,7 +124,8 @@ lib/src/widgets/mobile_volume_hud.dart size 1
 lib/src/widgets/notification_card.dart radius 1
 lib/src/widgets/notification_center.dart radius 4
 lib/src/widgets/notification_center.dart size 6
-lib/src/widgets/osk/osk_glyphs.dart radius 4
+lib/src/widgets/osk/osk_dictation.dart duration 1
+lib/src/widgets/osk/osk_glyphs.dart radius 6
 lib/src/widgets/osk/osk_sheet_look.dart radius 1
 lib/src/widgets/osk/shell_osk_panel.dart duration 7
 lib/src/widgets/osk/shell_osk_panel.dart radius 4

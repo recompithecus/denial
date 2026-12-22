@@ -21,9 +21,12 @@ import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_strip_halves.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_strip_row.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_dictation.dart';
+import 'package:denial_flutter_sdk/system_services.dart' show SpeechProvider;
 
 part 'osk_sheet_look.dart';
 part 'osk_strip_keys.dart';
+part 'osk_dictation_strip.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -208,6 +211,8 @@ class ShellOskPanel extends StatefulWidget {
     this.onStripDragCancel,
     this.touchpad,
     this.stripOverHalves = false,
+    this.speech,
+    this.onDictationSettings,
   });
 
   final ShellOskPresentation presentation;
@@ -294,6 +299,12 @@ class ShellOskPanel extends StatefulWidget {
   /// [ReferenceShellMetrics.oskHalvesStripHeight] more; the keys keep
   /// their size.
   final bool stripOverHalves;
+
+  /// The speech provider the mic dictates through; no mic without one.
+  final SpeechProvider? speech;
+
+  /// Opens the keyboard's settings, from a dictation error.
+  final VoidCallback? onDictationSettings;
 
   @override
   State<ShellOskPanel> createState() => _ShellOskPanelState();
@@ -422,6 +433,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   /// Ctrl shows on the symbols key, which a long press armed it from: no
   /// Ctrl key is on screen.
   bool _ctrlOnSymbols = true;
+
+  /// Dictation through [ShellOskPanel.speech]; see osk_dictation_strip.dart.
+  OskDictation? _dictation;
+  SpeechProvider? _speech;
+  bool _dictationCommitting = false;
   Duration? _lastShiftDown;
   Timer? _repeat;
 
@@ -478,6 +494,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       _beginEditor();
     }
     _inputSubscription = widget.textInputStates?.listen(_handleInput);
+    _syncDictation();
     _listenPredictions();
     _listenCandidates();
   }
@@ -528,6 +545,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       unawaited(_inputSubscription?.cancel());
       _inputSubscription = widget.textInputStates?.listen(_handleInput);
     }
+    _syncDictation();
     if (oldWidget.predictions != widget.predictions) {
       unawaited(_predictionSubscription?.cancel());
       _listenPredictions();
@@ -569,6 +587,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     unawaited(_predictionSubscription?.cancel());
     unawaited(_candidateSubscription?.cancel());
     _releaseAll();
+    _dictation?.dispose();
     if (_superArmed) widget.onSuperChanged?.call(false);
     _recognizer.dispose();
     _pressed.dispose();
@@ -637,6 +656,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   }
 
   void _noteOskEdit() {
+    _dictationKey();
     _lastOskEdit
       ..reset()
       ..start();
@@ -1883,9 +1903,50 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     required bool? shortcuts,
     required bool narrow,
   }) {
-    Widget strip = ValueListenableBuilder<DenialInputMethodPanel>(
-      valueListenable: _candidates,
-      builder: (context, candidates, _) => candidates.composing
+    final dictation = _dictation;
+    Widget strip = ListenableBuilder(
+      listenable: Listenable.merge([_candidates, ?dictation]),
+      builder: (context, _) => _stripContent(
+        suggestions,
+        candidates: _candidates.value,
+        dictation: deck
+            ? (mic: null, middle: null, end: null)
+            : _dictationParts(
+                micWidth: narrow
+                    ? OskHalvesSlots.micWidth
+                    : _SuggestionStrip._toggleWidth,
+                wordSize: _SheetStyle.of(context).suggestionSize,
+              ),
+        deck: deck,
+        shortcuts: shortcuts,
+        narrow: narrow,
+      ),
+    );
+    if (!narrow) strip = SizedBox(height: height, child: strip);
+    if (deck) {
+      strip = DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: context.shellColors.hairlineSoft),
+          ),
+        ),
+        child: strip,
+      );
+    }
+    return _stripDrag(strip);
+  }
+
+  /// The strip's content: an input method's candidates while it composes,
+  /// else the terminal row or the suggestions, with [dictation]'s parts.
+  Widget _stripContent(
+    ValueListenable<_StripSuggestions> suggestions, {
+    required DenialInputMethodPanel candidates,
+    required _DictationParts dictation,
+    required bool deck,
+    required bool? shortcuts,
+    required bool narrow,
+  }) {
+    return candidates.composing
           ? _CandidateStrip(
               panel: candidates,
               onSelected: (index) {
@@ -1909,6 +1970,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               onDown: () => widget.onKeyDown?.call(),
               onKey: _commit,
               onShortcuts: _toggleShortcuts,
+              dictation: dictation,
             )
           : ValueListenableBuilder<_StripSuggestions>(
               valueListenable: suggestions,
@@ -1920,21 +1982,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 onShortcuts: _toggleShortcuts,
                 narrow: narrow,
                 sheet: !deck,
+                dictation: dictation,
               ),
-            ),
-    );
-    if (!narrow) strip = SizedBox(height: height, child: strip);
-    if (deck) {
-      strip = DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: context.shellColors.hairlineSoft),
-          ),
-        ),
-        child: strip,
-      );
-    }
-    return _stripDrag(strip);
+            );
   }
 
   /// [strip], dragged down to close the keyboard.
@@ -1969,16 +2019,19 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     if (suggestions == null || edges == null || row == null) {
       return SizedBox(height: height);
     }
-    final slots = OskHalvesSlots.over(
-      leftStart: row.first.rect.left,
-      leftEnd: edges.leftEnd,
-      rightStart: edges.rightStart,
-      rightEnd: row.last.rect.right,
-      height: height,
-    );
-    return ValueListenableBuilder<DenialInputMethodPanel>(
-      valueListenable: _candidates,
-      builder: (context, candidates, _) => candidates.composing
+    final dictation = _dictation;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_candidates, ?dictation]),
+      builder: (context, _) {
+        final slots = OskHalvesSlots.over(
+          leftStart: row.first.rect.left,
+          leftEnd: edges.leftEnd,
+          rightStart: edges.rightStart,
+          rightEnd: row.last.rect.right,
+          height: height,
+          mic: dictation?.available ?? false,
+        );
+        return _candidates.value.composing
           ? Padding(
               padding: EdgeInsets.only(
                 left: slots.words.left,
@@ -1995,17 +2048,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           : _stripDrag(
               SizedBox(
                 height: height,
-                child: ValueListenableBuilder<_StripSuggestions>(
-                  valueListenable: suggestions,
-                  builder: (context, stripState, _) => OskHalvesStrip(
-                    slots: slots,
-                    words: stripState.words,
-                    autoCommit: stripState.autoCommit,
-                    onSelected: _pickSuggestion,
+                child: _halvesWithDictation(
+                  slots,
+                  ValueListenableBuilder<_StripSuggestions>(
+                    valueListenable: suggestions,
+                    builder: (context, stripState, _) => OskHalvesStrip(
+                      slots: slots,
+                      words: stripState.words,
+                      autoCommit: stripState.autoCommit,
+                      onSelected: _pickSuggestion,
+                    ),
                   ),
                 ),
               ),
-            ),
+            );
+      },
     );
   }
 }
@@ -3601,6 +3658,7 @@ class _SuggestionStrip extends StatelessWidget {
     required this.onShortcuts,
     this.narrow = false,
     this.sheet = false,
+    this.dictation = _noDictation,
   });
 
   final List<String> words;
@@ -3614,6 +3672,9 @@ class _SuggestionStrip extends StatelessWidget {
 
   /// The sheet's look: smaller words, and a line only between two.
   final bool sheet;
+
+  /// The mic at the start, and while dictating the words heard and cancel.
+  final _DictationParts dictation;
 
   static const double _toggleWidth = 56;
 
@@ -3630,7 +3691,13 @@ class _SuggestionStrip extends StatelessWidget {
     return Row(
       children: [
         // The middle suggestion stays over the space bar.
-        if (shortcuts != null) const SizedBox(width: _toggleWidth),
+        if (dictation.mic != null)
+          dictation.mic!
+        else if (shortcuts != null)
+          const SizedBox(width: _toggleWidth),
+        if (dictation.middle != null)
+          Expanded(child: dictation.middle!)
+        else
         for (var index = 0; index < slots.length; index++) ...[
           if (index > 0)
             sheet
@@ -3685,7 +3752,9 @@ class _SuggestionStrip extends StatelessWidget {
             ),
           ),
         ],
-        if (shortcuts != null)
+        if (dictation.end != null)
+          dictation.end!
+        else if (shortcuts != null)
           _ShortcutsToggle(
             width: _toggleWidth,
             shown: shortcuts,

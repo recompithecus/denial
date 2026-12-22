@@ -26,7 +26,9 @@ const _stripKeySpecs = <OskStripKey, _OskKeySpec>{
 };
 
 /// The strip while the terminal row shows: the row from the strip's left
-/// edge to the toggle on the right.
+/// edge to the toggle on the right, under the mic where there is one.
+/// While dictating, the words heard take the row's place and cancel the
+/// toggle's; the row returns when dictation ends.
 class _StripKeysBar extends StatelessWidget {
   const _StripKeysBar({
     required this.geometry,
@@ -35,6 +37,7 @@ class _StripKeysBar extends StatelessWidget {
     required this.onDown,
     required this.onKey,
     required this.onShortcuts,
+    this.dictation = _noDictation,
   });
 
   final _OskGeometry? geometry;
@@ -43,6 +46,7 @@ class _StripKeysBar extends StatelessWidget {
   final VoidCallback onDown;
   final ValueChanged<_OskKeySpec> onKey;
   final VoidCallback onShortcuts;
+  final _DictationParts dictation;
 
   @override
   Widget build(BuildContext context) {
@@ -53,35 +57,47 @@ class _StripKeysBar extends StatelessWidget {
         : math.max(0.0, letters[1].rect.left - letters[0].rect.right);
     // The letter rows' edge: the row's first key lines up with q.
     final edge = letters?.first.rect.left ?? gap;
-    // A slot over the row's start, such as the mic once dictation lands:
-    // its width here, its widget stacked over the row's left end. The
-    // first key stands past it, and keys scrolled under it fade out.
-    const leading = 0.0;
+    // The mic stands over the row's start: the first key stands past it,
+    // and keys scrolled under it fade out at its edge.
+    final mic = dictation.mic;
+    final leading = mic == null ? 0.0 : _SuggestionStrip._toggleWidth;
+    final middle = dictation.middle;
     return Row(
       children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) => _StripKeys(
-              plan: OskStripRowPlan.of(
-                width: constraints.maxWidth,
-                letterPitch: letterPitch,
-                gap: gap,
-                start: math.max(edge, leading + gap),
-              ),
-              leading: leading,
-              ctrlArmed: ctrlArmed,
-              altArmed: altArmed,
-              onDown: onDown,
-              onKey: onKey,
+        if (middle != null) ...[?mic, Expanded(child: middle)],
+        if (middle == null)
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => _StripKeys(
+                      plan: OskStripRowPlan.of(
+                        width: constraints.maxWidth,
+                        letterPitch: letterPitch,
+                        gap: gap,
+                        start: math.max(edge, leading + gap),
+                      ),
+                      leading: leading,
+                      ctrlArmed: ctrlArmed,
+                      altArmed: altArmed,
+                      onDown: onDown,
+                      onKey: onKey,
+                    ),
+                  ),
+                ),
+                if (mic != null)
+                  Positioned(left: 0, top: 0, bottom: 0, child: mic),
+              ],
             ),
           ),
-        ),
-        _ShortcutsToggle(
-          width: _SuggestionStrip._toggleWidth,
-          shown: true,
-          onTap: onShortcuts,
-          sheet: true,
-        ),
+        dictation.end ??
+            _ShortcutsToggle(
+              width: _SuggestionStrip._toggleWidth,
+              shown: true,
+              onTap: onShortcuts,
+              sheet: true,
+            ),
       ],
     );
   }
