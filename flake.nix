@@ -21,7 +21,7 @@
   # Settings: the commits settings/SOURCE_LOCK.json names, which the lock
   # consistency check compares with these.
   inputs.denialApps = {
-    url = "github:denialwm/denial-apps/99c79456cadfeb0737da1f4b1dd95df242a15dfd";
+    url = "github:recompithecus/nutus/ea2159de4684f0487a3ec421b10647be5373d76f";
     flake = false;
   };
   inputs.gpui = {
