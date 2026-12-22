@@ -973,6 +973,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String notificationGroupMore(int count, String applicationName) {
+    return '$applicationName 还有 $count 条';
+  }
+
+  @override
   String notificationMessage(String sender, String text) {
     return '$sender：$text';
   }

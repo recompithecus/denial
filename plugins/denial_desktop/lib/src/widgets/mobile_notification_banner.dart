@@ -131,9 +131,19 @@ class _MobileNotificationBannerViewState
                       MobileNotificationMetrics.of(context).horizontalMargin,
                   12,
                 ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: _card(notification),
+                // A wide screen centres the banner at its widest.
+                child: Align(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MobileNotificationMetrics.of(context)
+                          .bannerMaxWidth,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: _card(notification),
+                    ),
+                  ),
                 ),
               ),
       ),
@@ -189,7 +199,11 @@ class _MobileNotificationBannerViewState
             notification: notification,
             interactive: interactive,
             announce: true,
+            floating: true,
             previewMode: widget.previewMode,
+            onDismiss: interactive && widget.onDismiss != null
+                ? () => widget.onDismiss!(notification.id)
+                : null,
             onDefaultAction: interactive && widget.onDefaultAction != null
                 ? () => widget.onDefaultAction!(notification.id)
                 : null,

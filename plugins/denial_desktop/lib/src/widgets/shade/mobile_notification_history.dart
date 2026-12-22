@@ -171,9 +171,16 @@ class _MobileNotificationHistoryState
         ? const <DesktopNotificationGroup>[]
         : state.groups;
     // Locked, groups stay folded and history only shows.
+    final expanded = locked
+        ? const <String>{}
+        : ref.watch(expandedNotificationGroupsProvider);
+    // A per-app group opens in place; Denial's stacked card opens into rows.
+    final appGroups =
+        MobileNotificationMetrics.of(context).grouping ==
+        ShellNotificationGrouping.appGroup;
     final rows = notificationHistoryRows(
       groups,
-      locked ? const <String>{} : ref.watch(expandedNotificationGroupsProvider),
+      appGroups ? const <String>{} : expanded,
     );
     // The playing media leads the list, as its own card.
     final media = ref.watch(
@@ -204,86 +211,103 @@ class _MobileNotificationHistoryState
           primary: false,
           clipBehavior: Clip.none,
           slivers: [
-            NotificationShadeList(
-              progress: widget.progress,
-              entrance: _entrance,
-              opaqueRows: cachedGlass,
-              onRowsMoved: _rowMotion.moved,
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  if (media && index == 0) {
-                    return _mediaRow(
-                      cachedGlass: cachedGlass,
-                      preview: preview,
-                      locked: locked,
-                    );
-                  }
-                  final rowIndex = index - first;
-                  if (rowIndex == rows.length) {
+            _HistoryWidth.list(
+              context,
+              NotificationShadeList(
+                progress: widget.progress,
+                entrance: _entrance,
+                opaqueRows: cachedGlass,
+                onRowsMoved: _rowMotion.moved,
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (media && index == 0) {
+                      return _mediaRow(
+                        cachedGlass: cachedGlass,
+                        preview: preview,
+                        locked: locked,
+                      );
+                    }
+                    final rowIndex = index - first;
+                    if (rowIndex == rows.length) {
+                      return _ColorOsNotificationReveal(
+                        reveal: _revealOf(index),
+                        index: index,
+                        cachedGlass: cachedGlass,
+                        child: const _HistoryClearRow(),
+                      );
+                    }
+                    final row = rows[rowIndex];
+                    final key = ValueKey<Object>(row.key);
                     return _ColorOsNotificationReveal(
                       reveal: _revealOf(index),
                       index: index,
                       cachedGlass: cachedGlass,
-                      child: const _HistoryClearRow(),
-                    );
-                  }
-                  final row = rows[rowIndex];
-                  final key = ValueKey<Object>(row.key);
-                  return _ColorOsNotificationReveal(
-                    reveal: _revealOf(index),
-                    index: index,
-                    cachedGlass: cachedGlass,
-                    child: switch (row) {
-                      NotificationGroupHeaderRow(:final group) =>
-                        _HistoryGroupHeader(
+                      child: switch (row) {
+                        NotificationGroupHeaderRow(:final group) =>
+                          _HistoryGroupHeader(
+                            key: key,
+                            group: group,
+                            onCollapse: () => ref
+                                .read(
+                                  expandedNotificationGroupsProvider.notifier,
+                                )
+                                .collapse(group.key),
+                          ),
+                        NotificationGroupRow(:final group) when appGroups =>
+                          _HistoryAppGroup(
+                            key: key,
+                            group: group,
+                            expanded: expanded.contains(group.key),
+                            preview: preview,
+                            interactive: !locked,
+                          ),
+                        NotificationGroupRow(:final group) =>
+                          _HistoryNotification(
+                            key: key,
+                            record: group.newest,
+                            group: group,
+                            preview: preview,
+                            interactive: !locked,
+                            onDismiss: () =>
+                                controller.dismissGroupFromHistory(group.key),
+                            onExpand: () => ref
+                                .read(
+                                  expandedNotificationGroupsProvider.notifier,
+                                )
+                                .expand(group.key),
+                          ),
+                        NotificationRow(:final record) => _HistoryNotification(
                           key: key,
-                          group: group,
-                          onCollapse: () => ref
-                              .read(expandedNotificationGroupsProvider.notifier)
-                              .collapse(group.key),
-                        ),
-                      NotificationGroupRow(:final group) =>
-                        _HistoryNotification(
-                          key: key,
-                          record: group.newest,
-                          group: group,
+                          record: record,
                           preview: preview,
                           interactive: !locked,
-                          onDismiss: () =>
-                              controller.dismissGroupFromHistory(group.key),
-                          onExpand: () => ref
-                              .read(expandedNotificationGroupsProvider.notifier)
-                              .expand(group.key),
+                          onDismiss: () => controller.dismissFromHistory(
+                            record.notification.id,
+                          ),
+                          onOpen: () {
+                            if (openNotification(ref, record.notification.id)) {
+                              ref
+                                  .read(referenceShellProvider.notifier)
+                                  .closeQuickSettings();
+                            }
+                          },
+                          onAction: (key) => controller.invokeAction(
+                            record.notification.id,
+                            key,
+                          ),
                         ),
-                      NotificationRow(:final record) => _HistoryNotification(
-                        key: key,
-                        record: record,
-                        preview: preview,
-                        interactive: !locked,
-                        onDismiss: () => controller.dismissFromHistory(
-                          record.notification.id,
-                        ),
-                        onOpen: () {
-                          if (openNotification(ref, record.notification.id)) {
-                            ref
-                                .read(referenceShellProvider.notifier)
-                                .closeQuickSettings();
-                          }
-                        },
-                        onAction: (key) => controller.invokeAction(
-                          record.notification.id,
-                          key,
-                        ),
-                      ),
-                    },
-                  );
-                },
-                childCount:
-                    first + rows.length + (rows.isNotEmpty && !locked ? 1 : 0),
-                findChildIndexCallback: (key) =>
-                    key is ValueKey && indices.containsKey(key.value)
-                    ? indices[key.value]
-                    : null,
+                      },
+                    );
+                  },
+                  childCount:
+                      first +
+                      rows.length +
+                      (rows.isNotEmpty && !locked ? 1 : 0),
+                  findChildIndexCallback: (key) =>
+                      key is ValueKey && indices.containsKey(key.value)
+                      ? indices[key.value]
+                      : null,
+                ),
               ),
             ),
           ],

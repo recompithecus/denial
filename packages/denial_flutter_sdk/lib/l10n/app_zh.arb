@@ -288,6 +288,7 @@
   "notificationGroupCollapse": "收起{applicationName}的通知",
   "notificationGroupExpand": "显示{applicationName}的 {count} 条通知",
   "notificationGroupHeader": "{applicationName} · {count}",
+  "notificationGroupMore": "{applicationName} 还有 {count} 条",
   "notificationMessage": "{sender}：{text}",
   "notificationNew": "新通知",
   "notificationOpen": "打开 {summary}",

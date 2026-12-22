@@ -19,6 +19,7 @@ class NotificationCard extends StatelessWidget {
     this.onAction,
     this.fade,
     this.cornerControl,
+    this.floating = false,
   });
 
   final DesktopNotification notification;
@@ -54,6 +55,9 @@ class NotificationCard extends StatelessWidget {
   /// A phone card's control in its bottom right corner, such as the
   /// details chevron; the copy keeps clear of it.
   final Widget? cornerControl;
+
+  /// A phone's banner, over an app: the theme's banner fill and edge.
+  final bool floating;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +108,21 @@ class NotificationCard extends StatelessWidget {
       namedActions: namedActions,
     );
 
+    final tokens = MobileNotificationMetrics.of(context);
+    // The words-lead card's cross sits in its top corner, over the inset.
+    final topCross = mobile && tokens.dismissButton && onDismiss != null
+        ? Positioned(
+            top: visual(tokens.dismissInset),
+            right: visual(tokens.dismissInset),
+            child: _NotificationIconButton(
+              label: l10n.notificationDismiss,
+              icon: Icons.close_rounded,
+              visualScale: visual(1),
+              tertiary: true,
+              onPressed: onDismiss!,
+            ),
+          )
+        : null;
     final corner = mobile ? cornerControl : null;
     // The control's icon lines up with the copy's corner; its touch target
     // reaches past it toward the card's edges.
@@ -135,17 +154,19 @@ class NotificationCard extends StatelessWidget {
         child: mobile ? _mobileRow(context, copy, fullPreview) : copy,
       ),
     );
-    final surface = corner == null
+    final surface = corner == null && topCross == null
         ? decoration
         : Stack(
             fit: StackFit.passthrough,
             children: [
               decoration,
-              Positioned(
-                right: cornerOffset,
-                bottom: cornerOffset,
-                child: corner,
-              ),
+              if (corner != null)
+                Positioned(
+                  right: cornerOffset,
+                  bottom: cornerOffset,
+                  child: corner,
+                ),
+              ?topCross,
             ],
           );
 
@@ -195,6 +216,9 @@ class NotificationCard extends StatelessWidget {
     bool panelSurface,
     BorderRadius radius,
   ) {
+    if (mobile) {
+      return mobileCardDecoration(context, radius, floating: floating);
+    }
     final theme = ShellTheme.of(context);
     return BoxDecoration(
       color: panelSurface
@@ -239,6 +263,7 @@ class NotificationCard extends StatelessWidget {
   }) {
     final l10n = context.l10n;
     final visual = MobileUiMetrics.of(context).visual;
+    final tokens = MobileNotificationMetrics.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -263,6 +288,14 @@ class NotificationCard extends StatelessWidget {
           compact: compact,
           mobile: mobile,
           expanded: expanded,
+          metaApp: mobile && stack == null ? appName : null,
+          titleEnd: mobile && tokens.dismissButton && onDismiss != null
+              ? visual(
+                  tokens.dismissInset +
+                      tokens.dismissExtent -
+                      tokens.horizontalContentInset,
+                )
+              : 0,
         ),
         if (stack != null && fullPreview)
           for (final record in stack.members.skip(1).take(2))
@@ -287,35 +320,47 @@ class NotificationCard extends StatelessWidget {
                 ? visual(MobileNotificationMetrics.of(context).sectionSpacing)
                 : 11,
           ),
-          SizedBox(
-            height: mobile
-                ? visual(MobileNotificationMetrics.of(context).actionHeight)
-                : 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: namedActions.length,
-              separatorBuilder: (_, _) => SizedBox(
-                width: mobile
-                    ? visual(
-                        MobileNotificationMetrics.of(context).actionSpacing,
-                      )
-                    : 7,
+          if (mobile &&
+              tokens.actionStyle == ShellNotificationActionStyle.words)
+            _NotificationWordActions(
+              actions: [
+                for (final action in namedActions)
+                  (
+                    label: action.label.isEmpty ? action.key : action.label,
+                    onPressed: () => onAction!(action.key),
+                  ),
+              ],
+            )
+          else
+            SizedBox(
+              height: mobile
+                  ? visual(MobileNotificationMetrics.of(context).actionHeight)
+                  : 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: namedActions.length,
+                separatorBuilder: (_, _) => SizedBox(
+                  width: mobile
+                      ? visual(
+                          MobileNotificationMetrics.of(context).actionSpacing,
+                        )
+                      : 7,
+                ),
+                itemBuilder: (context, index) {
+                  final action = namedActions[index];
+                  return _NotificationActionButton(
+                    label: action.label.isEmpty ? action.key : action.label,
+                    mobile: mobile,
+                    fontSize: mobile
+                        ? MobileNotificationMetrics.of(context).actionFontSize
+                        : 12,
+                    visualScale: mobile ? visual(1) : 1,
+                    textColor: mobile ? context.shellColors.textPrimary : null,
+                    onPressed: () => onAction!(action.key),
+                  );
+                },
               ),
-              itemBuilder: (context, index) {
-                final action = namedActions[index];
-                return _NotificationActionButton(
-                  label: action.label.isEmpty ? action.key : action.label,
-                  mobile: mobile,
-                  fontSize: mobile
-                      ? MobileNotificationMetrics.of(context).actionFontSize
-                      : 12,
-                  visualScale: mobile ? visual(1) : 1,
-                  textColor: mobile ? context.shellColors.textPrimary : null,
-                  onPressed: () => onAction!(action.key),
-                );
-              },
             ),
-          ),
         ],
       ],
     );
@@ -349,7 +394,8 @@ class NotificationCard extends StatelessWidget {
                   child: copy,
                 ),
         ),
-        if (onDismiss != null)
+        if (onDismiss != null &&
+            !MobileNotificationMetrics.of(context).dismissButton)
           _NotificationIconButton(
             label: l10n.notificationDismiss,
             icon: Icons.close_rounded,
@@ -415,18 +461,31 @@ Widget mobileCardGlass(
 }
 
 /// A phone card's fill and edge, wherever it shows; in glass its opacity is
-/// the panels' anyway and it needs no hairline.
-BoxDecoration mobileCardDecoration(BuildContext context, BorderRadius radius) {
+/// the panels' anyway and it needs no hairline. A [floating] card, a
+/// banner over an app, takes the banner's fill and edge.
+BoxDecoration mobileCardDecoration(
+  BuildContext context,
+  BorderRadius radius, {
+  bool floating = false,
+}) {
   final theme = ShellTheme.of(context);
+  final tokens = MobileNotificationMetrics.of(context);
+  final fill = floating ? tokens.bannerFill : tokens.fill;
+  final outline = floating
+      ? tokens.bannerOutline ?? tokens.outline
+      : tokens.outline;
   return BoxDecoration(
-    gradient: theme.cardGradient(
-      context.shellColors.panelBackground,
-      context.shellColors.panelBackgroundBottom,
-    ),
+    color: fill == ShellNotificationFill.tier1
+        ? theme.surface(ShellSurfaceTier.tier1)
+        : null,
+    gradient: fill == ShellNotificationFill.tier1
+        ? null
+        : theme.cardGradient(
+            context.shellColors.panelBackground,
+            context.shellColors.panelBackgroundBottom,
+          ),
     borderRadius: radius,
-    border:
-        theme.transparencyMode == ShellTransparencyMode.glass ||
-            !MobileNotificationMetrics.of(context).outline
+    border: theme.transparencyMode == ShellTransparencyMode.glass || !outline
         ? null
         : Border.all(color: context.shellColors.hairline),
   );
@@ -441,6 +500,8 @@ class _NotificationBody extends StatelessWidget {
     required this.compact,
     this.mobile = false,
     this.expanded = false,
+    this.metaApp,
+    this.titleEnd = 0,
   });
 
   final DesktopNotification notification;
@@ -451,52 +512,66 @@ class _NotificationBody extends StatelessWidget {
   final bool mobile;
   final bool expanded;
 
+  /// The app a phone's card names after its body, when the theme puts its
+  /// app and time there ([ShellNotificationMeta.afterBody]); null names the
+  /// time only, as a group's row does.
+  final String? metaApp;
+
+  /// Room at the title's end for a cross over the card's corner.
+  final double titleEnd;
+
   @override
   Widget build(BuildContext context) {
     final visual = MobileUiMetrics.of(context).visual;
+    final tokens = MobileNotificationMetrics.of(context);
+    final title = TrimmedEllipsisText(
+      summary,
+      maxLines: expanded ? null : (mobile ? 1 : 2),
+      style: ShellText.cardTitle.copyWith(
+        color: mobile ? context.shellColors.textPrimary : null,
+        fontSize: mobile ? tokens.titleFontSize : (compact ? 13.5 : 14.5),
+        fontWeight: mobile ? tokens.titleWeight : FontWeight.w600,
+        height: mobile ? tokens.titleHeight : 1.2,
+        letterSpacing: 0,
+      ),
+    );
+    final meta =
+        mobile && fullPreview && tokens.meta == ShellNotificationMeta.afterBody
+        ? _NotificationMetaLine(notification: notification, app: metaApp)
+        : null;
     final copy = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TrimmedEllipsisText(
-          summary,
-          maxLines: expanded ? null : (mobile ? 1 : 2),
-          style: ShellText.cardTitle.copyWith(
-            color: mobile ? context.shellColors.textPrimary : null,
-            fontSize: mobile
-                ? MobileNotificationMetrics.of(context).titleFontSize
-                : (compact ? 13.5 : 14.5),
-            fontWeight: mobile
-                ? MobileNotificationMetrics.of(context).titleWeight
-                : FontWeight.w600,
-            height: mobile
-                ? MobileNotificationMetrics.of(context).titleHeight
-                : 1.2,
-            letterSpacing: 0,
-          ),
-        ),
+        if (titleEnd > 0)
+          Padding(
+            padding: EdgeInsets.only(right: titleEnd),
+            child: title,
+          )
+        else
+          title,
         if (body.isNotEmpty) ...[
-          SizedBox(
-            height: mobile
-                ? visual(MobileNotificationMetrics.of(context).copySpacing)
-                : 4,
-          ),
+          SizedBox(height: mobile ? visual(tokens.copySpacing) : 4),
           TrimmedEllipsisText(
             body,
-            maxLines: expanded ? null : (mobile || compact ? 2 : 3),
+            maxLines: expanded
+                ? null
+                : mobile
+                ? tokens.bodyMaxLines
+                : (compact ? 2 : 3),
             style: ShellText.base.copyWith(
-              color: mobile
+              color: mobile && !tokens.bodySecondaryInk
                   ? context.shellColors.textPrimary
                   : context.shellColors.textSecondary,
-              fontSize: mobile
-                  ? MobileNotificationMetrics.of(context).bodyFontSize
-                  : (compact ? 12 : 12.5),
+              fontSize: mobile ? tokens.bodyFontSize : (compact ? 12 : 12.5),
               fontWeight: FontWeight.w400,
-              height: mobile
-                  ? MobileNotificationMetrics.of(context).bodyHeight
-                  : 1.34,
+              height: mobile ? tokens.bodyHeight : 1.34,
             ),
           ),
+        ],
+        if (meta != null) ...[
+          SizedBox(height: visual(tokens.copySpacing)),
+          meta,
         ],
       ],
     );

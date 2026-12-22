@@ -300,12 +300,16 @@ class _NotificationIconButton extends StatefulWidget {
     required this.icon,
     required this.onPressed,
     this.visualScale = 1,
+    this.tertiary = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final double visualScale;
+
+  /// The third ink, for a cross that should not draw the eye.
+  final bool tertiary;
 
   @override
   State<_NotificationIconButton> createState() =>
@@ -367,7 +371,9 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
               size:
                   MobileNotificationMetrics.of(context).dismissIcon *
                   widget.visualScale,
-              color: context.shellColors.textSecondary,
+              color: widget.tertiary
+                  ? context.shellColors.textTertiary
+                  : context.shellColors.textSecondary,
             ),
           ),
         ),

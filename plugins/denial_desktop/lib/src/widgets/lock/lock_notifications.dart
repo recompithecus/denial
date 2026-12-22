@@ -96,13 +96,11 @@ class _LockNotifications extends ConsumerWidget {
                         ref.read(hapticsServiceProvider).pulse();
                         onOpen(group.key);
                       },
-                      child: MobileNotificationCard(
-                        notification: group.newest.notification,
-                        group: group,
-                        interactive: false,
-                        previewMode: state.lockPreview,
-                        groupedBackdrop: true,
-                        fade: fade,
+                      child: _card(
+                        group,
+                        tokens,
+                        state.lockPreview,
+                        () => notifications.dismissGroupFromHistory(group.key),
                       ),
                     ),
                   ),
@@ -142,6 +140,40 @@ class _LockNotifications extends ConsumerWidget {
       list = NotificationTokensScope(tokens: cards, child: list);
     }
     return Positioned.fromRect(rect: rect, child: list);
+  }
+
+  /// A group as the theme shows it locked: Denial's stacked card, or a
+  /// per-app group with its newest [ShellNotificationTokens.lockGroupRows]
+  /// and a line for the rest. Its cross, where the theme draws one, clears
+  /// it as a swipe does.
+  Widget _card(
+    DesktopNotificationGroup group,
+    ShellNotificationTokens tokens,
+    NotificationPreviewMode preview,
+    VoidCallback dismiss,
+  ) {
+    final onDismiss = group.clearable ? dismiss : null;
+    if (group.stacked &&
+        tokens.grouping == ShellNotificationGrouping.appGroup) {
+      return MobileNotificationAppGroup(
+        group: group,
+        maxRows: tokens.lockGroupRows,
+        interactive: false,
+        previewMode: preview,
+        groupedBackdrop: true,
+        fade: fade,
+        onDismissGroup: onDismiss,
+      );
+    }
+    return MobileNotificationCard(
+      notification: group.newest.notification,
+      group: group,
+      interactive: false,
+      previewMode: preview,
+      groupedBackdrop: true,
+      fade: fade,
+      onDismiss: onDismiss,
+    );
   }
 }
 

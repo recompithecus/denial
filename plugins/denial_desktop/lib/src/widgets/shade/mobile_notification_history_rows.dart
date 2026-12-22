@@ -119,6 +119,7 @@ class _HistoryNotification extends StatelessWidget {
             onExpandGroup: onExpand,
             onDefaultAction: onOpen,
             onAction: onAction,
+            onDismiss: clearable ? () => onDismiss() : null,
             surfaceBuilder: (context, card) {
               final radius = MobileUiMetrics.notificationCorners(context);
               return NotificationShadeSurface(
@@ -266,6 +267,97 @@ class ClearNotificationHistoryButton extends LiveGatedConsumerWidget {
       label: context.l10n.notificationsClearAll,
       icon: Icons.clear_all_rounded,
       onPressed: ref.read(desktopNotificationsProvider.notifier).clearAll,
+    );
+  }
+}
+
+/// A per-app group in the history ([ShellNotificationGrouping.appGroup]):
+/// its newest rows, or all of them once opened; the line that counts the
+/// rest opens it, and its head folds it again.
+class _HistoryAppGroup extends ConsumerWidget {
+  const _HistoryAppGroup({
+    required this.group,
+    required this.expanded,
+    required this.preview,
+    required this.interactive,
+    super.key,
+  });
+
+  final DesktopNotificationGroup group;
+  final bool expanded;
+  final NotificationPreviewMode preview;
+  final bool interactive;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final padding = MediaQuery.viewPaddingOf(context);
+    final metrics = MobileUiMetrics.of(context);
+    final tokens = MobileNotificationMetrics.of(context);
+    final controller = ref.read(desktopNotificationsProvider.notifier);
+    final groups = ref.read(expandedNotificationGroupsProvider.notifier);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        padding.left + metrics.visual(tokens.horizontalMargin),
+        0,
+        padding.right + metrics.visual(tokens.horizontalMargin),
+        metrics.visual(tokens.rowSpacing),
+      ),
+      child: MobileNotificationAppGroup(
+        group: group,
+        maxRows: expanded ? null : tokens.groupRows,
+        previewMode: preview,
+        interactive: interactive,
+        groupedBackdrop: true,
+        cachedBackdrop: true,
+        onDismissGroup: interactive && group.clearable
+            ? () => controller.dismissGroupFromHistory(group.key)
+            : null,
+        onDismissRow: (record) =>
+            controller.dismissFromHistory(record.notification.id),
+        onOpenRow: (record) {
+          if (openNotification(ref, record.notification.id)) {
+            ref.read(referenceShellProvider.notifier).closeQuickSettings();
+          }
+        },
+        onRowAction: (record, key) =>
+            controller.invokeAction(record.notification.id, key),
+        onMore: interactive ? () => groups.expand(group.key) : null,
+        onHead: interactive && expanded
+            ? () => groups.collapse(group.key)
+            : null,
+        surfaceBuilder: (context, card) {
+          final radius = MobileUiMetrics.notificationCorners(context);
+          return NotificationShadeSurface(
+            borderRadius: radius,
+            child: ShadeBackdropRegion(borderRadius: radius, child: card),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The history's widest ([ShellNotificationTokens.listMaxWidth]): a wider
+/// screen centres the list.
+abstract final class _HistoryWidth {
+  static Widget list(BuildContext context, Widget sliver) {
+    final tokens = MobileNotificationMetrics.of(context);
+    if (!tokens.listMaxWidth.isFinite) return sliver;
+    final metrics = MobileUiMetrics.of(context);
+    final padding = MediaQuery.viewPaddingOf(context);
+    final widest =
+        metrics.visual(tokens.listMaxWidth + 2 * tokens.horizontalMargin) +
+        padding.horizontal;
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final side = ((constraints.crossAxisExtent - widest) / 2)
+            .clamp(0.0, double.infinity)
+            .toDouble();
+        return SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          sliver: sliver,
+        );
+      },
     );
   }
 }

@@ -42,6 +42,29 @@ class ShellNotificationTokens {
     this.dismissIcon = 17,
     this.dismissRadius = 11,
     this.outline = true,
+    this.fill = ShellNotificationFill.panel,
+    this.bannerFill = ShellNotificationFill.panel,
+    this.bannerOutline,
+    this.bannerMaxWidth = double.infinity,
+    this.listMaxWidth = double.infinity,
+    this.meta = ShellNotificationMeta.groupHeader,
+    this.metaFontSize = 14,
+    this.metaWeight = FontWeight.w400,
+    this.bodyMaxLines = 2,
+    this.bodySecondaryInk = false,
+    this.actionStyle = ShellNotificationActionStyle.filled,
+    this.actionsAlwaysShown = false,
+    this.dismissButton = false,
+    this.dismissInset = 11,
+    this.grouping = ShellNotificationGrouping.stackedCard,
+    this.groupIcon = 22,
+    this.groupHeadTop = 16.5,
+    this.groupHeadExtent = 44,
+    this.groupRowInset = 55,
+    this.groupRowEndInset = 66,
+    this.groupRowSpacing = 16.5,
+    this.groupRows = 3,
+    this.lockGroupRows = 1,
   });
 
   /// Denial's cards.
@@ -103,4 +126,67 @@ class ShellNotificationTokens {
 
   /// A hairline round a phone's card where it is not glass.
   final bool outline;
+
+  /// A card's fill in a list (the shade, the lock screen), and a banner's,
+  /// which floats over an app; [bannerOutline] is the banner's hairline,
+  /// null as [outline].
+  final ShellNotificationFill fill;
+  final ShellNotificationFill bannerFill;
+  final bool? bannerOutline;
+
+  /// The widest a banner, and the shade's list of cards, may be; wider
+  /// screens centre them.
+  final double bannerMaxWidth;
+  final double listMaxWidth;
+
+  /// Where a card names its app and time, and their text.
+  final ShellNotificationMeta meta;
+  final double metaFontSize;
+  final FontWeight metaWeight;
+
+  /// A folded card's body: its most lines, and whether it takes the second
+  /// ink instead of the first.
+  final int bodyMaxLines;
+  final bool bodySecondaryInk;
+
+  /// How an action looks, and whether a card shows its actions before it
+  /// is expanded.
+  final ShellNotificationActionStyle actionStyle;
+  final bool actionsAlwaysShown;
+
+  /// A cross in a card's top corner, [dismissInset] from its top and end
+  /// edges, beside the swipe; Denial's phone cards only swipe away.
+  final bool dismissButton;
+  final double dismissInset;
+
+  /// How the notifications of one group (by default one app) show together.
+  final ShellNotificationGrouping grouping;
+
+  /// A per-app group ([ShellNotificationGrouping.appGroup]): its head's
+  /// icon, the head's top inset and least height, where a row's words start
+  /// and end, the space above and under a row, and the most rows it shows
+  /// in the shade and on the lock screen before one line counts the rest.
+  final double groupIcon;
+  final double groupHeadTop;
+  final double groupHeadExtent;
+  final double groupRowInset;
+  final double groupRowEndInset;
+  final double groupRowSpacing;
+  final int groupRows;
+  final int lockGroupRows;
 }
+
+/// A phone card's fill: the panels' gradient, or the first tier of fill.
+enum ShellNotificationFill { panel, tier1 }
+
+/// Where a card names its app and time: in a stacked group's header only
+/// (Denial), or on a line after the body (the words lead).
+enum ShellNotificationMeta { groupHeader, afterBody }
+
+/// An action as a filled button, or as a word with no fill.
+enum ShellNotificationActionStyle { filled, words }
+
+/// One group's notifications: its newest card with the next members' lines
+/// under it (Denial), or one group with the app named once in a head, a
+/// row per notification and a line for the rest.
+enum ShellNotificationGrouping { stackedCard, appGroup }

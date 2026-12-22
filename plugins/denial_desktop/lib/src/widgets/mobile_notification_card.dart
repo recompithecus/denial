@@ -15,7 +15,9 @@ class MobileNotificationCard extends StatefulWidget {
     this.onExpandGroup,
     this.onDefaultAction,
     this.onAction,
+    this.onDismiss,
     this.fade,
+    this.floating = false,
   });
 
   final DesktopNotification notification;
@@ -32,6 +34,13 @@ class MobileNotificationCard extends StatefulWidget {
 
   final VoidCallback? onDefaultAction;
   final ValueChanged<String>? onAction;
+
+  /// The cross in the card's corner, when the theme draws one
+  /// ([ShellNotificationTokens.dismissButton]); it swipes away either way.
+  final VoidCallback? onDismiss;
+
+  /// A banner over an app: [NotificationCard.floating].
+  final bool floating;
 
   /// The card's own fade, glass included: [NotificationCard.fade].
   final Animation<double>? fade;
@@ -61,7 +70,14 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       groupedBackdrop: widget.groupedBackdrop,
       cachedBackdrop: widget.cachedBackdrop,
       expanded: _expanded,
-      showActions: _expanded || widget.notification.incomingCall,
+      showActions:
+          _expanded ||
+          widget.notification.incomingCall ||
+          MobileNotificationMetrics.of(context).actionsAlwaysShown,
+      onDismiss: MobileNotificationMetrics.of(context).dismissButton
+          ? widget.onDismiss
+          : null,
+      floating: widget.floating,
       previewMode: widget.previewMode,
       fade: widget.fade,
       onDefaultAction: canOpen ? widget.onDefaultAction : null,
