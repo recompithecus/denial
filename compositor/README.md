@@ -290,7 +290,11 @@ The capture paths support SHM and XRGB8888 DMA-BUF targets; DMA-BUF keeps frame
 transfer on the GPU for compatible screen recorders and PipeWire portal
 backends. The Settings app also configures a
 compositor-owned inactivity timeout. Mouse, keyboard, touch, tablet and Linux
-joystick activity reset it; visible clients can keep displays awake with
+joystick activity reset it. Gamepad input keeps a lit display lit, but it
+lights a display that idling or the power button turned off only as
+`power.gamepadWakesDisplay` allows: `home` (the default) on the home or guide
+button (`BTN_MODE`) alone, `never` on no gamepad input, `any` on all of it.
+Visible clients can keep displays awake with
 `zwp_idle_inhibit_manager_v1`, as media players do during playback. Apps that
 ask over D-Bus, through `org.freedesktop.ScreenSaver` (SDL games, also under
 Xwayland, browsers, Steam) or the Inhibit portal (sandboxed apps), keep them
