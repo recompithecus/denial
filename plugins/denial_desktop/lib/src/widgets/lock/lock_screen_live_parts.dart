@@ -53,21 +53,41 @@ class _AmbientHidden extends StatelessWidget {
 }
 
 class _LiveLockClockBlock extends ConsumerWidget {
-  const _LiveLockClockBlock({
-    required this.desktop,
-    this.tablet = false,
+  /// The desktop's: every part in one block.
+  const _LiveLockClockBlock.desktop({
     required this.style,
     required this.scale,
-    this.scaleAlignment = Alignment.center,
+    required this.scaleAlignment,
     required this.showSystemStatus,
+  }) : desktop = true,
+       tablet = false,
+       caption = null,
+       block = null,
+       parts = const {
+         HomeClockPart.time,
+         HomeClockPart.date,
+         HomeClockPart.status,
+       },
+       timeSize = null,
+       dateStyle = null,
+       dateGap = null;
+
+  /// The mobile face's: one set for every part, so the parts line up.
+  _LiveLockClockBlock.face(
+    _MobileFace face,
+    _FaceText? text, {
+    required this.tablet,
+    required this.style,
+    required this.showSystemStatus,
+    required this.parts,
     this.caption,
-    this.block,
-    this.parts = const {
-      HomeClockPart.time,
-      HomeClockPart.date,
-      HomeClockPart.status,
-    },
-  });
+  }) : desktop = false,
+       scale = face.scale,
+       scaleAlignment = face.scaleAlignment,
+       block = face.clock,
+       timeSize = face.timeSize,
+       dateStyle = text?.date,
+       dateGap = face.timeSize == null ? null : face.centred?.dateGap;
 
   static final DateTime _unusedTime = DateTime(2000);
 
@@ -80,6 +100,9 @@ class _LiveLockClockBlock extends ConsumerWidget {
   final String? caption;
   final Rect? block;
   final Set<HomeClockPart> parts;
+  final double? timeSize;
+  final TextStyle? dateStyle;
+  final double? dateGap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -131,6 +154,9 @@ class _LiveLockClockBlock extends ConsumerWidget {
       caption: caption,
       block: block,
       parts: parts,
+      timeSize: timeSize,
+      dateStyle: dateStyle,
+      dateGap: dateGap,
     );
   }
 }

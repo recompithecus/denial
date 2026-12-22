@@ -1,5 +1,52 @@
 import 'package:flutter/widgets.dart';
 
+import 'shell_notification_tokens.dart';
+
+/// Where the phone's lock face puts its lock glyph.
+enum ShellLockGlyphPlacement {
+  /// Centred under the status row, a sixteenth of the screen's height down.
+  belowStatus,
+
+  /// Centred in the status row, on the row's middle.
+  statusRow,
+}
+
+/// The phone's classic lock clock set from fixed steps instead of from the
+/// clock block's size: the date [dateTop] from the top, [dateGap] over the
+/// time's digits, the time at the size Denial gives it upright on either
+/// side, and the notifications [notesGap] under the time's baseline. Turned,
+/// the clock takes the left half and the notifications the right.
+@immutable
+class ShellLockCentredFace {
+  const ShellLockCentredFace({
+    required this.dateTop,
+    required this.dateGap,
+    required this.notesGap,
+    required this.margin,
+    required this.turnedNotesTop,
+    this.turnedSplit = true,
+  });
+
+  /// Upright: the date's line box from the screen's top.
+  final double dateTop;
+
+  /// The date's line box to the top of the time's digits.
+  final double dateGap;
+
+  /// The time's baseline to the first notification.
+  final double notesGap;
+
+  /// The least room each side of the time, which shrinks to keep it; turned,
+  /// also the room under the clock's half and under the notifications.
+  final double margin;
+
+  /// Turned: the status row to the first notification.
+  final double turnedNotesTop;
+
+  /// Turned: the clock in the left half, the notifications in the right.
+  final bool turnedSplit;
+}
+
 /// The phone's lock screen: the PIN stage and its keypad, the PIN dots,
 /// the links under the pad, and the hint when a finger is not recognised.
 /// The clock and date are [ShellTextRoles]' `lockClock` and `lockDate`.
@@ -58,6 +105,15 @@ class ShellLockTokens {
     this.hintGap = 10,
     this.hintText = const TextStyle(fontSize: 14),
     this.hintFade = const Duration(milliseconds: 150),
+    this.glyphPlacement = ShellLockGlyphPlacement.belowStatus,
+    this.glyph = 26,
+    this.centredFace,
+    this.dateFromRole = false,
+    this.faceScrim = 0,
+    this.notesBottomShare = 0.7,
+    this.notesOverrun = 0,
+    this.notesFade = 0,
+    this.cards,
   });
 
   /// Denial's lock screen.
@@ -145,4 +201,32 @@ class ShellLockTokens {
   final double hintGap;
   final TextStyle hintText;
   final Duration hintFade;
+
+  /// The face's lock glyph: where it sits, and its size.
+  final ShellLockGlyphPlacement glyphPlacement;
+  final double glyph;
+
+  /// The classic clock set from fixed steps; null sizes it from its block,
+  /// as Denial does.
+  final ShellLockCentredFace? centredFace;
+
+  /// The phone's date takes [ShellTextRoles]' `lockDate` size, weight and
+  /// line height; its ink stays the white face's second ink.
+  final bool dateFromRole;
+
+  /// Black behind the date and time, as an alpha at its strongest; 0 draws
+  /// none. Upright it holds down to the time's baseline and fades out by the
+  /// first notification; turned and split it covers the clock's half and
+  /// fades out over the half's last [ShellLockCentredFace.margin].
+  final double faceScrim;
+
+  /// A phone's notifications end at this share of the screen's height plus
+  /// [notesOverrun], and the last one fades out over [notesFade]; 0 cuts it.
+  final double notesBottomShare;
+  final double notesOverrun;
+  final double notesFade;
+
+  /// The cards on the lock screen; null takes the theme's
+  /// [ShellNotificationTokens], the shade's.
+  final ShellNotificationTokens? cards;
 }

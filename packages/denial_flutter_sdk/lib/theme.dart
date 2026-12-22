@@ -39,7 +39,8 @@ export 'src/theme/shell_home_tokens.dart'
         ShellHoldMenuTokens,
         ShellHomeEditorTokens,
         ShellHomeTokens;
-export 'src/theme/shell_lock_tokens.dart' show ShellLockTokens;
+export 'src/theme/shell_lock_tokens.dart'
+    show ShellLockCentredFace, ShellLockGlyphPlacement, ShellLockTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
 export 'src/theme/shell_notification_tokens.dart' show ShellNotificationTokens;
 export 'src/theme/shell_radius_scale.dart' show ShellRadiusScale;

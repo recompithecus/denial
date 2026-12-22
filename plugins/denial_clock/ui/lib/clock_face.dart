@@ -31,7 +31,52 @@ class HomeClockWidget extends StatelessWidget {
       HomeClockPart.date,
       HomeClockPart.status,
     },
+    this.timeSize,
+    this.dateStyle,
+    this.dateGap,
   });
+
+  /// The classic time's size in a box of [box]: what it takes when
+  /// [timeSize] is null.
+  static double classicTimeSize(Size box) => math
+      .min(box.width * 0.36, box.height * 0.42)
+      .clamp(46.0, 124.0)
+      .toDouble();
+
+  /// The classic time's digits over its font size: Roboto Flex's capital
+  /// height (1456 of 2048 units), which its lining figures share.
+  static const double timeDigitShare = 1456 / 2048;
+
+  /// The classic time [text] at [timeSize], set [stretch] times larger as
+  /// [timeStretch] sets it: the height and baseline its line lays out with
+  /// (half of them stand above its box once it grows), its digits' height
+  /// once grown, and its width. [inherited] is the text style around it.
+  static ({double height, double baseline, double digits, double width})
+  classicTimeLine(
+    double timeSize, {
+    String text = '0',
+    double stretch = 1.0,
+    TextStyle? inherited,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final style = _timeStyle(timeSize, stretch);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: inherited?.merge(style) ?? style),
+      textDirection: TextDirection.ltr,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    final line = (
+      height: painter.height,
+      baseline: painter.computeDistanceToActualBaseline(
+        TextBaseline.alphabetic,
+      ),
+      digits: timeDigitShare * textScaler.scale(style.fontSize!),
+      width: painter.width,
+    );
+    painter.dispose();
+    return line;
+  }
 
   final HomeClockInfo clock;
   final LockClockStyle style;
@@ -59,6 +104,17 @@ class HomeClockWidget extends StatelessWidget {
   /// Parts to paint. The others keep their space, so two faces with
   /// complementary parts stack into one clock.
   final Set<HomeClockPart> parts;
+
+  /// Classic: the time's size; null takes [classicTimeSize] of the box.
+  final double? timeSize;
+
+  /// Classic: the date's size, weight and line height; null scales them
+  /// with the time. [dateColor] stays its ink.
+  final TextStyle? dateStyle;
+
+  /// Classic, details above: the date to the top of the time's digits;
+  /// null puts a gap scaled with the time above the time's line.
+  final double? dateGap;
 
   @override
   Widget build(BuildContext context) {
@@ -100,10 +156,7 @@ class HomeClockWidget extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final timeSize = math
-            .min(constraints.maxWidth * 0.36, constraints.maxHeight * 0.42)
-            .clamp(46.0, 124.0)
-            .toDouble();
+        final timeSize = this.timeSize ?? classicTimeSize(constraints.biggest);
         final detailScale = (timeSize / 58).clamp(0.9, 1.28).toDouble();
         Widget part(HomeClockPart kind, Widget child) => parts.contains(kind)
             ? child
@@ -129,10 +182,20 @@ class HomeClockWidget extends StatelessWidget {
             letterSpacing: 0,
           ),
         );
-        final dateLine = line(
-          localizedLongDate(context, clock.now),
-          _scaled(15, detailScale, 13, 19),
-        );
+        final dateStyle = this.dateStyle;
+        final dateLine = dateStyle == null
+            ? line(
+                localizedLongDate(context, clock.now),
+                _scaled(15, detailScale, 13, 19),
+              )
+            : Text(
+                localizedLongDate(context, clock.now),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: dateStyle.copyWith(color: dateColor, letterSpacing: 0),
+              );
         final caption = this.caption;
         final date = part(
           HomeClockPart.date,
@@ -173,7 +236,13 @@ class HomeClockWidget extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: _GrowUp(
                       factor: timeStretch,
-                      gap: dateGap,
+                      gap: this.dateGap ?? dateGap,
+                      // A set gap ends at the digits, not the line's top.
+                      digits: this.dateGap == null
+                          ? null
+                          : timeDigitShare *
+                                MediaQuery.textScalerOf(context)
+                                    .scale(timeSize * timeStretch),
                       // The details take the column's width: the time's
                       // FittedBox lays its child out unbounded.
                       lead: detailsAbove

@@ -3,27 +3,31 @@ part of 'clock_face.dart';
 /// Lays [time] out at its own size but takes 1/[factor] of its height, with
 /// the baseline scaled to match: type set [factor] times larger lays out like
 /// the plain size and grows upward from where it stands, painting above the
-/// box. [lead] rides [gap] above the grown time.
+/// box. [lead] rides [gap] above the grown time: above its line, or above
+/// its digits when [digits] gives their height.
 class _GrowUp extends MultiChildRenderObjectWidget {
   _GrowUp({
     required this.factor,
     required this.gap,
+    this.digits,
     required Widget time,
     Widget? lead,
   }) : super(children: [time, ?lead]);
 
   final double factor;
   final double gap;
+  final double? digits;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrowUp(factor, gap);
+      _RenderGrowUp(factor, gap, digits);
 
   @override
   void updateRenderObject(BuildContext context, _RenderGrowUp renderObject) {
     renderObject
       ..factor = factor
-      ..gap = gap;
+      ..gap = gap
+      ..digits = digits;
   }
 }
 
@@ -33,10 +37,19 @@ class _RenderGrowUp extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _GrowUpParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _GrowUpParentData> {
-  _RenderGrowUp(this._factor, this._gap);
+  _RenderGrowUp(this._factor, this._gap, this._digits);
 
   double _factor;
   double _gap;
+  double? _digits;
+
+  set digits(double? value) {
+    if (value == _digits) {
+      return;
+    }
+    _digits = value;
+    markNeedsLayout();
+  }
 
   set factor(double value) {
     if (value == _factor) {
@@ -128,9 +141,11 @@ class _RenderGrowUp extends RenderBox
       top,
     );
     if (lead != null) {
+      final digits = _digits;
+      final above = digits == null ? top : top + baseline - digits;
       (lead.parentData! as _GrowUpParentData).offset = Offset(
         (size.width - lead.size.width) / 2,
-        top - _gap - lead.size.height,
+        above - _gap - lead.size.height,
       );
     }
   }

@@ -42,87 +42,106 @@ class _LockNotifications extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final metrics = MobileUiMetrics.of(context);
+    final look = context.shellTokens.lock;
+    final cards = look.cards;
+    // The cards below take [cards] from the scope; their spacing here too.
+    final tokens = cards ?? MobileNotificationMetrics.of(context);
     final (rect, above) = face.notifications(
       MediaQuery.sizeOf(context),
       gap: metrics.visual(24),
       padding: MediaQuery.viewPaddingOf(context),
+      look: look,
+      cardMargin: metrics.visual(tokens.horizontalMargin),
     );
-    return Positioned.fromRect(
-      rect: rect,
-      child: ClipRect(
-        child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          // Above the clock, the newest card sits next to it.
-          reverse: above,
-          child: BackdropGroup(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // The media card sits next to the clock.
-                if (media && !above)
-                  _LockMediaCard(
-                    showDetails: !hidden,
-                    fade: fade,
-                    onOpen: () => onOpen(mediaPlayerOpenKey),
+    Widget list = ClipRect(
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        // Above the clock, the newest card sits next to it.
+        reverse: above,
+        child: BackdropGroup(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The media card sits next to the clock.
+              if (media && !above)
+                _LockMediaCard(
+                  showDetails: !hidden,
+                  fade: fade,
+                  onOpen: () => onOpen(mediaPlayerOpenKey),
+                ),
+              for (final group in above ? groups.reversed : groups)
+                Padding(
+                  key: ValueKey(group.key),
+                  padding: EdgeInsets.fromLTRB(
+                    metrics.visual(tokens.horizontalMargin),
+                    0,
+                    metrics.visual(tokens.horizontalMargin),
+                    metrics.visual(tokens.rowSpacing),
                   ),
-                for (final group in above ? groups.reversed : groups)
-                  Padding(
+                  // Swiped aside, it leaves the history; a swipe up still
+                  // opens the phone.
+                  child: Dismissible(
                     key: ValueKey(group.key),
-                    padding: EdgeInsets.fromLTRB(
-                      metrics.visual(
-                        MobileNotificationMetrics.of(context).horizontalMargin,
-                      ),
-                      0,
-                      metrics.visual(
-                        MobileNotificationMetrics.of(context).horizontalMargin,
-                      ),
-                      metrics.visual(
-                        MobileNotificationMetrics.of(context).rowSpacing,
-                      ),
-                    ),
-                    // Swiped aside, it leaves the history; a swipe up still
-                    // opens the phone.
-                    child: Dismissible(
-                      key: ValueKey(group.key),
-                      direction: group.clearable
-                          ? MobileUiMetrics.notificationDismissDirection(
-                              context,
-                            )
-                          : DismissDirection.none,
-                      confirmDismiss: (_) async {
-                        // The controller drops the rows when it can.
-                        notifications.dismissGroupFromHistory(group.key);
-                        return false;
+                    direction: group.clearable
+                        ? MobileUiMetrics.notificationDismissDirection(context)
+                        : DismissDirection.none,
+                    confirmDismiss: (_) async {
+                      // The controller drops the rows when it can.
+                      notifications.dismissGroupFromHistory(group.key);
+                      return false;
+                    },
+                    child: _LockNotificationPress(
+                      onTap: () {
+                        ref.read(hapticsServiceProvider).pulse();
+                        onOpen(group.key);
                       },
-                      child: _LockNotificationPress(
-                        onTap: () {
-                          ref.read(hapticsServiceProvider).pulse();
-                          onOpen(group.key);
-                        },
-                        child: MobileNotificationCard(
-                          notification: group.newest.notification,
-                          group: group,
-                          interactive: false,
-                          previewMode: state.lockPreview,
-                          groupedBackdrop: true,
-                          fade: fade,
-                        ),
+                      child: MobileNotificationCard(
+                        notification: group.newest.notification,
+                        group: group,
+                        interactive: false,
+                        previewMode: state.lockPreview,
+                        groupedBackdrop: true,
+                        fade: fade,
                       ),
                     ),
                   ),
-                if (media && above)
-                  _LockMediaCard(
-                    showDetails: !hidden,
-                    fade: fade,
-                    onOpen: () => onOpen(mediaPlayerOpenKey),
-                  ),
-              ],
-            ),
+                ),
+              if (media && above)
+                _LockMediaCard(
+                  showDetails: !hidden,
+                  fade: fade,
+                  onOpen: () => onOpen(mediaPlayerOpenKey),
+                ),
+            ],
           ),
         ),
       ),
     );
+    // The last card fades out at the list's foot instead of being cut.
+    if (look.notesFade > 0 && !above && rect.height > 0) {
+      final hold = ((rect.height - look.notesFade) / rect.height)
+          .clamp(0.0, 1.0)
+          .toDouble();
+      list = ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [
+            Color(0xffffffff),
+            Color(0xffffffff),
+            Color(0x00ffffff),
+          ],
+          stops: [0, hold, 1],
+        ).createShader(bounds),
+        child: list,
+      );
+    }
+    if (cards != null) {
+      list = NotificationTokensScope(tokens: cards, child: list);
+    }
+    return Positioned.fromRect(rect: rect, child: list);
   }
 }
 

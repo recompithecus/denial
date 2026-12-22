@@ -120,6 +120,11 @@ class _LockStatusIcons extends StatelessWidget {
   final List<GpuLoad> gpus;
   final bool desktop;
 
+  /// The phone's status row: its top, and its height, the operator's line.
+  static double phoneTop(BuildContext context) =>
+      math.max(22.0, MediaQuery.paddingOf(context).top + 18.0);
+  static const double phoneRowHeight = 15.0;
+
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
@@ -133,7 +138,7 @@ class _LockStatusIcons extends StatelessWidget {
     // The operator sits opposite the icons, as far in from the left edge as
     // the battery is from the right.
     return Positioned(
-      top: math.max(22.0, topPadding + 18.0),
+      top: phoneTop(context),
       left: 28,
       right: 28,
       child: Opacity(
@@ -170,7 +175,7 @@ class _LockOperatorName extends ConsumerWidget {
       softWrap: false,
       style: ShellText.base.copyWith(
         color: context.shellColors.textPrimary,
-        fontSize: 15,
+        fontSize: _LockStatusIcons.phoneRowHeight,
         height: 1,
         fontWeight: FontWeight.w600,
         letterSpacing: 0,
@@ -294,6 +299,9 @@ class _LockClockBlock extends StatelessWidget {
       HomeClockPart.date,
       HomeClockPart.status,
     },
+    this.timeSize,
+    this.dateStyle,
+    this.dateGap,
   });
 
   final HomeClockInfo clock;
@@ -313,6 +321,12 @@ class _LockClockBlock extends StatelessWidget {
   /// Mobile draws the time under the wallpaper's subject and the date and
   /// battery row over it, as two blocks with the same layout.
   final Set<HomeClockPart> parts;
+
+  /// Mobile, classic, from the theme's centred face: the time's size, the
+  /// date's style and its gap to the digits; null keeps Denial's.
+  final double? timeSize;
+  final TextStyle? dateStyle;
+  final double? dateGap;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +395,9 @@ class _LockClockBlock extends StatelessWidget {
                   : ShellMediaColors.lightForeground,
               caption: caption,
               parts: parts,
+              timeSize: timeSize,
+              dateStyle: dateStyle,
+              dateGap: dateGap,
             ),
           ),
         ),
@@ -389,26 +406,101 @@ class _LockClockBlock extends StatelessWidget {
   }
 }
 
-/// The lock glyph centred near the top of the mobile face.
+/// The lock glyph centred near the top of the mobile face: under the status
+/// row, or in it ([ShellLockTokens.glyphPlacement]).
 class _LockGlyph extends StatelessWidget {
   const _LockGlyph({required this.area});
-
-  static const double _size = 26.0;
 
   /// The part of the screen it centres in.
   final Rect area;
 
+  /// Where the glyph's box starts from the top.
+  static double top(BuildContext context, ShellLockTokens look) =>
+      switch (look.glyphPlacement) {
+        ShellLockGlyphPlacement.belowStatus =>
+          MediaQuery.sizeOf(context).height / 16 - look.glyph / 2,
+        ShellLockGlyphPlacement.statusRow =>
+          _LockStatusIcons.phoneTop(context) +
+              (_LockStatusIcons.phoneRowHeight - look.glyph) / 2,
+      };
+
+  /// The foot of the status row with the glyph in it.
+  static double statusRowBottom(BuildContext context, ShellLockTokens look) =>
+      math.max(
+        _LockStatusIcons.phoneTop(context) + _LockStatusIcons.phoneRowHeight,
+        top(context, look) + look.glyph,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final look = context.shellTokens.lock;
     return Positioned(
       left: area.left,
       width: area.width,
-      top: MediaQuery.sizeOf(context).height / 16 - _size / 2,
-      child: const Center(
+      top: top(context, look),
+      child: Center(
         child: Icon(
           Icons.lock_rounded,
-          size: _size,
+          size: look.glyph,
           color: ShellMediaColors.lightForeground,
+        ),
+      ),
+    );
+  }
+}
+
+/// Black behind the face's date and time ([ShellLockTokens.faceScrim]):
+/// upright down to the time's foot, fading out by the notifications;
+/// turned and split over the clock's half, fading out at its edge.
+class _LockFaceScrim extends StatelessWidget {
+  const _LockFaceScrim({required this.face, required this.alpha});
+
+  final _MobileFace face;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final centred = face.centred;
+    final dark = ShellMediaColors.darkness.withValues(alpha: alpha);
+    final clear = ShellMediaColors.darkness.withValues(alpha: 0);
+    if (face.split && centred != null) {
+      final width = size.width / 2;
+      return Positioned(
+        left: 0,
+        top: 0,
+        width: width,
+        height: size.height,
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [dark, dark, clear],
+                stops: [0, (width - centred.margin) / width, 1],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final hold = face.timeBottom;
+    final end = hold + (centred?.notesGap ?? 0.0);
+    if (end <= 0) return const SizedBox.shrink();
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: size.width,
+      height: end,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [dark, dark, clear],
+              stops: [0, (hold / end).clamp(0.0, 1.0), 1],
+            ),
+          ),
         ),
       ),
     );

@@ -24,6 +24,8 @@ import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +53,11 @@ class SurfaceProps {
   final interactions = _Interactions();
 }
 
-ShellThemeData surfaceTheme(ShellDesignTokens tokens) => ShellThemeData(
+ShellThemeData surfaceTheme(
+  ShellDesignTokens tokens, {
+  ShellColorScheme colors = ShellColorScheme.dark,
+}) => ShellThemeData(
+  colors: colors,
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
@@ -61,20 +67,21 @@ ShellThemeData surfaceTheme(ShellDesignTokens tokens) => ShellThemeData(
   tokens: tokens,
 );
 
-/// Pumps [scene] at [size] under the theme [tokens]. [face] is the family
-/// text with none of its own resolves to, as the phone's fallback list
-/// does; null keeps the test font.
+/// Pumps [scene] at [size] under the theme [tokens], dark or in [colors].
+/// [face] is the family text with none of its own resolves to, as the
+/// phone's fallback list does; null keeps the test font.
 Future<void> pumpSurface(
   WidgetTester tester,
   SurfaceScene scene,
   Size size,
   ShellDesignTokens tokens, {
   String? face,
+  ShellColorScheme colors = ShellColorScheme.dark,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final theme = surfaceTheme(tokens);
+  final theme = surfaceTheme(tokens, colors: colors);
   final props = SurfaceProps();
   await tester.pumpWidget(
     ProviderScope(
@@ -472,3 +479,22 @@ final List<SurfaceScene> surfaceScenes = [
     then: null,
   ),
 ];
+
+/// The lock screen with its notifications, its clock in [style].
+SurfaceScene lockNotesScene(LockClockStyle style) => (
+  name: 'lock-notes-${style.name}',
+  overrides: () => [
+    ..._locked(notes: true),
+    shellSettingsProvider.overrideWith(() => _LockSettings(style)),
+  ],
+  build: _lock,
+  then: null,
+);
+
+class _LockSettings extends ShellSettingsController {
+  _LockSettings(this.style);
+  final LockClockStyle style;
+  @override
+  ShellSettings build() =>
+      ShellSettings(lockScreen: ShellLockScreenSettings(clockStyle: style));
+}

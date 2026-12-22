@@ -13,14 +13,29 @@ class _MobileFace {
     required this.scaleAlignment,
     required this.detailsAbove,
     required this.tablet,
+    this.centred,
+    this.split = false,
+    this.baseline,
+    this.timeSize,
+    this.statusBottom = 0.0,
   });
 
+  /// [look] and [text] set a phone's face from the theme's lock tokens;
+  /// without them it is Denial's.
   factory _MobileFace.of(
     Size size,
     ShellLockScreenSettings settings, {
     required bool padReserved,
+    ShellLockTokens look = ShellLockTokens.denial,
+    _FaceText? text,
   }) {
     final style = settings.clockStyle;
+    final centred = look.centredFace;
+    if (!isTablet(size) && centred != null && text != null) {
+      return style == LockClockStyle.classic
+          ? _MobileFace._centred(size, settings, centred, text)
+          : _MobileFace._phone(size, settings, centred, text);
+    }
     if (!isTablet(size)) {
       final (top, height, alignment) = switch (style) {
         LockClockStyle.classic => (
@@ -150,6 +165,113 @@ class _MobileFace {
     );
   }
 
+  /// A phone's face for a style the centred face does not set: its block
+  /// as Denial places it, in the left half when turned and split.
+  factory _MobileFace._phone(
+    Size size,
+    ShellLockScreenSettings settings,
+    ShellLockCentredFace centred,
+    _FaceText text,
+  ) {
+    final face = _MobileFace.of(size, settings, padReserved: false);
+    final split = centred.turnedSplit && size.width > size.height;
+    return _MobileFace._(
+      area: face.area,
+      pad: null,
+      clock: split
+          ? Rect.fromLTWH(0, face.clock.top, size.width / 2, face.clock.height)
+          : face.clock,
+      scale: face.scale,
+      scaleAlignment: face.scaleAlignment,
+      detailsAbove: face.detailsAbove,
+      tablet: false,
+      centred: centred,
+      split: split,
+      statusBottom: text.statusBottom,
+    );
+  }
+
+  /// The classic clock set from fixed steps ([ShellLockCentredFace]): the
+  /// date at its top, the gap, then the time's digits, at the size Denial
+  /// gives the time upright. Turned and split, the date, gap and digits
+  /// centre in the left half between the status row and the margin.
+  factory _MobileFace._centred(
+    Size size,
+    ShellLockScreenSettings settings,
+    ShellLockCentredFace centred,
+    _FaceText text,
+  ) {
+    final turned = size.width > size.height;
+    final split = turned && centred.turnedSplit;
+    final column = split
+        ? Rect.fromLTWH(0, 0, size.width / 2, size.height)
+        : Offset.zero & size;
+    // The block Denial gives the classic clock upright, inside the clock
+    // block's padding.
+    var timeSize = HomeClockWidget.classicTimeSize(
+      Size(
+        size.shortestSide - 2 * _blockInset,
+        math.min(250.0, size.longestSide * 0.34),
+      ),
+    );
+    // The time keeps [ShellLockCentredFace.margin] each side: wider, its
+    // size shrinks; its glyphs never narrow.
+    final inner = column.width - 2 * centred.margin;
+    var line = text.time(timeSize);
+    if (line.width > inner && line.width > 0) {
+      timeSize *= inner / line.width;
+      line = text.time(timeSize);
+    }
+    // Denial's date is one line as tall as its size, which follows the time.
+    final dateLine =
+        text.dateLine ??
+        (15 * (timeSize / 58).clamp(0.9, 1.28)).clamp(13.0, 19.0).toDouble();
+    final digits = dateLine + centred.dateGap + line.digits;
+    final dateTop = turned
+        ? text.statusBottom +
+              (size.height - centred.margin - text.statusBottom - digits) / 2
+        : centred.dateTop;
+    final baseline = dateTop + digits;
+    // The time lays out at half its grown line, its baseline half way down
+    // its own; the clock widget centres that box in the block.
+    final boxTop = baseline - line.baseline / _timeStretch;
+    final boxHeight = line.height / _timeStretch;
+    final blockHeight = boxHeight / (1 - 2 * _clockPadShare) + 1.0;
+    // The block's inset and the clock's own padding take the rest of the
+    // margin.
+    final blockWidth = math.min(
+      column.width,
+      inner / (1 - 2 * _clockPadShare) + 2 * _blockInset,
+    );
+    return _MobileFace._(
+      area: Offset.zero & size,
+      pad: null,
+      clock: Rect.fromCenter(
+        center: Offset(column.center.dx, boxTop + boxHeight / 2),
+        width: blockWidth,
+        height: blockHeight,
+      ),
+      scale: settings.clockScale,
+      scaleAlignment: Alignment.center,
+      detailsAbove: _detailsAbove,
+      tablet: false,
+      centred: centred,
+      split: split,
+      baseline: baseline,
+      timeSize: timeSize,
+      statusBottom: text.statusBottom,
+    );
+  }
+
+  /// The mobile clock block's padding each side ([_LockClockBlock]).
+  static const double _blockInset = 24.0;
+
+  /// The classic clock's own padding, a share of its box each side.
+  static const double _clockPadShare = 0.035;
+
+  /// How much taller the phone's time is set ([_LockClockBlock]).
+  static const double _timeStretch = 2.0;
+
   /// A landscape screen whose shorter side is a tablet's.
   static bool isTablet(Size size) =>
       size.width > size.height && size.shortestSide >= 600.0;
@@ -178,6 +300,22 @@ class _MobileFace {
   final double detailsAbove;
   final bool tablet;
 
+  /// The theme's centred face, when it sets one.
+  final ShellLockCentredFace? centred;
+
+  /// Turned: the clock in the left half, the notifications in the right.
+  final bool split;
+
+  /// The centred classic time's baseline, and its size.
+  final double? baseline;
+  final double? timeSize;
+
+  /// The bottom of the status row with the lock glyph in it.
+  final double statusBottom;
+
+  /// Where the time stops: its baseline when known, else the block's foot.
+  double get timeBottom => baseline ?? clockBottom;
+
   double get clockBottom {
     final anchorY = clock.top + clock.height * (scaleAlignment.y + 1.0) / 2.0;
     return anchorY + (clock.bottom - anchorY) * scale;
@@ -197,10 +335,31 @@ class _MobileFace {
     Size size, {
     required double gap,
     required EdgeInsets padding,
+    ShellLockTokens look = ShellLockTokens.denial,
+    double cardMargin = 0.0,
   }) {
+    final centred = this.centred;
+    if (centred != null && split) {
+      // The right half; the cards' own margin stays on the right only.
+      final top = statusBottom + centred.turnedNotesTop;
+      return (
+        Rect.fromLTRB(
+          math.max(padding.left, size.width / 2 - cardMargin),
+          top,
+          size.width - padding.right,
+          math.max(top, size.height - centred.margin),
+        ),
+        false,
+      );
+    }
     final sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
-    var top = clockBottom + gap;
-    var bottom = size.height * (tablet ? 0.92 : 0.7);
+    final baseline = this.baseline;
+    var top = centred != null && baseline != null
+        ? baseline + centred.notesGap
+        : clockBottom + gap;
+    var bottom = tablet
+        ? size.height * 0.92
+        : size.height * look.notesBottomShare + look.notesOverrun;
     var above = false;
     if (tablet) {
       final aboveTop = size.height / 16 + 30.0;
@@ -231,4 +390,57 @@ class _MobileFace {
     area.width > 0 ? (clock.center.dx - area.left) / area.width : 0.5,
     size.height > 0 ? clock.center.dy / size.height : 0.5,
   );
+}
+
+/// What the centred face measures to place the clock: the date's line,
+/// the time's line at a size, and the status row's foot.
+class _FaceText {
+  const _FaceText({
+    required this.date,
+    required this.dateLine,
+    required this.time,
+    required this.statusBottom,
+  });
+
+  /// The theme's for [look]: its `lockDate` role when [look] reads it.
+  factory _FaceText.of(BuildContext context, ShellLockTokens look) {
+    final inherited = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final date = look.dateFromRole ? context.shellTheme.text.lockDate : null;
+    double? dateLine;
+    if (date != null) {
+      final painter = TextPainter(
+        text: TextSpan(text: '0', style: inherited.merge(date)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      dateLine = painter.height;
+      painter.dispose();
+    }
+    return _FaceText(
+      date: date,
+      dateLine: dateLine,
+      // The widest time: tabular figures make every hour and minute as
+      // wide, and a two-digit hour is the wider in 12-hour time.
+      time: (size) => HomeClockWidget.classicTimeLine(
+        size,
+        text: localizedTime(context, DateTime(2000, 1, 1, 22, 58)),
+        stretch: _MobileFace._timeStretch,
+        inherited: inherited,
+        textScaler: scaler,
+      ),
+      statusBottom: _LockGlyph.statusRowBottom(context, look),
+    );
+  }
+
+  /// The date's style, or null for Denial's.
+  final TextStyle? date;
+
+  /// The date's line height; null for Denial's date.
+  final double? dateLine;
+  final ({double height, double baseline, double digits, double width})
+  Function(double)
+  time;
+  final double statusBottom;
 }

@@ -309,14 +309,21 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       }
     }
 
+    final look = context.shellTokens.lock;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         _height = size.height;
+        final text =
+            widget.desktop || (look.centredFace == null && !look.dateFromRole)
+            ? null
+            : _FaceText.of(context, look);
         final face = _MobileFace.of(
           size,
           lockSettings,
           padReserved: padReserved,
+          look: look,
+          text: text,
         );
         if (credentialShown) _revealedDock = docked ? face.pad : null;
         // Mobile opens only by swiping up; a stray touch leaves the clock,
@@ -371,26 +378,32 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    // Black behind the date and time, under them.
+                    if (!widget.desktop && look.faceScrim > 0)
+                      _AmbientHidden(
+                        opacity: _ambientHidden,
+                        child: _LockFaceScrim(
+                          face: face,
+                          alpha: look.faceScrim,
+                        ),
+                      ),
                     _AmbientHidden(
                       opacity: clockAmbient,
-                      child: _LiveLockClockBlock(
-                        desktop: widget.desktop,
-                        tablet: !widget.desktop && face.tablet,
-                        style: lockSettings.clockStyle,
-                        scale: widget.desktop
-                            ? lockSettings.clockScale
-                            : face.scale,
-                        scaleAlignment: face.scaleAlignment,
-                        showSystemStatus: lockSettings.showSystemStatus,
-                        block: widget.desktop ? null : face.clock,
-                        parts: widget.desktop
-                            ? const {
-                                HomeClockPart.time,
-                                HomeClockPart.date,
-                                HomeClockPart.status,
-                              }
-                            : const {HomeClockPart.time},
-                      ),
+                      child: widget.desktop
+                          ? _LiveLockClockBlock.desktop(
+                              style: lockSettings.clockStyle,
+                              scale: lockSettings.clockScale,
+                              scaleAlignment: face.scaleAlignment,
+                              showSystemStatus: lockSettings.showSystemStatus,
+                            )
+                          : _LiveLockClockBlock.face(
+                              face,
+                              text,
+                              tablet: face.tablet,
+                              style: lockSettings.clockStyle,
+                              showSystemStatus: lockSettings.showSystemStatus,
+                              parts: const {HomeClockPart.time},
+                            ),
                     ),
                   ],
                 ),
@@ -445,14 +458,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                     if (!widget.desktop) ...[
                       _AmbientHidden(
                         opacity: clockAmbient,
-                        child: _LiveLockClockBlock(
-                          desktop: false,
+                        child: _LiveLockClockBlock.face(
+                          face,
+                          text,
                           tablet: face.tablet,
                           style: lockSettings.clockStyle,
-                          scale: face.scale,
-                          scaleAlignment: face.scaleAlignment,
                           showSystemStatus: lockSettings.showSystemStatus,
-                          block: face.clock,
                           // The phone is dark but the desk keeps the session.
                           caption: widget.ambientOnly
                               ? context.l10n.lockDesktopModeEnabled
@@ -462,14 +473,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       ),
                       _AmbientHidden(
                         opacity: _ambientHidden,
-                        child: _LiveLockClockBlock(
-                          desktop: false,
+                        child: _LiveLockClockBlock.face(
+                          face,
+                          text,
                           tablet: face.tablet,
                           style: lockSettings.clockStyle,
-                          scale: face.scale,
-                          scaleAlignment: face.scaleAlignment,
                           showSystemStatus: lockSettings.showSystemStatus,
-                          block: face.clock,
                           parts: const {HomeClockPart.status},
                         ),
                       ),
