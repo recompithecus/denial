@@ -41,6 +41,7 @@ class ShellNotificationTokens {
     this.dismissExtent = 30,
     this.dismissIcon = 17,
     this.dismissRadius = 11,
+    this.outline = true,
   });
 
   /// Denial's cards.
@@ -99,4 +100,7 @@ class ShellNotificationTokens {
   final double dismissExtent;
   final double dismissIcon;
   final double dismissRadius;
+
+  /// A hairline round a phone's card where it is not glass.
+  final bool outline;
 }

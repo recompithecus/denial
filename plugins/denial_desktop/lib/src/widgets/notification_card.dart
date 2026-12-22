@@ -214,7 +214,10 @@ class NotificationCard extends StatelessWidget {
               context.shellColors.panelBackgroundBottom,
             ),
       borderRadius: radius,
-      border: mobile && theme.transparencyMode == ShellTransparencyMode.glass
+      border:
+          mobile &&
+              (theme.transparencyMode == ShellTransparencyMode.glass ||
+                  !MobileNotificationMetrics.of(context).outline)
           ? null
           : Border.all(
               color: panelSurface
@@ -421,7 +424,9 @@ BoxDecoration mobileCardDecoration(BuildContext context, BorderRadius radius) {
       context.shellColors.panelBackgroundBottom,
     ),
     borderRadius: radius,
-    border: theme.transparencyMode == ShellTransparencyMode.glass
+    border:
+        theme.transparencyMode == ShellTransparencyMode.glass ||
+            !MobileNotificationMetrics.of(context).outline
         ? null
         : Border.all(color: context.shellColors.hairline),
   );
