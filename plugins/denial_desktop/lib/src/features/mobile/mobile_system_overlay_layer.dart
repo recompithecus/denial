@@ -11,6 +11,7 @@ import '../../desktop/desktop_scene_layers.dart';
 import '../../widgets/back_gesture_layer.dart';
 import 'mobile_application_scene.dart' show mobileWallpaperGlassProvider;
 import '../../state/phone_desk.dart';
+import '../../state/system_overlay_hints.dart';
 
 /// Denial's own overlay, such as the authentication prompt, above the
 /// phone's shell and apps and below its keyboard, over a dimmed screen.
@@ -22,7 +23,10 @@ import '../../state/phone_desk.dart';
 /// belongs to the shell and does nothing.
 ///
 /// On a phone the overlay is its card and nothing more, so the shell gives
-/// all of it the glass phone windows have: the wallpaper frosted once.
+/// all of it the glass phone windows have: the wallpaper frosted once. An
+/// overlay's namespace may ask otherwise ([SystemOverlayHints]): to rise in
+/// on its own, unfaded, or to take the whole screen and draw what is around
+/// its card itself.
 class MobileSystemOverlayLayer extends ConsumerWidget {
   const MobileSystemOverlayLayer({super.key});
 
@@ -51,6 +55,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
     final displayLayout = ref.watch(
       sceneDisplayLayoutProvider(ShellPart.of(context)),
     );
+    final hints = SystemOverlayHints.of(overlay?.appId ?? '');
     final viewSize = MediaQuery.sizeOf(context);
     final theme = ShellTheme.of(context);
     final glass =
@@ -84,7 +89,47 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     keyboard,
                     shortcuts: shortcuts,
                     split: split,
+                    fillsScreen: hints.fillsScreen,
                   );
+                  final card = Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // An overlay that fills the screen draws what is
+                      // around its card itself: no glass goes under it.
+                      if (glass && !hints.fillsScreen)
+                        Positioned.fromRect(
+                          rect: rect,
+                          child: Builder(
+                            builder: (context) {
+                              final cache = WindowBackdropCache.maybeOf(
+                                context,
+                              );
+                              if (cache == null) {
+                                return const SizedBox.shrink();
+                              }
+                              return WindowBackdropSlice(
+                                cache: cache,
+                                // The prompt rounds its sheet the same way.
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(
+                                    theme.panelRadius.clamp(8.0, 44.0),
+                                  ),
+                                ),
+                                glass: theme.windowGlassShading,
+                              );
+                            },
+                          ),
+                        ),
+                      DesktopLayerShellSurface(
+                        surface: overlay,
+                        displayLayout: displayLayout,
+                        rect: rect,
+                        material: false,
+                      ),
+                    ],
+                  );
+                  // One that animates its own entrance shows at once.
+                  if (hints.ownEntrance) return card;
                   return TweenAnimationBuilder<double>(
                     key: ValueKey<String>(
                       'system-overlay-${overlay.surfaceId}',
@@ -95,41 +140,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     // meanwhile.
                     builder: (context, shown, layer) =>
                         Opacity(opacity: shown, child: layer),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (glass)
-                          Positioned.fromRect(
-                            rect: rect,
-                            child: Builder(
-                              builder: (context) {
-                                final cache = WindowBackdropCache.maybeOf(
-                                  context,
-                                );
-                                if (cache == null) {
-                                  return const SizedBox.shrink();
-                                }
-                                return WindowBackdropSlice(
-                                  cache: cache,
-                                  // The prompt rounds its sheet the same way.
-                                  borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(
-                                      theme.panelRadius.clamp(8.0, 44.0),
-                                    ),
-                                  ),
-                                  glass: theme.windowGlassShading,
-                                );
-                              },
-                            ),
-                          ),
-                        DesktopLayerShellSurface(
-                          surface: overlay,
-                          displayLayout: displayLayout,
-                          rect: rect,
-                          material: false,
-                        ),
-                      ],
-                    ),
+                    child: card,
                   );
                 },
               ),
@@ -146,7 +157,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
         _OutsideCard(
           key: ValueKey<int>(overlay.surfaceId),
           // A stray tap would throw away a half-typed password.
-          tapDismisses: overlay.appId != 'dev.denial.Polkit',
+          tapDismisses: hints.id != 'dev.denial.Polkit',
         ),
         drawn,
         // Back from the screen's edges reaches the dialog first.
