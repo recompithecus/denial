@@ -1,5 +1,4 @@
-import 'package:flutter/gestures.dart'
-    show LongPressGestureRecognizer, TapGestureRecognizer, VelocityTracker;
+import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,14 +18,11 @@ import '../home_drawer_search.dart';
 import 'home_app_tile.dart';
 import 'home_drawer_keyboard.dart';
 import 'home_drawer_metrics.dart';
+import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
 import 'home_drawer_results.dart';
 import 'home_drawer_scroll_view.dart';
 import 'home_drawer_search_field.dart';
-import 'home_drawer_tile.dart';
-import 'home_grid_page.dart' show HomeSlidingTile;
-import 'home_item_icon.dart';
-import 'home_tiles.dart';
 
 /// Every app, by name: those on home, folders opened, and those taken off
 /// it, in a full-screen sheet that rises from the bottom as [openness] goes
@@ -108,7 +104,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   bool _pulling = false;
   late VelocityTracker _velocity;
 
-  late final _physics = _SheetPullPhysics(pulling: () => _pulling);
+  late final _physics = HomeSheetPullPhysics(pulling: () => _pulling);
 
   List<HomeGridItem?>? _sortedSlots;
   List<HomeGridItem>? _sortedOffHome;
@@ -327,7 +323,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     if (!_search.active) return;
     if (_search.apps.firstOrNull case final app?) {
       final tile = _firstFound.currentContext;
-      final rect = tile == null ? null : _DrawerTile._rectOf(tile);
+      final rect = tile == null ? null : HomeDrawerAppTile.rectOf(tile);
       if (rect != null) {
         widget.onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
       }
@@ -348,13 +344,13 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   /// not fit between the status bar and the field above the keyboard (a
   /// turned phone), the gaps around the list and the field go; when even
   /// then it does not fit, the names go. Nothing else is taken away.
-  _DrawerSpaces _spacesFor(BuildContext context, Size size, bool labels) {
+  HomeDrawerSpaces _spacesFor(BuildContext context, Size size, bool labels) {
     final metrics = HomeDrawerMetrics.of(context);
     final keyboard = _keyboard!.read();
     final keyboardHeight = keyboard.up
         ? homeDrawerKeyboardHeight(size, keyboard)
         : 0.0;
-    final roomy = _DrawerSpaces(
+    final roomy = HomeDrawerSpaces(
       top: metrics.top,
       aboveField: metrics.aboveField,
       aboveKeyboard: metrics.aboveKeyboard,
@@ -367,7 +363,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         keyboardHeight;
     final room = size.height - fixed;
     if (room - roomy.gaps >= metrics.tileHeight(labels: labels)) return roomy;
-    final tight = _DrawerSpaces(
+    final tight = HomeDrawerSpaces(
       top: 0,
       aboveField: 0,
       aboveKeyboard: 0,
@@ -392,7 +388,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
 
   /// The field, over the space that keeps it above the gesture pill, or
   /// above the keyboard while it rises.
-  Widget _footer(BuildContext context, double edge, _DrawerSpaces spaces) {
+  Widget _footer(BuildContext context, double edge, HomeDrawerSpaces spaces) {
     final metrics = HomeDrawerMetrics.of(context);
     final size = MediaQuery.sizeOf(context);
     final keyboard = _keyboard!.read();
@@ -428,7 +424,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     BuildContext context,
     List<HomeGridItem> apps,
     double edge,
-    _DrawerSpaces spaces,
+    HomeDrawerSpaces spaces,
   ) {
     final columns = _columns;
     final recent = homeDrawerRecentApps(
@@ -450,7 +446,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         sliver: SliverGrid(
           gridDelegate: _gridFor(0, labels: spaces.labels),
           delegate: SliverChildBuilderDelegate(
-            (context, index) => _DrawerTile(
+            (context, index) => HomeDrawerAppTile(
               key: ValueKey('recent:${recent[index].id}'),
               app: recent[index],
               showLabel: spaces.labels,
@@ -516,7 +512,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   ) {
     final app = apps[index];
     final first = index == 0 && _search.active;
-    final tile = _DrawerTile(
+    final tile = HomeDrawerAppTile(
       key: first ? _firstFound : ValueKey(app.id),
       app: app,
       showLabel: labels,
@@ -648,120 +644,3 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   }
 }
 
-/// The gaps around the drawer's list and field, and whether names show.
-class _DrawerSpaces {
-  const _DrawerSpaces({
-    required this.top,
-    required this.aboveField,
-    required this.aboveKeyboard,
-    required this.labels,
-  });
-
-  final double top;
-  final double aboveField;
-  final double aboveKeyboard;
-  final bool labels;
-
-  double get gaps => 2 * top + aboveField + aboveKeyboard;
-
-  _DrawerSpaces withoutLabels() => _DrawerSpaces(
-    top: top,
-    aboveField: aboveField,
-    aboveKeyboard: aboveKeyboard,
-    labels: false,
-  );
-}
-
-/// The list's scrolling, held still while the finger pulls the sheet. A
-/// list shorter than the screen still takes the drag.
-class _SheetPullPhysics extends ClampingScrollPhysics {
-  const _SheetPullPhysics({required this.pulling, super.parent});
-
-  final bool Function() pulling;
-
-  @override
-  _SheetPullPhysics applyTo(ScrollPhysics? ancestor) =>
-      _SheetPullPhysics(pulling: pulling, parent: buildParent(ancestor));
-
-  @override
-  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
-      pulling() ? 0 : super.applyPhysicsToUserOffset(position, offset);
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) => pulling() ? null : super.createBallisticSimulation(position, velocity);
-}
-
-class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({
-    super.key,
-    required this.app,
-    required this.onLaunch,
-    required this.onHold,
-    this.showLabel = true,
-  });
-
-  final HomeGridItem app;
-  final bool showLabel;
-  final void Function(HomeGridItem app, Rect iconRect) onLaunch;
-
-  /// Null: a hold does nothing (an app the user hid).
-  final void Function(HomeGridItem app, Rect tileRect, Offset global)? onHold;
-
-  /// The tile, in global coordinates.
-  static Rect? _rectOf(BuildContext context) {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return MatrixUtils.transformRect(
-      box.getTransformTo(null),
-      Offset.zero & box.size,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hold = onHold;
-    return RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      gestures: {
-        TapGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-              TapGestureRecognizer.new,
-              (tap) => tap.onTap = () {
-                final rect = _rectOf(context);
-                if (rect != null) {
-                  onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
-                }
-              },
-            ),
-        if (hold != null)
-          LongPressGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                () => LongPressGestureRecognizer(
-                  duration: HomeSlidingTile.holdDuration,
-                ),
-                (recognizer) => recognizer.onLongPressStart = (details) {
-                  final rect = _rectOf(context);
-                  if (rect != null) hold(app, rect, details.globalPosition);
-                },
-              ),
-      },
-      child: HomeDrawerMetrics.of(context).ownTiles
-          ? HomeDrawerTileFace(
-              icon: HomeItemIcon(item: app),
-              name: HomeAppTile.nameOf(context, app),
-              showLabel: showLabel,
-            )
-          : HomeGridItemCard(
-              item: app,
-              allowMerge: false,
-              showLabel: showLabel,
-            ),
-    );
-  }
-}
