@@ -165,15 +165,29 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
+    final states = theme.tokens.states;
     final available = widget.value != null;
     Color dim(Color color) =>
         available ? color : color.withValues(alpha: color.a * 0.45);
+    // A theme that keeps the accent for what is on fills the bar in ink.
     final palette = _LiquidBarColors(
-      track: dim(theme.cardColor(widget.trackColor)),
-      rim: dim(colors.hairlineSoft),
-      fill: dim(theme.accent),
+      track: dim(
+        states.opaqueTiers
+            ? theme.surface(ShellSurfaceTier.tier1)
+            : theme.cardColor(widget.trackColor),
+      ),
+      rim: dim(
+        states.inFlowOutlines
+            ? colors.hairlineSoft
+            : colors.hairlineSoft.withValues(alpha: 0),
+      ),
+      fill: dim(states.accentFills ? theme.accent : colors.textSecondary),
       ink: dim(colors.panelText),
-      inkOnFill: dim(theme.accentPalette.onPrimary),
+      inkOnFill: dim(
+        states.accentFills
+            ? theme.accentPalette.onPrimary
+            : colors.panelBackground.withValues(alpha: 1),
+      ),
     );
     String read(double value) =>
         widget.valueText?.call(value) ?? '${(value * 100).round()}%';
