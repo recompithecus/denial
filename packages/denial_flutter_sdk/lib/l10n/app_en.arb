@@ -1497,6 +1497,18 @@
       }
     }
   },
+  "notificationGroupMore": "{count} more from {applicationName}",
+  "@notificationGroupMore": {
+    "description": "The last line of a notification group that shows only its newest rows: how many more it holds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "applicationName": {
+        "type": "String"
+      }
+    }
+  },
   "notificationMessage": "{sender}: {text}",
   "@notificationMessage": {
     "description": "One message of a conversation in a notification.",

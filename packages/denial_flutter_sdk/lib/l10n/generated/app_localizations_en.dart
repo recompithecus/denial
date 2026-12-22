@@ -1074,6 +1074,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String notificationGroupMore(int count, String applicationName) {
+    return '$count more from $applicationName';
+  }
+
+  @override
   String notificationMessage(String sender, String text) {
     return '$sender: $text';
   }
