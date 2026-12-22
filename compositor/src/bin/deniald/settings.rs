@@ -27,6 +27,9 @@ use tracing::warn;
 use denial_core::portal_protocol::{DesktopColorSchemePreference, DesktopThemeSnapshot};
 use denial_core::topology::OutputTransform;
 
+#[path = "settings/gamepad_wake.rs"]
+mod gamepad_wake;
+
 use super::atomic_file::{self, AtomicFileError};
 use super::window_layout::{
     DEFAULT_SCROLLING_COLUMN_FRACTION, MIN_SCROLLING_COLUMN_FRACTION, WindowLayoutKind,
