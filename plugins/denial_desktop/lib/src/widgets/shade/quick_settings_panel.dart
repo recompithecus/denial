@@ -47,7 +47,7 @@ import 'package:denial_flutter_sdk/effects.dart';
 
 import '../liquid/water_reveal.dart';
 import '../mobile_ui_metrics.dart';
-import 'display_detail_surface.dart';
+import 'brightness_range_bar.dart';
 import 'flashlight_detail_surface.dart';
 import 'liquid_range_bar.dart';
 import 'quick_settings_media_tile.dart';
@@ -1104,7 +1104,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
       const QuickSettingsGridItem(
         id: MobileQuickTileIds.brightness,
         span: QuickTileSpan.tall,
-        child: _BrightnessRangeBar(active: true),
+        child: BrightnessRangeBar(active: true),
       ),
     );
     addItem(
@@ -1689,52 +1689,6 @@ String _bluetoothStatusLabel(
     return l10n.commonScanning;
   }
   return l10n.commonOn;
-}
-
-class _BrightnessRangeBar extends LiveGatedConsumerWidget {
-  const _BrightnessRangeBar({this.active = true});
-
-  final bool active;
-
-  @override
-  bool get isLive => active;
-
-  @override
-  Widget buildLive(BuildContext context, WidgetRef ref) {
-    final part = ShellPart.of(context);
-    final output = ref.watch(
-      sceneDisplayLayoutProvider(part).select((layout) => layout?.mainOutput),
-    );
-    final brightness = ref.watch(
-      displayBrightnessProvider.select(
-        (state) => state.levels[output?.monitorId],
-      ),
-    );
-    final controller = ref.read(displayBrightnessProvider.notifier);
-    return LiquidRangeBar(
-      onLongPress: () {
-        ref.read(hapticsServiceProvider).heavyClick();
-        ref
-            .read(shellPopupControllerProvider.notifier)
-            .show(
-              keyName: 'display-details',
-              debugLabel: 'Display details',
-              builder: (_, handle) =>
-                  DisplayDetailSurface(part: part, onClose: handle.close),
-            );
-      },
-      iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
-      icon: Icons.brightness_6_rounded,
-      value: brightness,
-      trackColor: context.shellColors.brightnessTrack,
-      onChanged: (value) {
-        if (output != null) controller.setLevel(output, value);
-      },
-      onChangeEnd: (value) {
-        if (output != null) controller.commitLevel(output, value);
-      },
-    );
-  }
 }
 
 class _VolumeRangeBar extends LiveGatedConsumerWidget {
