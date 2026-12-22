@@ -1,0 +1,249 @@
+part of 'lock_screen_layer.dart';
+
+/// The playing media and the phone's notifications under the clock, as many
+/// as fit, newest first. Settings that hide notification content leave the
+/// media card with its player's name and controls only. They slide with the
+/// face and let drags through to the swipe; a tap asks for the PIN, then
+/// opens. The media card's controls work while locked.
+class _LockNotifications extends ConsumerWidget {
+  const _LockNotifications({
+    required this.face,
+    required this.fade,
+    required this.onOpen,
+  });
+
+  /// Where they go: [_MobileFace.notifications].
+  final _MobileFace face;
+
+  /// Out as the always-on picture comes, back as the screen lights.
+  final Animation<double> fade;
+
+  /// The tapped group's key, or [mediaPlayerOpenKey].
+  final ValueChanged<String> onOpen;
+
+  static const int _shown = 3;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(desktopNotificationsProvider);
+    final notifications = ref.read(desktopNotificationsProvider.notifier);
+    final hidden = state.lockPreview == NotificationPreviewMode.hidden;
+    final media = ref.watch(
+      mediaPlaybackProvider.select(
+        (playback) => playback.value?.available ?? false,
+      ),
+    );
+    // The shade's history: a notification stays after its popup is gone.
+    // A stacked group is one card with its app and count.
+    final groups = hidden
+        ? const <DesktopNotificationGroup>[]
+        : state.groups.take(_shown).toList(growable: false);
+    if (groups.isEmpty && !media) {
+      return const SizedBox.shrink();
+    }
+    final metrics = MobileUiMetrics.of(context);
+    final (rect, above) = face.notifications(
+      MediaQuery.sizeOf(context),
+      gap: metrics.visual(24),
+      padding: MediaQuery.viewPaddingOf(context),
+    );
+    return Positioned.fromRect(
+      rect: rect,
+      child: ClipRect(
+        child: SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          // Above the clock, the newest card sits next to it.
+          reverse: above,
+          child: BackdropGroup(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // The media card sits next to the clock.
+                if (media && !above)
+                  _LockMediaCard(
+                    showDetails: !hidden,
+                    fade: fade,
+                    onOpen: () => onOpen(mediaPlayerOpenKey),
+                  ),
+                for (final group in above ? groups.reversed : groups)
+                  Padding(
+                    key: ValueKey(group.key),
+                    padding: EdgeInsets.fromLTRB(
+                      metrics.visual(
+                        MobileNotificationMetrics.of(context).horizontalMargin,
+                      ),
+                      0,
+                      metrics.visual(
+                        MobileNotificationMetrics.of(context).horizontalMargin,
+                      ),
+                      metrics.visual(
+                        MobileNotificationMetrics.of(context).rowSpacing,
+                      ),
+                    ),
+                    // Swiped aside, it leaves the history; a swipe up still
+                    // opens the phone.
+                    child: Dismissible(
+                      key: ValueKey(group.key),
+                      direction: group.clearable
+                          ? MobileUiMetrics.notificationDismissDirection(
+                              context,
+                            )
+                          : DismissDirection.none,
+                      confirmDismiss: (_) async {
+                        // The controller drops the rows when it can.
+                        notifications.dismissGroupFromHistory(group.key);
+                        return false;
+                      },
+                      child: _LockNotificationPress(
+                        onTap: () {
+                          ref.read(hapticsServiceProvider).pulse();
+                          onOpen(group.key);
+                        },
+                        child: MobileNotificationCard(
+                          notification: group.newest.notification,
+                          group: group,
+                          interactive: false,
+                          previewMode: state.lockPreview,
+                          groupedBackdrop: true,
+                          fade: fade,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (media && above)
+                  _LockMediaCard(
+                    showDetails: !hidden,
+                    fade: fade,
+                    onOpen: () => onOpen(mediaPlayerOpenKey),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The playing media on the lock screen. Its own controls take their taps
+/// first; a tap anywhere else asks for the PIN, then opens the player.
+class _LockMediaCard extends ConsumerWidget {
+  const _LockMediaCard({
+    required this.showDetails,
+    required this.fade,
+    required this.onOpen,
+  });
+
+  final bool showDetails;
+  final Animation<double> fade;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playback = ref.watch(mediaPlaybackProvider).value;
+    if (playback == null || !playback.available) {
+      return const SizedBox.shrink();
+    }
+    final metrics = MobileUiMetrics.of(context);
+    return Padding(
+      key: const ValueKey(mediaPlayerOpenKey),
+      padding: EdgeInsets.fromLTRB(
+        metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
+        0,
+        metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
+        metrics.visual(MobileNotificationMetrics.of(context).rowSpacing),
+      ),
+      child: _LockNotificationPress(
+        onTap: () {
+          ref.read(hapticsServiceProvider).pulse();
+          onOpen();
+        },
+        child: MobileMediaCard(
+          playback: playback,
+          showDetails: showDetails,
+          groupedBackdrop: true,
+          fade: fade,
+        ),
+      ),
+    );
+  }
+}
+
+/// The card gives under the finger and springs back as the face leaves for
+/// the PIN.
+class _LockNotificationPress extends StatefulWidget {
+  const _LockNotificationPress({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_LockNotificationPress> createState() => _LockNotificationPressState();
+}
+
+class _LockNotificationPressState extends State<_LockNotificationPress>
+    with SingleTickerProviderStateMixin {
+  static const double _pressedScale = 0.95;
+
+  late final AnimationController _press = MotionController(
+    vsync: this,
+    duration: Motion.scaled(const Duration(milliseconds: 90)),
+    reverseDuration: Motion.scaled(const Duration(milliseconds: 380)),
+  );
+
+  // The release overshoots a little past full size before settling.
+  late final Animation<double> _scale = CurvedAnimation(
+    parent: _press,
+    curve: Curves.easeOut,
+    reverseCurve: Curves.easeInBack,
+  ).drive(Tween<double>(begin: 1.0, end: _pressedScale));
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  // A quick tap releases after the press finishes, when the card may
+  // already be gone with the lock screen.
+  void _release() {
+    if (mounted) _press.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      onTap: widget.onTap,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _LiftTapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<_LiftTapGestureRecognizer>(
+                _LiftTapGestureRecognizer.new,
+                (recognizer) => recognizer
+                  ..onTapDown = ((_) => _press.forward())
+                  ..onTapCancel = _release
+                  ..onTap = () {
+                    // A quick tap still shows the press before the release.
+                    _press.forward().whenCompleteOrCancel(_release);
+                    widget.onTap();
+                  },
+              ),
+        },
+        child: ScaleTransition(scale: _scale, child: widget.child),
+      ),
+    );
+  }
+}
+
+/// Takes the tap as the finger lifts instead of waiting out the face's
+/// double tap, so the PIN comes up at once.
+class _LiftTapGestureRecognizer extends TapGestureRecognizer {
+  @override
+  void handlePrimaryPointer(PointerEvent event) {
+    super.handlePrimaryPointer(event);
+    if (event is PointerUpEvent) resolve(GestureDisposition.accepted);
+  }
+}

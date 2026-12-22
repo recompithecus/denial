@@ -1,0 +1,317 @@
+import 'package:flutter/widgets.dart';
+
+/// Home's look on a phone: the names under icons, the app drawer and its
+/// search, an open folder, the hold menu and the home editor. Sizes are
+/// logical pixels; radii are before the user's roundness; durations are
+/// as tuned, and a widget that follows the user's animation speed scales
+/// them where it reads them. Spaces that are a
+/// step of the theme's unit come from [ShellSpaceScale], not from here.
+///
+/// Denial's values are what upstream's widgets draw.
+@immutable
+class ShellHomeTokens {
+  const ShellHomeTokens({
+    this.label = const TextStyle(
+      height: 1.06,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
+    this.labelShadowBlur = 8,
+    this.drawer = const ShellDrawerTokens(),
+    this.folder = const ShellFolderTokens(),
+    this.holdMenu = const ShellHoldMenuTokens(),
+    this.editor = const ShellHomeEditorTokens(),
+  });
+
+  /// Denial's home.
+  static const ShellHomeTokens denial = ShellHomeTokens();
+
+  /// An icon's name on home, in a folder and in the drawer; the user's
+  /// label size and the light ink apply on top.
+  final TextStyle label;
+
+  /// The shadow that keeps a name legible over any wallpaper.
+  final double labelShadowBlur;
+
+  final ShellDrawerTokens drawer;
+  final ShellFolderTokens folder;
+  final ShellHoldMenuTokens holdMenu;
+  final ShellHomeEditorTokens editor;
+}
+
+/// The app drawer and its search field.
+@immutable
+class ShellDrawerTokens {
+  const ShellDrawerTokens({
+    this.fieldHeight = 60,
+    this.glyph = 24,
+    this.pillArea = 72,
+    this.narrowWidth = 400,
+    this.fieldText = const TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.w500,
+      height: 1.25,
+      letterSpacing: 0,
+      decoration: TextDecoration.none,
+    ),
+    this.placeholderWeight = FontWeight.w400,
+    this.emptyText = const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w400,
+      height: 1.3,
+      letterSpacing: 0,
+      decoration: TextDecoration.none,
+    ),
+  });
+
+  /// The search field's height; its clear button is as wide.
+  final double fieldHeight;
+
+  /// A glyph inside the field.
+  final double glyph;
+
+  /// Under the last row while the keyboard is down: room for the home
+  /// gesture pill.
+  final double pillArea;
+
+  /// Below this width the drawer's edge drops to half a unit.
+  final double narrowWidth;
+
+  /// What is typed in the field.
+  final TextStyle fieldText;
+
+  /// The placeholder's weight; it takes [fieldText] otherwise.
+  final FontWeight placeholderWeight;
+
+  /// The line under the field when a search finds nothing.
+  final TextStyle emptyText;
+}
+
+/// An open folder: a panel grown out of the folder's icon, its name above.
+@immutable
+class ShellFolderTokens {
+  const ShellFolderTokens({
+    this.margin = 24,
+    this.padding = 22,
+    this.gap = 14,
+    this.maxTileWidth = 118,
+    this.tileHeight = 134,
+    this.titleHeight = 72,
+    this.radius = 34,
+    this.scrim = const Color(0x47000000),
+    this.tint = const Color(0x24ffffff),
+    this.open = const Duration(milliseconds: 380),
+    this.close = const Duration(milliseconds: 300),
+    this.title = const TextStyle(
+      fontSize: 28,
+      height: 1.15,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
+  });
+
+  /// The panel to the screen's sides.
+  final double margin;
+
+  /// The panel's apps to its edge.
+  final double padding;
+
+  /// Between the panel's apps.
+  final double gap;
+  final double maxTileWidth;
+  final double tileHeight;
+
+  /// The band above the panel that holds its name.
+  final double titleHeight;
+  final double radius;
+
+  /// Over home beneath the frost.
+  final Color scrim;
+
+  /// Over the frost inside the panel.
+  final Color tint;
+  final Duration open;
+  final Duration close;
+
+  /// The folder's name; light ink and the label's shadow apply on top.
+  final TextStyle title;
+}
+
+/// The menu a hold on an icon opens, on home and in the drawer.
+@immutable
+class ShellHoldMenuTokens {
+  const ShellHoldMenuTokens({
+    this.width = 264,
+    this.row = 52,
+    this.divider = 13,
+    this.padding = 6,
+    this.iconGap = 12,
+    this.margin = 12,
+    this.radius = 26,
+    this.dim = const Color(0x47000000),
+    this.open = const Duration(milliseconds: 320),
+    this.handOff = const Duration(milliseconds: 120),
+    this.fold = const Duration(milliseconds: 200),
+    this.shadow = const BoxShadow(
+      color: Color(0x38000000),
+      blurRadius: 28,
+      offset: Offset(0, 10),
+    ),
+    this.rowInset = 14,
+    this.rowIcon = 26,
+    this.glyph = 22,
+    this.rowRadius = 18,
+    this.press = 0.08,
+    this.pressDuration = const Duration(milliseconds: 90),
+    this.rowText = const TextStyle(
+      fontSize: 16,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+    ),
+  });
+
+  /// The menu's widest; a narrow screen takes less.
+  final double width;
+  final double row;
+
+  /// The band that holds the line between the app's shortcuts and the
+  /// shell's rows.
+  final double divider;
+
+  /// Rows to the menu's edge, all sides.
+  final double padding;
+
+  /// The menu to the held icon.
+  final double iconGap;
+
+  /// The menu to the screen's edges.
+  final double margin;
+  final double radius;
+
+  /// Over home beneath the menu.
+  final Color dim;
+  final Duration open;
+
+  /// The menu giving way to a drag.
+  final Duration handOff;
+  final Duration fold;
+  final BoxShadow shadow;
+
+  /// A row's content to its sides, and its icon to its words.
+  final double rowInset;
+
+  /// A row's icon box, and the glyph drawn in it.
+  final double rowIcon;
+  final double glyph;
+  final double rowRadius;
+
+  /// Ink over a pressed row, as an alpha.
+  final double press;
+  final Duration pressDuration;
+
+  /// A row's words; the panel's ink applies on top.
+  final TextStyle rowText;
+}
+
+/// The home editor: page cards over a dim, and the settings island.
+@immutable
+class ShellHomeEditorTokens {
+  const ShellHomeEditorTokens({
+    this.dim = 0.38,
+    this.top = 56,
+    this.bottom = 28,
+    this.cardsInset = 32,
+    this.cardGap = 24,
+    this.cardRadius = 28,
+    this.cardPadding = 14,
+    this.cardFill = 0.08,
+    this.cardBorder = 0.32,
+    this.cardBorderWidth = 1.5,
+    this.currentBorderWidth = 2.5,
+    this.addGlyph = 48,
+    this.addGap = 10,
+    this.removeSize = 44,
+    this.removeGlyph = 24,
+    this.islandGap = 24,
+    this.islandMaxWidth = 560,
+    this.islandMargin = 16,
+    this.islandRadius = 32,
+    this.islandPadding = const EdgeInsets.fromLTRB(22, 10, 22, 18),
+    this.rowPadding = 10,
+    this.rowPlate = 40,
+    this.rowGlyph = 21,
+    this.rowGap = 14,
+    this.lineGap = 2,
+    this.chevron = 22,
+    this.detail = const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+    this.switchSize = const Size(52, 32),
+    this.switchPadding = 4,
+    this.knob = 22,
+    this.doneGap = 10,
+    this.doneHeight = 48,
+  });
+
+  /// Black over home behind the editor, as an alpha.
+  final double dim;
+
+  /// Under the status inset, and above the screen's bottom.
+  final double top;
+  final double bottom;
+
+  /// The row of page cards to the screen's sides, and between two cards.
+  final double cardsInset;
+  final double cardGap;
+  final double cardRadius;
+
+  /// A page's thumbnail to its card's edge.
+  final double cardPadding;
+
+  /// Light ink over a card, and its outline, as alphas.
+  final double cardFill;
+  final double cardBorder;
+  final double cardBorderWidth;
+
+  /// The open page's outline, in the accent.
+  final double currentBorderWidth;
+
+  /// The add-page card's glyph and its gap to the words.
+  final double addGlyph;
+  final double addGap;
+
+  /// The disc that removes a page, over its card's top edge.
+  final double removeSize;
+  final double removeGlyph;
+
+  /// The cards to the settings island.
+  final double islandGap;
+  final double islandMaxWidth;
+
+  /// The island to the screen's sides.
+  final double islandMargin;
+  final double islandRadius;
+  final EdgeInsets islandPadding;
+
+  /// Above and below a row's content.
+  final double rowPadding;
+
+  /// A row's glyph disc and its glyph.
+  final double rowPlate;
+  final double rowGlyph;
+
+  /// A row's disc to its words, and its words to its control.
+  final double rowGap;
+
+  /// A row's name to its detail line.
+  final double lineGap;
+  final double chevron;
+
+  /// A row's detail line; secondary ink applies on top.
+  final TextStyle detail;
+  final Size switchSize;
+  final double switchPadding;
+  final double knob;
+
+  /// The last row to Done, and Done's height.
+  final double doneGap;
+  final double doneHeight;
+}
