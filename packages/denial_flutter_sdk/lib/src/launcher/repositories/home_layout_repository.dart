@@ -98,9 +98,10 @@ class HomeLayoutRepository {
             for (final id in ids)
               if (id is String && id.isNotEmpty) id,
           ],
-          _ => const [],
+          _ => _forkOffHome(decoded),
         },
-        newAppsOnHome: decoded['newAppsOnHome'] != false,
+        newAppsOnHome:
+            decoded['newAppsOnHome'] != false && decoded['addNewApps'] != false,
         sharedBottomRow: decoded['sharedBottomRow'] == true,
         loadStatus: HomeLayoutLoadStatus.loaded,
       );
@@ -110,6 +111,31 @@ class HomeLayoutRepository {
       }
       return const HomeSavedLayouts(loadStatus: HomeLayoutLoadStatus.failed);
     }
+  }
+
+  /// The apps a layout from the integration fork's home took off: it kept
+  /// `seen`, every app home had met, and placed the others; the seen apps
+  /// no layout places are off home. Its `addNewApps` is [newAppsOnHome].
+  /// The next save writes them as `offHome` and `newAppsOnHome`.
+  static List<String> _forkOffHome(Map<String, Object?> decoded) {
+    final seen = decoded['seen'];
+    if (seen is! List) return const [];
+    final placed = <String>{};
+    void place(Object? slot) {
+      if (slot is String) placed.add(slot);
+      if (slot is Map) {
+        if (slot['id'] case final String id) placed.add(id);
+        if (slot['apps'] case final List apps) placed.addAll(apps.whereType());
+      }
+    }
+
+    for (final key in ['slots', ...HomeOrientation.values.map((o) => o.name)]) {
+      if (decoded[key] case final List slots) slots.forEach(place);
+    }
+    return [
+      for (final id in seen)
+        if (id is String && id.isNotEmpty && !placed.contains(id)) id,
+    ];
   }
 
   static Future<void> _backupCorruptFile(File file) async {
@@ -122,30 +148,48 @@ class HomeLayoutRepository {
     }
   }
 
-  Future<void> saveLayouts(HomeSavedLayouts saved) async {
-    List<Object?> encode(List<HomeLayoutSlot?> slots) =>
-        slots.map(_encodeSlot).toList(growable: false);
+  /// The last save: each save starts once the one before it ended, so two
+  /// saves made in one frame never write into the file at once.
+  static Future<void> _lastSave = Future<void>.value();
+
+  /// Saves [saved]. Saves land in the order they were made, each whole: a
+  /// save writes a file beside the layout and renames it over the layout,
+  /// so a reader never sees one save's bytes after another's.
+  Future<void> saveLayouts(HomeSavedLayouts saved) {
+    final payload = _encode(saved);
+    return _lastSave = _lastSave.then((_) => _write(payload));
+  }
+
+  Future<void> _write(String payload) async {
     try {
       final file = await _paths.layoutFile();
-      final payload = jsonEncode({
-        'version': 6,
-        for (final MapEntry(:key, :value) in saved.layouts.entries)
-          key.name: encode(value),
-        if (saved.unassigned case final slots?) 'slots': encode(slots),
-        if (saved.pages.isNotEmpty)
-          'pages': {
-            for (final MapEntry(:key, :value) in saved.pages.entries)
-              key.name: value,
-          },
-        'drawer': saved.drawer,
-        if (saved.offHome.isNotEmpty) 'offHome': saved.offHome,
-        if (!saved.newAppsOnHome) 'newAppsOnHome': false,
-        'sharedBottomRow': saved.sharedBottomRow,
-      });
-      await file.writeAsString('$payload\n', flush: true);
+      final next = File('${file.path}.next');
+      await next.writeAsString(payload, flush: true);
+      await next.rename(file.path);
     } on Object {
       // Layout persistence is best effort; the in-memory layout remains valid.
     }
+  }
+
+  String _encode(HomeSavedLayouts saved) {
+    List<Object?> encode(List<HomeLayoutSlot?> slots) =>
+        slots.map(_encodeSlot).toList(growable: false);
+    final payload = jsonEncode({
+      'version': 6,
+      for (final MapEntry(:key, :value) in saved.layouts.entries)
+        key.name: encode(value),
+      if (saved.unassigned case final slots?) 'slots': encode(slots),
+      if (saved.pages.isNotEmpty)
+        'pages': {
+          for (final MapEntry(:key, :value) in saved.pages.entries)
+            key.name: value,
+        },
+      'drawer': saved.drawer,
+      if (saved.offHome.isNotEmpty) 'offHome': saved.offHome,
+      if (!saved.newAppsOnHome) 'newAppsOnHome': false,
+      'sharedBottomRow': saved.sharedBottomRow,
+    });
+    return '$payload\n';
   }
 
   HomeLayoutSlot? _decodeSlot(Object? item) {
