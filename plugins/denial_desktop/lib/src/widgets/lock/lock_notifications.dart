@@ -123,24 +123,36 @@ class _LockNotifications extends ConsumerWidget {
         ),
       ),
     );
-    // The last card fades out at the list's foot instead of being cut.
+    // The last card fades out at the list's foot instead of being cut,
+    // while there is more under it; scrolled to its end, it shows whole.
     if (look.notesFade > 0 && !above && rect.height > 0) {
       final hold = ((rect.height - look.notesFade) / rect.height)
           .clamp(0.0, 1.0)
           .toDouble();
-      list = ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: const [
-            Color(0xffffffff),
-            Color(0xffffffff),
-            Color(0x00ffffff),
-          ],
-          stops: [0, hold, 1],
-        ).createShader(bounds),
+      final controller = drag.controller;
+      list = ListenableBuilder(
+        listenable: controller,
         child: list,
+        builder: (context, list) {
+          final position = controller.hasClients ? controller.position : null;
+          final more = position == null || !position.hasContentDimensions
+              ? 1.0
+              : (position.extentAfter / look.notesFade).clamp(0.0, 1.0);
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0xffffffff),
+                const Color(0xffffffff),
+                Color.fromRGBO(255, 255, 255, 1 - more),
+              ],
+              stops: [0, hold, 1],
+            ).createShader(bounds),
+            child: list,
+          );
+        },
       );
     }
     if (cards != null) {
