@@ -4,6 +4,8 @@
 library;
 
 export 'src/platform/bridge/input_deck_client.dart' show InputDeckSnapshot;
+export 'src/platform/bridge/system_command_arguments.dart'
+    show SystemCommandArguments;
 export 'src/platform/bridge/input_method_panel_client.dart'
     show DenialInputMethod, DenialInputMethodPanel;
 
@@ -11,6 +13,8 @@ export 'src/platform/authentication_protocol.dart'
     show AuthenticationPromptStyle;
 export 'src/platform/denial_bridge.dart'
     show DenialBridge, DenialOutputControlException;
+export 'src/platform/denial_screenshot_event.dart'
+    show DenialScreenshotEvent, DenialScreenshotPending, DenialScreenshotSaved;
 export 'src/platform/bridge/user_verification_client.dart'
     show
         DenialUserVerification,
