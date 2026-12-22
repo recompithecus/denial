@@ -56,6 +56,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   double _height = 0.0;
   bool _dragging = false;
   final TextEditingController _responseController = TextEditingController();
+
+  /// The notifications' list, which takes the drags that scroll it.
+  final _notes = _LockNotesDrag();
+
   final FocusNode _responseFocus = FocusNode(
     debugLabel: 'lock-authentication-response',
   );
@@ -142,6 +146,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _motion.dispose();
     _face.dispose();
     _credentialReveal.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -358,16 +363,41 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   if (!face.pad!.contains(_doubleTapAt)) _blankDisplays();
                 }
               : null,
-          onPanStart: allowsSwipe ? (_) => _beginGesture() : null,
-          onPanUpdate: allowsSwipe
-              ? (details) => _updateGesture(details.delta, size.height)
+          // A drag on the notifications scrolls them while they have more
+          // to show that way; any other drag moves the face.
+          onPanDown: allowsSwipe
+              ? (details) => _notes.down(details.globalPosition)
               : null,
-          onPanCancel: allowsSwipe ? _cancelGesture : null,
+          onPanStart: allowsSwipe
+              ? (details) {
+                  if (!_notes.start(
+                    details.globalPosition,
+                    details.sourceTimeStamp,
+                  )) {
+                    _beginGesture();
+                  }
+                }
+              : null,
+          onPanUpdate: allowsSwipe
+              ? (details) {
+                  _notes.update(details);
+                  _updateGesture(details.delta, size.height);
+                }
+              : null,
+          onPanCancel: allowsSwipe
+              ? () {
+                  _notes.cancel();
+                  _cancelGesture();
+                }
+              : null,
           onPanEnd: allowsSwipe
-              ? (details) => _finishGesture(
-                  size.height,
-                  details.velocity.pixelsPerSecond.dy,
-                )
+              ? (details) {
+                  _notes.end(details);
+                  _finishGesture(
+                    size.height,
+                    details.velocity.pixelsPerSecond.dy,
+                  );
+                }
               : null,
           child: Stack(
             fit: StackFit.expand,
@@ -488,6 +518,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       // snapshot their blur would have nothing behind it.
                       _LockNotifications(
                         face: face,
+                        drag: _notes,
                         fade: _ambientHidden,
                         onOpen: _openAfterUnlock,
                       ),
