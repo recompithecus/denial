@@ -19,6 +19,7 @@ class RetainedWindowMotion extends SingleChildRenderObjectWidget {
     this.transformChild = true,
     this.cover = false,
     this.shadows = const <BoxShadow>[],
+    this.outline,
     super.child,
   });
 
@@ -44,6 +45,10 @@ class RetainedWindowMotion extends SingleChildRenderObjectWidget {
   /// Cast by the moving rounded rectangle, outside its clip.
   final List<BoxShadow> shadows;
 
+  /// A one-pixel line just inside the moving rounded rectangle, over the
+  /// child, so it keeps the shape's corners as it grows. Null draws none.
+  final Color? outline;
+
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderWindowMotion(
     progress,
@@ -56,6 +61,7 @@ class RetainedWindowMotion extends SingleChildRenderObjectWidget {
     transformChild,
     cover,
     shadows,
+    outline,
   );
 
   @override
@@ -71,6 +77,7 @@ class RetainedWindowMotion extends SingleChildRenderObjectWidget {
       transformChild,
       cover,
       shadows,
+      outline,
     );
   }
 }
@@ -87,6 +94,7 @@ class _RenderWindowMotion extends RenderProxyBox {
     this.transformChild,
     this.cover,
     this.shadows,
+    this.outline,
   );
 
   Animation<double> _progress;
@@ -99,6 +107,7 @@ class _RenderWindowMotion extends RenderProxyBox {
   bool transformChild;
   bool cover;
   List<BoxShadow> shadows;
+  Color? outline;
   final LayerHandle<ClipRRectLayer> _clip = LayerHandle<ClipRRectLayer>();
   final LayerHandle<TransformLayer> _transform = LayerHandle<TransformLayer>();
 
@@ -113,6 +122,7 @@ class _RenderWindowMotion extends RenderProxyBox {
     bool nextTransformChild,
     bool nextCover,
     List<BoxShadow> nextShadows,
+    Color? nextOutline,
   ) {
     if (_progress == progress &&
         begin == nextBegin &&
@@ -123,7 +133,8 @@ class _RenderWindowMotion extends RenderProxyBox {
         curve == nextCurve &&
         transformChild == nextTransformChild &&
         cover == nextCover &&
-        listEquals(shadows, nextShadows)) {
+        listEquals(shadows, nextShadows) &&
+        outline == nextOutline) {
       return;
     }
     if (_progress != progress) {
@@ -140,6 +151,7 @@ class _RenderWindowMotion extends RenderProxyBox {
     transformChild = nextTransformChild;
     cover = nextCover;
     shadows = nextShadows;
+    outline = nextOutline;
     _changed();
   }
 
@@ -219,6 +231,16 @@ class _RenderWindowMotion extends RenderProxyBox {
         oldLayer: _transform.layer,
       );
     }, oldLayer: _clip.layer);
+    final line = outline;
+    if (line != null) {
+      context.canvas.drawRRect(
+        shape.shift(offset).deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = line,
+      );
+    }
   }
 
   @override

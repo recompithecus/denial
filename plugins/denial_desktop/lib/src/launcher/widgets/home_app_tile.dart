@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../home_grid_geometry.dart';
@@ -41,21 +42,30 @@ class HomeAppTile extends StatelessWidget {
       '';
 
   /// Keeps white labels legible over any wallpaper.
-  static const List<Shadow> labelShadows = [
-    Shadow(color: ShellMediaColors.shadow, blurRadius: 8, offset: Offset(0, 1)),
+  static List<Shadow> labelShadowsOf(BuildContext context) => [
+    Shadow(
+      color: ShellMediaColors.shadow,
+      blurRadius: context.shellTokens.home.labelShadowBlur,
+      offset: const Offset(0, 1),
+    ),
   ];
 
-  static const TextStyle labelStyle = TextStyle(
-    color: ShellMediaColors.lightForeground,
-    height: 1.06,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0,
-    shadows: labelShadows,
-  );
+  /// An icon's name: the theme's label in light ink, over its shadow; the
+  /// user's label size applies on top. Inside a [HomeTileLabelScope], the
+  /// scope's style.
+  static TextStyle labelStyleOf(BuildContext context) =>
+      HomeTileLabelScope.maybeOf(context) ??
+      context.shellTokens.home.label.copyWith(
+        color: ShellMediaColors.lightForeground,
+        shadows: labelShadowsOf(context),
+      );
 
   @override
   Widget build(BuildContext context) {
     final name = nameOf(context, item);
+    // A folder's panel may draw its names at a size of its own.
+    final labelSize =
+        HomeTileLabelScope.maybeOf(context)?.fontSize ?? this.labelSize;
     return Semantics(
       button: true,
       label: item.isFolder
@@ -100,7 +110,7 @@ class HomeAppTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: labelStyle.copyWith(fontSize: labelSize),
+                style: labelStyleOf(context).copyWith(fontSize: labelSize),
               ),
             ),
           ),
@@ -108,6 +118,27 @@ class HomeAppTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Names drawn in [style] (its ink and shadows as they are) for the tiles
+/// below, in place of home's: an open folder's panel draws its own. A
+/// [TextStyle.fontSize] in it wins over the user's label size.
+class HomeTileLabelScope extends InheritedWidget {
+  const HomeTileLabelScope({
+    super.key,
+    required this.style,
+    required super.child,
+  });
+
+  final TextStyle style;
+
+  static TextStyle? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<HomeTileLabelScope>()
+      ?.style;
+
+  @override
+  bool updateShouldNotify(HomeTileLabelScope oldWidget) =>
+      style != oldWidget.style;
 }
 
 /// The folder plate that grows behind an app a dragged app rests on.

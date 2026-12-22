@@ -1141,6 +1141,8 @@ malformed-line-without-equals
 Type=Application
 Name=Notes App
 Name[fr]=Notes\sApp\sFR
+GenericName=Note taker
+GenericName[fr]=Prise\sde\snotes
 Exec=notes-bin --mode=edit --flag=a=b
 Icon=note-app
 Categories=Utility;Office;
@@ -1163,6 +1165,8 @@ Exec=notes-bin --new
       expect(app.iconPath, icon.path);
       expect(app.categories, ['Utility', 'Office']);
       expect(app.keywords, ['write;memo', 'draft note']);
+      expect(app.genericName, 'Prise de notes');
+      expect(app.searchableText, contains('prise de notes'));
       expect(app.startupWmClass, 'NotesMain');
       // A [Desktop Action] group that `Actions` does not list is no action.
       expect(app.actions, isEmpty);

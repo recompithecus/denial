@@ -1919,6 +1919,12 @@ abstract class AppLocalizations {
   /// **'{applicationName} · {count}'**
   String notificationGroupHeader(String applicationName, int count);
 
+  /// The last line of a notification group that shows only its newest rows: how many more it holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more from {applicationName}'**
+  String notificationGroupMore(int count, String applicationName);
+
   /// One message of a conversation in a notification.
   ///
   /// In en, this message translates to:
