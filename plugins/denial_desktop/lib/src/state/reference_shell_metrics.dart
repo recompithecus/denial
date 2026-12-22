@@ -155,8 +155,8 @@ class ReferenceShellMetrics {
     if (viewSize.height <= 0.0) {
       return 0.0;
     }
-    // The keys take 30% of the view, 40% of a landscape one; the shortcut
-    // row, the suggestion strip and the handle add to that. A split
+    // The keys take 30% of the view, 40% of a landscape one; the
+    // suggestion strip and the handle add to that. A split
     // keyboard has its strip and shortcut keys between its halves, so the
     // strip's height goes to its keys.
     final landscape = viewSize.width > viewSize.height;
@@ -168,8 +168,8 @@ class ReferenceShellMetrics {
           math.min(keys + oskSuggestionStripHeight, oskSplitKeysMaxHeight) +
           (stripOverHalves ? oskHalvesStripHeight : 0.0);
     } else {
-      final row = shortcuts && !landscape ? oskShortcutRowExtent : 0.0;
-      body = keys + row + oskSuggestionStripHeight;
+      // The shortcut keys show in the strip: the keyboard keeps its height.
+      body = keys + oskSuggestionStripHeight;
     }
     return math
         .max(
