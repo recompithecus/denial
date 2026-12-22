@@ -8,6 +8,17 @@ boundaries may change before 1.0.
 
 ### Added
 
+- A docked phone can work as a computer with its own screen off: Settings,
+  Monitor, Phone screen (`power.phoneScreenWithMonitor`, on by default).
+  Off, connecting a monitor turns the phone's panel off as closing a
+  laptop's lid does, once the monitor has shown its first frame: the
+  monitor is the only screen and runs the desktop shell, the panel's
+  touchscreen does nothing, and the power button turns the monitor off and
+  locks. A monitor that never shows a frame, or stops showing them, leaves
+  the panel on until it is connected again. Nothing is written to
+  `outputs.conf`. Unplugging the monitor turns the panel on with the mobile
+  shell. See
+  [docs/PHONE_AND_MONITOR.md](docs/PHONE_AND_MONITOR.md#monitor-only).
 - Version 3 of `denial-insets-v1` tells an app how much of its window the
   mobile status bar and home pill cover (`get_system_insets`): 48 and 24
   logical pixels on the phone, zero on a desk, in the desktop layout and for
@@ -77,6 +88,12 @@ boundaries may change before 1.0.
 
 ### Fixed
 
+- A phone whose built-in panel is dark beside a monitor, because
+  `disabled=` turns it off or its lid is closed, shows the desktop shell on
+  the monitor; the monitor showed the phone's layout. The Desktop view tile
+  in Quick Settings and the Dashboard's Mobile view button hide there,
+  since they could change nothing. A single display on a machine without a
+  built-in panel, such as a virtual machine, keeps the view you chose.
 - A touch during the GPU driver's own short boost could leave the GPU's
   minimum frequency raised for good, at about twice its idle clock. Denial
   now clears the minimum after an interaction and when it starts, which
