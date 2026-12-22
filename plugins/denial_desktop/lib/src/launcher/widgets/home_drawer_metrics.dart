@@ -1,5 +1,10 @@
+import 'dart:math' as math;
+
+import 'package:denial_flutter_sdk/applications.dart' show HomeGridLayout;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
+
+import '../home_grid_geometry.dart';
 
 /// Every space and size of the app drawer and its search, as the theme
 /// sets them. The spaces are steps of the theme's touch unit (`u`; `sp-s`
@@ -30,19 +35,19 @@ class HomeDrawerMetrics {
   /// Below this width the edge is [narrowEdge].
   double get narrowWidth => _drawer.narrowWidth;
 
-  /// Above the field, under the status bar (sp-m, the page top without a
-  /// bar).
-  double get top => _space.m;
+  /// `page-top` (sp-s): above the first row, under the status bar.
+  double get top => _space.s;
 
-  /// `gap-group` (sp-m): the field to the grid under it.
-  double get belowField => _space.m;
+  /// (sp-s): between the list and the field under it, which sits at the
+  /// bottom, by the thumb.
+  double get aboveField => _space.s;
 
-  /// Under the last row while the keyboard is down: room for the home
-  /// gesture pill (the drawer's clearance before search).
+  /// Under the field while the keyboard is down: room for the home gesture
+  /// pill.
   double get pillArea => _drawer.pillArea;
 
-  /// Under the last row while the keyboard is up (sp-m above its top).
-  double get aboveKeyboard => _space.m;
+  /// (sp-s): the field to the keyboard's top while the keyboard is up.
+  double get aboveKeyboard => _space.s;
 
   /// Between rows of icons (sp-m): as far apart as the columns are.
   double get rowGap => _space.m;
@@ -51,8 +56,23 @@ class HomeDrawerMetrics {
   /// (sp-m each).
   double get sectionGap => _space.m;
 
-  /// The "nothing found" line under the field (sp-l).
+  /// The "nothing found" line above the field (sp-l).
   double get emptyTop => _space.l;
+
+  /// `label-below` (sp-s): the Recent label to its row.
+  double get labelBelow => _space.labelBelow;
+
+  /// `hl` (u/4): how far the best match's pill stands out from its tile.
+  double get foundOutset => _space.xs;
+
+  /// How many recently opened apps the Recent row shows, at most: Simon's
+  /// choice, 20 Dec 2026. The SDK keeps 8 ([applicationRecentEntryLimit]).
+  static const int recentCount = 5;
+
+  /// How much of the accent the best match's pill takes over the sheet.
+  /// Proposal: the mock-up's value (app-drawer-design-mock, DIRECTION.md);
+  /// Simon chose "accent the best match only" and has not designed the mix.
+  static const double foundAccentShare = 0.34;
 
   // The field --------------------------------------------------------------
 
@@ -77,6 +97,48 @@ class HomeDrawerMetrics {
 
   /// The "nothing found" line.
   TextStyle get emptyText => _drawer.emptyText;
+
+  // The grid ---------------------------------------------------------------
+
+  /// The theme draws the drawer's own tiles ([ShellDrawerTokens.icon]);
+  /// otherwise the drawer shows home's tiles in home's columns.
+  bool get ownTiles => _drawer.icon != null;
+
+  /// An app's icon in the drawer.
+  double get icon => _drawer.icon ?? HomeTileMetrics.icon;
+
+  /// The space between two columns.
+  double get columnGap => ownTiles ? _drawer.columnGap : HomeGridLayout.gridGap;
+
+  /// (sp-s): an own tile's icon to its name.
+  double get labelGap => _space.s;
+
+  /// An own tile's name; null with home's tiles.
+  TextStyle? get label => _drawer.label;
+
+  /// The columns for a grid [width] wide: home's [homeColumns], or as many
+  /// own tiles as fit.
+  int columnsFor(double width, int homeColumns) {
+    final max = _drawer.tileMaxWidth;
+    if (!ownTiles || max == null) return homeColumns;
+    final fit = ((width + columnGap) / (max + columnGap)).floor();
+    return math.max(_drawer.minColumns, fit);
+  }
+
+  /// A tile's height, with or without the name under its icon.
+  double tileHeight({required bool labels}) {
+    if (!ownTiles) {
+      return labels ? HomeGridLayout.minTileHeight : HomeTileMetrics.iconBox;
+    }
+    final style = _drawer.label;
+    final line = (style?.fontSize ?? 0) * (style?.height ?? 1);
+    return labels ? icon + labelGap + 2 * line : icon;
+  }
+
+  /// Where a tile at [tile] draws its icon, in the same coordinates.
+  Rect iconRectIn(Rect tile) => ownTiles
+      ? Rect.fromLTWH(tile.center.dx - icon / 2, tile.top, icon, icon)
+      : HomeTileMetrics.iconRectIn(tile);
 
   /// The side space for a drawer [width] wide.
   double edgeFor(double width) => width < narrowWidth ? narrowEdge : edge;
