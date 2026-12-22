@@ -4,6 +4,9 @@ use super::managed_window::ManagedWindow;
 use super::*;
 use smithay::reexports::wayland_server::{Client, DataInit, Dispatch, GlobalDispatch, New};
 
+#[path = "insets/split.rs"]
+pub(crate) mod split;
+
 pub mod protocol {
     pub mod server {
         #![allow(
@@ -334,13 +337,15 @@ impl WaylandFrontend {
         }
         // A window resized above the keyboard ends where the keyboard
         // starts, so the home pill sits over the keyboard instead.
+        let pane = self.phone_pane(&root);
+        let top = pane.map_or(MOBILE_STATUS_INSET as u32, |pane| pane.top);
         let bottom = if self.keyboard_insets.resized.as_ref() == Some(&root) {
             0
         } else {
-            MOBILE_HOME_INSET
+            pane.map_or(MOBILE_HOME_INSET, |pane| pane.bottom)
         };
         (
-            super::app_scale::client_length(surface, MOBILE_STATUS_INSET as u32),
+            super::app_scale::client_length(surface, top),
             super::app_scale::client_length(surface, bottom),
         )
     }
@@ -391,7 +396,13 @@ impl WaylandFrontend {
     /// gives the height in logical pixels; the client gets its own.
     fn keyboard_inset_height(&self, surface: &WlSurface) -> u32 {
         if self.mobile_shell && self.surface_on_phone(surface) {
-            super::app_scale::client_length(surface, self.keyboard_insets.height)
+            let root = self
+                .owning_toplevel_surface(surface)
+                .unwrap_or_else(|| surface.clone());
+            let height = self
+                .phone_pane(&root)
+                .map_or(self.keyboard_insets.height, |pane| pane.overlap);
+            super::app_scale::client_length(surface, height)
         } else {
             0
         }
@@ -526,11 +537,19 @@ impl WaylandFrontend {
                 .into_iter()
                 .filter(|window| self.mobile_window_geometry(window).is_some())
                 .collect::<Vec<_>>();
-            self.mobile_shell = false;
             // A window keeps its full-screen wish (`mobile_fullscreen`) for
             // the way back: a client that asked once, when it mapped, does not
             // ask again. Only the phone reads it.
-            for window in &windows {
+            // A window first opened on the phone has no saved desktop
+            // placement. Seed that placement from its unsplit size.
+            let split = self.phone_split.take();
+            let unsplit = windows
+                .iter()
+                .map(|window| self.mobile_window_geometry(window))
+                .collect::<Vec<_>>();
+            self.phone_split = split;
+            self.mobile_shell = false;
+            for (window, unsplit) in windows.iter().zip(unsplit) {
                 let Some(root) = self.window_root_surface(window) else {
                     continue;
                 };
@@ -548,7 +567,7 @@ impl WaylandFrontend {
                         self.maximize_work_area(Some(&output.output), output.logical_geometry);
                     let bounds = shell_content_geometry(bounds, self.frame_for(window));
                     (
-                        initial_desktop_geometry(current.size, bounds),
+                        initial_desktop_geometry(unsplit.unwrap_or(current).size, bounds),
                         WindowGeometryAuthority::Pending,
                         WindowPlacementState::default(),
                     )
@@ -613,7 +632,14 @@ impl WaylandFrontend {
             .or_else(|| self.phone_output())
             .map(|output| output.logical_geometry)
             .or_else(|| self.fallback_output_geometry())?;
-        let top = if self_managed(&root) || self.mobile_fullscreen(&root) {
+        let pane = self.phone_pane(&root);
+        if let Some(pane) = pane {
+            geometry = pane.frame;
+        }
+        let top = if self_managed(&root)
+            || self.mobile_fullscreen(&root)
+            || pane.is_some_and(|pane| pane.top == 0)
+        {
             0
         } else {
             MOBILE_STATUS_INSET.min((geometry.size.h - 1).max(0))
@@ -621,15 +647,18 @@ impl WaylandFrontend {
         geometry.loc.y += top;
         geometry.size.h -= top;
         if self.keyboard_insets.resized.as_ref() == Some(&root) {
-            let height = i32::try_from(self.keyboard_insets.height).unwrap_or(i32::MAX);
+            let overlap = pane.map_or(self.keyboard_insets.height, |pane| pane.overlap);
+            let height = i32::try_from(overlap).unwrap_or(i32::MAX);
             geometry.size.h = geometry.size.h.saturating_sub(height).max(1);
         }
         Some(geometry)
     }
 
     fn mobile_fullscreen(&self, root: &WlSurface) -> bool {
-        self.window_record_for_surface(&root.id())
-            .is_some_and(|record| record.mobile_fullscreen)
+        self.phone_pane(root).is_none()
+            && self
+                .window_record_for_surface(&root.id())
+                .is_some_and(|record| record.mobile_fullscreen)
     }
 
     /// A phone window's own full-screen request: it fills the output, or
@@ -687,6 +716,11 @@ impl WaylandFrontend {
         let Some(geometry) = self.mobile_window_geometry(window) else {
             return 0;
         };
+        if let Some(root) = self.window_root_surface(window)
+            && let Some(pane) = self.phone_pane(&root)
+        {
+            return (geometry.loc.y - pane.frame.loc.y).max(0);
+        }
         self.output_for_geometry(geometry).map_or(0, |output| {
             (geometry.loc.y - output.logical_geometry.loc.y).max(0)
         })
