@@ -110,6 +110,7 @@ class ShellLockTokens {
     this.centredFace,
     this.dateFromRole = false,
     this.faceScrim = 0,
+    this.statusInFaceInk = false,
     this.notesBottomShare = 0.7,
     this.notesOverrun = 0,
     this.notesFade = 0,
@@ -219,6 +220,11 @@ class ShellLockTokens {
   /// first notification; turned and split it covers the clock's half and
   /// fades out over the half's last [ShellLockCentredFace.margin].
   final double faceScrim;
+
+  /// The phone face's status row (operator, marks, Wi-Fi, battery) in the
+  /// white face's ink on every theme, as the clock is; false takes the
+  /// theme's text ink.
+  final bool statusInFaceInk;
 
   /// A phone's notifications end at this share of the screen's height plus
   /// [notesOverrun], and the last one fades out over [notesFade]; 0 cuts it.

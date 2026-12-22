@@ -27,6 +27,7 @@ const centredTokens = ShellDesignTokens(
     ),
     dateFromRole: true,
     faceScrim: 0.28,
+    statusInFaceInk: true,
     notesOverrun: 88,
     notesFade: 44,
   ),

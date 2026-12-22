@@ -136,7 +136,11 @@ class _LockStatusIcons extends StatelessWidget {
       );
     }
     // The operator sits opposite the icons, as far in from the left edge as
-    // the battery is from the right.
+    // the battery is from the right. A theme may keep them white, as the
+    // clock is; null takes the theme's ink.
+    final ink = context.shellTokens.lock.statusInFaceInk
+        ? ShellMediaColors.lightForeground
+        : null;
     return Positioned(
       top: phoneTop(context),
       left: 28,
@@ -145,10 +149,10 @@ class _LockStatusIcons extends StatelessWidget {
         opacity: 0.92,
         child: Row(
           children: [
-            const Expanded(child: _LockOperatorName()),
+            Expanded(child: _LockOperatorName(color: ink)),
             const SizedBox(width: 16),
-            const PluginStatusMarks(lockScreen: true),
-            StatusIconCluster(battery: power.batteryStatus),
+            PluginStatusMarks(lockScreen: true, color: ink),
+            StatusIconCluster(battery: power.batteryStatus, color: ink),
           ],
         ),
       ),
@@ -157,7 +161,9 @@ class _LockStatusIcons extends StatelessWidget {
 }
 
 class _LockOperatorName extends ConsumerWidget {
-  const _LockOperatorName();
+  const _LockOperatorName({this.color});
+
+  final Color? color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,7 +180,7 @@ class _LockOperatorName extends ConsumerWidget {
       overflow: TextOverflow.ellipsis,
       softWrap: false,
       style: ShellText.base.copyWith(
-        color: context.shellColors.textPrimary,
+        color: color ?? context.shellColors.textPrimary,
         fontSize: _LockStatusIcons.phoneRowHeight,
         height: 1,
         fontWeight: FontWeight.w600,
