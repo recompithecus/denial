@@ -5483,4 +5483,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String homeAppMenuSemantics(String name) {
     return '$name选项';
   }
+
+  @override
+  String get homeAppMenuOpenInStore => '在应用商店中打开';
+
+  @override
+  String get homeAppMenuOpenWebsite => '打开网站';
 }
