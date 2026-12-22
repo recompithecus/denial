@@ -31,6 +31,17 @@ const ShellDesignTokens designLanguageTheme = ShellDesignTokens(
     roles: _roles,
   ),
   space: ShellSpaceScale(touchUnit: 22, pointerUnit: 12),
+  // Recents, direction C of the recents mock-up as Simon decided it (21 Dec
+  // 2026): the load as one strip of numbers under the card, a card's name
+  // in the title step, the card shrinking so its name clears the status
+  // bar, new samples written at once, and red (the destructive colour,
+  // Denial's token) only past a bad point.
+  recents: ShellRecentsTokens(
+    load: ShellRecentsLoad.strip,
+    cardLabel: null,
+    cardFitsRoom: true,
+    sampleBlend: Duration.zero,
+  ),
   radii: ShellRadiusScale(
     // R = the chip radius; everything floating or grouped takes it, and the
     // same surfaces for a pointer take half.
