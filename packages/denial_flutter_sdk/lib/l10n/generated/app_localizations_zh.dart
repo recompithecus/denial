@@ -5444,6 +5444,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeDrawerSemantics => '所有应用';
 
   @override
+  String get homeEditorDrawerKeyboard => '打开抽屉时弹出键盘';
+
+  @override
+  String get homeEditorDrawerKeyboardDetail => '关闭后，点按搜索框才弹出';
+
+  @override
+  String get homeEditorDrawerNames => '抽屉中显示应用名称';
+
+  @override
+  String get homeEditorDrawerNamesDetail => '关闭后，抽屉只显示图标';
+
+  @override
+  String get homeDrawerRecent => '最近';
+
+  @override
   String get homeAppMenuAppInfo => '应用信息';
 
   @override
