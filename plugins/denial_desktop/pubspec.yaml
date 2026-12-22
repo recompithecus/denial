@@ -20,6 +20,8 @@ dependencies:
   material_ui: ^1.14.0
   motor: ^1.1.0
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   test: ^1.31.1
   flutter_lints: ^6.0.0
 denial_plugin:
@@ -80,5 +82,9 @@ denial_plugin:
     label: Window frame
     min: 0
     max: 1
+  - contract: package:denial_flutter_sdk/themes.dart#ShellThemeContribution
+    label: Themes
+    min: 0
+    max: null
 flutter:
   uses-material-design: true
