@@ -59,6 +59,7 @@ impl Session<'_, '_> {
             flutter,
             events,
             event_loop,
+            active_output_confirmation,
             ..
         } = self;
         let max_outputs = *max_outputs;
@@ -71,15 +72,29 @@ impl Session<'_, '_> {
             outputs, selection, ..
         } = connected_outputs(drm_scanner, drm, max_outputs, output_configuration)?;
         policy_journal.record(&selection);
+        if let Some(frontend) = events.wayland.as_mut() {
+            frontend.set_connected_panels(selection.connected_panels());
+        }
         // The DPMS debounce judges connectors. A fallback output and the panels
         // under a closed lid are lit or dark by policy, so they are left out: a
         // monitor which drops its connector while asleep must not light the
         // fallback in its place, and closing the lid needs no debounce.
         let connector_decided = |name: &str| !selection.policy.overrides(name);
+        // While the phone's screen stays off beside a monitor, a dark panel
+        // lights only because the monitor's connector went away. A sleeping
+        // monitor may drop its connector, so the panel waits with the rest of
+        // the change until the debounce decides that the monitor has left.
+        let uncovered_panel = |name: &str| {
+            output_policy::panel_waits_for_monitor_removal(
+                name,
+                output_configuration.phone_screen_with_monitor,
+                scanouts.iter().any(|scanout| scanout.output.name == name),
+            )
+        };
         let observed_output_changed = output_properties_changed(
             outputs
                 .iter()
-                .filter(|output| connector_decided(&output.name)),
+                .filter(|output| connector_decided(&output.name) && !uncovered_panel(&output.name)),
             scanouts,
         );
         let dpms_debounce_bypassed = scanout_rebased
@@ -103,7 +118,9 @@ impl Session<'_, '_> {
                     .map(|scanout| scanout.output.id),
                 outputs
                     .iter()
-                    .filter(|output| connector_decided(&output.name))
+                    .filter(|output| {
+                        connector_decided(&output.name) && !uncovered_panel(&output.name)
+                    })
                     .map(|output| output.id),
             )
         };
@@ -128,6 +145,23 @@ impl Session<'_, '_> {
         } else {
             false
         };
+
+        if !topology_deferred {
+            // A monitor that left waits for its first frame again when it
+            // returns.
+            let connected = |name: &str| {
+                selection.lit.contains(name) || selection.unlit.iter().any(|unlit| unlit == name)
+            };
+            output_configuration
+                .monitor_checks
+                .retain_connected(connected);
+            if let Some(pending) = active_output_confirmation.as_mut() {
+                pending
+                    .rollback_configuration
+                    .monitor_checks
+                    .retain_connected(connected);
+            }
+        }
 
         if outputs.is_empty() && !topology_deferred {
             if !*outputs_disconnected {

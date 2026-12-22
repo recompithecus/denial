@@ -1322,6 +1322,56 @@ fn always_on_display_settings_default_on_and_follow_the_document() {
 }
 
 #[test]
+fn phone_screen_with_monitor_defaults_on_and_follows_the_document() {
+    let temporary = TemporaryDirectory::new("settings-phone-screen");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, br#"{"version":29}"#).unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(manager.phone_screen_with_monitor());
+
+    fs::write(
+        &path,
+        br#"{"version":29,"power":{"phoneScreenWithMonitor":false}}"#,
+    )
+    .unwrap();
+    let manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(!manager.phone_screen_with_monitor());
+
+    // Only an explicit `false` turns the phone's screen off.
+    fs::write(
+        &path,
+        br#"{"version":29,"power":{"phoneScreenWithMonitor":"false"}}"#,
+    )
+    .unwrap();
+    let manager = SettingsManager::load_path(path).unwrap();
+    assert!(manager.phone_screen_with_monitor());
+}
+
+#[test]
+fn phone_screen_with_monitor_follows_shell_updates() {
+    let temporary = TemporaryDirectory::new("settings-phone-screen-shell");
+    let mut manager = SettingsManager::load_path(temporary.settings_path()).unwrap();
+    assert!(manager.phone_screen_with_monitor());
+
+    let update = manager
+        .prepare_shell_update(
+            manager.revision(),
+            &shell_document(serde_json::json!({
+                "appearance": {"colorSchemePreference": "preferDark"},
+                "power": {"idleDpmsEnabled": false, "phoneScreenWithMonitor": false}
+            })),
+        )
+        .unwrap();
+    manager.commit(update).unwrap();
+    assert!(!manager.phone_screen_with_monitor());
+
+    let document: Value = serde_json::from_str(&manager.document_json().unwrap()).unwrap();
+    assert_eq!(document["power"]["phoneScreenWithMonitor"], false);
+    assert_eq!(document["power"]["idleDpmsEnabled"], false);
+}
+
+#[test]
 fn background_persist_coalesces_rapid_commits_and_flushes_on_drop() {
     let temporary = TemporaryDirectory::new("settings-bg-persist");
     let path = temporary.settings_path();
