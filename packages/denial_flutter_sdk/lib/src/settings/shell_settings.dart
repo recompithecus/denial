@@ -1459,6 +1459,7 @@ class ShellOskSettings {
   /// A keyboard on a view wide enough for it parts in two halves, one under
   /// each thumb. Off, it stays one board across the view.
   final bool split;
+
   /// Where the split keyboard's suggestions stand.
   final ShellOskLandscapeStrip landscapeStrip;
 
@@ -1859,6 +1860,7 @@ class ShellSettings {
     this.weather = const ShellWeatherSettings(),
     this.display = const ShellDisplaySettings(),
     this.plugins = const ShellPluginSettings(),
+    this.appsScale = 1.0,
   });
 
   // Blur levels are additive in schema 9. Keep emitting the derived legacy
@@ -1882,6 +1884,15 @@ class ShellSettings {
   final ShellDisplaySettings display;
   final ShellPluginSettings plugins;
 
+  /// App size (`apps.scale`): how many times larger than the shell deniald
+  /// draws apps, from 1 to 3. The shell reads it and never writes it: the
+  /// Settings app and deniald own it. The keyboard follows it.
+  final double appsScale;
+
+  /// The App size range deniald accepts.
+  static const double minimumAppsScale = 1.0;
+  static const double maximumAppsScale = 3.0;
+
   ShellSettings copyWith({
     InputDeckSettings? inputDeck,
     ShellLocalizationSettings? localization,
@@ -1899,6 +1910,7 @@ class ShellSettings {
     ShellWeatherSettings? weather,
     ShellDisplaySettings? display,
     ShellPluginSettings? plugins,
+    double? appsScale,
   }) {
     return ShellSettings(
       inputDeck: inputDeck ?? this.inputDeck,
@@ -1918,6 +1930,7 @@ class ShellSettings {
       weather: weather ?? this.weather,
       display: display ?? this.display,
       plugins: plugins ?? this.plugins,
+      appsScale: appsScale ?? this.appsScale,
     );
   }
 
@@ -2512,8 +2525,15 @@ class ShellSettings {
       weather: ShellWeatherSettings.fromJson(json['weather']),
       display: ShellDisplaySettings.fromJson(json['display']),
       plugins: ShellPluginSettings.fromJson(json['plugins']),
+      appsScale: _appsScale(_map(json['apps'])['scale']),
     );
   }
+
+  /// `apps.scale` as deniald reads it: a number in range, else 1.
+  static double _appsScale(Object? value) =>
+      value is num && value >= minimumAppsScale && value <= maximumAppsScale
+      ? value.toDouble()
+      : 1.0;
 
   @override
   bool operator ==(Object other) {
@@ -2533,7 +2553,8 @@ class ShellSettings {
         other.phoneTriggers == phoneTriggers &&
         other.weather == weather &&
         other.display == display &&
-        other.plugins == plugins;
+        other.plugins == plugins &&
+        other.appsScale == appsScale;
   }
 
   @override
@@ -2554,6 +2575,7 @@ class ShellSettings {
     weather,
     display,
     plugins,
+    appsScale,
   );
 }
 

@@ -39,6 +39,7 @@ class ReferenceInputLayoutCoordinator {
     bool resizeApps = false,
     bool splitKeyboard = true,
     bool stripOverHalves = false,
+    double appScale = 1.0,
     DenialWindow? overLockWindow,
     HomeWidgetRegionsSnapshot homeWidgetRegions =
         HomeWidgetRegionsSnapshot.empty,
@@ -64,6 +65,7 @@ class ReferenceInputLayoutCoordinator {
       shortcuts: shortcuts,
       split: splitKeyboard,
       stripOverHalves: stripOverHalves,
+      appScale: appScale,
     );
     List<Rect> softwareKeyboardRegions({required bool scrollStripVisible}) =>
         ReferenceShellMetrics.softwareKeyboardRegions(
@@ -73,6 +75,7 @@ class ReferenceInputLayoutCoordinator {
           shortcuts: shortcuts,
           split: splitKeyboard,
           stripOverHalves: stripOverHalves,
+          appScale: appScale,
         );
     // The calls app's window over the lock screen takes its touches; the
     // keyboard stays with the lock screen.
@@ -127,6 +130,7 @@ class ReferenceInputLayoutCoordinator {
           overlay.geometry!.size,
           resolvedEdgePanelProgress,
           stripOverHalves: stripOverHalves,
+          appScale: appScale,
           shortcuts: shortcuts,
           split: splitKeyboard,
         ),
@@ -210,6 +214,7 @@ class ReferenceInputLayoutCoordinator {
             shortcuts: shortcuts,
             split: splitKeyboard,
             stripOverHalves: stripOverHalves,
+            appScale: appScale,
           ),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize),
