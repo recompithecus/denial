@@ -74,6 +74,7 @@ class LauncherContext {
     required this.strings,
     required this.linkCursor,
     required this.textCursor,
+    this.onContextMenu,
   });
 
   /// Immutable snapshot; hosts retain its identity until catalog/locale changes.
@@ -97,6 +98,11 @@ class LauncherContext {
   final LauncherStrings strings;
   final MouseCursor linkCursor;
   final MouseCursor textCursor;
+
+  /// Opens an application's menu at a global position, on a right click or
+  /// a hold; null when the host has none.
+  final void Function(String applicationId, Offset globalPosition)?
+  onContextMenu;
 }
 
 abstract interface class LauncherStrings {
