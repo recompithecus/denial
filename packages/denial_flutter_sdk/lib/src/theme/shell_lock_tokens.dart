@@ -115,6 +115,7 @@ class ShellLockTokens {
     this.notesOverrun = 0,
     this.notesFade = 0,
     this.cards,
+    this.notesGroups = 3,
   });
 
   /// Denial's lock screen.
@@ -235,4 +236,9 @@ class ShellLockTokens {
   /// The cards on the lock screen; null takes the theme's
   /// [ShellNotificationTokens], the shade's.
   final ShellNotificationTokens? cards;
+
+  /// The most notification groups (one per app, unless a sender splits
+  /// them) the lock screen shows, newest first; null shows them all, and
+  /// the list scrolls.
+  final int? notesGroups;
 }

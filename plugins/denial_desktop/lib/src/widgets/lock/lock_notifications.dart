@@ -26,12 +26,9 @@ class _LockNotifications extends ConsumerWidget {
   /// The tapped group's key, or [mediaPlayerOpenKey].
   final ValueChanged<String> onOpen;
 
-  static const int _shown = 3;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(desktopNotificationsProvider);
-    final notifications = ref.read(desktopNotificationsProvider.notifier);
     final hidden = state.lockPreview == NotificationPreviewMode.hidden;
     final media = ref.watch(
       mediaPlaybackProvider.select(
@@ -42,7 +39,7 @@ class _LockNotifications extends ConsumerWidget {
     // A stacked group is one card with its app and count.
     final groups = hidden
         ? const <DesktopNotificationGroup>[]
-        : state.groups.take(_shown).toList(growable: false);
+        : _newest(state.groups, context.shellTokens.lock.notesGroups);
     if (groups.isEmpty && !media) {
       return const SizedBox.shrink();
     }
@@ -58,68 +55,30 @@ class _LockNotifications extends ConsumerWidget {
       look: look,
       cardMargin: metrics.visual(tokens.horizontalMargin),
     );
+    // From the clock outward: the media card next to it, then the groups,
+    // newest first. Built as they scroll in: with no limit on the groups
+    // (ShellLockTokens.notesGroups) the list can be long.
+    final items = <Widget Function()>[
+      if (media)
+        () => _LockMediaCard(
+          showDetails: !hidden,
+          fade: fade,
+          onOpen: () => onOpen(mediaPlayerOpenKey),
+        ),
+      for (final group in groups)
+        () => _row(context, ref, group, tokens, state.lockPreview),
+    ];
     Widget list = ClipRect(
       key: drag.viewport,
-      child: SingleChildScrollView(
-        controller: drag.controller,
-        physics: const _LockNotesPhysics(),
-        // Above the clock, the newest card sits next to it.
-        reverse: above,
-        child: BackdropGroup(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // The media card sits next to the clock.
-              if (media && !above)
-                _LockMediaCard(
-                  showDetails: !hidden,
-                  fade: fade,
-                  onOpen: () => onOpen(mediaPlayerOpenKey),
-                ),
-              for (final group in above ? groups.reversed : groups)
-                Padding(
-                  key: ValueKey(group.key),
-                  padding: EdgeInsets.fromLTRB(
-                    metrics.visual(tokens.horizontalMargin),
-                    0,
-                    metrics.visual(tokens.horizontalMargin),
-                    metrics.visual(tokens.rowSpacing),
-                  ),
-                  // Swiped aside, it leaves the history; a swipe up still
-                  // opens the phone.
-                  child: Dismissible(
-                    key: ValueKey(group.key),
-                    direction: group.clearable
-                        ? MobileUiMetrics.notificationDismissDirection(context)
-                        : DismissDirection.none,
-                    confirmDismiss: (_) async {
-                      // The controller drops the rows when it can.
-                      notifications.dismissGroupFromHistory(group.key);
-                      return false;
-                    },
-                    child: _LockNotificationPress(
-                      onTap: () {
-                        ref.read(hapticsServiceProvider).pulse();
-                        onOpen(group.key);
-                      },
-                      child: _card(
-                        group,
-                        tokens,
-                        state.lockPreview,
-                        () => notifications.dismissGroupFromHistory(group.key),
-                      ),
-                    ),
-                  ),
-                ),
-              if (media && above)
-                _LockMediaCard(
-                  showDetails: !hidden,
-                  fade: fade,
-                  onOpen: () => onOpen(mediaPlayerOpenKey),
-                ),
-            ],
-          ),
+      child: BackdropGroup(
+        child: ListView.builder(
+          controller: drag.controller,
+          physics: const _LockNotesPhysics(),
+          padding: EdgeInsets.zero,
+          // Above the clock, the newest card sits next to it.
+          reverse: above,
+          itemCount: items.length,
+          itemBuilder: (context, index) => items[index](),
         ),
       ),
     );
@@ -165,6 +124,57 @@ class _LockNotifications extends ConsumerWidget {
   /// per-app group with its newest [ShellNotificationTokens.lockGroupRows]
   /// and a line for the rest. Its cross, where the theme draws one, clears
   /// it as a swipe does.
+  /// The newest [limit] groups, or all of them when [limit] is null.
+  static List<DesktopNotificationGroup> _newest(
+    List<DesktopNotificationGroup> groups,
+    int? limit,
+  ) => limit == null ? groups : groups.take(limit).toList(growable: false);
+
+  /// One group in the list: swiped aside, it leaves the history; a swipe up
+  /// still opens the phone, and a tap asks for the PIN, then opens it.
+  Widget _row(
+    BuildContext context,
+    WidgetRef ref,
+    DesktopNotificationGroup group,
+    ShellNotificationTokens tokens,
+    NotificationPreviewMode preview,
+  ) {
+    final metrics = MobileUiMetrics.of(context);
+    final notifications = ref.read(desktopNotificationsProvider.notifier);
+    return Padding(
+      key: ValueKey(group.key),
+      padding: EdgeInsets.fromLTRB(
+        metrics.visual(tokens.horizontalMargin),
+        0,
+        metrics.visual(tokens.horizontalMargin),
+        metrics.visual(tokens.rowSpacing),
+      ),
+      child: Dismissible(
+        key: ValueKey(group.key),
+        direction: group.clearable
+            ? MobileUiMetrics.notificationDismissDirection(context)
+            : DismissDirection.none,
+        confirmDismiss: (_) async {
+          // The controller drops the rows when it can.
+          notifications.dismissGroupFromHistory(group.key);
+          return false;
+        },
+        child: _LockNotificationPress(
+          onTap: () {
+            ref.read(hapticsServiceProvider).pulse();
+            onOpen(group.key);
+          },
+          child: _card(
+            group,
+            tokens,
+            preview,
+            () => notifications.dismissGroupFromHistory(group.key),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _card(
     DesktopNotificationGroup group,
     ShellNotificationTokens tokens,
