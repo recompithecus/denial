@@ -6,6 +6,7 @@ import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
 import 'shell_notification_tokens.dart';
 import 'shell_radius_scale.dart';
+import 'shell_recents_tokens.dart';
 import 'shell_shade_tokens.dart';
 import 'shell_space_scale.dart';
 import 'shell_state_style.dart';
@@ -32,6 +33,7 @@ class ShellDesignTokens {
     this.home = ShellHomeTokens.denial,
     this.lock = ShellLockTokens.denial,
     this.notifications = ShellNotificationTokens.denial,
+    this.recents = ShellRecentsTokens.denial,
   });
 
   /// The id of Denial's own look: the theme used when the setting names
@@ -65,4 +67,7 @@ class ShellDesignTokens {
 
   /// A phone's notification cards.
   final ShellNotificationTokens notifications;
+
+  /// Recents on a phone: the cards' names and fit, and the load under them.
+  final ShellRecentsTokens recents;
 }
