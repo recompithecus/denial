@@ -172,6 +172,7 @@ class ReferenceInputLayoutCoordinator {
       softwareKeyboardRegions,
       splitKeyboard: splitKeyboard,
       stripOverHalves: stripOverHalves,
+      appScale: appScale,
       homeWidgetRegions: homeWidgetRegions,
     );
   }
@@ -190,6 +191,7 @@ class ReferenceInputLayoutCoordinator {
     softwareKeyboardRegions, {
     required bool splitKeyboard,
     required bool stripOverHalves,
+    required double appScale,
     required HomeWidgetRegionsSnapshot homeWidgetRegions,
   }) {
     final quickSettingsActive = state.quickSettingsEngaged;

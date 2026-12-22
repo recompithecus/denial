@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'mobile_primary_window_stage.dart';
 import '../../widgets/phone_split_stage.dart';
 import '../../state/osk_split.dart';
+import '../../state/osk_app_scale.dart';
 import '../../state/osk_strip_halves.dart';
 import '../../state/reference_shell_metrics.dart';
 import '../../state/phone_desk.dart';
@@ -87,6 +88,7 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
                                 stripOverHalves: ref.watch(
                                   oskStripOverHalvesProvider,
                                 ),
+                                appScale: ref.watch(oskAppScaleProvider),
                               )
                             : 0,
                         resizeApps: resizeApps,
