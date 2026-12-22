@@ -54,5 +54,13 @@ class FakePhotoService implements PhotoSearchService {
   Future<void> close() async => closed = true;
 }
 
-PhotoHit hit(String name, {PhotoHitKind kind = PhotoHitKind.description, String word = ''}) =>
-    PhotoHit(path: '/home/u/Pictures/$name.jpg', score: 0.3, kind: kind, word: word);
+PhotoHit hit(
+  String name, {
+  PhotoHitKind kind = PhotoHitKind.description,
+  String word = '',
+}) => PhotoHit(
+  path: '/home/u/Pictures/$name.jpg',
+  score: 0.3,
+  kind: kind,
+  word: word,
+);

@@ -83,23 +83,19 @@ class PortalOpenWith {
           }
         });
     try {
-      final reply = await DBusRemoteObject(
-        _client,
-        name: _portal,
-        path: DBusObjectPath(_path),
-      ).callMethod(
-        'org.freedesktop.portal.OpenURI',
-        'OpenFile',
-        [
-          const DBusString(''),
-          DBusUnixFd(ResourceHandle.fromFile(file)),
-          DBusDict.stringVariant({
-            'ask': const DBusBoolean(true),
-            'handle_token': DBusString(token),
-          }),
-        ],
-        replySignature: DBusSignature('o'),
-      );
+      final reply =
+          await DBusRemoteObject(
+            _client,
+            name: _portal,
+            path: DBusObjectPath(_path),
+          ).callMethod('org.freedesktop.portal.OpenURI', 'OpenFile', [
+            const DBusString(''),
+            DBusUnixFd(ResourceHandle.fromFile(file)),
+            DBusDict.stringVariant({
+              'ask': const DBusBoolean(true),
+              'handle_token': DBusString(token),
+            }),
+          ], replySignature: DBusSignature('o'));
       handle = reply.values[0].asObjectPath().value;
       for (final signal in early) {
         if (signal.path.value == handle) settle(signal);

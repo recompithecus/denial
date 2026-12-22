@@ -6,18 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_photo_bus.dart';
 
-DBusValue _hits(List<(String, double, String, String)> list) => DBusArray(
-  DBusSignature('(sdss)'),
-  [
-    for (final (path, score, kind, word) in list)
-      DBusStruct([
-        DBusString(path),
-        DBusDouble(score),
-        DBusString(kind),
-        DBusString(word),
-      ]),
-  ],
-);
+DBusValue _hits(List<(String, double, String, String)> list) =>
+    DBusArray(DBusSignature('(sdss)'), [
+      for (final (path, score, kind, word) in list)
+        DBusStruct([
+          DBusString(path),
+          DBusDouble(score),
+          DBusString(kind),
+          DBusString(word),
+        ]),
+    ]);
 
 void main() {
   test('a reply keeps hits in order with their kind and word', () {
@@ -39,12 +37,18 @@ void main() {
       'ones', () {
     final closest = decodeAnswer([
       const DBusString('ok'),
-      _hits([('/p/a.jpg', 0.2, 'closest', ''), ('/p/b.jpg', 0.19, 'closest', '')]),
+      _hits([
+        ('/p/a.jpg', 0.2, 'closest', ''),
+        ('/p/b.jpg', 0.19, 'closest', ''),
+      ]),
     ]);
     expect(closest.closest, isTrue);
     final mixed = decodeAnswer([
       const DBusString('ok'),
-      _hits([('/p/a.jpg', 0.2, 'closest', ''), ('/p/b.jpg', 0.3, 'description', '')]),
+      _hits([
+        ('/p/a.jpg', 0.2, 'closest', ''),
+        ('/p/b.jpg', 0.3, 'description', ''),
+      ]),
     ]);
     expect(mixed.hits.map((hit) => hit.path), ['/p/b.jpg']);
     expect(mixed.closest, isFalse);
@@ -112,7 +116,12 @@ void main() {
       expect((await service.similar('/p/x.jpg', 50)).hits, isEmpty);
       expect(
         await service.state(),
-        const PhotoIndexState(done: 10, total: 12, textPending: 3, charging: false),
+        const PhotoIndexState(
+          done: 10,
+          total: 12,
+          textPending: 3,
+          charging: false,
+        ),
       );
       final changed = service.changed.first;
       // The match is added asynchronously.

@@ -76,33 +76,36 @@ void main() {
     return path;
   }
 
-  test('the file goes to the portal as a descriptor, ask=true, read-only',
-      () async {
-    final outcome = await PortalOpenWith(shellBus).open(photo('jpeg bytes'));
-    expect(outcome, OpenWithOutcome.opened);
-    expect(portal.read, ['jpeg bytes']);
-    expect(portal.options.single['ask'], isTrue);
-    expect(portal.options.single.containsKey('writable'), isFalse);
-  });
+  test(
+    'the file goes to the portal as a descriptor, ask=true, read-only',
+    () async {
+      final outcome = await PortalOpenWith(shellBus).open(photo('jpeg bytes'));
+      expect(outcome, OpenWithOutcome.opened);
+      expect(portal.read, ['jpeg bytes']);
+      expect(portal.options.single['ask'], isTrue);
+      expect(portal.options.single.containsKey('writable'), isFalse);
+    },
+  );
 
-  test('Cancel in the chooser answers cancelled; an ended request ended',
-      () async {
-    portal.code = 1;
-    expect(
-      await PortalOpenWith(shellBus).open(photo('x')),
-      OpenWithOutcome.cancelled,
-    );
-    portal.code = 2;
-    expect(
-      await PortalOpenWith(shellBus).open(photo('x')),
-      OpenWithOutcome.ended,
-    );
-  });
+  test(
+    'Cancel in the chooser answers cancelled; an ended request ended',
+    () async {
+      portal.code = 1;
+      expect(
+        await PortalOpenWith(shellBus).open(photo('x')),
+        OpenWithOutcome.cancelled,
+      );
+      portal.code = 2;
+      expect(
+        await PortalOpenWith(shellBus).open(photo('x')),
+        OpenWithOutcome.ended,
+      );
+    },
+  );
 
   test('a photo deleted since the search never reaches the portal', () async {
-    final outcome = await PortalOpenWith(
-      shellBus,
-    ).open(p.join(dir.path, 'gone.jpg'));
+    final outcome = await PortalOpenWith(shellBus)
+        .open(p.join(dir.path, 'gone.jpg'));
     expect(outcome, OpenWithOutcome.missing);
     expect(portal.read, isEmpty);
   });
@@ -128,7 +131,10 @@ void main() {
     await portalBus.releaseName('org.freedesktop.portal.Desktop');
     opened.add(File(path).openSync());
     expect(await openWith.open(path), OpenWithOutcome.failed);
-    expect(() => opened.last.positionSync(), throwsA(isA<FileSystemException>()));
+    expect(
+      () => opened.last.positionSync(),
+      throwsA(isA<FileSystemException>()),
+    );
   });
 
   test('without a portal it fails, quietly', () async {

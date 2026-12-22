@@ -81,11 +81,13 @@ class PhotoThumbnails {
 
   /// The thumbnail of [path], or null when the photo is gone or cannot be
   /// read. The same request in flight is shared.
-  Future<ImageProvider?> of(String path) =>
-      _made.putIfAbsent(path, () => _of(path).whenComplete(() {
-        // Kept only while the file is: a changed photo asks again.
-        _made.remove(path);
-      }));
+  Future<ImageProvider?> of(String path) => _made.putIfAbsent(
+    path,
+    () => _of(path).whenComplete(() {
+      // Kept only while the file is: a changed photo asks again.
+      _made.remove(path);
+    }),
+  );
 
   Future<ImageProvider?> _of(String path) async {
     final FileStat stat;
@@ -146,9 +148,11 @@ class PhotoThumbnails {
       final bytes = await File(path).readAsBytes();
       final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
-      final scale = side / (descriptor.width > descriptor.height
-          ? descriptor.width
-          : descriptor.height);
+      final scale =
+          side /
+          (descriptor.width > descriptor.height
+              ? descriptor.width
+              : descriptor.height);
       final codec = await descriptor.instantiateCodec(
         targetWidth: scale < 1 ? (descriptor.width * scale).round() : null,
         targetHeight: scale < 1 ? (descriptor.height * scale).round() : null,

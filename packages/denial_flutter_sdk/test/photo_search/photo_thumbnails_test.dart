@@ -129,7 +129,8 @@ void main() {
     tester,
   ) async {
     // 40 × 20 pixels stored, orientation 6 (turned a quarter clockwise).
-    final bytes = File('test/photo_search/fixtures/rotated.jpg').readAsBytesSync();
+    final bytes = File('test/photo_search/fixtures/rotated.jpg')
+        .readAsBytesSync();
     final image = await tester.runAsync(() => _decode(bytes));
     expect((image!.width, image.height), (20, 40));
   });
