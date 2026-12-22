@@ -1307,6 +1307,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get rotateScreen => '旋转屏幕';
+
+  @override
   String get quickSettingsAutoRotate => '自动旋转';
 
   @override
@@ -1381,6 +1384,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickSettingsSettingsUnavailable => '设置不可用。';
+
+  @override
+  String get quickSettingsNightLight => '护眼模式';
+
+  @override
+  String get quickSettingsNightLightSun => '日落到日出';
 
   @override
   String get quickSettingsSilent => '静音';
@@ -5451,4 +5460,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetNeedsSetup => '点按以设置';
+
+  @override
+  String get selectionActionCopy => '复制';
+
+  @override
+  String get selectionActionCut => '剪切';
+
+  @override
+  String get selectionActionPaste => '粘贴';
+
+  @override
+  String get selectionActionSelectAll => '全选';
+
+  @override
+  String get selectionActionDismiss => '关闭选择操作';
 }
