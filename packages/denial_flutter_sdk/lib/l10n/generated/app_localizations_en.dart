@@ -1367,6 +1367,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get rotateScreen => 'Rotate the screen';
+
+  @override
   String get quickSettingsAutoRotate => 'Auto-rotate';
 
   @override
@@ -1444,6 +1447,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsSettingsUnavailable => 'Settings are unavailable.';
+
+  @override
+  String get quickSettingsNightLight => 'Night light';
+
+  @override
+  String get quickSettingsNightLightSun => 'Sunset to sunrise';
 
   @override
   String get quickSettingsSilent => 'Silent';
@@ -5738,4 +5747,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetNeedsSetup => 'Tap to set up';
+
+  @override
+  String get selectionActionCopy => 'Copy';
+
+  @override
+  String get selectionActionCut => 'Cut';
+
+  @override
+  String get selectionActionPaste => 'Paste';
+
+  @override
+  String get selectionActionSelectAll => 'Select all';
+
+  @override
+  String get selectionActionDismiss => 'Dismiss selection actions';
 }
