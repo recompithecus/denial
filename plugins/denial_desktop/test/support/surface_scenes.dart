@@ -10,6 +10,7 @@ import 'package:denial_desktop/src/launcher/home_interactions.dart';
 import 'package:denial_desktop/src/launcher/home_resize_controller.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_menu_layer.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_folder_panel.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_page_editor.dart';
 import 'package:denial_desktop/src/state/osk_split.dart';
@@ -275,6 +276,29 @@ final _popup = _note(
 
 List<Object> _none() => const [];
 
+/// The id a launch of [app] leaves in the history.
+String recentIdOf(HomeGridItem app) => homeDrawerRecentId(app)!;
+
+/// A launch history in memory.
+class _Recents implements ApplicationRecentsStore {
+  const _Recents(this.entries);
+  final List<String> entries;
+  @override
+  Future<List<String>> readEntries() async => entries;
+  @override
+  Future<void> saveEntries(List<String> entries) async {}
+}
+
+/// The drawer's state: the grid with its choices, a launch history of
+/// three apps, and no hidden apps.
+List<Object> _drawerState() => [
+  homeGridControllerProvider.overrideWith(() => _Grid(_apps)),
+  applicationRecentsStoreProvider.overrideWithValue(
+    _Recents([for (final app in _apps.take(3)) recentIdOf(app)]),
+  ),
+  homeDrawerHiddenAppsProvider.overrideWith((ref) async => const []),
+];
+
 List<Object> _locked({bool notes = false}) => [
   authenticationProvider.overrideWith(_Auth.new),
   desktopNotificationsProvider.overrideWith(
@@ -295,7 +319,7 @@ Widget _drawer(Size size) => HomeAppDrawer(
 
 SurfaceScene _hold({required bool fromDrawer}) => (
   name: fromDrawer ? 'drawer-hold' : 'home-hold',
-  overrides: _none,
+  overrides: fromDrawer ? _drawerState : _none,
   build: (size, props) => HomeInteractionScope(
     interactions: props.interactions,
     child: Stack(
@@ -327,7 +351,7 @@ Widget _lock(Size size, SurfaceProps props) =>
 final List<SurfaceScene> surfaceScenes = [
   (
     name: 'drawer',
-    overrides: _none,
+    overrides: _drawerState,
     build: (size, props) => _drawer(size),
     then: null,
   ),
@@ -370,12 +394,16 @@ final List<SurfaceScene> surfaceScenes = [
         page: 0,
         drawer: true,
         newAppsOnHome: false,
+        keyboardOnOpen: false,
+        showLabels: true,
         sharedBottomRow: true,
         onOpenPage: (_) {},
         onAddPage: () {},
         onRemovePage: (_) {},
         onDrawer: (_) {},
         onNewAppsOnHome: (_) {},
+        onKeyboardOnOpen: (_) {},
+        onShowLabels: (_) {},
         onSharedBottomRow: (_) {},
         onOpenWidgets: () {},
         onDone: () {},

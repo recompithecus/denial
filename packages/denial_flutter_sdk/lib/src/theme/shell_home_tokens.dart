@@ -62,7 +62,28 @@ class ShellDrawerTokens {
       letterSpacing: 0,
       decoration: TextDecoration.none,
     ),
+    this.icon,
+    this.tileMaxWidth,
+    this.minColumns = 4,
+    this.columnGap = 22,
+    this.label,
   });
+
+  /// The drawer's icon size; null draws home's tiles (icon and name as home
+  /// shows them, columns as home's grid has them), as Denial does.
+  final double? icon;
+
+  /// With [icon]: columns are as many as fit tiles at most this wide.
+  final double? tileMaxWidth;
+
+  /// With [icon]: never fewer columns than this.
+  final int minColumns;
+
+  /// With [icon]: the space between two columns.
+  final double columnGap;
+
+  /// With [icon]: an app's name under it; its colour is the drawer's.
+  final TextStyle? label;
 
   /// The search field's height; its clear button is as wide.
   final double fieldHeight;
