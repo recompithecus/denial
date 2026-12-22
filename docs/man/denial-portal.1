@@ -5,6 +5,7 @@ denial-portal \- serve Denial's desktop portal backend
 .B denial-portal
 .RB [ \-\-dialog
 .IR PROGRAM ]
+.RB [ \-\-denial\-files ]
 .SH DESCRIPTION
 .B denial-portal
 is the D-Bus-activated backend for
@@ -68,6 +69,21 @@ and FileChooser with
 .BR \-\-file\-chooser :
 Denial's Polkit agent. The default is
 .IR /usr/lib/denial-apps/polkit .
+.TP
+.B \-\-denial\-files
+Serve the second backend,
+.BR org.freedesktop.impl.portal.desktop.denial-files ,
+instead: FileChooser alone, without
+.BR deniald (1),
+starting the dialog with
+.B \-\-denial\-files
+for the Denial Files picker. xdg-desktop-portal uses it when the
+.B FileChooser
+line of a
+.BR portals.conf (5)
+names
+.BR denial-files .
+It runs until its session stops it.
 .SH FILES
 .TP
 .I $XDG_RUNTIME_DIR/denial/portal.sock
@@ -81,6 +97,15 @@ Portal backend descriptor.
 .TP
 .I /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service
 User D-Bus activation metadata.
+.TP
+.I /usr/share/xdg-desktop-portal/portals/denial-files.portal
+The denial-files backend's descriptor: FileChooser only, no UseIn.
+.TP
+.I /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial-files.service
+Its user D-Bus activation metadata.
+.TP
+.I /usr/lib/systemd/user/denial-files-portal.service
+Its systemd user unit.
 .TP
 .I /usr/lib/systemd/user/denial-portal.service
 Optional systemd user unit, bound to Denial's graphical-session target.
