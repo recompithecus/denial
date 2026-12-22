@@ -21,7 +21,7 @@ Flutter channels are outside this inventory.
 | `denial/authentication_state` | Native → Dart | bounded `DAUT` packet | Authoritative lock state, PAM prompts, results, retry cooldown, and advisory fingerprint feedback |
 | `denial/user_verification` | Bidirectional | bounded little-endian records | Show, reject or close a client's PIN or password sheet; return what the user typed or that they cancelled (`user-verify-v1.md`) |
 | `denial/lock_frame` | Bidirectional | UTF-8 decimal token (`StringCodec`); `sync` query | Prepare a settled lock layout while KMS remains off, then acknowledge the current wake token after layout |
-| `denial/clipboard` | Dart → native → reply | bounded `DCLP` request / `DCLS` response | Search/read clipboard history and activate, pin, delete, clear, or pause it |
+| `denial/clipboard` | Dart → native → reply | bounded `DCLP` request / `DCLS` response | Search/read clipboard history and activate, pin, delete, clear, pause it, or replace an image item |
 | `denial/clipboard_state` | Native → Dart | bounded `DCLS` snapshot | Authoritative, lock-redacted clipboard-history metadata |
 | `denial/brightness` | Dart → native | little-endian `float64` | Absolute level for the output under the cursor |
 | `denial/brightness_state` | Native → Dart | monitor ID + level | Authoritative native brightness update |
@@ -102,6 +102,28 @@ bounded PNG, JPEG, or WebP images are retained. Requests are at most 4 KiB,
 capture and send file descriptors are nonblocking and time-bounded, and a
 locked session publishes an empty redacted snapshot. Clipboard contents are
 never written to disk.
+
+### Replace an image item
+
+Command `8`, replace image: the item ID (`uint64`, non-zero), then the
+absolute path of a PNG file (`uint16` length, at most 2,048 bytes of UTF-8).
+Denial reads the file (a regular file of at most 16 MiB, a valid PNG), and the
+new item takes the old one's place in the history and its pin. The old item
+is dropped from the history and from memory. When the old item is what a
+paste gives now, Denial takes the selection with the new item, so no app gets
+the old pixels again. The item may also be Denial's own selection while the
+history is paused.
+
+The reply is response kind `3`, replaced: the revision (`uint64`), then the
+new item's ID (`uint64`). Errors: not found (no such item, or no file at the
+path), unsupported (not a PNG), too large, locked, bad request (a relative
+path). Rust: `ClipboardManager::replace_image_png` and `replace_image_file`;
+Dart: `ClipboardHistoryService.replaceImage`.
+
+Users: the screenshot card's Hide and its Undo (docs/SCREEN_CAPTURE.md).
+An editor that redacts a capture and puts the result on the clipboard itself
+only needs delete; an editor that saves without copying can hand its saved
+path to this command through the shell.
 
 ## UI-development packets
 
