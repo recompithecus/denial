@@ -2625,5 +2625,8 @@ ShellLockScreenSettings _lockScreenFromJson(
       ShellLockScreenSettings.minimumTabletClockScale,
       ShellLockScreenSettings.maximumTabletClockScale,
     ),
+    keyringAfterRestart: lockJson['keyringAfterRestart'] is bool
+        ? lockJson['keyringAfterRestart'] as bool
+        : defaults.keyringAfterRestart,
   );
 }

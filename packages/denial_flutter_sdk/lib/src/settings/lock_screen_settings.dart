@@ -24,6 +24,7 @@ class ShellLockScreenSettings {
     this.tabletClockX = 0.5,
     this.tabletClockY = defaultTabletClockY,
     this.tabletClockScale = defaultTabletClockScale,
+    this.keyringAfterRestart = true,
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
@@ -65,6 +66,11 @@ class ShellLockScreenSettings {
   /// The size of a tablet's clock; phones use [clockScale].
   final double tabletClockScale;
 
+  /// At the first unlock with the PIN after a restart, Denial asks for the
+  /// keyring password too, so apps find their saved keys unlocked. Off,
+  /// the keyring asks when an app first needs a key.
+  final bool keyringAfterRestart;
+
   ShellLockScreenSettings copyWith({
     bool? useSystemWallpaper,
     String? wallpaper,
@@ -79,6 +85,7 @@ class ShellLockScreenSettings {
     double? tabletClockX,
     double? tabletClockY,
     double? tabletClockScale,
+    bool? keyringAfterRestart,
   }) {
     return ShellLockScreenSettings(
       useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
@@ -94,6 +101,7 @@ class ShellLockScreenSettings {
       tabletClockX: tabletClockX ?? this.tabletClockX,
       tabletClockY: tabletClockY ?? this.tabletClockY,
       tabletClockScale: tabletClockScale ?? this.tabletClockScale,
+      keyringAfterRestart: keyringAfterRestart ?? this.keyringAfterRestart,
     );
   }
 
@@ -112,6 +120,7 @@ class ShellLockScreenSettings {
       'tabletClockX': tabletClockX,
       'tabletClockY': tabletClockY,
       'tabletClockScale': tabletClockScale,
+      'keyringAfterRestart': keyringAfterRestart,
     };
   }
 
@@ -130,7 +139,8 @@ class ShellLockScreenSettings {
         other.tabletPadSide == tabletPadSide &&
         other.tabletClockX == tabletClockX &&
         other.tabletClockY == tabletClockY &&
-        other.tabletClockScale == tabletClockScale;
+        other.tabletClockScale == tabletClockScale &&
+        other.keyringAfterRestart == keyringAfterRestart;
   }
 
   @override
@@ -148,5 +158,6 @@ class ShellLockScreenSettings {
     tabletClockX,
     tabletClockY,
     tabletClockScale,
+    keyringAfterRestart,
   );
 }
