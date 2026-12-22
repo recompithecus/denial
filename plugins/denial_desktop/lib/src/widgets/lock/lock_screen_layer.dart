@@ -71,7 +71,10 @@ import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
 
 part 'lock_ambient_picture.dart';
+part 'lock_auth_buttons.dart';
 part 'lock_authentication_panels.dart';
+part 'lock_notifications.dart';
+part 'lock_pin_pad.dart';
 part 'lock_pin_stage.dart';
 part 'lock_screen_editor.dart';
 part 'lock_screen_background.dart';
