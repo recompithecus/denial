@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../desktop/settings_application.dart';
 import '../../state/osk_split.dart';
 import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
@@ -120,6 +121,12 @@ class ShellOskHost extends ConsumerWidget {
           ? null
           : InputDeckTouchpad(bridge: activeBridge, settings: touchpadSettings),
       stripOverHalves: osk.landscapeStrip == ShellOskLandscapeStrip.halves,
+      // Dictation is off unless the settings turn it on: then the mic
+      // shows when a speech provider is there.
+      speech: osk.dictation && presentation == ShellOskPresentation.sheet
+          ? ref.watch(speechProviderProvider)
+          : null,
+      onDictationSettings: () => launchDenialSettings(ref, page: 'language'),
       textInputState: activeBridge.currentTextInputState,
       textInputStates: activeBridge.textInputStates,
       predictions: activeBridge.textPredictions,

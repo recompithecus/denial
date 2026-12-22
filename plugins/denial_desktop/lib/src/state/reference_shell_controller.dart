@@ -15,6 +15,7 @@ import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart' show shellSettingsProvider;
 
 import 'app_deck.dart';
+import 'phone_split.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
 import 'left_app.dart';
@@ -26,7 +27,13 @@ import 'phone_desk_input.dart';
 import 'reference_shell_metrics.dart';
 import 'reference_shell_profile.dart';
 import 'reference_input_layout_coordinator.dart';
+import 'osk_app_scale.dart';
 import 'osk_strip_halves.dart';
+
+part 'reference_shell_apps.dart';
+part 'reference_shell_split.dart';
+part 'reference_shell_gestures.dart';
+part 'reference_shell_panels.dart';
 
 final referenceShellProvider =
     NotifierProvider<ReferenceShellController, ReferenceShellState>(
@@ -38,6 +45,8 @@ final referenceShellProvider =
 class ReferenceShellController extends Notifier<ReferenceShellState>
     with NotifierLifecycle<ReferenceShellState> {
   late ShellController _platform;
+  Ref get _providers => ref;
+  bool _active(int generation) => isBuildGenerationActive(generation);
 
   /// The bottom gesture's visual drag, axis-locked. It changes on every frame
   /// of a swipe, so the layers it moves listen to it directly and the shell
@@ -101,6 +110,17 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       }
       _arrangeDeck();
       _minimizeLeftApp(previousForeground, value);
+      final oldPair = previous?.activeSplit;
+      if (oldPair != null && value.activeSplit == null) {
+        final other = value.windowByObjectId(
+          oldPair.pair.other(previousForeground!),
+        );
+        if (other != null &&
+            !other.minimized &&
+            other.objectId != value.foregroundObjectId) {
+          _bridge.minimizeWindow(other);
+        }
+      }
     }
     // However a transition ends the gesture, an idle phase has no drag. The
     // drag follows the state, as its moving layers expect.
@@ -174,11 +194,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     );
     _heldBehind = left.held;
     for (final id in left.minimize) {
+      if (next.activeSplit?.pair.contains(id) ?? false) continue;
       final window = windows[id];
       if (window == null || window.minimized) continue;
       _bridge.minimizeWindow(window);
     }
   }
+
+  int? _resumeSplit;
 
   @override
   ReferenceShellState build() {
@@ -214,9 +237,21 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     ) {
       if (!isBuildGenerationActive(generation)) return;
       if (next == ReferenceShellProfile.mobile) {
+        state = state.copyWith(phoneLayout: true);
+        final resume = _resumeSplit;
+        _resumeSplit = null;
+        if (resume != null &&
+            (state.availableSplit?.pair.contains(resume) ?? false) &&
+            !state.lockLayerVisible) {
+          focusWindow(state.windowByObjectId(resume)!);
+        }
         _noteRecent(state);
         _arrangeDeck();
       } else {
+        _resumeSplit = state.activeSplit == null
+            ? null
+            : state.foregroundObjectId;
+        state = state.copyWith(phoneLayout: false);
         _heldBehind = const <int>{};
       }
     });
@@ -242,7 +277,13 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       previousPhone: platform,
       previousDesk: platform,
     );
-    return initial.copyWith(platform: phone, desk: desk);
+    return initial.copyWith(
+      platform: phone,
+      desk: desk,
+      phoneLayout:
+          ref.read(effectiveShellPresentationProvider) ==
+          ReferenceShellProfile.mobile,
+    );
   }
 
   /// Splits the native windows between the phone and the desks while they
@@ -611,6 +652,23 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
         !identical(previous.windows, platform.windows) ||
         !identical(previous.layerSurfaces, platform.layerSurfaces);
     var next = state.copyWith(platform: platform, desk: desk);
+    final pair = next.phoneSplit;
+    if (pair != null &&
+        pair.available(native.openAppWindowsByObjectId.containsKey) == null) {
+      final front = next.foregroundObjectId;
+      final survivor =
+          next.phoneLayout &&
+              front != null &&
+              pair.contains(front) &&
+              !platform.openAppWindowsByObjectId.containsKey(front)
+          ? pair.other(front)
+          : null;
+      next = next.copyWith(clearPhoneSplit: true, foregroundObjectId: survivor);
+    }
+    if (next.splitSelection != null &&
+        !platform.openAppWindowsByObjectId.containsKey(next.splitSelection)) {
+      next = next.copyWith(clearSelection: true);
+    }
     if (previous.locked != platform.locked) {
       next = _resetSecurePresentationState(next);
     }
@@ -706,1166 +764,6 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     return null;
   }
 
-  int? beginAppLaunch({
-    required String appName,
-    required String? iconPath,
-    required Iterable<String> expectedAppIds,
-    Rect? sourceRect,
-    String? sourceItemId,
-  }) {
-    return _beginLauncherTransition(
-      appName: appName,
-      iconPath: iconPath,
-      expectedAppIds: expectedAppIds,
-      sourceRect: sourceRect,
-      sourceItemId: sourceItemId,
-    );
-  }
-
-  /// Focuses an already-open application through the same coherent launcher
-  /// transition used for a newly-created application window.
-  int? activateAppFromLauncher({
-    required DenialWindow window,
-    required String appName,
-    required String? iconPath,
-    Rect? sourceRect,
-    String? sourceItemId,
-  }) {
-    if (!window.isUserApp) {
-      return null;
-    }
-    return _beginLauncherTransition(
-      appName: appName,
-      iconPath: iconPath,
-      expectedAppIds: <String>[window.appId],
-      targetWindow: window,
-      sourceRect: sourceRect,
-      sourceItemId: sourceItemId,
-    );
-  }
-
-  int? _beginLauncherTransition({
-    required String appName,
-    required String? iconPath,
-    required Iterable<String> expectedAppIds,
-    DenialWindow? targetWindow,
-    Rect? sourceRect,
-    String? sourceItemId,
-  }) {
-    if (state.lockLayerVisible || state.launchRequest != null) {
-      return null;
-    }
-
-    final requestId = _nextLaunchRequestId++;
-    final request = AppLaunchRequest(
-      requestId: requestId,
-      appName: appName,
-      iconPath: iconPath,
-      expectedAppIds: expectedAppIds,
-      existingObjectIds: state.openAppWindows.map((window) => window.objectId),
-      targetObjectId: targetWindow?.objectId,
-      sourceRect: sourceRect,
-      sourceItemId: sourceItemId,
-    );
-
-    _endFingerGesture();
-    _releaseAppSwitchOrder();
-    _launchRequestTimer?.cancel();
-    final generation = _buildGeneration;
-    _launchRequestTimer = Timer(_launchRequestTimeout, () {
-      if (isBuildGenerationActive(generation)) {
-        failAppLaunch(requestId);
-      }
-    });
-
-    state = state.copyWith(
-      launchRequest: request,
-      foregroundObjectId: targetWindow?.objectId,
-      launchingObjectId: targetWindow?.objectId,
-      clearLaunchingObjectId: targetWindow == null,
-      overviewVisible: false,
-      gesture: GestureDragPhase.idle,
-      quickSettingsVisible: false,
-      quickSettingsDragged: false,
-      quickSettingsDragActive: false,
-      edgePanelVisible: false,
-      edgePanelDragged: false,
-      edgePanelDragActive: false,
-      edgePanelScrollActive: false,
-      homeTransitionActive: false,
-    );
-    if (targetWindow != null) {
-      _backgroundLaunchAppIds.remove(
-        AppLaunchRequest.normalizeAppId(targetWindow.appId),
-      );
-      _platform.focusWindow(targetWindow);
-    }
-    return requestId;
-  }
-
-  void failAppLaunch(int requestId) {
-    if (state.launchRequest?.requestId != requestId) {
-      return;
-    }
-    _launchRequestTimer?.cancel();
-    _launchRequestTimer = null;
-    state = state.copyWith(
-      clearLaunchRequest: true,
-      clearLaunchingObjectId: true,
-    );
-  }
-
-  /// Opens recents, continuing [releaseVelocity] (logical pixels per second,
-  /// negative upward). Out of an app, the app settles into its card and the
-  /// previous app comes to the centre; from home, the cards slide in from
-  /// beside the screen.
-  void openOverview({double releaseVelocity = 0}) {
-    _releaseAppSwitchOrder();
-    if (state.overviewVisible) {
-      resetGestureDrag(releaseVelocity: releaseVelocity);
-    } else {
-      _gestureReleaseVelocity = releaseVelocity;
-      final rate = _openRate(releaseVelocity);
-      if (_hold == _DeckHold.none) _finishNearRest();
-      final caught = _hold == _DeckHold.open
-          ? _liftCaught
-          : _deck.presenting.value;
-      final front = _deck.indexOf(state.deckAppOf(state.foregroundObjectId));
-      _endFingerGesture();
-      if (front == null) _takeFromHome(lift: true);
-      if (front == null && !_deck.presenting.value) _deck.enterFromHome();
-      // Velocity away from the target would first carry the cards back.
-      final toward = rate > 0 ? rate : 0.0;
-      // From home recents slides in; out of an app the app shrinks into it.
-      final slides = _deck.homeward.value > 0;
-      _deck.open.settle(
-        1,
-        ShellSprings.recentsOpen,
-        velocity: slides ? 0 : toward,
-      );
-      _deck.homeward.settle(
-        0,
-        ShellSprings.recentsOpen,
-        velocity: slides ? -toward : 0,
-      );
-      _deck.attached.settle(1, ShellSprings.appStrip);
-      // Out of an app the previous app comes to the middle; otherwise the
-      // row settles on the card nearest, never on home.
-      final last = _deck.length - 1;
-      final row = _deck.row;
-      final target = front != null && !caught
-          ? (front > 0 ? front - 1 : math.min(last, front + 1))
-          : row.target.round().clamp(0, math.max(0, last));
-      if (last >= 0 && row.target != target) {
-        row.settle(target.toDouble(), ShellSprings.recentsOpen);
-      }
-      state = state.copyWith(
-        overviewVisible: true,
-        homeTransitionActive: false,
-        gesture: GestureDragPhase.idle,
-        quickSettingsVisible: false,
-        quickSettingsDragged: false,
-        quickSettingsDragActive: false,
-        edgePanelVisible: false,
-        edgePanelDragged: false,
-        edgePanelDragActive: false,
-        edgePanelScrollActive: false,
-      );
-    }
-  }
-
-  /// Begins the transition home. The app in front flies from wherever the
-  /// deck has it into its home icon, continuing [releaseVelocity] (logical
-  /// pixels per second, negative upward), and the flight then calls
-  /// [completeHomeTransition]. A launch still in progress shrinks back into
-  /// its icon instead.
-  void goHome({double releaseVelocity = 0}) {
-    if (state.homeTransitionActive) {
-      resetGestureDrag(releaseVelocity: releaseVelocity);
-      return;
-    }
-    _gestureReleaseVelocity = releaseVelocity;
-    _releaseAppSwitchOrder();
-    // A flick too quick for the deck to follow still leaves at its speed.
-    final rate = _hold == _DeckHold.open || !_deck.open.moving
-        ? _openRate(releaseVelocity)
-        : _deck.open.velocity;
-    _endFingerGesture();
-    final launchRequest = state.launchRequest;
-    if (launchRequest != null) {
-      _launchRequestTimer?.cancel();
-      _launchRequestTimer = null;
-      _backgroundLaunchAppIds.addAll(launchRequest.expectedAppIds);
-      state = state.copyWith(
-        clearLaunchRequest: true,
-        clearLaunchingObjectId: true,
-        clearForegroundObjectId: true,
-        homeTransitionActive: false,
-        overviewVisible: false,
-        gesture: GestureDragPhase.idle,
-        quickSettingsVisible: false,
-        quickSettingsDragged: false,
-        quickSettingsDragActive: false,
-        edgePanelVisible: false,
-        edgePanelDragged: false,
-        edgePanelDragActive: false,
-        edgePanelScrollActive: false,
-      );
-      return;
-    }
-    // The app in front flies into its icon from wherever the deck has it,
-    // with any window riding on its card; the rest of the deck settles away.
-    final front = state.deckAppOf(state.foregroundObjectId);
-    if (front != null) _deck.sendHome(front, openRate: rate);
-    _deck.open.settle(
-      0,
-      ShellSprings.recentsClose,
-      velocity: rate < 0 ? rate : 0,
-    );
-    // Clear the foreground now so home shows immediately beneath the flying
-    // app.
-    state = state.copyWith(
-      homeTransitionActive: true,
-      overviewVisible: false,
-      gesture: GestureDragPhase.idle,
-      quickSettingsVisible: false,
-      quickSettingsDragged: false,
-      quickSettingsDragActive: false,
-      edgePanelVisible: false,
-      edgePanelDragged: false,
-      edgePanelDragActive: false,
-      edgePanelScrollActive: false,
-      clearForegroundObjectId: true,
-    );
-  }
-
-  void completeHomeTransition() {
-    if (!state.homeTransitionActive) {
-      return;
-    }
-    state = state.copyWith(homeTransitionActive: false);
-  }
-
-  /// Closes recents for home: the cards slide out beside the screen.
-  void closeOverview() {
-    if (state.overviewVisible) {
-      _endFingerGesture();
-      _deck.homeward.settle(1, ShellSprings.appStrip);
-      state = state.copyWith(
-        overviewVisible: false,
-        gesture: GestureDragPhase.idle,
-        quickSettingsDragActive: false,
-        edgePanelVisible: false,
-        edgePanelDragged: false,
-        edgePanelDragActive: false,
-        edgePanelScrollActive: false,
-        clearForegroundObjectId: true,
-      );
-    }
-  }
-
-  /// Performs the system Back action on [ReferenceShellState.backTarget].
-  /// Returns false when nothing can go back.
-  bool navigateBack() {
-    switch (state.backTarget) {
-      case MobileBackTarget.none:
-        return false;
-      case MobileBackTarget.keyboard:
-        // A user dismissal, as when the keyboard is dragged closed: the
-        // application learns its editor's panel was dismissed.
-        dismissEdgePanel();
-      case MobileBackTarget.systemOverlay:
-        return dismissSystemOverlay();
-      case MobileBackTarget.shade:
-        closeQuickSettings();
-      case MobileBackTarget.overview:
-        closeOverview();
-      case MobileBackTarget.app:
-        final window = state.primaryWindow;
-        if (window == null) return false;
-        _platform.navigateBack(window);
-    }
-    return true;
-  }
-
-  /// Sends Back to Denial's own dialog, which cancels it. Returns false when
-  /// none is up.
-  bool dismissSystemOverlay() {
-    final overlay = state.systemOverlay;
-    if (overlay == null || state.lockLayerVisible) return false;
-    _platform.navigateBack(overlay);
-    return true;
-  }
-
-  void closeWindow(DenialWindow window) {
-    if (state.overviewVisible && state.openAppWindowCount <= 1) {
-      closeOverview();
-    }
-    _platform.closeWindow(window);
-  }
-
-  /// A card thrown away in recents, still on its way out: the row closes
-  /// its gap at once, so the next app comes to the centre while the card
-  /// leaves. [dismissFromRecents] follows once the card is gone.
-  void leaveRecents(DenialWindow window) {
-    _dismissedIds.add(window.objectId);
-    _deck.leave(window.objectId, ShellSprings.appStrip);
-  }
-
-  /// A card swiped away in recents has left the screen: the app closes with
-  /// the windows riding on its card. Recents with no app left closes for
-  /// home.
-  void dismissFromRecents(DenialWindow window) {
-    final riding = state.deckWindowsOver(window.objectId);
-    _dismissedIds.add(window.objectId);
-    _deck.left(window.objectId);
-    _deck.reorder(_presentedOrder(), ShellSprings.appStrip);
-    if (_deck.length == 0) closeOverview();
-    for (final over in riding.reversed) {
-      _platform.closeWindow(over);
-    }
-    _platform.closeWindow(window);
-  }
-
-  /// A card tapped in recents: recents closes around it as the row brings it
-  /// to the centre, each continuing whatever motion it has. A swipe up takes
-  /// it back.
-  void openFromRecents(DenialWindow window) {
-    final index = _deck.indexOf(window.objectId);
-    if (index == null || !window.isUserApp) return;
-    focusWindow(state.deckFocusOf(window.objectId) ?? window);
-  }
-
-  void focusWindow(DenialWindow window) {
-    if (!window.isUserApp) {
-      return;
-    }
-    // A desk window takes the native focus; the phone shows what it showed.
-    if (_onDesk(window)) {
-      _platform.focusWindow(window);
-      return;
-    }
-
-    _backgroundLaunchAppIds.remove(
-      AppLaunchRequest.normalizeAppId(window.appId),
-    );
-    _appSwitchOrderTimer?.cancel();
-    _appSwitchOrderTimer = null;
-    final next = _activateWindowState(state, window);
-    state = next.appSwitchOrder.isNotEmpty
-        ? next.copyWith(appSwitchOrder: const <int>[])
-        : next;
-    _platform.focusWindow(window);
-  }
-
-  /// Mirrors the compositor dropping keyboard focus after this window is
-  /// minimized. A later native activation remains authoritative.
-  void releaseWindowFocus(DenialWindow window) {
-    _platform.releaseWindowFocus(window);
-    if (state.foregroundObjectId != window.objectId) {
-      return;
-    }
-    state = state.copyWith(clearForegroundObjectId: true);
-  }
-
-  ReferenceShellState _activateWindowState(
-    ReferenceShellState current,
-    DenialWindow window,
-  ) {
-    _endFingerGesture();
-    // A deck in motion brings the app to fill the screen from where it is.
-    final index = _deck.indexOf(current.deckAppOf(window.objectId));
-    if (_deck.presenting.value && index != null) {
-      _deck.row.settle(index.toDouble(), ShellSprings.appStrip);
-      _deck.open.settle(0, ShellSprings.recentsClose);
-      _deck.homeward.settle(0, ShellSprings.appStrip);
-    }
-    return current.copyWith(
-      foregroundObjectId: window.objectId,
-      homeTransitionActive: false,
-      overviewVisible: false,
-      gesture: GestureDragPhase.idle,
-      quickSettingsVisible: false,
-      quickSettingsDragged: false,
-      quickSettingsDragActive: false,
-      edgePanelVisible: false,
-      edgePanelDragged: false,
-      edgePanelDragActive: false,
-      edgePanelScrollActive: false,
-    );
-  }
-
-  ReferenceShellState _applyNativeWindowActivated(
-    ReferenceShellState current,
-    int windowId,
-  ) {
-    // Closing the native focused window can activate its neighbor. Recents
-    // keeps ownership of presentation until the user selects a card or leaves;
-    // an automatic focus fallback must not interrupt the removal reflow.
-    if (current.overviewVisible) {
-      return current;
-    }
-    for (final window in current.windows) {
-      if (window.windowId == windowId && window.isUserApp) {
-        final appId = AppLaunchRequest.normalizeAppId(window.appId);
-        if (_backgroundLaunchAppIds.remove(appId)) {
-          return current;
-        }
-        // Activation of the switch target confirms it and changes nothing
-        // on screen, even while a swipe moves it. Any other app taking focus
-        // ends the switch sequence.
-        if (window.objectId != current.foregroundObjectId) {
-          _appSwitchOrderTimer?.cancel();
-          _appSwitchOrderTimer = null;
-          final next = current.appSwitchOrder.isNotEmpty
-              ? current.copyWith(appSwitchOrder: const <int>[])
-              : current;
-          return _activateWindowState(next, window);
-        }
-        return current;
-      }
-    }
-    return current;
-  }
-
-  /// Lets go of the row of apps, continuing [velocity] in logical pixels per
-  /// second, rightward positive. A flick goes on to the next app in its
-  /// direction; a slower release goes to the app it was pulled toward far
-  /// enough, or back. The app it settles on comes to the front at once.
-  void releaseRow(double velocity) {
-    final geometry = _deck.geometry;
-    final row = _deck.row;
-    final holding = _hold == _DeckHold.row;
-    // The row is let go below. A lift the swipe began with, before it
-    // turned into a sideways flick, falls back with the gesture's end.
-    if (holding) _hold = _DeckHold.none;
-    if (_deck.length == 0 || geometry.isEmpty) {
-      resetGestureDrag();
-      return;
-    }
-    if (!holding) _takeRowEnds();
-    final start = (holding ? row.grabbedAt : row.target).roundToDouble();
-    final position = row.value;
-    final rate = geometry.rowDelta(velocity, _deck.open.value);
-    var target = velocity.abs() > _switchFlickVelocity
-        ? (rate > 0
-              ? position.floorToDouble() + 1
-              : position.ceilToDouble() - 1)
-        : (geometry.rowTravel(position - start, _deck.open.value)).abs() >
-              _switchDistance
-        ? start + (position - start).sign
-        : start;
-    target = target.clamp(_rowLow, _rowHigh);
-    row.settle(target, ShellSprings.appStrip, velocity: rate);
-    resetGestureDrag();
-    _showRowApp(target.round());
-  }
-
-  /// The finger takes the deck where it is, along the axis it moves on: a
-  /// lift takes how far recents is open, a sideways swipe the row.
-  void _takeDeck() {
-    final current = state;
-    if (current.launchTransitionActive ||
-        current.overviewVisible ||
-        current.lockLayerVisible ||
-        _deck.geometry.isEmpty) {
-      return;
-    }
-    final fromApp = current.foregroundWindow != null;
-    final lift = _gestureAxis == _GestureAxis.vertical;
-    _finishNearRest();
-    if (!fromApp) _takeFromHome(lift: lift);
-    if (lift) {
-      _holdFromApp = fromApp;
-      _liftCaught = _deck.presenting.value;
-      if (fromApp && !_deck.presenting.value) {
-        // A lift takes the apps in the order they were last used, not in
-        // a quick switch's; the others wait aside until recents arms.
-        _releaseAppSwitchOrder();
-        _deck.attached.jump(0);
-      }
-      if (!fromApp && !_deck.presenting.value) _deck.enterFromHome();
-      // From home the finger slides recents in, or catches it sliding out;
-      // otherwise it shrinks the apps into recents.
-      if (!fromApp && _deck.homeward.value > 0) {
-        _deck.homeward.grab();
-        _hold = _DeckHold.homeward;
-      } else {
-        _deck.open.grab();
-        _hold = _DeckHold.open;
-      }
-    } else if (_deck.length > 0) {
-      _deck.attached.settle(1, ShellSprings.appStrip);
-      _deck.row.grab();
-      _takeRowEnds();
-      _hold = _DeckHold.row;
-    }
-  }
-
-  /// A motion that looks finished is: a new gesture starts from rest, with
-  /// the apps in the order they were last used.
-  void _finishNearRest() {
-    if (_deck.presenting.value && _deck.nearRest) _deck.finish();
-  }
-
-  /// The lift has pulled far enough to open recents on release: the other
-  /// apps come in beside the lifted one, and leave again if it drops back.
-  void armRecents(bool armed) {
-    if (_hold != _DeckHold.open || !_holdFromApp) return;
-    _deck.attached.settle(armed ? 1 : 0, ShellSprings.appStrip);
-  }
-
-  /// Home takes the deck back from an app still flying into its icon, or a
-  /// sideways swipe takes it from recents leaving for home: the flight ends
-  /// where it is, and the deck starts over from home. A lift catches
-  /// leaving recents and brings it back.
-  void _takeFromHome({required bool lift}) {
-    final leaving = _deck.homeward.target == 1;
-    final flew = _deck.flying != null || _deck.hidden != null;
-    if (!flew && (lift || !leaving)) return;
-    _deck.recallFlight();
-    // At rest the deck lays itself out on home again.
-    _deck.finish();
-  }
-
-  /// One app either way from where the row was, and home past the newest
-  /// app only from home.
-  void _takeRowEnds() {
-    final start = _deck.row.target.roundToDouble();
-    if (state.foregroundWindow == null) _deck.homeInRow = true;
-    final last = _deck.homeInRow ? _deck.length.toDouble() : _deck.length - 1.0;
-    _rowLow = math.max(0.0, start - 1);
-    _rowHigh = math.max(_rowLow, math.min(last, start + 1));
-  }
-
-  void _moveDeck(Offset visualDrag) {
-    final geometry = _deck.geometry;
-    switch (_hold) {
-      case _DeckHold.none:
-        return;
-      case _DeckHold.open:
-        final lift =
-            -visualDrag.dy / geometry.liftTravel(fromApp: _holdFromApp);
-        _deck.open.hold((_deck.open.grabbedAt + lift).clamp(0.0, 1.0));
-      case _DeckHold.homeward:
-        final lift = -visualDrag.dy / geometry.liftTravel(fromApp: false);
-        _deck.homeward.hold((_deck.homeward.grabbedAt - lift).clamp(0.0, 1.0));
-      case _DeckHold.row:
-        final open = _deck.open.value;
-        final position =
-            _deck.row.grabbedAt + geometry.rowDelta(visualDrag.dx, open);
-        _deck.row.hold(_stretchRow(position, geometry.strideAt(open)));
-    }
-  }
-
-  /// Past its ends the row stretches elastically: ever smaller steps toward
-  /// one more screen width.
-  double _stretchRow(double position, double stride) {
-    final edge = position.clamp(_rowLow, _rowHigh).toDouble();
-    final past = (position - edge) * stride;
-    final extent = _deck.geometry.size.width;
-    if (past == 0 || extent <= 0 || stride <= 0) return edge;
-    const resistance = 0.55;
-    final stretch = 1 - 1 / (past.abs() * resistance / extent + 1);
-    return edge + past.sign * stretch * extent / stride;
-  }
-
-  /// Progress per second toward recents for a finger released at
-  /// [velocity], in logical pixels per second, negative upward.
-  double _openRate(double velocity) {
-    final fromApp = switch (_hold) {
-      _DeckHold.open => _holdFromApp,
-      _DeckHold.homeward => false,
-      _ => state.foregroundWindow != null,
-    };
-    return (-velocity / _deck.geometry.liftTravel(fromApp: fromApp)).clamp(
-      -6.0,
-      6.0,
-    );
-  }
-
-  /// The row heads for the app at [index], or home one past the newest app:
-  /// it comes to the front now, while the row is still on its way.
-  void _showRowApp(int index) {
-    final id = index >= 0 && index < _deck.length ? _deck.order[index] : null;
-    if (id == state.deckAppOf(state.foregroundObjectId)) return;
-    if (id == null) {
-      state = state.copyWith(clearForegroundObjectId: true);
-      return;
-    }
-    final window = state.deckFocusOf(id);
-    if (window == null) return;
-    _backgroundLaunchAppIds.remove(
-      AppLaunchRequest.normalizeAppId(window.appId),
-    );
-    final order = _deck.order;
-    final open = state.deckAppsByObjectId;
-    state = state.copyWith(
-      // Raising each app the row reaches must not reorder the row.
-      appSwitchOrder:
-          order.length == open.length && order.every(open.containsKey)
-          ? order
-          : null,
-      foregroundObjectId: window.objectId,
-      clearLaunchingObjectId: true,
-    );
-    _holdAppSwitchOrder();
-    _platform.focusWindow(window);
-  }
-
-  /// The deck at rest: the row is the frozen switch order while it lasts,
-  /// else the stacking order, and the screen is on the app in front, or on
-  /// home past the newest app.
-  void _arrangeDeck() {
-    if (ref.read(effectiveShellPresentationProvider) !=
-            ReferenceShellProfile.mobile ||
-        _deck.presenting.value) {
-      return;
-    }
-    final current = state;
-    final open = current.deckAppsByObjectId;
-    final source =
-        _appSwitchOrderMatchesOpenApps(current) &&
-            current.appSwitchOrder.isNotEmpty
-        ? current.appSwitchOrder
-        : _recencyOrder();
-    final order = [
-      for (final id in source)
-        if (open.containsKey(id) && !_dismissedIds.contains(id)) id,
-    ];
-    final front = order.indexOf(
-      current.deckAppOf(current.foregroundObjectId) ?? -1,
-    );
-    _deck.arrange(order, rowAt: (front < 0 ? order.length : front).toDouble());
-  }
-
-  /// The row while the deck presents: its own order, without the apps that
-  /// closed, and new apps at the end.
-  List<int> _presentedOrder([ReferenceShellState? target]) {
-    final current = target ?? state;
-    final open = current.deckAppsByObjectId;
-    final kept = [
-      for (final id in _deck.order)
-        if (open.containsKey(id) && !_dismissedIds.contains(id)) id,
-    ];
-    return [
-      ...kept,
-      for (final window in current.deckApps)
-        if (!kept.contains(window.objectId) &&
-            !_dismissedIds.contains(window.objectId))
-          window.objectId,
-    ];
-  }
-
-  void _deckPresentingChanged() {
-    if (_deck.presenting.value) return;
-    _arrangeDeck();
-  }
-
-  /// Keeps the frozen order while switches follow one another. Input to the
-  /// app does not pass through the shell, so only a quiet period ends the
-  /// sequence; the current app then counts as the most recent.
-  void _holdAppSwitchOrder() {
-    _appSwitchOrderTimer?.cancel();
-    final generation = _buildGeneration;
-    _appSwitchOrderTimer = Timer(_appSwitchOrderHold, () {
-      _appSwitchOrderTimer = null;
-      if (!isBuildGenerationActive(generation)) return;
-      // A swipe in progress keeps the order its target came from.
-      if (state.gesture != GestureDragPhase.idle ||
-          _hold != _DeckHold.none ||
-          _deck.presenting.value) {
-        _holdAppSwitchOrder();
-      } else {
-        _releaseAppSwitchOrder();
-      }
-    });
-  }
-
-  void _releaseAppSwitchOrder() {
-    _appSwitchOrderTimer?.cancel();
-    _appSwitchOrderTimer = null;
-    if (state.appSwitchOrder.isNotEmpty) {
-      state = state.copyWith(appSwitchOrder: const <int>[]);
-    }
-  }
-
-  bool _appSwitchOrderMatchesOpenApps([ReferenceShellState? target]) {
-    final current = target ?? state;
-    final order = current.appSwitchOrder;
-    final open = current.deckAppsByObjectId;
-    return order.length == open.length && order.every(open.containsKey);
-  }
-
-  void completeLaunchTransition(int requestId, int objectId) {
-    if (state.launchRequest?.requestId != requestId ||
-        state.launchingObjectId != objectId) {
-      return;
-    }
-
-    _launchRequestTimer?.cancel();
-    _launchRequestTimer = null;
-    state = state.copyWith(
-      clearLaunchRequest: true,
-      clearLaunchingObjectId: true,
-    );
-  }
-
-  void updateGestureDrag(Offset delta) {
-    if (delta == Offset.zero) {
-      return;
-    }
-
-    _rawGestureDrag += delta;
-    final undecided = _gestureAxis == _GestureAxis.undecided;
-    _lockGestureAxis();
-    if (undecided && _gestureAxis != _GestureAxis.undecided) _takeDeck();
-    final visual = _visualGestureDrag(_rawGestureDrag);
-    _moveDeck(visual);
-    _moveGesture(visual);
-  }
-
-  /// Ends the bottom gesture without a decision: whatever its finger holds
-  /// returns, continuing [releaseVelocity] (logical pixels per second).
-  void resetGestureDrag({double releaseVelocity = 0}) {
-    _gestureReleaseVelocity = releaseVelocity;
-    _endFingerGesture(releaseVelocity: releaseVelocity);
-    _moveGesture(Offset.zero);
-  }
-
-  /// Forgets the finger. A lift it still holds closes back into the app, a
-  /// row it holds settles back on the app it came from. This is the only
-  /// place a hold ends: whatever the gesture became, nothing stays held.
-  void _endFingerGesture({double releaseVelocity = 0}) {
-    switch (_hold) {
-      case _DeckHold.none:
-        break;
-      case _DeckHold.open:
-        final rate = _openRate(releaseVelocity);
-        _deck.open.settle(
-          0,
-          ShellSprings.recentsClose,
-          velocity: rate < 0 ? rate : 0,
-        );
-      case _DeckHold.homeward:
-        final rate = _openRate(releaseVelocity);
-        _deck.homeward.settle(
-          1,
-          ShellSprings.recentsClose,
-          velocity: rate < 0 ? -rate : 0,
-        );
-      case _DeckHold.row:
-        _deck.row.settle(
-          _deck.row.grabbedAt.roundToDouble(),
-          ShellSprings.appStrip,
-        );
-    }
-    _hold = _DeckHold.none;
-    _rawGestureDrag = Offset.zero;
-    _gestureLockOrigin = Offset.zero;
-    _gestureAxis = _GestureAxis.undecided;
-  }
-
-  /// Commits a phase change to the state before moving the layers, so a
-  /// layer that a new phase mounts starts from the new drag.
-  void _moveGesture(Offset visualDrag) {
-    final phase = GestureDragPhase.of(visualDrag);
-    if (phase != state.gesture) {
-      state = state.copyWith(gesture: phase);
-    }
-    _gestureDrag.value = visualDrag;
-  }
-
-  void openQuickSettings({double releaseVelocity = 0}) {
-    if (state.quickSettingsVisible &&
-        !state.quickSettingsDragged &&
-        !state.quickSettingsDragActive) {
-      return;
-    }
-
-    _quickSettingsReleaseVelocity = releaseVelocity;
-    _endFingerGesture();
-    // Recents stays open beneath the shade, as on Android.
-    state = state.copyWith(
-      quickSettingsVisible: true,
-      quickSettingsDragged: false,
-      quickSettingsDragActive: false,
-      gesture: GestureDragPhase.idle,
-      edgePanelVisible: false,
-      edgePanelDragged: false,
-      edgePanelDragActive: false,
-      edgePanelScrollActive: false,
-    );
-  }
-
-  /// Opens the shade on its notification page.
-  void openNotificationShade() {
-    _shadeOpensNotifications = true;
-    openQuickSettings();
-  }
-
-  void closeQuickSettings({double releaseVelocity = 0}) {
-    if (!state.quickSettingsVisible &&
-        !state.quickSettingsDragged &&
-        !state.quickSettingsDragActive) {
-      return;
-    }
-
-    _quickSettingsReleaseVelocity = releaseVelocity;
-    state = state.copyWith(
-      quickSettingsVisible: false,
-      quickSettingsDragged: false,
-      quickSettingsDragActive: false,
-    );
-  }
-
-  void startQuickSettingsDrag({double? progress}) {
-    // A drag can interrupt the settling spring. Continue from the painted
-    // position supplied by the shade rather than jumping to its target state.
-    final initialProgress =
-        (progress ??
-                (state.quickSettingsVisible ? 1.0 : _quickSettingsDrag.value))
-            .clamp(0.0, 1.0)
-            .toDouble();
-    _quickSettingsDragStartedOpen = initialProgress >= 1.0;
-    _quickSettingsDragMoved = false;
-    // The shade follows the drag from its first frame.
-    _quickSettingsDrag.value = initialProgress;
-    state = state.copyWith(
-      quickSettingsDragged: initialProgress > 0.0,
-      quickSettingsVisible: false,
-      quickSettingsDragActive: true,
-    );
-  }
-
-  void updateQuickSettingsDrag(Offset delta) {
-    if (delta == Offset.zero) {
-      return;
-    }
-
-    _quickSettingsDragMoved = true;
-    const distance = ReferenceShellMetrics.quickSettingsDragDistance;
-    final current = state.quickSettingsVisible
-        ? distance
-        : _quickSettingsDrag.value * distance;
-    final dy = (current + delta.dy).clamp(0.0, distance).toDouble();
-    if (dy == current && !state.quickSettingsVisible) {
-      return;
-    }
-
-    _quickSettingsDrag.value = dy / distance;
-    // The shell state changes only when the drag takes over or crosses
-    // closed, never on every frame of it.
-    final dragged = dy > 0.0;
-    final shell = state;
-    if (shell.quickSettingsVisible ||
-        shell.quickSettingsDragged != dragged ||
-        !shell.quickSettingsDragActive ||
-        shell.gesture != GestureDragPhase.idle ||
-        shell.edgePanelVisible ||
-        shell.edgePanelDragged ||
-        shell.edgePanelDragActive ||
-        shell.edgePanelScrollActive) {
-      state = shell.copyWith(
-        quickSettingsVisible: false,
-        quickSettingsDragged: dragged,
-        quickSettingsDragActive: true,
-        gesture: GestureDragPhase.idle,
-        edgePanelVisible: false,
-        edgePanelDragged: false,
-        edgePanelDragActive: false,
-        edgePanelScrollActive: false,
-      );
-    }
-  }
-
-  void endQuickSettingsDrag(double velocity) {
-    final drag = state.quickSettingsVisible && !_quickSettingsDragMoved
-        ? ReferenceShellMetrics.quickSettingsDragDistance
-        : _quickSettingsDrag.value *
-              ReferenceShellMetrics.quickSettingsDragDistance;
-    final flickOpen = velocity >= _quickSettingsFlickVelocity;
-    final flickClose = velocity <= -_quickSettingsFlickVelocity;
-    final shouldOpen =
-        !flickClose &&
-        ((_quickSettingsDragStartedOpen && !_quickSettingsDragMoved) ||
-            drag >= _quickSettingsOpenDistance ||
-            flickOpen);
-    _quickSettingsDragStartedOpen = false;
-    _quickSettingsDragMoved = false;
-    if (shouldOpen) {
-      openQuickSettings(releaseVelocity: velocity);
-    } else {
-      closeQuickSettings(releaseVelocity: velocity);
-    }
-  }
-
-  void openEdgePanel() {
-    if (!state.locked && ref.read(inputDeckProvider).activeOutput != null) {
-      return;
-    }
-    if (state.edgePanelVisible &&
-        !state.edgePanelDragged &&
-        !state.edgePanelDragActive) {
-      return;
-    }
-
-    _endFingerGesture();
-    state = state.copyWith(
-      edgePanelVisible: true,
-      edgePanelDragged: false,
-      edgePanelDragActive: false,
-      overviewVisible: false,
-      gesture: GestureDragPhase.idle,
-      quickSettingsVisible: false,
-      quickSettingsDragged: false,
-      quickSettingsDragActive: false,
-    );
-  }
-
-  /// Dismisses the software keyboard as a user action, informing any active
-  /// editor that its panel was dismissed.
-  void dismissEdgePanel() {
-    if (!state.edgePanelVisible &&
-        !state.edgePanelDragged &&
-        !state.edgePanelDragActive &&
-        !state.edgePanelScrollActive) {
-      return;
-    }
-    final input = _lastTextInput;
-    if (input != null && input.active) {
-      _dismissKeyboard(input.activationSerial);
-    }
-    closeEdgePanel();
-  }
-
-  /// The user closed the keyboard over an editor. A shell field lets go of
-  /// focus, as a field with no keyboard cannot be typed into on a phone; a
-  /// tap focuses it and brings the keyboard back. An application's editor
-  /// decides for itself.
-  void _dismissKeyboard(int activationSerial) {
-    _bridge.dismissKeyboardPanel(activationSerial);
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus?.context?.findAncestorStateOfType<EditableTextState>() != null) {
-      // Back to what had focus before the field, such as the lock screen
-      // that takes Enter.
-      focus!.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
-    }
-  }
-
-  void closeEdgePanel() {
-    if (!state.edgePanelVisible &&
-        !state.edgePanelDragged &&
-        !state.edgePanelDragActive &&
-        !state.edgePanelScrollActive) {
-      return;
-    }
-
-    state = state.copyWith(
-      edgePanelVisible: false,
-      edgePanelDragged: false,
-      edgePanelDragActive: false,
-      edgePanelScrollActive: false,
-    );
-  }
-
-  void startEdgePanelViewportScroll() {
-    if (!state.edgePanelVisible || state.edgePanelScrollActive) {
-      return;
-    }
-    state = state.copyWith(edgePanelScrollActive: true);
-  }
-
-  void updateEdgePanelViewportScroll(double delta, double maxScroll) {
-    if (!state.edgePanelVisible || delta == 0.0 || maxScroll <= 0.0) {
-      return;
-    }
-
-    final next = (_edgePanelViewportScroll.value + delta)
-        .clamp(0.0, maxScroll)
-        .toDouble();
-    if (next == _edgePanelViewportScroll.value) {
-      return;
-    }
-
-    _edgePanelViewportScroll.value = next;
-  }
-
-  void endEdgePanelViewportScroll() {
-    if (!state.edgePanelScrollActive) {
-      return;
-    }
-    state = state.copyWith(edgePanelScrollActive: false);
-  }
-
-  /// A swipe from the bottom edge over a full-screen app brings the tucked
-  /// gesture pills back without acting; they step aside again unless a
-  /// finger takes them in time.
-  void revealGesturePills() {
-    if (!state.gesturePillsTucked) return;
-    state = state.copyWith(gesturePillsRevealed: true);
-    _scheduleGesturePillsTuck();
-  }
-
-  /// A finger on revealed pills keeps them; lifting it starts the wait again.
-  void holdGesturePills(bool held) {
-    if (!state.gesturePillsRevealed) return;
-    _gesturePillsTuckTimer?.cancel();
-    _gesturePillsTuckTimer = null;
-    if (!held) _scheduleGesturePillsTuck();
-  }
-
-  void _scheduleGesturePillsTuck() {
-    _gesturePillsTuckTimer?.cancel();
-    _gesturePillsTuckTimer = Timer(_gesturePillsRevealTime, () {
-      _gesturePillsTuckTimer = null;
-      if (state.gesturePillsRevealed) {
-        state = state.copyWith(gesturePillsRevealed: false);
-      }
-    });
-  }
-
-  void setOskShortcuts(bool shown) {
-    if (state.oskShortcuts == shown) {
-      return;
-    }
-    state = state.copyWith(oskShortcuts: shown);
-  }
-
-  void startEdgePanelDrag() {
-    _edgePanelDismissalSerial = _lastTextInput?.active == true
-        ? _lastTextInput!.activationSerial
-        : null;
-    final initialProgress = state.edgePanelVisible ? 1.0 : _edgePanelDrag.value;
-    _edgePanelDragStartedOpen = initialProgress >= 1.0;
-    _edgePanelDragMoved = false;
-    _edgePanelDrag.value = initialProgress;
-    state = state.copyWith(
-      edgePanelDragged: initialProgress > 0.0,
-      edgePanelVisible: state.edgePanelVisible,
-      edgePanelDragActive: true,
-    );
-  }
-
-  void updateEdgePanelDrag(Offset delta) {
-    if (delta == Offset.zero) {
-      return;
-    }
-
-    _edgePanelDragMoved = true;
-    const distance = ReferenceShellMetrics.edgePanelDragDistance;
-    final current = state.edgePanelVisible
-        ? distance
-        : _edgePanelDrag.value * distance;
-    final dy = (current - delta.dy).clamp(0.0, distance).toDouble();
-    if (dy == current && !state.edgePanelVisible) {
-      return;
-    }
-
-    _edgePanelDrag.value = dy / distance;
-    // The shell state changes only when the drag takes over or crosses
-    // closed, never on every frame of it.
-    final dragged = dy > 0.0;
-    final shell = state;
-    if (shell.edgePanelVisible ||
-        shell.edgePanelDragged != dragged ||
-        !shell.edgePanelDragActive ||
-        shell.edgePanelScrollActive ||
-        shell.overviewVisible ||
-        shell.gesture != GestureDragPhase.idle ||
-        shell.quickSettingsVisible ||
-        shell.quickSettingsDragged ||
-        shell.quickSettingsDragActive) {
-      state = shell.copyWith(
-        edgePanelVisible: false,
-        edgePanelDragged: dragged,
-        edgePanelDragActive: true,
-        edgePanelScrollActive: false,
-        overviewVisible: false,
-        gesture: GestureDragPhase.idle,
-        quickSettingsVisible: false,
-        quickSettingsDragged: false,
-        quickSettingsDragActive: false,
-      );
-    }
-  }
-
-  void endEdgePanelDrag(double velocity) {
-    final drag = state.edgePanelVisible && !_edgePanelDragMoved
-        ? ReferenceShellMetrics.edgePanelDragDistance
-        : _edgePanelDrag.value * ReferenceShellMetrics.edgePanelDragDistance;
-    final flickOpen = velocity <= -_edgePanelFlickVelocity;
-    final flickClose = velocity >= _edgePanelFlickVelocity;
-    final shouldOpen =
-        !flickClose &&
-        (flickOpen ||
-            (_edgePanelDragStartedOpen
-                ? !_edgePanelDragMoved ||
-                      ReferenceShellMetrics.edgePanelDragDistance - drag <
-                          ReferenceShellMetrics.edgePanelOpenDistance
-                : drag >= ReferenceShellMetrics.edgePanelOpenDistance));
-    // Only a completed user dismissal sends feedback. Automatic hides and
-    // animation frames must not ask the application to dismiss another editor.
-    if (!shouldOpen &&
-        _edgePanelDragStartedOpen &&
-        _edgePanelDismissalSerial != null) {
-      _dismissKeyboard(_edgePanelDismissalSerial!);
-    }
-    _edgePanelDismissalSerial = null;
-    _edgePanelDragStartedOpen = false;
-    _edgePanelDragMoved = false;
-    if (shouldOpen) {
-      openEdgePanel();
-    } else {
-      closeEdgePanel();
-    }
-  }
-
-  Offset _visualGestureDrag(Offset rawDrag) {
-    return switch (_gestureAxis) {
-      _GestureAxis.horizontal => Offset(
-        (rawDrag.dx - _gestureLockOrigin.dx)
-            .clamp(
-              -_gestureHorizontalVisualDistance,
-              _gestureHorizontalVisualDistance,
-            )
-            .toDouble(),
-        0.0,
-      ),
-      _GestureAxis.vertical => Offset(
-        0.0,
-        rawDrag.dy
-            .clamp(-_gestureVisualDistance, _gestureVisualDistance)
-            .toDouble(),
-      ),
-      _GestureAxis.undecided => Offset.zero,
-    };
-  }
-
-  void _lockGestureAxis() {
-    if (_gestureAxis != _GestureAxis.undecided) {
-      return;
-    }
-
-    if (state.overviewVisible) {
-      _gestureAxis = _GestureAxis.vertical;
-      return;
-    }
-
-    final dx = _rawGestureDrag.dx.abs();
-    final dy = _rawGestureDrag.dy.abs();
-    if (dx < _gestureAxisLockDistance && dy < _gestureAxisLockDistance) {
-      return;
-    }
-
-    if (dx > dy * _gestureAxisLockRatio) {
-      _gestureAxis = _GestureAxis.horizontal;
-      _gestureLockOrigin = _rawGestureDrag;
-    } else if (dy > dx * _gestureAxisLockRatio) {
-      _gestureAxis = _GestureAxis.vertical;
-    }
-  }
-
   void publishInputLayout(
     Size viewSize,
     ShellInteractionSnapshot interactions, {
@@ -1885,6 +783,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       resizeApps: ref.read(shellSettingsProvider).osk.resizeApps,
       splitKeyboard: ref.read(oskSplitProvider),
       stripOverHalves: ref.read(oskStripOverHalvesProvider),
+      appScale: ref.read(oskAppScaleProvider),
       overLockWindow: ref.read(overLockWindowProvider),
       homeWidgetRegions: ref.read(homeWidgetRegionsProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,
