@@ -182,7 +182,7 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
       stripOverHalves: osk.landscapeStrip == ShellOskLandscapeStrip.halves,
       // Dictation is off unless the settings turn it on: then the mic
       // shows when a speech provider is there.
-      speech: osk.dictation && presentation == ShellOskPresentation.sheet
+      speech: osk.dictation && widget.presentation == ShellOskPresentation.sheet
           ? ref.watch(speechProviderProvider)
           : null,
       onDictationSettings: () => launchDenialSettings(ref, page: 'language'),
