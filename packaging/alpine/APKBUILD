@@ -167,6 +167,7 @@ package() {
 	rm -f \
 		"$pkgdir/usr/lib/systemd/user/denial-session.target" \
 		"$pkgdir/usr/lib/systemd/user/denial-portal.service" \
+		"$pkgdir/usr/lib/systemd/user/denial-files-portal.service" \
 		"$pkgdir/usr/lib/systemd/system/denial-protect@.service" \
 		"$pkgdir/usr/lib/denial/denial-protect-session" \
 		"$pkgdir/usr/share/polkit-1/rules.d/50-denial-protect.rules"
