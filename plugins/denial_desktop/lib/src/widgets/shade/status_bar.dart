@@ -19,6 +19,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../burn_in_shift.dart';
 import '../sampled_ink.dart';
+import 'recording_pill.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_live_scope.dart';
 import 'plugin_status_marks.dart';
@@ -495,11 +496,21 @@ class _SampledStatusRow extends StatelessWidget {
           PositionedDirectional(
             start: _StatusGeometry.collapsedHorizontalInset,
             top: geometry.clockStartTop,
-            child: TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: sampled.clock ?? fallback),
-              duration: Motion.scaled(const Duration(milliseconds: 220)),
-              curve: Curves.easeOut,
-              builder: (context, ink, _) => _StatusClock(color: ink!),
+            child: RecordingPillClock(
+              child: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: sampled.clock ?? fallback),
+                duration: Motion.scaled(const Duration(milliseconds: 220)),
+                curve: Curves.easeOut,
+                builder: (context, ink, _) => _StatusClock(color: ink!),
+              ),
+            ),
+          ),
+          // While the screen is recorded the pill has the clock's place.
+          PositionedDirectional(
+            start: _StatusGeometry.collapsedHorizontalInset,
+            top: geometry.topPadding,
+            child: RecordingPillSlot(
+              centerY: geometry.collapsedCenterY - geometry.topPadding,
             ),
           ),
         ],
