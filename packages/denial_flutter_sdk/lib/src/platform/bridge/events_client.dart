@@ -7,6 +7,7 @@ import '../../models/denial_drag_icon.dart';
 import '../../models/desktop_notification.dart';
 import '../../models/system_tray_item.dart';
 import '../denial_bridge_models.dart';
+import '../denial_screenshot_event.dart';
 import '../denial_wire.dart' as wire;
 import 'configuration_client.dart';
 import 'context.dart';
@@ -33,6 +34,10 @@ final class BridgeEventsClient {
   final BridgeConfigurationClient _configuration;
   final StreamController<DenialShellActionEvent> _shellActions =
       StreamController<DenialShellActionEvent>.broadcast(sync: true);
+  final StreamController<DenialScreenshotEvent> _screenshotEvents =
+      StreamController<DenialScreenshotEvent>.broadcast(sync: true);
+  final StreamController<void> _screenRecordingToggles =
+      StreamController<void>.broadcast(sync: true);
   final _pluginActions =
       StreamController<({int generation, String id, int? monitorId})>.broadcast(
         sync: true,
@@ -130,8 +135,20 @@ final class BridgeEventsClient {
             DenialShellAction.screenshotCaptured,
           wire.ShellActionKind.LockScreenEditor =>
             DenialShellAction.lockScreenEditor,
+          wire.ShellActionKind.ScreenshotPending ||
+          wire.ShellActionKind.ScreenshotSaved ||
+          wire.ShellActionKind.ScreenRecordingToggle => null,
         };
-        if (!_shellActions.isClosed) {
+        if (payload.action == wire.ShellActionKind.ScreenRecordingToggle) {
+          if (!_screenRecordingToggles.isClosed) {
+            _screenRecordingToggles.add(null);
+          }
+        } else if (action == null) {
+          final event = decodeScreenshotEvent(decoded.requestId, payload);
+          if (event != null && !_screenshotEvents.isClosed) {
+            _screenshotEvents.add(event);
+          }
+        } else if (!_shellActions.isClosed) {
           _shellActions.add(
             DenialShellActionEvent(
               action: action,
@@ -346,6 +363,11 @@ final class BridgeEventsClient {
 
   Stream<DenialShellActionEvent> get shellActions => _shellActions.stream;
 
+  Stream<DenialScreenshotEvent> get screenshotEvents =>
+      _screenshotEvents.stream;
+
+  Stream<void> get screenRecordingToggles => _screenRecordingToggles.stream;
+
   Stream<({int generation, String id, int? monitorId})> get pluginActions =>
       _pluginActions.stream;
 
@@ -372,6 +394,8 @@ final class BridgeEventsClient {
   Stream<DenialTextPrediction> get textPredictions => _textPredictions.stream;
   void dispose() {
     unawaited(_shellActions.close());
+    unawaited(_screenshotEvents.close());
+    unawaited(_screenRecordingToggles.close());
     unawaited(_pluginActions.close());
     unawaited(_cursorShapes.close());
     unawaited(_cursorStates.close());
