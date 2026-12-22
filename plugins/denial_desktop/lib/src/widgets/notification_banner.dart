@@ -1,5 +1,4 @@
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 
 import 'dart:async';
 
@@ -52,6 +51,7 @@ part 'notification_card_controls.dart';
 part 'notification_transition.dart';
 part 'mobile_notification_banner.dart';
 part 'mobile_notification_card.dart';
+part 'mobile_notification_group.dart';
 part 'mobile_media_card.dart';
 
 class NotificationBannerLayer extends ConsumerWidget {

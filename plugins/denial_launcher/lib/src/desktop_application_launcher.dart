@@ -60,8 +60,8 @@ class _DesktopApplicationLauncherState
   List<LauncherApplication> _results = const [];
   List<LauncherApplication>? _cachedInstalledApps;
   List<LauncherApplication>? _cachedSource;
-  List<LauncherApplication>? _cachedFilteredSource;
-  String? _cachedNormalizedQuery;
+  LauncherSearchIndex? _searchIndex;
+  String? _cachedQuery;
   List<LauncherApplication>? _cachedFilteredApps;
   List<_DesktopLauncherTarget> _visibleTargets =
       const <_DesktopLauncherTarget>[];
@@ -255,8 +255,8 @@ class _DesktopApplicationLauncherState
       _selectedTargetId = null;
     }
     _cachedInstalledApps = apps;
-    _cachedFilteredSource = null;
-    _cachedNormalizedQuery = null;
+    _searchIndex = LauncherSearchIndex(apps);
+    _cachedQuery = null;
     _cachedFilteredApps = null;
     return apps;
   }
@@ -320,20 +320,13 @@ class _DesktopApplicationLauncherState
     ];
   }
 
-  List<LauncherApplication> _resolveFilteredApps(
-    List<LauncherApplication> apps,
-    String query,
-  ) {
-    final normalizedQuery = query.trim().toLowerCase();
+  List<LauncherApplication> _resolveFilteredApps(String query) {
     final cached = _cachedFilteredApps;
-    if (cached != null &&
-        identical(apps, _cachedFilteredSource) &&
-        normalizedQuery == _cachedNormalizedQuery) {
+    if (cached != null && query == _cachedQuery) {
       return cached;
     }
-    final filtered = _filterInstalledApps(apps, normalizedQuery);
-    _cachedFilteredSource = apps;
-    _cachedNormalizedQuery = normalizedQuery;
+    final filtered = _searchIndex!.match(query);
+    _cachedQuery = query;
     _cachedFilteredApps = filtered;
     return filtered;
   }
@@ -387,7 +380,7 @@ class _DesktopApplicationLauncherState
   Widget _buildLauncher(BuildContext context) {
     final recentEntryIds = widget.launcher.recentApplicationIds;
     final allApps = _resolveInstalledApps();
-    final matches = _resolveFilteredApps(allApps, _searchController.text);
+    final matches = _resolveFilteredApps(_searchController.text);
     final apps = _results.isEmpty ? matches : [...matches, ..._results];
     final theme = ShellTheme.of(context);
     return MouseRegion(
