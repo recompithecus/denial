@@ -13,6 +13,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mobile_primary_window_stage.dart';
+import '../../widgets/phone_split_stage.dart';
+import '../../state/osk_split.dart';
+import '../../state/reference_shell_metrics.dart';
 import '../../state/phone_desk.dart';
 
 /// The app in front at rest. While the deck presents, it draws the apps.
@@ -30,9 +33,16 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
         ),
       ),
     );
+    final (split, keys, shortcuts) = ref.watch(
+      referenceShellProvider.select(
+        (state) =>
+            (state.activeSplit, state.edgePanelVisible, state.oskShortcuts),
+      ),
+    );
     final window = visual.window;
     if (window == null) return const SizedBox.shrink();
-    final deck = ref.read(referenceShellProvider.notifier).deck;
+    final shell = ref.read(referenceShellProvider.notifier);
+    final deck = shell.deck;
     final topInset = ref.watch(mobilePresentationTopInsetProvider);
     final resizeApps = ref.watch(
       shellSettingsProvider.select((settings) => settings.osk.resizeApps),
@@ -59,12 +69,34 @@ class MobilePrimaryWindowLayer extends ConsumerWidget {
           ),
           child: Padding(
             padding: EdgeInsets.only(top: topInset),
-            child: MobilePrimaryWindowStage(
-              currentWindow: window,
-              behind: visual.behind,
-              opacity: hidden ? 0.0 : 1.0,
-              resizeApps: resizeApps,
-            ),
+            child: split != null
+                ? IgnorePointer(
+                    ignoring: hidden,
+                    child: Opacity(
+                      opacity: hidden ? 0 : 1,
+                      child: PhoneSplitStage(
+                        key: ValueKey(MediaQuery.sizeOf(context)),
+                        windows: split,
+                        lowerFocused: window.objectId == split.second.objectId,
+                        keyboard: keys
+                            ? ReferenceShellMetrics.edgePanelHeight(
+                                MediaQuery.sizeOf(context),
+                                shortcuts: shortcuts,
+                                split: ref.watch(oskSplitProvider),
+                              )
+                            : 0,
+                        resizeApps: resizeApps,
+                        onSettle: (next) => shell.settleSplit(split.pair, next),
+                        onLeave: (id) => shell.leaveSplit(split.pair, id),
+                      ),
+                    ),
+                  )
+                : MobilePrimaryWindowStage(
+                    currentWindow: window,
+                    behind: visual.behind,
+                    opacity: hidden ? 0.0 : 1.0,
+                    resizeApps: resizeApps,
+                  ),
           ),
         );
       },
@@ -103,7 +135,22 @@ class MobileAppDeckLayer extends ConsumerWidget {
         ),
       ),
     );
+    final (split, selection, eligible) = ref.watch(
+      referenceShellProvider.select(
+        (state) => (
+          state.availableSplit,
+          state.windowByObjectId(state.splitSelection),
+          state.deckApps.where(state.canPair).length >= 2,
+        ),
+      ),
+    );
     return AppDeckLayer(
+      split: split,
+      selection: selection,
+      onSplit: eligible && selection == null && !locked
+          ? controller.chooseSplitPartner
+          : null,
+      onCancelSplit: controller.cancelSplitSelection,
       deck: controller.deck,
       // The phone's apps; beside a desk the desk's stay off the deck.
       windows: deckWindows.windows,
