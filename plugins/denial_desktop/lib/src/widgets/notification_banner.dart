@@ -44,6 +44,7 @@ import 'shade/shade_backdrop_scene.dart';
 import '../state/phone_desk.dart';
 
 part 'notification_card.dart';
+part 'notification_card_copy.dart';
 part 'notification_reveal.dart';
 part 'notification_card_controls.dart';
 part 'notification_transition.dart';
