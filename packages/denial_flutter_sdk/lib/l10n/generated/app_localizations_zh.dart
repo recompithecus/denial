@@ -5494,6 +5494,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get homeAppMenuOpenInStore => '在应用商店中打开';
+
+  @override
+  String get homeAppMenuOpenWebsite => '打开网站';
+
+  @override
   String get selectionActionCopy => '复制';
 
   @override
