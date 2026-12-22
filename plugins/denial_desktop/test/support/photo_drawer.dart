@@ -292,6 +292,13 @@ const asamaDrawer = ShellDesignTokens(
       tileMaxWidth: 88,
       minColumns: 5,
       columnGap: 11,
+      label: TextStyle(
+        fontSize: 14,
+        height: 1.3,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0,
+        decoration: TextDecoration.none,
+      ),
     ),
   ),
 );
