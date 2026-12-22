@@ -1,7 +1,7 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "ce7fa3204fb25042844c0921b9ea4ca81fece0f9", "short": "ce7fa320", "branch": "integration/2026-12-21-ce7fa3204fb2", "tag": null, "subject": "Write integration status"},
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "890efe4587cb0899596d0d70ce67e65949b4bc9e", "short": "890efe45", "branch": "integration/2026-12-21-890efe4587cb", "tag": null, "subject": "Write integration status"},
  "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "9328333b39736ec96db2406e119d4f89657372d1", "short": "9328333b", "branch": "integration", "tag": "integration/2026-12-21-9328333b3973", "subject": "Write integration status"},
- "generated": "2026-12-21T23:33Z",
+ "generated": "2026-12-22T00:06Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
