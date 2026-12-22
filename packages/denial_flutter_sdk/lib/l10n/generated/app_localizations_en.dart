@@ -5702,4 +5702,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetNeedsSetup => 'Tap to set up';
+
+  @override
+  String get homeAppMenuHide => 'Hide app';
+
+  @override
+  String homeAppMenuRemoved(String name) {
+    return '$name removed from home';
+  }
+
+  @override
+  String get homeAppMenuUninstall => 'Uninstall';
+
+  @override
+  String get homeAppMenuTapToUninstall => 'Tap again to uninstall';
+
+  @override
+  String get homeAppMenuClickToUninstall => 'Click again to uninstall';
+
+  @override
+  String homeAppMenuHidden(String name) {
+    return '$name hidden';
+  }
+
+  @override
+  String homeAppMenuHideFailed(String name) {
+    return 'Couldn’t hide $name';
+  }
+
+  @override
+  String homeAppMenuUninstalling(String name) {
+    return 'Uninstalling $name…';
+  }
+
+  @override
+  String homeAppMenuUninstalled(String name) {
+    return '$name uninstalled';
+  }
+
+  @override
+  String homeAppMenuUninstallFailed(String name) {
+    return 'Couldn’t uninstall $name';
+  }
+
+  @override
+  String get homeAppMenuUndo => 'Undo';
+
+  @override
+  String homeAppMenuSemantics(String name) {
+    return '$name options';
+  }
 }
