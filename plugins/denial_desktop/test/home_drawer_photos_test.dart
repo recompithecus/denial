@@ -233,6 +233,13 @@ void main() {
   ) async {
     final folder = await PhotoFolder.make(tester);
     final service = FakePhotoService()
+      // As on a machine without the models: the index never moves.
+      ..index = const PhotoIndexState(
+        done: 0,
+        total: 8,
+        textPending: 8,
+        charging: false,
+      )
       ..answers['trail'] = PhotoAnswer(PhotoSearchStatus.busy, [
         photoHit(folder.photo('sign'), kind: PhotoHitKind.text, word: 'Trail'),
       ]);

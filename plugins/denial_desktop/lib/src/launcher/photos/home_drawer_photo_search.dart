@@ -144,7 +144,9 @@ mixin HomeDrawerPhotoSearch<T extends ConsumerStatefulWidget>
       expanded: photosExpanded,
       appsFound: appsFound,
       columns: columns,
-      line: results.asked == null
+      // With the models busy or missing the index does not move: a line
+      // about its progress would not be true.
+      line: results.asked == null || (results.answer?.status.textOnly ?? false)
           ? null
           : photoIndexLine(context, photos.indexState),
     );
