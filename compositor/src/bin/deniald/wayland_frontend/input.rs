@@ -36,6 +36,7 @@ use smithay::wayland::pointer_constraints::{PointerConstraint, with_pointer_cons
 use tracing::{info, warn};
 
 use super::super::PendingWindowEvent;
+use super::super::idle_policy::{VolumeKey, VolumeRoute};
 use super::super::lifecycle::ShutdownReason;
 use super::super::native_shortcut::{
     ShortcutAction, ShortcutDisposition, ShortcutGesture, ShortcutTarget, is_shortcut_button,
@@ -2579,7 +2580,8 @@ fn process_input_event(
         // KEY_POWER (116) plus the XKB offset. Handle the entire physical key
         // sequence before note_user_activity: waking first would invert an
         // off-to-on toggle, and routing the release would undo on-to-off.
-        // Power plus Volume Down is the mobile shell's screenshot.
+        // Power plus Volume Down is the mobile shell's screenshot, Power
+        // plus Volume Up its screen recording.
         let chords = state
             .wayland
             .as_ref()
@@ -2607,21 +2609,27 @@ fn process_input_event(
             );
             return false;
         }
-        // KEY_VOLUMEDOWN (114).
-        if key_event.key_code().raw() == 114 + 8 {
-            use super::super::idle_policy::VolumeDownRoute;
+        // KEY_VOLUMEDOWN (114) and KEY_VOLUMEUP (115): with Power, the
+        // screenshot and the screen recording.
+        let volume_key = match key_event.key_code().raw() {
+            code if code == 114 + 8 => Some(VolumeKey::Down),
+            code if code == 115 + 8 => Some(VolumeKey::Up),
+            _ => None,
+        };
+        if let Some(volume_key) = volume_key {
             let keycode = key_event.key_code();
-            match state
-                .power_button
-                .note_volume_down(key_event.state() == KeyState::Pressed, chords)
-            {
-                VolumeDownRoute::Deliver => {}
-                VolumeDownRoute::Take => return false,
-                VolumeDownRoute::HoldBack => {
-                    hold_back_volume_down(state, keycode);
+            match state.power_button.note_volume(
+                volume_key,
+                key_event.state() == KeyState::Pressed,
+                chords,
+            ) {
+                VolumeRoute::Deliver => {}
+                VolumeRoute::Take => return false,
+                VolumeRoute::HoldBack => {
+                    hold_back_volume(state, volume_key, keycode);
                     return false;
                 }
-                VolumeDownRoute::DeliverHeldPress => {
+                VolumeRoute::DeliverHeldPress => {
                     let time = key_event.time();
                     let pressed =
                         process_keyboard_transition(state, keycode, KeyState::Pressed, time);
@@ -3098,11 +3106,11 @@ pub(super) fn leave_focused_flutter_keyboard(state: &mut RuntimeState) {
     }
 }
 
-/// How long a Volume Down press waits for Power to join it as a
-/// screenshot before it changes the volume.
+/// How long a volume key's press waits for Power to join it as a
+/// screenshot or a screen recording before it changes the volume.
 const SCREENSHOT_CHORD_WINDOW: std::time::Duration = std::time::Duration::from_millis(150);
 
-fn hold_back_volume_down(state: &mut RuntimeState, keycode: Keycode) {
+fn hold_back_volume(state: &mut RuntimeState, key: VolumeKey, keycode: Keycode) {
     let Some(frontend) = state.wayland.as_ref() else {
         return;
     };
@@ -3110,19 +3118,19 @@ fn hold_back_volume_down(state: &mut RuntimeState, keycode: Keycode) {
     let scheduled = loop_handle.insert_source(
         Timer::from_duration(SCREENSHOT_CHORD_WINDOW),
         move |_, _, state| {
-            if state.power_button.take_held_volume_down()
+            if state.power_button.take_held_volume(key)
                 && process_keyboard_transition(state, keycode, KeyState::Pressed, InputTime::now())
                 && let Some(frontend) = state.wayland.as_mut()
                 && let Err(error) = frontend.display_handle.flush_clients()
             {
-                warn!(%error, "could not flush Wayland clients after Volume Down");
+                warn!(%error, "could not flush Wayland clients after a volume key");
             }
             TimeoutAction::Drop
         },
     );
     if let Err(error) = scheduled {
-        warn!(%error, "could not hold Volume Down back for the screenshot chord");
-        if state.power_button.take_held_volume_down() {
+        warn!(%error, "could not hold a volume key back for its chord with Power");
+        if state.power_button.take_held_volume(key) {
             process_keyboard_transition(state, keycode, KeyState::Pressed, InputTime::now());
         }
     }
