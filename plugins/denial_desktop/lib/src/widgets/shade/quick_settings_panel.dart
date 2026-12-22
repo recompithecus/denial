@@ -909,7 +909,9 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
                   ShadeHeaderClock.blockHeight *
                   ShadeReferenceGeometry.inverseScaleOf(context),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ShadeHeaderClock.inset,
+                ),
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
                   // Like the tiles: water that follows the shade and is
