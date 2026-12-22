@@ -1724,6 +1724,8 @@
   "homeAppMenuUninstallFailed": "无法卸载{name}",
   "homeAppMenuUndo": "撤销",
   "homeAppMenuSemantics": "{name}选项",
+  "homeAppMenuOpenInStore": "在应用商店中打开",
+  "homeAppMenuOpenWebsite": "打开网站",
   "selectionActionCopy": "复制",
   "selectionActionCut": "剪切",
   "selectionActionPaste": "粘贴",

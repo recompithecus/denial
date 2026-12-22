@@ -10279,6 +10279,18 @@ abstract class AppLocalizations {
   /// **'{name} options'**
   String homeAppMenuSemantics(String name);
 
+  /// Home and launcher app menu: opens the app's page in the store it came from (Play Store, Flathub, a software centre).
+  ///
+  /// In en, this message translates to:
+  /// **'Open in store'**
+  String get homeAppMenuOpenInStore;
+
+  /// Home and launcher app menu: opens the website of an app no store carries, such as an AppImage's releases page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open website'**
+  String get homeAppMenuOpenWebsite;
+
   /// Action button on the mobile text selection overlay that copies selected text.
   ///
   /// In en, this message translates to:
