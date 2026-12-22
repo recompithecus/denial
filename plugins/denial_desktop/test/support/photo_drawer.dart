@@ -118,6 +118,14 @@ class PhotoFolder {
 
   String get cache => '${dir.path}/cache';
 
+  /// The path of a copy of [source] named [name].
+  String copy(String name, String source) {
+    final path = '${dir.path}/Pictures/$name.jpg';
+    File(path).parent.createSync(recursive: true);
+    File(source).copySync(path);
+    return path;
+  }
+
   /// The path of a photo named [name], written now.
   String photo(String name) {
     final path = '${dir.path}/Pictures/$name.png';
@@ -160,12 +168,15 @@ Future<DrawerLog> pumpPhotoDrawer(
   bool locked = false,
   bool showLabels = false,
   bool reduceMotion = false,
+  double pixelRatio = 2,
+  Key? boundary,
+  String fontFamily = '',
   Future<OpenWithOutcome> Function(String path)? openWith,
   ShellDesignTokens tokens = asamaDrawer,
   Locale locale = const Locale('en'),
 }) async {
-  tester.view.physicalSize = size * 2;
-  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = size * pixelRatio;
+  tester.view.devicePixelRatio = pixelRatio;
   addTearDown(tester.view.reset);
   final log = DrawerLog();
   await tester.pumpWidget(
@@ -196,7 +207,7 @@ Future<DrawerLog> pumpPhotoDrawer(
       child: MediaQuery(
         data: MediaQueryData(
           size: size,
-          devicePixelRatio: 2,
+          devicePixelRatio: pixelRatio,
           disableAnimations: reduceMotion,
         ),
         child: Localizations(
@@ -209,18 +220,27 @@ Future<DrawerLog> pumpPhotoDrawer(
                 transparencyMode: ShellTransparencyMode.off,
                 panelOpacity: 0.5,
                 tokens: tokens,
+                fontFamily: fontFamily,
               ),
-              child: HomeAppDrawer(
-                openness: const AlwaysStoppedAnimation<double>(1),
-                slots: [for (final name in apps) drawerApp(name)],
-                offHome: const [],
-                columns: 4,
-                onLaunch: (app, _) => log.launched.add(app.id),
-                onHold: (_, _, _) {},
-                onDrag: (_) {},
-                onDragEnd: (velocity) {
-                  if (velocity > 0) log.closes++;
-                },
+              child: RepaintBoundary(
+                key: boundary,
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    fontFamily: fontFamily.isEmpty ? null : fontFamily,
+                  ),
+                  child: HomeAppDrawer(
+                  openness: const AlwaysStoppedAnimation<double>(1),
+                  slots: [for (final name in apps) drawerApp(name)],
+                  offHome: const [],
+                  columns: 4,
+                  onLaunch: (app, _) => log.launched.add(app.id),
+                  onHold: (_, _, _) {},
+                  onDrag: (_) {},
+                  onDragEnd: (velocity) {
+                    if (velocity > 0) log.closes++;
+                  },
+                ),
+                ),
               ),
             ),
           ),
