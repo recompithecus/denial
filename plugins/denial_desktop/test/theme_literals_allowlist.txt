@@ -103,6 +103,7 @@ lib/src/widgets/lock/lock_auth_buttons.dart size 1
 lib/src/widgets/lock/lock_authentication_panels.dart duration 1
 lib/src/widgets/lock/lock_authentication_panels.dart radius 8
 lib/src/widgets/lock/lock_authentication_panels.dart size 13
+lib/src/widgets/lock/lock_depth_foreground.dart duration 1
 lib/src/widgets/lock/lock_notifications.dart duration 2
 lib/src/widgets/lock/lock_pin_pad.dart duration 6
 lib/src/widgets/lock/lock_pin_pad.dart size 2
@@ -115,6 +116,8 @@ lib/src/widgets/lock/lock_screen_editor.dart radius 1
 lib/src/widgets/lock/lock_screen_editor.dart size 1
 lib/src/widgets/lock/lock_screen_layer.dart duration 3
 lib/src/widgets/lock/lock_screen_layer.dart radius 2
+lib/src/widgets/lock/lock_screen_live_parts.dart radius 1
+lib/src/widgets/lock/lock_screen_live_parts.dart size 2
 lib/src/widgets/lock/lock_screen_pane.dart duration 2
 lib/src/widgets/lock/lock_screen_pane.dart radius 1
 lib/src/widgets/lock/lock_screen_pane.dart size 2
