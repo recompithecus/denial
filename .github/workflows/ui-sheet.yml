@@ -186,10 +186,10 @@ jobs:
       # published. Needs ACCEPTANCE_DISPATCH_TOKEN: a fine-grained token with Contents: read and
       # write on that repository. Without it the repository still catches up on its hourly check.
       - name: Tell the theme repository
-        if: }
+        if: ${{ !startsWith(github.ref, 'refs/heads/scratch/') }}
         shell: bash
         env:
-          TOKEN: }
+          TOKEN: ${{ secrets.ACCEPTANCE_DISPATCH_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "$TOKEN" ]; then
