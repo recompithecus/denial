@@ -72,7 +72,8 @@ ShellThemeData surfaceTheme(
 
 /// Pumps [scene] at [size] under the theme [tokens], dark or in [colors].
 /// [face] is the family text with none of its own resolves to, as the
-/// phone's fallback list does; null keeps the test font.
+/// phone's fallback list does; null keeps the test font. [textScale] and
+/// [locale] set the reader's text size and language.
 Future<void> pumpSurface(
   WidgetTester tester,
   SurfaceScene scene,
@@ -80,6 +81,8 @@ Future<void> pumpSurface(
   ShellDesignTokens tokens, {
   String? face,
   ShellColorScheme colors = ShellColorScheme.dark,
+  double textScale = 1,
+  Locale? locale,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -99,6 +102,7 @@ Future<void> pumpSurface(
         ...scene.overrides().cast(),
       ],
       child: MaterialApp(
+        locale: locale,
         debugShowCheckedModeBanner: false,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -106,7 +110,13 @@ Future<void> pumpSurface(
         home: ShellTheme(
           data: theme,
           child: MediaQuery(
-            data: MediaQueryData(size: size, disableAnimations: true),
+            data: MediaQueryData(
+              size: size,
+              disableAnimations: true,
+              textScaler: textScale == 1
+                  ? TextScaler.noScaling
+                  : TextScaler.linear(textScale),
+            ),
             child: DefaultTextStyle(
               style: theme.text.base.copyWith(fontFamily: face),
               child: RepaintBoundary(
@@ -171,11 +181,42 @@ class _Grid extends HomeGridController {
   Future<HomeGridState> build() async => HomeGridState(slots: slots, pages: 1);
 }
 
+/// What a scene asked the notifications to clear or hide, in order:
+/// `dismiss:id`, `history:id`, `group:key` or `hide:id`. A test clears it.
+final surfaceCleared = <String>[];
+
 class _Notes extends DesktopNotificationsController {
-  _Notes(this.notes);
+  _Notes(this.notes, {this.preview = NotificationPreviewMode.full});
   final List<DesktopNotification> notes;
+  final NotificationPreviewMode preview;
+
+  @override
+  bool dismiss(int notificationId) {
+    surfaceCleared.add('dismiss:$notificationId');
+    return true;
+  }
+
+  @override
+  bool dismissFromHistory(int notificationId) {
+    surfaceCleared.add('history:$notificationId');
+    return true;
+  }
+
+  @override
+  bool dismissGroupFromHistory(String groupKey) {
+    surfaceCleared.add('group:$groupKey');
+    return true;
+  }
+
+  @override
+  void hideBanner(int notificationId) {
+    surfaceCleared.add('hide:$notificationId');
+    super.hideBanner(notificationId);
+  }
+
   @override
   DesktopNotificationsState build() => DesktopNotificationsState(
+    lockPreview: preview,
     active: {for (final note in notes) note.id: note},
     history: [
       for (final (index, note) in notes.indexed)
@@ -575,12 +616,7 @@ final List<SurfaceScene> notificationGroupScenes = [
     ),
     then: null,
   ),
-  (
-    name: 'lock-grouped',
-    overrides: _lockedChat,
-    build: _lock,
-    then: null,
-  ),
+  (name: 'lock-grouped', overrides: _lockedChat, build: _lock, then: null),
 ];
 
 const _replies = [
@@ -633,4 +669,106 @@ SurfaceScene lockChatScene(int count) => (
   ],
   build: _lock,
   then: null,
+);
+
+/// The shade's history with [notes], unlocked.
+SurfaceScene historyOfScene(String name, List<DesktopNotification> notes) => (
+  name: name,
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(() => _Notes(notes)),
+  ],
+  build: (size, props) => const Padding(
+    padding: EdgeInsets.only(top: 120),
+    child: MobileNotificationHistory(
+      progress: kAlwaysCompleteAnimation,
+      closed: false,
+    ),
+  ),
+  then: null,
+);
+
+/// The lock screen with [notes], their content shown or [hidden].
+SurfaceScene lockOfScene(
+  String name,
+  List<DesktopNotification> notes, {
+  bool hidden = false,
+}) => (
+  name: name,
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(
+      () => _Notes(
+        notes,
+        preview: hidden
+            ? NotificationPreviewMode.hidden
+            : NotificationPreviewMode.full,
+      ),
+    ),
+  ],
+  build: _lock,
+  then: null,
+);
+
+/// A note from [app] with [actions], [minutesAgo] old.
+DesktopNotification surfaceNote(
+  int id,
+  String app,
+  String summary,
+  String body, {
+  List<String> actions = const [],
+  int minutesAgo = 0,
+}) => _note(
+  id,
+  app,
+  summary,
+  body,
+  actions: [
+    for (final (index, label) in actions.indexed)
+      DesktopNotificationAction(key: 'a$index', label: label),
+  ],
+  minutesAgo: minutesAgo,
+);
+
+/// One notification from each of [apps] apps, the first the newest.
+List<DesktopNotification> surfaceApps(int apps) => [
+  for (var i = 0; i < apps; i++)
+    surfaceNote(
+      100 + i,
+      'App $i',
+      'Note from app $i',
+      'Body $i',
+      minutesAgo: i,
+    ),
+];
+
+/// The grouped scenes' notifications: one app's four and two single ones.
+List<DesktopNotification> get surfaceChat => _chat;
+
+/// A banner wired as the shell wires it: "Hide" and the swipe up hide it,
+/// a swipe aside clears it.
+SurfaceScene get bannerOfScene => (
+  name: 'banner-wired',
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(() => _Notes([_popup, _mail])),
+  ],
+  build: (size, props) => Consumer(
+    builder: (context, ref, _) {
+      final controller = ref.read(desktopNotificationsProvider.notifier);
+      return Align(
+        alignment: Alignment.topCenter,
+        child: MobileNotificationBannerView(
+          notification: _popup,
+          onHide: controller.hideBanner,
+          onDismiss: controller.dismiss,
+          onDefaultAction: (_) => true,
+        ),
+      );
+    },
+  ),
+  then: (tester, size, props) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  },
 );
