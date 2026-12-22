@@ -1,8 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "f998337bc6f339d37ea021d28b65942e91fa21e9", "short": "f998337b", "branch": "integration/2026-12-22-f998337bc6f3", "tag": null, "subject": "Write integration status"},
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "aa675dd66c82c91a38ac23972cda7dc7eafe3fa2", "short": "aa675dd6", "branch": "integration/2026-12-22-aa675dd66c82", "tag": null, "subject": "Write integration status"},
  "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "af8c5d3cab6d5a3e5e7eca99c9779c981d7dae9e", "short": "af8c5d3c", "branch": "integration", "tag": "integration/2026-12-22-af8c5d3cab6d", "subject": "Write integration status"},
- "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "e462815da3a70164cb1a8941e3187ccd8efbdd84", "short": "e462815d", "branch": "main", "tag": null, "subject": "Lock: a test that the notifications scroll before the swipe opens the PIN"},
- "generated": "2026-12-22T21:13Z",
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "9458de59b71ad95a3244f1532e1cf5437bdcd004", "short": "9458de59", "branch": "main", "tag": null, "subject": "Close with words, and every app on the lock, as Simon picked them"},
+ "generated": "2026-12-22T21:34Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
