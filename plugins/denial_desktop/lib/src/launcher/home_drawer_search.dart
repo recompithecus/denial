@@ -24,6 +24,9 @@ class HomeDrawerSearch extends ChangeNotifier {
 
   final _sourceSearch = LauncherSourceSearch();
   List<HomeGridItem>? _catalog;
+  List<HomeGridItem> _hidden = const [];
+  LauncherSearchIndex _hiddenIndex = LauncherSearchIndex(const []);
+  Set<String> _hiddenIds = const {};
   LauncherSearchIndex _index = LauncherSearchIndex(const []);
   Map<String, HomeGridItem> _byId = const {};
   String _query = '';
@@ -40,6 +43,26 @@ class HomeDrawerSearch extends ChangeNotifier {
   /// What the launcher sources found for the query. They answer after the
   /// apps, and an answer to an older query never shows.
   List<LauncherSourceHit> get hits => _hits;
+
+  /// Whether [app] is one the user hid, which only a search shows.
+  bool isHidden(HomeGridItem app) => _hiddenIds.contains(app.id);
+
+  /// Searches [hidden], the apps the user hid, too, after every app the
+  /// drawer shows: a search finds them, Enter never prefers them, and the
+  /// list without a search never shows them.
+  void indexHidden(
+    List<HomeGridItem> hidden,
+    LauncherApplication Function(HomeGridItem app) describe,
+  ) {
+    if (identical(hidden, _hidden)) return;
+    _hidden = hidden;
+    _hiddenIds = {for (final app in hidden) app.id};
+    _hiddenIndex = LauncherSearchIndex([
+      for (final app in hidden) describe(app),
+    ]);
+    _apps = _match();
+    if (active) notifyListeners();
+  }
 
   /// Searches [catalog], the drawer's apps in name order, from now on, as
   /// [describe] names them. Cheap when it is the same list as last time: a
@@ -70,7 +93,12 @@ class HomeDrawerSearch extends ChangeNotifier {
 
   List<HomeGridItem> _match() {
     if (!active) return _catalog ?? const [];
-    return [for (final found in _index.match(_query)) ?_byId[found.id]];
+    final hidden = {for (final app in _hidden) app.id: app};
+    return [
+      for (final found in _index.match(_query)) ?_byId[found.id],
+      for (final found in _hiddenIndex.match(_query))
+        if (!_byId.containsKey(found.id)) ?hidden[found.id],
+    ];
   }
 
   void _typed() {
