@@ -1,7 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "890efe4587cb0899596d0d70ce67e65949b4bc9e", "short": "890efe45", "branch": "integration/2026-12-21-890efe4587cb", "tag": null, "subject": "Write integration status"},
- "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "9328333b39736ec96db2406e119d4f89657372d1", "short": "9328333b", "branch": "integration", "tag": "integration/2026-12-21-9328333b3973", "subject": "Write integration status"},
- "generated": "2026-12-22T00:06Z",
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "c21f38e1f121113611b7593696d55132749e5cf6", "short": "c21f38e1", "branch": "integration/2026-12-22-c21f38e1f121", "tag": null, "subject": "Write integration status"},
+ "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "ea2159de4684f0487a3ec421b10647be5373d76f", "short": "ea2159de", "branch": "integration", "tag": "integration/2026-12-22-ea2159de4684", "subject": "Write integration status"},
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "b1dd47d83b1df693baf200c40aea206043d69d46", "short": "b1dd47d8", "branch": "main", "tag": null, "subject": "Apps: the app text ratio, 20/16, is Acceptance's own"},
+ "generated": "2026-12-22T05:42Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"

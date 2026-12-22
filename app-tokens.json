@@ -345,6 +345,7 @@
           }
         ]
       },
+      "appTextRatio": 1.0,
       "elevation": {
         "floating": {
           "alpha": 0.18,
@@ -984,23 +985,24 @@
           }
         ]
       },
+      "appTextRatio": 1.25,
       "elevation": {
         "floating": {
           "alpha": 0.42,
           "blur": {
-            "pointer": 28.889,
+            "pointer": 23.111,
             "pointerLp": 26.0,
-            "touch": 37.778,
+            "touch": 30.222,
             "touchLp": 34.0
           },
           "offset": {
-            "pointer": 8.889,
+            "pointer": 7.111,
             "pointerLp": 8.0,
-            "touch": 11.111,
+            "touch": 8.889,
             "touchLp": 10.0
           }
         },
-        "hairline": 1.111,
+        "hairline": 0.889,
         "islandShadow": false,
         "rowDividers": false
       },
@@ -1044,7 +1046,7 @@
         }
       },
       "radii": {
-        "base": 23.333,
+        "base": 18.667,
         "baseLp": 21.0,
         "groupInset": 0.0,
         "groupPointerLp": 12.6,
@@ -1058,45 +1060,45 @@
       },
       "sizes": {
         "bar": {
-          "pointer": 53.333,
+          "pointer": 42.667,
           "pointerLp": 48.0,
-          "touch": 97.778,
+          "touch": 78.222,
           "touchLp": 88.0
         },
         "chevron": {
-          "pointer": 14.4,
+          "pointer": 11.52,
           "pointerLp": 12.96,
-          "touch": 22.4,
+          "touch": 17.92,
           "touchLp": 20.16
         },
         "dot": {
-          "pointer": 15.556,
+          "pointer": 12.444,
           "pointerLp": 14.0,
-          "touch": 24.444,
+          "touch": 19.556,
           "touchLp": 22.0
         },
         "field": {
-          "pointer": 40.0,
+          "pointer": 32.0,
           "pointerLp": 36.0,
-          "touch": 66.667,
+          "touch": 53.333,
           "touchLp": 60.0
         },
         "glyph": {
-          "pointer": 20.0,
+          "pointer": 16.0,
           "pointerLp": 18.0,
-          "touch": 31.111,
+          "touch": 24.889,
           "touchLp": 28.0
         },
         "knob": {
-          "pointer": 15.556,
+          "pointer": 12.444,
           "pointerLp": 14.0,
-          "touch": 26.667,
+          "touch": 21.333,
           "touchLp": 24.0
         },
         "option": {
-          "pointer": 42.222,
+          "pointer": 33.778,
           "pointerLp": 38.0,
-          "touch": 80.0,
+          "touch": 64.0,
           "touchLp": 72.0
         },
         "plate": {
@@ -1106,138 +1108,138 @@
           "touchLp": 0.0
         },
         "rail": {
-          "pointer": 4.444,
+          "pointer": 3.556,
           "pointerLp": 4.0,
-          "touch": 6.667,
+          "touch": 5.333,
           "touchLp": 6.0
         },
         "segment": {
-          "pointer": 35.556,
+          "pointer": 28.444,
           "pointerLp": 32.0,
-          "touch": 53.333,
+          "touch": 42.667,
           "touchLp": 48.0
         },
         "sliderHit": {
-          "pointer": 26.667,
+          "pointer": 21.333,
           "pointerLp": 24.0,
-          "touch": 53.333,
+          "touch": 42.667,
           "touchLp": 48.0
         },
         "switchHeight": {
-          "pointer": 22.222,
+          "pointer": 17.778,
           "pointerLp": 20.0,
-          "touch": 37.778,
+          "touch": 30.222,
           "touchLp": 34.0
         },
         "switchWidth": {
-          "pointer": 37.778,
+          "pointer": 30.222,
           "pointerLp": 34.0,
-          "touch": 64.444,
+          "touch": 51.556,
           "touchLp": 58.0
         },
         "target": {
-          "pointer": 35.556,
+          "pointer": 28.444,
           "pointerLp": 32.0,
-          "touch": 80.0,
+          "touch": 64.0,
           "touchLp": 72.0
         },
         "thumb": {
-          "pointer": 17.778,
+          "pointer": 14.222,
           "pointerLp": 16.0,
-          "touch": 31.111,
+          "touch": 24.889,
           "touchLp": 28.0
         }
       },
       "space": {
         "edge": {
-          "pointer": 13.333,
+          "pointer": 10.667,
           "pointerLp": 12.0,
-          "touch": 24.444,
+          "touch": 19.556,
           "touchLp": 22.0
         },
         "edgeTight": {
-          "pointer": 6.667,
+          "pointer": 5.333,
           "pointerLp": 6.0,
-          "touch": 12.222,
+          "touch": 9.778,
           "touchLp": 11.0
         },
         "gapControl": {
-          "pointer": 6.667,
+          "pointer": 5.333,
           "pointerLp": 6.0,
-          "touch": 12.222,
+          "touch": 9.778,
           "touchLp": 11.0
         },
         "gapGlyph": {
-          "pointer": 10.0,
+          "pointer": 8.0,
           "pointerLp": 9.0,
-          "touch": 18.333,
+          "touch": 14.667,
           "touchLp": 16.5
         },
         "gapLine": {
-          "pointer": 1.667,
+          "pointer": 1.333,
           "pointerLp": 1.5,
-          "touch": 3.056,
+          "touch": 2.444,
           "touchLp": 2.75
         },
         "groupGap": {
-          "pointer": 13.333,
+          "pointer": 10.667,
           "pointerLp": 12.0,
-          "touch": 24.444,
+          "touch": 19.556,
           "touchLp": 22.0
         },
-        "gutter": 24.444,
+        "gutter": 19.556,
         "highlight": {
-          "pointer": 3.333,
+          "pointer": 2.667,
           "pointerLp": 3.0,
-          "touch": 6.111,
+          "touch": 4.889,
           "touchLp": 5.5
         },
         "inset": {
-          "pointer": 13.333,
+          "pointer": 10.667,
           "pointerLp": 12.0,
-          "touch": 24.444,
+          "touch": 19.556,
           "touchLp": 22.0
         },
         "insetY": {
-          "pointer": 13.333,
+          "pointer": 10.667,
           "pointerLp": 12.0,
-          "touch": 24.444,
+          "touch": 19.556,
           "touchLp": 22.0
         },
         "labelAbove": {
-          "pointer": 26.667,
+          "pointer": 21.333,
           "pointerLp": 24.0,
-          "touch": 48.889,
+          "touch": 39.111,
           "touchLp": 44.0
         },
         "labelBelow": {
-          "pointer": 6.667,
+          "pointer": 5.333,
           "pointerLp": 6.0,
-          "touch": 12.222,
+          "touch": 9.778,
           "touchLp": 11.0
         },
         "narrow": {
-          "pointer": 400.0,
+          "pointer": 320.0,
           "pointerLp": 360.0,
-          "touch": 444.444,
+          "touch": 355.556,
           "touchLp": 400.0
         },
         "pageTop": {
-          "pointer": 6.667,
+          "pointer": 5.333,
           "pointerLp": 6.0,
-          "touch": 12.222,
+          "touch": 9.778,
           "touchLp": 11.0
         },
         "panelPad": {
-          "pointer": 6.667,
+          "pointer": 5.333,
           "pointerLp": 6.0,
-          "touch": 12.222,
+          "touch": 9.778,
           "touchLp": 11.0
         },
         "rowFloor": {
-          "pointer": 48.889,
+          "pointer": 39.111,
           "pointerLp": 44.0,
-          "touch": 86.667,
+          "touch": 69.333,
           "touchLp": 78.0
         }
       },
@@ -1292,33 +1294,33 @@
       },
       "type": {
         "body": {
-          "pointer": 13.333,
+          "pointer": 10.667,
           "pointerLp": 12.0,
-          "touch": 17.778,
+          "touch": 14.222,
           "touchLp": 16.0
         },
         "caption": {
-          "pointer": 13.333,
+          "pointer": 10.667,
           "pointerLp": 12.0,
-          "touch": 15.556,
+          "touch": 12.444,
           "touchLp": 14.0
         },
         "display": {
-          "pointer": 24.444,
+          "pointer": 19.556,
           "pointerLp": 22.0,
-          "touch": 37.778,
+          "touch": 30.222,
           "touchLp": 34.0
         },
         "heading": {
-          "pointer": 18.889,
+          "pointer": 15.111,
           "pointerLp": 17.0,
-          "touch": 28.889,
+          "touch": 23.111,
           "touchLp": 26.0
         },
         "title": {
-          "pointer": 15.556,
+          "pointer": 12.444,
           "pointerLp": 14.0,
-          "touch": 22.222,
+          "touch": 17.778,
           "touchLp": 20.0
         }
       },
