@@ -7296,5 +7296,9 @@
   "homeAppMenuUndo": "Undo",
   "@homeAppMenuUndo": {"description": "Button on the message after hiding an app: shows it again where it was."},
   "homeAppMenuSemantics": "{name} options",
-  "@homeAppMenuSemantics": {"description": "Accessible label of an app's long-press or right-click menu.", "placeholders": {"name": {"type": "String"}}}
+  "@homeAppMenuSemantics": {"description": "Accessible label of an app's long-press or right-click menu.", "placeholders": {"name": {"type": "String"}}},
+  "homeAppMenuOpenInStore": "Open in store",
+  "@homeAppMenuOpenInStore": {"description": "Home and launcher app menu: opens the app's page in the store it came from (Play Store, Flathub, a software centre)."},
+  "homeAppMenuOpenWebsite": "Open website",
+  "@homeAppMenuOpenWebsite": {"description": "Home and launcher app menu: opens the website of an app no store carries, such as an AppImage's releases page."}
 }

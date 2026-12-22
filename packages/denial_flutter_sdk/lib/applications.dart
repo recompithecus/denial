@@ -39,6 +39,7 @@ export 'src/launcher/controllers/widgets_controller.dart'
         widgetCatalogRepositoryProvider;
 export 'src/launcher/launcher_providers.dart'
     show
+        appStorePagesProvider,
         appUninstallerProvider,
         desktopAppDetailsReaderProvider,
         desktopAppVisibilityProvider,
@@ -47,10 +48,15 @@ export 'src/launcher/launcher_providers.dart'
         screenPowerServiceProvider;
 export 'src/launcher/models/desktop_app_details.dart'
     show
+        AndroidStoreLink,
+        AppImageInstaller,
+        AppStorePage,
         DesktopAppDetails,
         DesktopAppInstaller,
         DroidloomInstaller,
-        FlatpakInstaller;
+        FlatpakInstaller,
+        StoreLink,
+        WebsiteLink;
 export 'src/launcher/models/home_clock_info.dart'
     show HomeClockInfo, HomePowerStatus, HomeThermalReading, HomeWeatherInfo;
 export 'src/platform/bridge/weather_client.dart'
@@ -79,6 +85,7 @@ export 'src/launcher/repositories/widget_catalog_repository.dart'
         widgetCatalogMaxProviderPolicyBytes;
 export 'src/launcher/runtime_paths.dart' show RuntimePaths;
 export 'src/launcher/services/app_launcher.dart' show AppLauncher;
+export 'src/launcher/services/app_store_pages.dart' show AppStorePages;
 export 'src/launcher/services/app_uninstaller.dart' show AppUninstaller;
 export 'src/launcher/services/desktop_app_details_reader.dart'
     show DesktopAppDetailsReader;
