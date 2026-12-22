@@ -306,6 +306,7 @@ class ShellOskPanel extends StatefulWidget {
   /// [ReferenceShellMetrics.oskHalvesStripHeight] more; the keys keep
   /// their size.
   final bool stripOverHalves;
+
   /// The input deck's keyboard, in letters: ten of them between a narrow
   /// column of one key a row and the arrows.
   static const _deckLeftColumns = 1.4;
