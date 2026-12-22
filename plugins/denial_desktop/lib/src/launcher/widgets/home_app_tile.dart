@@ -19,6 +19,7 @@ class HomeAppTile extends StatelessWidget {
     this.merging = false,
     this.iconHidden = false,
     this.allowMerge = true,
+    this.showLabel = true,
   });
 
   final HomeGridItem item;
@@ -34,6 +35,9 @@ class HomeAppTile extends StatelessWidget {
 
   /// Whether this tile can receive a dragged app to form a folder.
   final bool allowMerge;
+
+  /// Its name under the icon; off, the icon alone (the drawer's choice).
+  final bool showLabel;
 
   static String nameOf(BuildContext context, HomeGridItem item) =>
       item.folderName ??
@@ -98,22 +102,24 @@ class HomeAppTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: HomeTileMetrics.labelGap),
-          // Larger names reach into the gap below; the grid stays.
-          SizedBox(
-            height: HomeTileMetrics.label,
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              maxHeight: double.infinity,
-              child: Text(
-                name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: labelStyleOf(context).copyWith(fontSize: labelSize),
+          if (showLabel) ...[
+            const SizedBox(height: HomeTileMetrics.labelGap),
+            // Larger names reach into the gap below; the grid stays.
+            SizedBox(
+              height: HomeTileMetrics.label,
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: double.infinity,
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: labelStyleOf(context).copyWith(fontSize: labelSize),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
