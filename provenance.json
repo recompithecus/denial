@@ -1,8 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "cb8abdbc007fd093bb7e2a18e4408efc56aefb60", "short": "cb8abdbc", "branch": "integration/2026-12-22-cb8abdbc007f", "tag": null, "subject": "Write integration status"},
- "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "2413321cf4d3c37dc009a2fff7b36c71dce77228", "short": "2413321c", "branch": "integration", "tag": "integration/2026-12-22-2413321cf4d3", "subject": "Write integration status"},
- "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "f6697e5362d279e7da87140618ab282f1acff724", "short": "f6697e53", "branch": "main", "tag": null, "subject": "Lock: the status row stays white, as the clock is"},
- "generated": "2026-12-22T09:17Z",
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "39a5e2493496ca69b61817bf2f715a5b4f82fb84", "short": "39a5e249", "branch": "integration/2026-12-22-39a5e2493496", "tag": null, "subject": "Write integration status"},
+ "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "6060851b6c8cd801235583612d6cda5a169d5565", "short": "6060851b", "branch": "integration", "tag": "integration/2026-12-22-6060851b6c8c", "subject": "Write integration status"},
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "ad23b9079367916e806c6bed307359bcf70c814c", "short": "ad23b907", "branch": "main", "tag": null, "subject": "Notifications: B grouped, as Simon picked it"},
+ "generated": "2026-12-22T16:18Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
