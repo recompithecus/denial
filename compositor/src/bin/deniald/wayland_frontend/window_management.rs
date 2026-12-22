@@ -451,7 +451,7 @@ pub(super) fn activate_topmost_window(state: &mut RuntimeState) -> bool {
             .elements()
             .rfind(|candidate| {
                 ManagedWindow::new(candidate)
-                    .is_some_and(|managed| !managed.facts().override_redirect)
+                    .is_some_and(|managed| managed.keyboard_focus_target().is_some())
                     && frontend.window_root_surface(candidate).is_some_and(|root| {
                         root.is_alive()
                             && !frontend.surface_is_minimized(&root.id())
