@@ -28,6 +28,7 @@ import '../../widgets/connectivity/bluetooth_detail_surface.dart';
 import '../../widgets/lock/lock_screen_layer.dart' show LockScreenEditorLayer;
 import '../../widgets/notification_banner.dart';
 import '../../widgets/phone_trigger_points_layer.dart';
+import '../../widgets/screenshot_preview/screenshot_preview_layer.dart';
 import '../../widgets/system_level_hud.dart';
 import '../mobile/mobile_application_scene.dart';
 import '../mobile/mobile_frame_timing_overlay.dart';
@@ -94,6 +95,7 @@ class DenialShellApp extends StatelessWidget {
           chrome: MobileShellChrome(),
           overlays: <Widget>[
             NotificationBannerLayer(mobile: true),
+            ScreenshotPreviewLayer(mobile: true),
             MobileWallpaperSelectorLayer(),
             LockScreenEditorLayer(),
             PhoneTriggerPointsLayer(),
@@ -105,7 +107,11 @@ class DenialShellApp extends StatelessWidget {
           content: DesktopShell(),
           overlays: desktopWindowsOnly
               ? <Widget>[]
-              : <Widget>[SystemLevelHudLayer(), NotificationBannerLayer()],
+              : <Widget>[
+                  SystemLevelHudLayer(),
+                  NotificationBannerLayer(),
+                  ScreenshotPreviewLayer(),
+                ],
         ),
         pairingSurfaceBuilder: _buildPairingSurface,
         onLocked: _closeFeatureSurfaces,
