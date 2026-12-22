@@ -101,6 +101,71 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag to select an area · Esc to cancel';
 
   @override
+  String get screenshotPreviewEdit => 'Edit';
+
+  @override
+  String get screenshotPreviewShare => 'Share';
+
+  @override
+  String get screenshotPreviewDelete => 'Delete';
+
+  @override
+  String get screenshotPreviewDeleted => 'Screenshot deleted';
+
+  @override
+  String get screenshotPreviewUndo => 'Undo';
+
+  @override
+  String get screenshotPreviewEditThumbnail => 'Edit screenshot';
+
+  @override
+  String get recordingPreviewDeleted => 'Recording deleted';
+
+  @override
+  String get recordingPreviewEditThumbnail => 'Edit recording';
+
+  @override
+  String get recordingPreviewFailed => 'Could not record the screen';
+
+  @override
+  String get capturePreviewEditorFailed => 'Could not open the editor';
+
+  @override
+  String get recordingPillStop => 'Stop recording';
+
+  @override
+  String screenshotPreviewHide(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hide $count details',
+      one: 'Hide 1 detail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get screenshotPreviewReview => 'Review';
+
+  @override
+  String get screenshotPreviewNotNow => 'Not now';
+
+  @override
+  String screenshotPreviewHidden(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count details hidden',
+      one: '1 detail hidden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get screenshotPreviewHiddenWhere =>
+      'In the saved file and the clipboard';
+
+  @override
   String get anchorBottomCenter => 'Bottom center';
 
   @override
@@ -1338,6 +1403,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsScreenRecording => 'Screen recording';
+
+  @override
+  String get quickSettingsRecordScreen => 'Record screen';
 
   @override
   String get quickSettingsRecording => 'Recording';
