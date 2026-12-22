@@ -1,5 +1,6 @@
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/osk_strip_halves.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
@@ -127,12 +128,14 @@ class _MobileKeyboardViewportState
       referenceShellProvider.select((state) => state.oskShortcuts),
     );
     final split = ref.watch(oskSplitProvider);
+    final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
         _panelHeight = ReferenceShellMetrics.edgePanelHeight(
           constraints.biggest,
           shortcuts: shortcuts,
           split: split,
+          stripOverHalves: stripOverHalves,
         );
         _syncTranslation();
         return CompositedTranslation(
@@ -203,6 +206,7 @@ class _KeyboardRideState extends ConsumerState<KeyboardRide> {
         referenceShellProvider.select((state) => state.oskShortcuts),
       ),
       split: ref.watch(oskSplitProvider),
+      stripOverHalves: ref.watch(oskStripOverHalvesProvider),
     );
     _sync();
     return CompositedTranslation(
@@ -270,6 +274,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       MediaQuery.sizeOf(context),
       shortcuts: state.oskShortcuts,
       split: ref.read(oskSplitProvider),
+      stripOverHalves: ref.read(oskStripOverHalvesProvider),
     );
     _updateTranslation();
     _reportMotion(state.edgePanelVisible);
@@ -350,6 +355,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       (_, _) => _measure(),
     );
     ref.listen(oskSplitProvider, (_, _) => _measure());
+    ref.listen(oskStripOverHalvesProvider, (_, _) => _measure());
 
     return SizedBox.expand(
       child: Stack(
@@ -564,6 +570,7 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
       size,
       shortcuts: shortcuts,
       split: ref.watch(oskSplitProvider),
+      stripOverHalves: ref.watch(oskStripOverHalvesProvider),
     );
 
     return Positioned(
@@ -737,6 +744,7 @@ class _EdgePanelSheet extends ConsumerWidget {
       size,
       shortcuts: shortcuts,
       split: split,
+      stripOverHalves: ref.watch(oskStripOverHalvesProvider),
     );
 
     return Align(
