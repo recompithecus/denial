@@ -621,3 +621,16 @@ List<Object> _lockedChat() => [
   desktopNotificationsProvider.overrideWith(() => _Notes(_chat)),
 ];
 
+/// The lock screen with the first [count] of the grouped scenes'
+/// notifications: one is a single card that fits.
+SurfaceScene lockChatScene(int count) => (
+  name: 'lock-chat-$count',
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(
+      () => _Notes(_chat.take(count).toList()),
+    ),
+  ],
+  build: _lock,
+  then: null,
+);
