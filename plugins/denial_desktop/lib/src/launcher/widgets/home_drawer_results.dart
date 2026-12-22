@@ -37,13 +37,16 @@ class HomeDrawerNothingFound extends StatelessWidget {
 /// The line between the apps a search found and what plugins found: two
 /// kinds of result.
 class HomeDrawerSectionLine extends StatelessWidget {
-  const HomeDrawerSectionLine({super.key});
+  const HomeDrawerSectionLine({super.key, this.gap});
+
+  /// Above and below the line; the drawer's section gap when null.
+  final double? gap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.symmetric(
-        vertical: HomeDrawerMetrics.of(context).sectionGap,
+        vertical: gap ?? HomeDrawerMetrics.of(context).sectionGap,
       ),
       child: const SizedBox(
         height: 1,

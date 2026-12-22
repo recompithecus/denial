@@ -653,6 +653,33 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
               )
             : const PhotoSection();
         final overlay = photoPreviewLayer();
+        // The list's height above the field, less the apps and their line:
+        // the room a row of photos has without scrolling.
+        final keyboard = _keyboard!.read();
+        final under = keyboard.up
+            ? homeDrawerKeyboardHeight(constraints.biggest, keyboard) +
+                  spaces.aboveKeyboard
+            : MediaQuery.viewPaddingOf(context).bottom + metrics.pillArea;
+        var photoRoom =
+            constraints.maxHeight -
+            MobileUiMetrics.belowStatusBar(context) -
+            metrics.fieldHeight -
+            spaces.aboveField -
+            under -
+            2 * spaces.top -
+            (apps.isEmpty
+                ? 0
+                : metrics.tileHeight(labels: spaces.labels) +
+                      2 * metrics.sectionGap +
+                      1);
+        // Space yields first: with no room for a row of photos, the line
+        // between apps and photos keeps only a hairline's gap.
+        var lineGap = metrics.sectionGap;
+        final photoMetrics = HomeDrawerPhotoMetrics.of(context);
+        if (apps.isNotEmpty && photoRoom < HomeDrawerPhotoMetrics.minTile) {
+          lineGap = photoMetrics.gap;
+          photoRoom += 2 * (metrics.sectionGap - lineGap);
+        }
         final backing = MobileUiMetrics.sheetBacking(theme);
         // No fade: glass under an opacity layer has nothing to blur.
         // Closed, it paints nothing, yet a finger that pulled it down
@@ -750,6 +777,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                                     unawaited(openPhoto(hit, tile)),
                                 onMore: showMorePhotos,
                                 enterKey: enterPhotoKey,
+                                room: photoRoom,
+                                lineGap: lineGap,
                               ),
                             // The far end's gap.
                             SliverToBoxAdapter(

@@ -48,10 +48,22 @@ class HomeDrawerPhotoMetrics {
   static TextStyle noteText(BuildContext context) =>
       ShellTheme.of(context).type(ShellDensity.touch).caption.style;
 
-  int columnsFor(double width) {
+  /// The columns for a grid [width] wide. When the list's [room] above the
+  /// apps is lower than a photo (a turned phone with the keyboard up), the
+  /// plentiful width pays: more, smaller photos, so a whole row shows.
+  int columnsFor(double width, {double? room}) {
     final fit = ((width + gap) / (tileMaxWidth + gap)).floor();
-    return fit < minColumns ? minColumns : fit;
+    var columns = fit < minColumns ? minColumns : fit;
+    if (room != null && room < tileMaxWidth) {
+      final side = room < minTile ? minTile : room;
+      final short = ((width + gap) / (side + gap)).ceil();
+      if (short > columns) columns = short;
+    }
+    return columns;
   }
+
+  /// A photo is never smaller than this, however short the list.
+  static const double minTile = 56;
 }
 
 /// A found photo: its thumbnail cropped square, the word a text match

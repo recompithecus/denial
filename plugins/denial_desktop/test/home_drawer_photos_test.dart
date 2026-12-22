@@ -70,6 +70,30 @@ void main() {
     expect(photo.bottom, lessThan(before.top), reason: 'photos above apps');
   });
 
+  testWidgets('turned with the keyboard up: the apps and a whole row of '
+      'photos show without scrolling; width pays for the short list', (
+    tester,
+  ) async {
+    final folder = await PhotoFolder.make(tester);
+    final service = FakePhotoService()
+      ..answers['map'] = PhotoAnswer(PhotoSearchStatus.ok, [
+        for (var i = 0; i < 9; i++) photoHit(folder.photo('m$i')),
+      ]);
+    await pumpPhotoDrawer(
+      tester,
+      folder: folder,
+      service: service,
+      size: const Size(1344, 608),
+      keyboard: true,
+    );
+    await typeAndWait(tester, 'map');
+    final app = tester.getRect(find.bySemanticsLabel('Maps'));
+    final first = tester.getRect(find.byType(HomeDrawerPhotoTile).first);
+    expect(first.top, greaterThanOrEqualTo(48), reason: 'under the status bar');
+    expect(first.bottom, lessThan(app.top));
+    expect(first.width, lessThan(HomeDrawerPhotoMetrics.tileMaxWidth));
+  });
+
   testWidgets('more apps than a row holds: the row ends in +N, which shows '
       'them all', (tester) async {
     final folder = await PhotoFolder.make(tester);

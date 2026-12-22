@@ -95,6 +95,8 @@ List<Widget> photoSlivers(
   required void Function(PhotoHit hit, BuildContext tile) onOpen,
   required VoidCallback onMore,
   GlobalKey? enterKey,
+  double? room,
+  double? lineGap,
 }) {
   if (section.isEmpty) return const [];
   final metrics = HomeDrawerPhotoMetrics.of(context);
@@ -112,7 +114,7 @@ List<Widget> photoSlivers(
       onTap: () => onOpen(hit, tileContext),
     ),
   );
-  final columns = metrics.columnsFor(width - 2 * edge);
+  final columns = metrics.columnsFor(width - 2 * edge, room: room);
   final photoGrid = SliverGridDelegateWithFixedCrossAxisCount(
     crossAxisCount: columns,
     mainAxisSpacing: metrics.gap,
@@ -122,7 +124,14 @@ List<Widget> photoSlivers(
     if (afterApps)
       SliverPadding(
         padding: sides,
-        sliver: const SliverToBoxAdapter(child: HomeDrawerSectionLine()),
+        sliver: SliverToBoxAdapter(
+          child: lineGap == null || lineGap == drawer.sectionGap
+              ? const HomeDrawerSectionLine()
+              : Padding(
+                  padding: EdgeInsets.symmetric(vertical: lineGap),
+                  child: const HomeDrawerSectionLine(gap: 0),
+                ),
+        ),
       ),
     // Under the photos it names (the list runs up): its space is above it.
     if (section.line case final line?)
