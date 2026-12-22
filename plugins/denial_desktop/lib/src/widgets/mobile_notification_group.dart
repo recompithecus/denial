@@ -154,13 +154,29 @@ class _AppGroupHead extends StatelessWidget {
       fontWeight: tokens.groupHeaderWeight,
       height: 1.3,
     );
+    final onDismiss = this.onDismiss;
+    // Where the theme closes with words, "Clear all" ends the head's line.
+    final closing = context.shellTokens.closing;
+    final word = closing.words && onDismiss != null
+        ? ShellClosingWord(
+            text: context.l10n.notificationGroupClearAll,
+            hint: context.l10n.notificationGroupClearAllLabel(
+              group.members.length,
+              appName,
+            ),
+            scale: visual(1),
+            onPressed: onDismiss,
+          )
+        : null;
     final head = ConstrainedBox(
       constraints: BoxConstraints(minHeight: visual(tokens.groupHeadExtent)),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           visual(tokens.horizontalContentInset),
           visual(tokens.groupHeadTop),
-          visual(tokens.dismissInset + tokens.dismissExtent),
+          word != null
+              ? visual(tokens.horizontalContentInset)
+              : visual(tokens.dismissInset + tokens.dismissExtent),
           0,
         ),
         child: Row(
@@ -171,21 +187,35 @@ class _AppGroupHead extends StatelessWidget {
               preferContentImage: false,
             ),
             SizedBox(width: gap),
-            Flexible(
-              child: TrimmedEllipsisText(appName, maxLines: 1, style: style),
-            ),
-            SizedBox(width: gap),
-            Text(
-              '${group.members.length}',
-              style: style.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
+            // The name gives way first; the count and the word keep whole.
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: TrimmedEllipsisText(
+                      appName,
+                      maxLines: 1,
+                      style: style,
+                    ),
+                  ),
+                  SizedBox(width: gap),
+                  Text(
+                    '${group.members.length}',
+                    style: style.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (word != null) ...[
+              SizedBox(width: visual(closing.headGap)),
+              word,
+            ],
           ],
         ),
       ),
     );
-    final onDismiss = this.onDismiss;
     return Stack(
       children: [
         if (onTap == null)
@@ -200,7 +230,7 @@ class _AppGroupHead extends StatelessWidget {
               child: head,
             ),
           ),
-        if (onDismiss != null)
+        if (onDismiss != null && word == null)
           Positioned(
             // The cross centres on the head's line.
             top: visual(
@@ -421,9 +451,12 @@ class _NotificationMetaLine extends StatelessWidget {
 /// ([ShellNotificationActionStyle.words]), [ShellNotificationTokens.actionSpacing]
 /// apart; each keeps its full touch height.
 class _NotificationWordActions extends StatelessWidget {
-  const _NotificationWordActions({required this.actions});
+  const _NotificationWordActions({required this.actions, this.trailing});
 
   final List<({String label, VoidCallback onPressed})> actions;
+
+  /// After the actions, a quieter word: the card's "Clear" or "Hide".
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -468,6 +501,7 @@ class _NotificationWordActions extends StatelessWidget {
               ),
             ),
           ),
+        ?trailing,
       ],
     );
   }

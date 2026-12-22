@@ -200,6 +200,8 @@ class _MobileNotificationBannerViewState
             interactive: interactive,
             announce: true,
             floating: true,
+            // "Hide" hides it and leaves it in the list; a swipe aside clears.
+            onHide: interactive ? () => widget.onHide(notification.id) : null,
             previewMode: widget.previewMode,
             onDismiss: interactive && widget.onDismiss != null
                 ? () => widget.onDismiss!(notification.id)

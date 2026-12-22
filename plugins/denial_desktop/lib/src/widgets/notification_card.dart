@@ -20,6 +20,7 @@ class NotificationCard extends StatelessWidget {
     this.fade,
     this.cornerControl,
     this.floating = false,
+    this.onHide,
   });
 
   final DesktopNotification notification;
@@ -58,6 +59,10 @@ class NotificationCard extends StatelessWidget {
 
   /// A phone's banner, over an app: the theme's banner fill and edge.
   final bool floating;
+
+  /// A banner's "Hide", where the theme closes with words: it hides the
+  /// banner and leaves the notification in the list.
+  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +115,9 @@ class NotificationCard extends StatelessWidget {
 
     final tokens = MobileNotificationMetrics.of(context);
     // The words-lead card's cross sits in its top corner, over the inset.
-    final topCross = mobile && tokens.dismissButton && onDismiss != null
+    final words = mobile && context.shellTokens.closing.words;
+    final topCross =
+        mobile && tokens.dismissButton && !words && onDismiss != null
         ? Positioned(
             top: visual(tokens.dismissInset),
             right: visual(tokens.dismissInset),
@@ -264,6 +271,10 @@ class NotificationCard extends StatelessWidget {
     final l10n = context.l10n;
     final visual = MobileUiMetrics.of(context).visual;
     final tokens = MobileNotificationMetrics.of(context);
+    final named = showActions && namedActions.isNotEmpty && onAction != null;
+    final closing = mobile && context.shellTokens.closing.words
+        ? _closeWord(context, stack, appName)
+        : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -289,7 +300,11 @@ class NotificationCard extends StatelessWidget {
           mobile: mobile,
           expanded: expanded,
           metaApp: mobile && stack == null ? appName : null,
-          titleEnd: mobile && tokens.dismissButton && onDismiss != null
+          titleEnd:
+              mobile &&
+                  tokens.dismissButton &&
+                  !context.shellTokens.closing.words &&
+                  onDismiss != null
               ? visual(
                   tokens.dismissInset +
                       tokens.dismissExtent -
@@ -314,7 +329,7 @@ class NotificationCard extends StatelessWidget {
             visualScale: mobile ? visual(1) : 1,
           ),
         ],
-        if (showActions && namedActions.isNotEmpty && onAction != null) ...[
+        if (named || closing != null) ...[
           SizedBox(
             height: mobile
                 ? visual(MobileNotificationMetrics.of(context).sectionSpacing)
@@ -324,45 +339,92 @@ class NotificationCard extends StatelessWidget {
               tokens.actionStyle == ShellNotificationActionStyle.words)
             _NotificationWordActions(
               actions: [
-                for (final action in namedActions)
-                  (
-                    label: action.label.isEmpty ? action.key : action.label,
-                    onPressed: () => onAction!(action.key),
-                  ),
+                if (named)
+                  for (final action in namedActions)
+                    (
+                      label: action.label.isEmpty ? action.key : action.label,
+                      onPressed: () => onAction!(action.key),
+                    ),
               ],
+              trailing: closing,
             )
-          else
-            SizedBox(
-              height: mobile
-                  ? visual(MobileNotificationMetrics.of(context).actionHeight)
-                  : 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: namedActions.length,
-                separatorBuilder: (_, _) => SizedBox(
-                  width: mobile
-                      ? visual(
-                          MobileNotificationMetrics.of(context).actionSpacing,
-                        )
-                      : 7,
-                ),
-                itemBuilder: (context, index) {
-                  final action = namedActions[index];
-                  return _NotificationActionButton(
-                    label: action.label.isEmpty ? action.key : action.label,
-                    mobile: mobile,
-                    fontSize: mobile
-                        ? MobileNotificationMetrics.of(context).actionFontSize
-                        : 12,
-                    visualScale: mobile ? visual(1) : 1,
-                    textColor: mobile ? context.shellColors.textPrimary : null,
-                    onPressed: () => onAction!(action.key),
-                  );
-                },
+          else ...[
+            if (named) _filledActions(context, namedActions),
+            if (closing != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: closing,
               ),
-            ),
+          ],
         ],
       ],
+    );
+  }
+
+  /// The word where the cross was ([ShellClosingTokens.words]): "Hide" on a
+  /// banner, "Clear all" on a stacked group, "Clear" on a card.
+  Widget? _closeWord(
+    BuildContext context,
+    DesktopNotificationGroup? stack,
+    String appName,
+  ) {
+    final l10n = context.l10n;
+    final scale = MobileUiMetrics.of(context).visual(1);
+    final onHide = this.onHide;
+    if (onHide != null) {
+      return ShellClosingWord(
+        text: l10n.notificationHide,
+        hint: l10n.notificationHideLabel,
+        scale: scale,
+        onPressed: onHide,
+      );
+    }
+    final onDismiss = this.onDismiss;
+    if (onDismiss == null) return null;
+    return ShellClosingWord(
+      text: stack == null
+          ? l10n.notificationClear
+          : l10n.notificationGroupClearAll,
+      hint: stack == null
+          ? l10n.notificationDismiss
+          : l10n.notificationGroupClearAllLabel(stack.members.length, appName),
+      scale: scale,
+      onPressed: onDismiss,
+    );
+  }
+
+  /// The app's actions as filled buttons in one scrolling row.
+  Widget _filledActions(
+    BuildContext context,
+    List<DesktopNotificationAction> namedActions,
+  ) {
+    final visual = MobileUiMetrics.of(context).visual;
+    return SizedBox(
+      height: mobile
+          ? visual(MobileNotificationMetrics.of(context).actionHeight)
+          : 34,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: namedActions.length,
+        separatorBuilder: (_, _) => SizedBox(
+          width: mobile
+              ? visual(MobileNotificationMetrics.of(context).actionSpacing)
+              : 7,
+        ),
+        itemBuilder: (context, index) {
+          final action = namedActions[index];
+          return _NotificationActionButton(
+            label: action.label.isEmpty ? action.key : action.label,
+            mobile: mobile,
+            fontSize: mobile
+                ? MobileNotificationMetrics.of(context).actionFontSize
+                : 12,
+            visualScale: mobile ? visual(1) : 1,
+            textColor: mobile ? context.shellColors.textPrimary : null,
+            onPressed: () => onAction!(action.key),
+          );
+        },
+      ),
     );
   }
 
@@ -395,7 +457,8 @@ class NotificationCard extends StatelessWidget {
                 ),
         ),
         if (onDismiss != null &&
-            !MobileNotificationMetrics.of(context).dismissButton)
+            !MobileNotificationMetrics.of(context).dismissButton &&
+            !context.shellTokens.closing.words)
           _NotificationIconButton(
             label: l10n.notificationDismiss,
             icon: Icons.close_rounded,

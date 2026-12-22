@@ -32,6 +32,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import 'mobile_ui_metrics.dart';
 import 'notification_media.dart';
 import 'notification_open.dart';
+import 'shell_closing.dart';
 
 export 'notification_open.dart'
     show openLockNotification, openMediaPlayer, openNotification;

@@ -18,6 +18,7 @@ class MobileNotificationCard extends StatefulWidget {
     this.onDismiss,
     this.fade,
     this.floating = false,
+    this.onHide,
   });
 
   final DesktopNotification notification;
@@ -36,8 +37,12 @@ class MobileNotificationCard extends StatefulWidget {
   final ValueChanged<String>? onAction;
 
   /// The cross in the card's corner, when the theme draws one
-  /// ([ShellNotificationTokens.dismissButton]); it swipes away either way.
+  /// ([ShellNotificationTokens.dismissButton]), or its "Clear" where the
+  /// theme closes with words; it swipes away either way.
   final VoidCallback? onDismiss;
+
+  /// A banner's "Hide", where the theme closes with words.
+  final VoidCallback? onHide;
 
   /// A banner over an app: [NotificationCard.floating].
   final bool floating;
@@ -74,9 +79,8 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
           _expanded ||
           widget.notification.incomingCall ||
           MobileNotificationMetrics.of(context).actionsAlwaysShown,
-      onDismiss: MobileNotificationMetrics.of(context).dismissButton
-          ? widget.onDismiss
-          : null,
+      onDismiss: _closes(context) ? widget.onDismiss : null,
+      onHide: context.shellTokens.closing.words ? widget.onHide : null,
       floating: widget.floating,
       previewMode: widget.previewMode,
       fade: widget.fade,
@@ -103,6 +107,11 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
     );
   }
 
+  /// Whether the card draws a way to clear it: a cross or a word.
+  bool _closes(BuildContext context) =>
+      MobileNotificationMetrics.of(context).dismissButton ||
+      context.shellTokens.closing.words;
+
   Widget _buildGroup(BuildContext context, DesktopNotificationGroup group) {
     final card = NotificationCard(
       notification: widget.notification,
@@ -115,6 +124,7 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       fade: widget.fade,
       group: group,
       onExpandGroup: widget.interactive ? widget.onExpandGroup : null,
+      onDismiss: context.shellTokens.closing.words ? widget.onDismiss : null,
     );
     return widget.surfaceBuilder?.call(context, card) ?? card;
   }

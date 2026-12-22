@@ -140,11 +140,16 @@ class _HistoryGroupHeader extends StatelessWidget {
   const _HistoryGroupHeader({
     required this.group,
     required this.onCollapse,
+    this.onClear,
     super.key,
   });
 
   final DesktopNotificationGroup group;
   final VoidCallback onCollapse;
+
+  /// Clears the opened group in one tap, where the theme closes with
+  /// words ([ShellClosingTokens.words]): "Clear all" before the fold.
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -185,6 +190,16 @@ class _HistoryGroupHeader extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onClear != null && context.shellTokens.closing.words)
+                ShellClosingWord(
+                  text: l10n.notificationGroupClearAll,
+                  hint: l10n.notificationGroupClearAllLabel(
+                    group.members.length,
+                    appName,
+                  ),
+                  scale: metrics.visual(1),
+                  onPressed: onClear!,
+                ),
               _HistoryButton(
                 label: l10n.notificationGroupCollapse(appName),
                 icon: Icons.expand_less_rounded,

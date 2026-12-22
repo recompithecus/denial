@@ -23,6 +23,7 @@ import 'notification_shade_list.dart';
 import 'shade_backdrop_scene.dart';
 import 'shade_dismiss_gesture.dart';
 import 'shade_live_scope.dart';
+import '../shell_closing.dart';
 
 part 'mobile_notification_history_rows.dart';
 
@@ -252,6 +253,11 @@ class _MobileNotificationHistoryState
                                   expandedNotificationGroupsProvider.notifier,
                                 )
                                 .collapse(group.key),
+                            onClear: !locked && group.clearable
+                                ? () => controller.dismissGroupFromHistory(
+                                    group.key,
+                                  )
+                                : null,
                           ),
                         NotificationGroupRow(:final group) when appGroups =>
                           _HistoryAppGroup(
