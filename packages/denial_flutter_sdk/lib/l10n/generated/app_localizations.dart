@@ -10117,6 +10117,36 @@ abstract class AppLocalizations {
   /// **'All apps'**
   String get homeDrawerSemantics;
 
+  /// Home page editor: switch that brings up the keyboard in the app drawer's search as soon as the drawer opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard with the drawer'**
+  String get homeEditorDrawerKeyboard;
+
+  /// Home page editor: what the keyboard with the drawer switch does when off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off, tap the search field'**
+  String get homeEditorDrawerKeyboardDetail;
+
+  /// Home page editor: switch that shows each app's name under its icon in the app drawer.
+  ///
+  /// In en, this message translates to:
+  /// **'App names in the drawer'**
+  String get homeEditorDrawerNames;
+
+  /// Home page editor: what the app names switch does when off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off, the drawer shows icons only'**
+  String get homeEditorDrawerNamesDetail;
+
+  /// App drawer: label above the row of the apps opened most recently.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get homeDrawerRecent;
+
   /// Row of the menu a hold on a home app opens: opens Settings on that app, where it can be uninstalled.
   ///
   /// In en, this message translates to:
