@@ -19,7 +19,12 @@ class HomeDrawerScrollView extends StatelessWidget {
     this.controller,
     this.physics,
     required this.slivers,
+    this.overlay,
   });
+
+  /// Over the list and the field, under the Back gesture: a photo's
+  /// preview.
+  final Widget? overlay;
 
   /// The room the status bar takes, over which the list never scrolls.
   final Widget top;
@@ -62,6 +67,7 @@ class HomeDrawerScrollView extends StatelessWidget {
             footer,
           ],
         ),
+        if (overlay case final overlay?) Positioned.fill(child: overlay),
         MobileBackGestureLayer(onBack: onBack),
       ],
     );

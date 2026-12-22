@@ -7384,6 +7384,60 @@
   "@homeEditorDrawerNamesDetail": {"description": "Home page editor: what the app names switch does when off."},
   "homeDrawerRecent": "Recent",
   "@homeDrawerRecent": {"description": "App drawer: label above the row of the apps opened most recently."},
+  "homeDrawerSearchAppsAndPhotos": "Search apps and photos",
+  "@homeDrawerSearchAppsAndPhotos": {"description": "App drawer: placeholder of the search field when the phone's photo search is installed; it finds apps and photos."},
+  "homeDrawerNothingFound": "No apps or photos found",
+  "@homeDrawerNothingFound": {"description": "App drawer: line when a search finds no app and the photo index has no photos at all."},
+  "homeDrawerClosestMatches": "Closest matches",
+  "@homeDrawerClosestMatches": {"description": "App drawer: label above the photos shown when no photo clearly fits the search: the nearest ones there are."},
+  "homeDrawerPhotosIndexing": "{done} of {total} photos can be searched so far.",
+  "@homeDrawerPhotosIndexing": {
+    "description": "App drawer: quiet line above the photos while the phone still indexes them.",
+    "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "homeDrawerPhotosTextAfterCharge": "{count, plural, =1{Text in 1 new photo is searchable after the next charge.} other{Text in {count} new photos is searchable after the next charge.}}",
+  "@homeDrawerPhotosTextAfterCharge": {
+    "description": "App drawer: quiet line above the photos: the text in new photos is read only while the phone charges.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "homeDrawerPhotosTextReading": "{count, plural, =1{Reading the text in 1 new photo.} other{Reading the text in {count} new photos.}}",
+  "@homeDrawerPhotosTextReading": {
+    "description": "App drawer: quiet line above the photos while the phone charges and reads the text in new photos.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "homeDrawerMoreApps": "{count, plural, =1{1 more app} other{{count} more apps}}",
+  "@homeDrawerMoreApps": {
+    "description": "App drawer: accessible label of the tile at the end of the row of found apps that shows the rest.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "homeDrawerMorePhotos": "{count, plural, =1{1 more photo} other{{count} more photos}}",
+  "@homeDrawerMorePhotos": {
+    "description": "App drawer: accessible label of the tile at the end of the found photos that shows the rest.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "homeDrawerPhoto": "Photo {name}",
+  "@homeDrawerPhoto": {
+    "description": "App drawer: accessible label of a found photo, with its file name.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "homeDrawerPhotoWithText": "Photo {name}, with the text {word}",
+  "@homeDrawerPhotoWithText": {
+    "description": "App drawer: accessible label of a photo found by a word written in it.",
+    "placeholders": {"name": {"type": "String"}, "word": {"type": "String"}}
+  },
+  "homeDrawerPhotoText": "Text: {word}",
+  "@homeDrawerPhotoText": {
+    "description": "App drawer photo preview: the word in the photo that the search matched.",
+    "placeholders": {"word": {"type": "String"}}
+  },
+  "homeDrawerMoreLikeThis": "More like this",
+  "@homeDrawerMoreLikeThis": {"description": "App drawer photo preview: button that searches for photos like this one."},
+  "homeDrawerOpenWith": "Open with\u2026",
+  "@homeDrawerOpenWith": {"description": "App drawer photo preview: button that asks which app opens the photo."},
+  "homeDrawerLikeThisPhoto": "Like this photo",
+  "@homeDrawerLikeThisPhoto": {"description": "App drawer search field while it shows photos like one photo (More like this), beside that photo."},
+  "homeDrawerLeaveLikeThis": "Leave More like this",
+  "@homeDrawerLeaveLikeThis": {"description": "App drawer: accessible label of the clear button while the field shows photos like one photo."},
   "homeAppMenuAppInfo": "App info",
   "@homeAppMenuAppInfo": {"description": "Row of the menu a hold on a home app opens: opens Settings on that app, where it can be uninstalled."},
   "homeAppMenuRemoveFromHome": "Remove from home",
