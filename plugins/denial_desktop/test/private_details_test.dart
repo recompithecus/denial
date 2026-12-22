@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:denial_flutter_sdk/platform.dart' show SystemCommandArguments;
+
 import 'package:denial_desktop/src/widgets/screenshot_preview/private_details.dart';
 import 'package:denial_desktop/src/widgets/screenshot_preview/private_details_plan.dart';
 import 'package:denial_desktop/src/widgets/screenshot_preview/private_details_tool.dart';
@@ -170,17 +172,65 @@ void main() {
       expect(await tool.hide('/s.png', check: check, scale: 1), isFalse);
     });
 
+    /// deniald's launcher, as the shell reaches it: it refuses what its
+    /// decoder refuses (an empty argument among them), then starts it.
+    LaunchedCommand launcher(Directory directory, List<List<String>> seen) =>
+        LaunchedCommand(
+          launch: (argv) {
+            seen.add(argv);
+            if (!SystemCommandArguments.accepted(argv)) return false;
+            Process.start(argv.first, argv.sublist(1), runInShell: false);
+            return true;
+          },
+          directory: directory.path,
+          poll: const Duration(milliseconds: 10),
+        );
+
+    test('a command without stdin reaches the launcher and runs', () async {
+      // The check takes no stdin. Its empty stdin argument made the
+      // launcher refuse every check on asama (2026-12-21).
+      final directory = await Directory.systemTemp.createTemp('redact-test');
+      addTearDown(() => directory.delete(recursive: true));
+      final seen = <List<String>>[];
+      final ended = await launcher(directory, seen)([
+        '/bin/sh',
+        '-c',
+        'cat; echo found',
+      ], timeout: const Duration(seconds: 10));
+      expect(SystemCommandArguments.accepted(seen.single), isTrue);
+      expect(ended?.exitCode, 0);
+      expect(ended?.stdout, 'found\n');
+      expect(directory.listSync(), isEmpty);
+    });
+
+    test('every denial-redact command line is one the launcher takes', () {
+      for (final (arguments, stdin) in [
+        (
+          DenialRedact.checkArguments('/s.png', scale: 2.25, preview: '/p.png'),
+          false,
+        ),
+        (DenialRedact.hideArguments('/s.png', scale: 2.25), true),
+        (DenialRedact.restoreArguments('/s.png'), false),
+      ]) {
+        final argv = LaunchedCommand.argv(
+          ['/bin/denial-redact', ...arguments],
+          result: '/run/r.result',
+          input: stdin ? '/run/r.in' : LaunchedCommand.noInput,
+        );
+        expect(SystemCommandArguments.accepted(argv), isTrue, reason: '$argv');
+      }
+      expect(
+        SystemCommandArguments.accepted(
+          LaunchedCommand.argv(const ['/bin/true'], result: '/run/r.result'),
+        ),
+        isTrue,
+      );
+    });
+
     test('the wrapper keeps stdin, stdout and the exit status', () async {
       final directory = await Directory.systemTemp.createTemp('redact-test');
       addTearDown(() => directory.delete(recursive: true));
-      final command = LaunchedCommand(
-        launch: (argv) {
-          Process.start(argv.first, argv.sublist(1), runInShell: false);
-          return true;
-        },
-        directory: directory.path,
-        poll: const Duration(milliseconds: 10),
-      );
+      final command = launcher(directory, []);
       final ended = await command(
         ['/bin/sh', '-c', 'cat; echo; echo done; exit 3'],
         stdin: '{"v":1}',

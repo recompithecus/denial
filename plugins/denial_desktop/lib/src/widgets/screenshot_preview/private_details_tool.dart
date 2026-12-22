@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'markup_editor.dart' show CaptureEditor;
 import 'markup_launch.dart' show readMarkupResultFile;
 import 'private_details.dart';
@@ -166,21 +168,27 @@ final class LaunchedCommand {
   final Duration poll;
   int _serial = 0;
 
-  /// The wrapper: result path, stdin path (empty for none), the command.
+  /// The wrapper: result path, stdin path ([noInput] for none), the
+  /// command; it deletes a stdin file once the command has run.
   static const String wrapper = r'''out=$1
 in=$2
 shift 2
-if [ -n "$in" ]; then "$@" < "$in" > "$out.part"; else "$@" < /dev/null > "$out.part"; fi
+"$@" < "$in" > "$out.part"
 status=$?
-[ -n "$in" ] && rm -f "$in"
+[ "$in" = /dev/null ] || rm -f "$in"
 printf '\nexit %s\n' "$status" >> "$out.part"
 mv -f "$out.part" "$out"''';
+
+  /// What the wrapper reads as stdin when the command takes none. The
+  /// launcher refuses an empty argument (SystemCommandArguments), so "no
+  /// input" is a path too.
+  static const String noInput = '/dev/null';
 
   /// The launcher's argv for [arguments], with its result at [result].
   static List<String> argv(
     List<String> arguments, {
     required String result,
-    String input = '',
+    String input = noInput,
   }) => [
     '/bin/sh',
     '-c',
@@ -206,8 +214,11 @@ mv -f "$out.part" "$out"''';
       return null;
     }
     if (!launch(
-      argv(arguments, result: result.path, input: input?.path ?? ''),
+      argv(arguments, result: result.path, input: input?.path ?? noInput),
     )) {
+      // Refused (SystemCommandArguments) or no launcher: say so, as a
+      // silent refusal looks like a check that found nothing.
+      debugPrint('private details: the launcher refused ${arguments.first}');
       await _delete(input);
       return null;
     }
