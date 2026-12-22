@@ -1200,6 +1200,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get oskShift => 'Shift';
 
   @override
+  String get oskDictation => '听写';
+
+  @override
+  String get oskDictationMicOff => '麦克风访问已关闭';
+
+  @override
+  String get oskDictationNoModel => '未安装语音模型';
+
+  @override
+  String get oskDictationUnreachable => '无法连接语音服务器';
+
+  @override
+  String get oskDictationFailed => '听写失败';
+
+  @override
   String get oskShortcutKeys => '快捷键';
 
   @override
