@@ -13,6 +13,7 @@ import 'mobile_split_state.dart';
 import 'phone_desk_input.dart';
 import 'reference_shell_state.dart';
 import 'reference_shell_metrics.dart';
+import 'system_overlay_hints.dart';
 
 /// Publishes the mobile shell's immutable native input-routing snapshot.
 class ReferenceInputLayoutCoordinator {
@@ -140,6 +141,7 @@ class ReferenceInputLayoutCoordinator {
           stripOverHalves: stripOverHalves,
           shortcuts: shortcuts,
           split: splitKeyboard,
+          fillsScreen: SystemOverlayHints.of(overlay.appId).fillsScreen,
         ),
       );
       _publishInputLayout(
