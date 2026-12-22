@@ -1,0 +1,343 @@
+part of 'shell_osk_panel.dart';
+
+// The terminal row in the sheet's suggestion strip (OskStripRowPlan): the
+// strip's toggle swaps the suggestions for one sideways row of keys. The
+// keys go through the panel's own commit, so they reach the focused app as
+// the shortcut keys always did.
+
+const _stripKeySpecs = <OskStripKey, _OskKeySpec>{
+  OskStripKey.escape: _escapeKey,
+  OskStripKey.tab: _tabKey,
+  OskStripKey.ctrl: _ctrlKey,
+  OskStripKey.alt: _altKey,
+  OskStripKey.left: _leftKey,
+  OskStripKey.up: _upKey,
+  OskStripKey.down: _downKey,
+  OskStripKey.right: _rightKey,
+  OskStripKey.pipe: _OskKeySpec.text('|'),
+  OskStripKey.tilde: _OskKeySpec.text('~'),
+  OskStripKey.slash: _OskKeySpec.text('/'),
+  OskStripKey.minus: _OskKeySpec.text('-'),
+  OskStripKey.home: _homeKey,
+  OskStripKey.end: _endKey,
+  OskStripKey.pageUp: _pageUpKey,
+  OskStripKey.pageDown: _pageDownKey,
+  OskStripKey.delete: _deleteKey,
+};
+
+/// The strip while the terminal row shows: the row from the strip's left
+/// edge to the toggle on the right.
+class _StripKeysBar extends StatelessWidget {
+  const _StripKeysBar({
+    required this.geometry,
+    required this.ctrlArmed,
+    required this.altArmed,
+    required this.onDown,
+    required this.onKey,
+    required this.onShortcuts,
+  });
+
+  final _OskGeometry? geometry;
+  final bool ctrlArmed;
+  final bool altArmed;
+  final VoidCallback onDown;
+  final ValueChanged<_OskKeySpec> onKey;
+  final VoidCallback onShortcuts;
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = geometry?.rows.where((row) => row.length > 1).firstOrNull;
+    final letterPitch = geometry?.pitch ?? 0.0;
+    final gap = letters == null
+        ? 6.0
+        : math.max(0.0, letters[1].rect.left - letters[0].rect.right);
+    // The letter rows' edge: the row's first key lines up with q.
+    final edge = letters?.first.rect.left ?? gap;
+    // A slot over the row's start, such as the mic once dictation lands:
+    // its width here, its widget stacked over the row's left end. The
+    // first key stands past it, and keys scrolled under it fade out.
+    const leading = 0.0;
+    return Row(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => _StripKeys(
+              plan: OskStripRowPlan.of(
+                width: constraints.maxWidth,
+                letterPitch: letterPitch,
+                gap: gap,
+                start: math.max(edge, leading + gap),
+              ),
+              leading: leading,
+              ctrlArmed: ctrlArmed,
+              altArmed: altArmed,
+              onDown: onDown,
+              onKey: onKey,
+            ),
+          ),
+        ),
+        _ShortcutsToggle(
+          width: _SuggestionStrip._toggleWidth,
+          shown: true,
+          onTap: onShortcuts,
+          sheet: true,
+        ),
+      ],
+    );
+  }
+}
+
+/// The row itself: it scrolls sideways, fades at an edge with more keys
+/// past it, and slides in once as it opens.
+class _StripKeys extends StatefulWidget {
+  const _StripKeys({
+    required this.plan,
+    required this.leading,
+    required this.ctrlArmed,
+    required this.altArmed,
+    required this.onDown,
+    required this.onKey,
+  });
+
+  final OskStripRowPlan plan;
+
+  /// The width of a slot over the row's start; keys scrolled under it
+  /// fade out at its right edge.
+  final double leading;
+  final bool ctrlArmed;
+  final bool altArmed;
+  final VoidCallback onDown;
+  final ValueChanged<_OskKeySpec> onKey;
+
+  /// The row slides in this far, after the suggestions have gone: one
+  /// structural move, its first fifth (60 of 300 ms) the suggestions'.
+  static const slide = 24.0;
+  static const openCurve = Interval(0.2, 1, curve: Cubic(0.05, 0.7, 0.1, 1));
+
+  /// The fade at an edge with more keys past it.
+  static const fade = 20.0;
+
+  @override
+  State<_StripKeys> createState() => _StripKeysState();
+}
+
+class _StripKeysState extends State<_StripKeys> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = widget.plan;
+    final list = ListView.builder(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.only(left: plan.start),
+      itemExtent: plan.pitch,
+      itemCount: plan.keys.length,
+      itemBuilder: (context, index) {
+        final spec = _stripKeySpecs[plan.keys[index]]!;
+        return Padding(
+          padding: EdgeInsets.only(right: plan.gap),
+          child: Center(
+            child: SizedBox(
+              height: OskStripRowPlan.capHeight,
+              child: _StripKeyCap(
+                spec: spec,
+                held:
+                    (spec.control == _OskControl.ctrl && widget.ctrlArmed) ||
+                    (spec.control == _OskControl.alt && widget.altArmed),
+                onDown: widget.onDown,
+                onKey: () => widget.onKey(spec),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    final faded = ListenableBuilder(
+      listenable: _scroll,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => _fadeShader(bounds),
+        child: child,
+      ),
+      child: list,
+    );
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: still ? 1 : 0, end: 1),
+      duration: still
+          ? Duration.zero
+          : context.shellTheme.tokens.motion.structural,
+      builder: (context, value, child) {
+        final t = _StripKeys.openCurve.transform(value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(_StripKeys.slide * (1 - t), 0),
+            child: child,
+          ),
+        );
+      },
+      child: faded,
+    );
+  }
+
+  Shader _fadeShader(Rect bounds) {
+    final position = _scroll.hasClients ? _scroll.position : null;
+    final offset = position?.pixels ?? 0.0;
+    final max = position?.hasContentDimensions == true
+        ? position!.maxScrollExtent
+        : widget.plan.contentWidth - bounds.width;
+    final fade = OskStripRowPlan.fadeAt(
+      width: bounds.width,
+      offset: offset,
+      maxOffset: max,
+      leading: widget.leading,
+      fade: _StripKeys.fade,
+    );
+    const shown = Color(0xFFFFFFFF);
+    const gone = Color(0x00FFFFFF);
+    return LinearGradient(
+      colors: const [gone, gone, shown, shown, gone],
+      stops: [0, fade.hiddenTo, fade.shownFrom, fade.shownTo, 1],
+    ).createShader(bounds);
+  }
+}
+
+/// A row key in the sheet's look: two tiers of fill, the lighter for keys
+/// that type. A pressed key swaps tiers; so does a held Ctrl or Alt, which
+/// also takes the accent: it stays down until the next key.
+class _StripKeyCap extends StatefulWidget {
+  const _StripKeyCap({
+    required this.spec,
+    required this.held,
+    required this.onDown,
+    required this.onKey,
+  });
+
+  final _OskKeySpec spec;
+  final bool held;
+  final VoidCallback onDown;
+  final VoidCallback onKey;
+
+  @override
+  State<_StripKeyCap> createState() => _StripKeyCapState();
+}
+
+class _StripKeyCapState extends State<_StripKeyCap> {
+  bool _pressed = false;
+  bool _repeated = false;
+  Timer? _repeat;
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    super.dispose();
+  }
+
+  void _down(TapDownDetails _) {
+    widget.onDown();
+    setState(() {
+      _pressed = true;
+      _repeated = false;
+    });
+    if (!widget.spec.repeats) return;
+    _repeat = Timer(_ShellOskPanelState._repeatDelay, () {
+      _repeat = Timer.periodic(_ShellOskPanelState._repeatInterval, (_) {
+        _repeated = true;
+        widget.onKey();
+      });
+      _repeated = true;
+      widget.onKey();
+    });
+  }
+
+  void _release() {
+    _repeat?.cancel();
+    _repeat = null;
+    if (mounted) setState(() => _pressed = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = widget.spec;
+    final colors = context.shellColors;
+    final letterTier = spec.control == null;
+    final lifted = _pressed || widget.held;
+    final foreground = widget.held
+        ? context.shellTheme.accentPalette.primary
+        : letterTier || _pressed
+        ? colors.panelText
+        : colors.textSecondary;
+    return Semantics(
+      button: true,
+      selected: widget.held,
+      label: spec.semanticLabel(shift: _Shift.off, l10n: context.l10n),
+      onTap: widget.onKey,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: _down,
+        onTapUp: (_) {
+          final repeated = _repeated;
+          _release();
+          if (!repeated) widget.onKey();
+        },
+        onTapCancel: _release,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: letterTier != lifted
+                ? colors.surfaceContainerHighest
+                : colors.surfaceContainer,
+            borderRadius: _SheetStyle.of(context).keyRadius,
+            // A darker lower edge: a cap that presses.
+            boxShadow: const [
+              BoxShadow(color: ShellMediaColors.shadow, offset: Offset(0, 1)),
+            ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                Center(child: _face(context, constraints.biggest, foreground)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _face(BuildContext context, Size size, Color color) {
+    final shape = switch (widget.spec.control) {
+      _OskControl.arrowLeft => OskGlyphShape.left,
+      _OskControl.arrowUp => OskGlyphShape.up,
+      _OskControl.arrowDown => OskGlyphShape.down,
+      _OskControl.arrowRight => OskGlyphShape.right,
+      _ => null,
+    };
+    if (shape != null) {
+      return OskGlyph(shape, size: OskLook.iconFor(size), color: color);
+    }
+    final spec = widget.spec;
+    final word = switch (spec.control) {
+      null => spec.value ?? '',
+      _OskControl.pageUpKey => 'pg up',
+      _OskControl.pageDownKey => 'pg dn',
+      _ =>
+        spec
+            .labelText(capital: false, ctrlArmed: false, l10n: context.l10n)
+            .toLowerCase(),
+    };
+    return _SheetLabel(
+      word,
+      color: color,
+      // A symbol at the suggestions' size, a word at the shortcut keys'.
+      fontSize: spec.control == null
+          ? _SheetStyle.of(context).suggestionSize
+          : _SheetStyle.of(context).shortcutLabelSize,
+      weight: _SheetStyle.of(context).medium,
+    );
+  }
+}
