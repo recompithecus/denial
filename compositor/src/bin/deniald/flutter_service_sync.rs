@@ -27,7 +27,9 @@ pub(super) fn synchronize_fingerprint_display_wake(
     let wake = events
         .authentication
         .as_ref()
-        .is_some_and(|authentication| authentication.advance_fingerprint_unlock(now, outputs_ready));
+        .is_some_and(|authentication| {
+            authentication.advance_fingerprint_unlock(now, outputs_ready)
+        });
     if wake {
         events.fingerprint.authenticated_wake();
         events.note_user_activity();
@@ -99,6 +101,7 @@ pub(super) fn synchronize_authentication_boundary(events: &mut RuntimeState) {
         if let Some(authentication) = events.authentication.as_ref() {
             authentication.acknowledge_unlocked_boundary();
         }
+        super::keyring_step::after_unlock(events);
     }
     // The security boundary changes routing, not Wayland scene metadata. The
     // input-method branch above dirties the scene when blocking it actually
@@ -473,7 +476,9 @@ pub(super) fn synchronize_activation_tokens(
     runtime: &mut flutter_runtime::FlutterRuntime,
     events: &mut RuntimeState,
 ) -> Result<(), Box<dyn Error>> {
-    let requests = runtime.drain_activation_token_requests().collect::<Vec<_>>();
+    let requests = runtime
+        .drain_activation_token_requests()
+        .collect::<Vec<_>>();
     if requests.is_empty() || events.secure_session_locked() {
         return Ok(());
     }
