@@ -1,8 +1,9 @@
 // The phone's home, lock and notification surfaces as scenes a test can
-// pump under any theme: the app drawer, a folder, the hold menus, the home
-// editor, the lock screen (bare, with notifications, with its PIN stage),
-// the PIN pad, the notification cards and the shade's history. Simon's
-// settings: dark, his accent, roundness 1.2, transparency off.
+// pump under any theme: home with names on, the app drawer, a folder, the
+// hold menus, the home editor, the lock screen (bare, with notifications,
+// with its PIN stage), the PIN pad, the notification cards and the shade's
+// history. Simon's settings: dark, his accent, roundness 1.2, transparency
+// off.
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
 import 'package:denial_desktop/src/launcher/home_drag_controller.dart';
 import 'package:denial_desktop/src/launcher/home_grid_geometry.dart';
@@ -11,6 +12,8 @@ import 'package:denial_desktop/src/launcher/home_resize_controller.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_menu_layer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_folder_panel.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_backdrop.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_grid_page.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_page_editor.dart';
 import 'package:denial_desktop/src/state/osk_split.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
@@ -327,6 +330,55 @@ SurfaceScene _hold({required bool fromDrawer}) => (
   },
 );
 
+/// Home's first page with names on over a wallpaper of two tones (dark at
+/// the top, light at the bottom) under home's own scrim: eight apps in the
+/// top rows, and three apps and a folder in the bottom row.
+Widget _home(Size size, SurfaceProps props) => HomeInteractionScope(
+  interactions: props.interactions,
+  child: Stack(
+    fit: StackFit.expand,
+    children: [
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xff3d4a5c), Color(0xffb9a58c)],
+          ),
+        ),
+      ),
+      const CustomPaint(painter: HomeBackdropPainter()),
+      Padding(
+        padding: const EdgeInsets.only(top: 48, bottom: 72),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final geometry = HomeGridGeometry.forViewport(
+              constraints.biggest,
+              inset: 22,
+            );
+            final columns = geometry.columns;
+            final top = _apps.take(columns * 2).toList();
+            final bottom = [
+              ..._apps.skip(top.length).take(columns - 1),
+              _folder,
+            ];
+            return HomeGridPage(
+              slots: [
+                ...top,
+                for (var i = top.length; i < (geometry.rows - 1) * columns; i++)
+                  null,
+                ...bottom,
+              ],
+              page: 0,
+              geometry: geometry,
+            );
+          },
+        ),
+      ),
+    ],
+  ),
+);
+
 Widget _lock(Size size, SurfaceProps props) =>
     const LockScreenLayer(unlockProgress: kAlwaysDismissedAnimation);
 
@@ -360,6 +412,7 @@ final List<SurfaceScene> surfaceScenes = [
       await tester.pump(const Duration(seconds: 1));
     },
   ),
+  (name: 'home', overrides: _none, build: _home, then: null),
   _hold(fromDrawer: false),
   _hold(fromDrawer: true),
   (
