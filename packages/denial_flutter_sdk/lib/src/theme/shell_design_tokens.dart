@@ -1,0 +1,73 @@
+import 'package:flutter/foundation.dart';
+
+import 'shell_accent_rule.dart';
+import 'shell_closing_tokens.dart';
+import 'shell_home_tokens.dart';
+import 'shell_lock_tokens.dart';
+import 'shell_motion_scale.dart';
+import 'shell_notification_tokens.dart';
+import 'shell_radius_scale.dart';
+import 'shell_shade_tokens.dart';
+import 'shell_space_scale.dart';
+import 'shell_state_style.dart';
+import 'shell_type_scale.dart';
+
+/// A theme's design tokens: everything about the shell's look that is not a
+/// user setting. [ShellThemeData] carries one set; the user's settings
+/// (colours, accent, roundness, opacity, font) apply on top.
+///
+/// Values are compared by identity: a theme returns the same instance
+/// every time, so a rebuild with the same theme notifies nobody.
+@immutable
+class ShellDesignTokens {
+  const ShellDesignTokens({
+    required this.id,
+    this.fontFamily = '',
+    this.type = ShellTypeScale.denial,
+    this.space = ShellSpaceScale.denial,
+    this.radii = ShellRadiusScale.denial,
+    this.states = ShellStateStyle.denial,
+    this.motion = ShellMotionScale.denial,
+    this.shade = ShellShadeTokens.denial,
+    this.accent = ShellAccentRule.denial,
+    this.closing = ShellClosingTokens.denial,
+    this.home = ShellHomeTokens.denial,
+    this.lock = ShellLockTokens.denial,
+    this.notifications = ShellNotificationTokens.denial,
+  });
+
+  /// The id of Denial's own look: the theme used when the setting names
+  /// none, or one this build does not have.
+  static const String denialId = 'denial';
+
+  /// Denial's own look, unchanged.
+  static const ShellDesignTokens denial = ShellDesignTokens(id: denialId);
+
+  /// The theme's id, as `appearance.theme` names it.
+  final String id;
+
+  /// The UI face when the user chose none; empty keeps the system's.
+  final String fontFamily;
+  final ShellTypeScale type;
+  final ShellSpaceScale space;
+  final ShellRadiusScale radii;
+  final ShellStateStyle states;
+  final ShellMotionScale motion;
+  final ShellShadeTokens shade;
+
+  /// How the user's chosen colour becomes the accent.
+  final ShellAccentRule accent;
+
+  /// How notifications clear and dialogs close: crosses or words.
+  final ShellClosingTokens closing;
+
+  /// Home on a phone: names under icons, the drawer, folders, the hold
+  /// menu and the home editor.
+  final ShellHomeTokens home;
+
+  /// The phone's lock screen: the PIN stage, keypad and hints.
+  final ShellLockTokens lock;
+
+  /// A phone's notification cards.
+  final ShellNotificationTokens notifications;
+}
