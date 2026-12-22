@@ -169,6 +169,7 @@ class ReferenceInputLayoutCoordinator {
       resizeApps,
       softwareKeyboardRegions,
       splitKeyboard: splitKeyboard,
+      stripOverHalves: stripOverHalves,
       homeWidgetRegions: homeWidgetRegions,
     );
   }
@@ -186,6 +187,7 @@ class ReferenceInputLayoutCoordinator {
     List<Rect> Function({required bool scrollStripVisible})
     softwareKeyboardRegions, {
     required bool splitKeyboard,
+    required bool stripOverHalves,
     required HomeWidgetRegionsSnapshot homeWidgetRegions,
   }) {
     final quickSettingsActive = state.quickSettingsEngaged;
