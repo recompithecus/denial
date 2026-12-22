@@ -55,6 +55,10 @@ use generated::denial::wire as fb;
 mod decode;
 #[path = "wire/encode.rs"]
 mod encode;
+#[path = "wire/screenshot_notices.rs"]
+mod screenshot_notices;
+
+pub use screenshot_notices::SavedScreenshot;
 
 use decode::validate_notification_event;
 use encode::{encode_display_layout, encode_windows_response};
@@ -518,6 +522,7 @@ pub enum ShellAction {
     FocusDown,
     ScreenshotCaptured,
     LockScreenEditor,
+    ScreenRecordingToggle,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -557,6 +562,7 @@ impl ShellAction {
             Self::FocusDown => fb::ShellActionKind::FocusDown,
             Self::ScreenshotCaptured => fb::ShellActionKind::ScreenshotCaptured,
             Self::LockScreenEditor => fb::ShellActionKind::LockScreenEditor,
+            Self::ScreenRecordingToggle => fb::ShellActionKind::ScreenRecordingToggle,
         }
     }
 }
