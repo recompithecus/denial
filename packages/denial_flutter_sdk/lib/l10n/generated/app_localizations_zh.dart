@@ -978,6 +978,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get notificationClear => '清除';
+
+  @override
+  String get notificationGroupClearAll => '全部清除';
+
+  @override
+  String notificationGroupClearAllLabel(int count, String applicationName) {
+    return '清除$applicationName的全部 $count 条通知';
+  }
+
+  @override
+  String get notificationHide => '隐藏';
+
+  @override
+  String get notificationHideLabel => '隐藏通知，保留在列表中';
+
+  @override
   String notificationMessage(String sender, String text) {
     return '$sender：$text';
   }

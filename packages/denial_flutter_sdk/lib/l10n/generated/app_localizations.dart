@@ -1829,6 +1829,36 @@ abstract class AppLocalizations {
   /// **'{count} more from {applicationName}'**
   String notificationGroupMore(int count, String applicationName);
 
+  /// A word on a notification card that clears it, where a theme draws words instead of a cross.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get notificationClear;
+
+  /// A word on a notification group's head that clears the whole group, where a theme draws words instead of a cross.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get notificationGroupClearAll;
+
+  /// Screen reader label of the word that clears a whole notification group.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all {count} notifications from {applicationName}'**
+  String notificationGroupClearAllLabel(int count, String applicationName);
+
+  /// A word on a notification banner that hides it; the notification stays in the notification list.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get notificationHide;
+
+  /// Screen reader label of the banner's Hide word, told apart from dismissing, which clears the notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide notification, keep it in the list'**
+  String get notificationHideLabel;
+
   /// One message of a conversation in a notification.
   ///
   /// In en, this message translates to:
