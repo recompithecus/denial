@@ -1778,6 +1778,26 @@
   "@oskShift": {
     "description": "English UI text for oskShift."
   },
+  "oskDictation": "Dictation",
+  "@oskDictation": {
+    "description": "Label of the keyboard's microphone, which starts and stops dictation."
+  },
+  "oskDictationMicOff": "Microphone access is off",
+  "@oskDictationMicOff": {
+    "description": "Shown in the keyboard's strip when dictation cannot open the microphone."
+  },
+  "oskDictationNoModel": "No speech model installed",
+  "@oskDictationNoModel": {
+    "description": "Shown in the keyboard's strip when no speech model is installed for the language."
+  },
+  "oskDictationUnreachable": "Speech server unreachable",
+  "@oskDictationUnreachable": {
+    "description": "Shown in the keyboard's strip when the speech server cannot be reached."
+  },
+  "oskDictationFailed": "Dictation failed",
+  "@oskDictationFailed": {
+    "description": "Shown in the keyboard's strip when dictation stops for any other error."
+  },
   "oskShortcutKeys": "Shortcut keys",
   "@oskShortcutKeys": {
     "description": "English UI text for oskShortcutKeys."

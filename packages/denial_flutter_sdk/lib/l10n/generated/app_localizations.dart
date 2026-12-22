@@ -2235,6 +2235,36 @@ abstract class AppLocalizations {
   /// **'Shift'**
   String get oskShift;
 
+  /// Label of the keyboard's microphone, which starts and stops dictation.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation'**
+  String get oskDictation;
+
+  /// Shown in the keyboard's strip when dictation cannot open the microphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone access is off'**
+  String get oskDictationMicOff;
+
+  /// Shown in the keyboard's strip when no speech model is installed for the language.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech model installed'**
+  String get oskDictationNoModel;
+
+  /// Shown in the keyboard's strip when the speech server cannot be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech server unreachable'**
+  String get oskDictationUnreachable;
+
+  /// Shown in the keyboard's strip when dictation stops for any other error.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictation failed'**
+  String get oskDictationFailed;
+
   /// English UI text for oskShortcutKeys.
   ///
   /// In en, this message translates to:
