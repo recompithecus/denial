@@ -3,7 +3,7 @@
   "denial_apps": {
     "repository": "https://github.com/recompithecus/nutus.git",
     "branch": "main",
-    "revision": "2413321cf4d3c37dc009a2fff7b36c71dce77228"
+    "revision": "af8c5d3cab6d5a3e5e7eca99c9779c981d7dae9e"
   },
   "gpui": {
     "repository": "https://github.com/denialwm/gpui.git",
