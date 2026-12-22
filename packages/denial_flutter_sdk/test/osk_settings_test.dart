@@ -110,4 +110,20 @@ void main() {
       'osk': {'landscapeStrip': 'halves'},
     });
   });
+
+  test('dictation is off by default and survives a save', () {
+    expect(const ShellOskSettings().dictation, isFalse);
+    expect(ShellOskSettings.fromJson({'dictation': 'yes'}).dictation, isFalse);
+
+    final on = ShellOskSettings.fromJson({'dictation': true});
+    expect(on.dictation, isTrue);
+    expect(on.toJson()['dictation'], isTrue);
+    expect(on.cyclePredictionLanguage().dictation, isTrue);
+
+    const off = ShellSettings();
+    final enabled = off.copyWith(osk: off.osk.copyWith(dictation: true));
+    expect(enabled.differenceFrom(off), {
+      'osk': {'dictation': true},
+    });
+  });
 }
