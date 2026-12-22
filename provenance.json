@@ -1,8 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "95f54b0ea12870a1f77745db2974056b8f43b8af", "short": "95f54b0e", "branch": "integration/2026-12-22-95f54b0ea128", "tag": null, "subject": "Write integration status"},
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "b0a95216733888403f2234539d361eaf29bebf7b", "short": "b0a95216", "branch": "integration/2026-12-22-b0a952167338", "tag": null, "subject": "Write integration status"},
  "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "2413321cf4d3c37dc009a2fff7b36c71dce77228", "short": "2413321c", "branch": "integration", "tag": "integration/2026-12-22-2413321cf4d3", "subject": "Write integration status"},
- "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "1e94720db483c0abea748084eddb7d4f80453394", "short": "1e94720d", "branch": "main", "tag": null, "subject": "Apps: a picked file's check stands on a dark disc"},
- "generated": "2026-12-22T08:15Z",
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "0c2ed8299a012bf853e2b8309f4dacb4a18842f8", "short": "0c2ed829", "branch": "main", "tag": null, "subject": "Lock: direction A, centred, as Simon picked it"},
+ "generated": "2026-12-22T08:19Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
