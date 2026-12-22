@@ -242,6 +242,9 @@ DesktopNotification _note(
   String summary,
   String body, {
   int expireTimeoutMs = 0,
+  String groupKey = '',
+  List<DesktopNotificationAction> actions = const [],
+  int minutesAgo = 0,
 }) => DesktopNotification(
   id: id,
   sender: app,
@@ -249,7 +252,7 @@ DesktopNotification _note(
   appIcon: '',
   summary: summary,
   body: body,
-  actions: const [],
+  actions: actions,
   urgency: DesktopNotificationUrgency.normal,
   category: '',
   desktopEntry: '',
@@ -267,7 +270,8 @@ DesktopNotification _note(
   progress: 0,
   hasProgress: false,
   expireTimeoutMs: expireTimeoutMs,
-  timeMs: _now.millisecondsSinceEpoch,
+  groupKey: groupKey,
+  timeMs: _now.subtract(Duration(minutes: minutesAgo)).millisecondsSinceEpoch,
 );
 
 final _messages = _note(1, 'Messages', 'Laure', 'Dinner at 7? I booked it.');
@@ -551,3 +555,66 @@ class _LockSettings extends ShellSettingsController {
   ShellSettings build() =>
       ShellSettings(lockScreen: ShellLockScreenSettings(clockStyle: style));
 }
+
+/// The shade's history and the lock screen with one app's four
+/// notifications and two single ones: a theme that groups per app draws a
+/// group with its row limit and the rest counted. Not in [surfaceScenes]:
+/// Denial's goldens draw the single cards only.
+final List<SurfaceScene> notificationGroupScenes = [
+  (
+    name: 'history-grouped',
+    overrides: _lockedChat,
+    build: (size, props) => const Padding(
+      padding: EdgeInsets.only(top: 120),
+      child: MobileNotificationHistory(
+        progress: kAlwaysCompleteAnimation,
+        closed: false,
+      ),
+    ),
+    then: null,
+  ),
+  (
+    name: 'lock-grouped',
+    overrides: _lockedChat,
+    build: _lock,
+    then: null,
+  ),
+];
+
+const _replies = [
+  DesktopNotificationAction(key: 'reply', label: 'Reply'),
+  DesktopNotificationAction(key: 'read', label: 'Mark as read'),
+];
+
+DesktopNotification _laure(int id, String body, int minutesAgo) => _note(
+  id,
+  'Messages',
+  'Laure',
+  body,
+  groupKey: 'Messages',
+  actions: _replies,
+  minutesAgo: minutesAgo,
+);
+
+/// One app that sent four, newest first, and two apps that sent one each:
+/// a group with its row limit and a line for the rest, and groups of one.
+final _chat = [
+  _laure(11, 'Running ten minutes late, start without me', 0),
+  _laure(12, 'Table by the window, the one with the plant', 1),
+  _laure(13, 'Ordered you a flat white', 3),
+  _laure(14, 'Are we still on for 11?', 9),
+  _note(
+    15,
+    'Terminal',
+    'Build finished on aka',
+    'denial integration: 3,412 tests passed, 0 failed. The goldens match.',
+    minutesAgo: 4,
+  ),
+  _mail,
+];
+
+/// Locked, with [_chat] in the history.
+List<Object> _lockedChat() => [
+  authenticationProvider.overrideWith(_Auth.new),
+  desktopNotificationsProvider.overrideWith(() => _Notes(_chat)),
+];
