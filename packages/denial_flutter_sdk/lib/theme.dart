@@ -35,6 +35,7 @@ export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
 export 'src/theme/shell_home_tokens.dart'
     show
         ShellDrawerTokens,
+        ShellFolderFill,
         ShellFolderTokens,
         ShellHoldMenuTokens,
         ShellHomeEditorTokens,

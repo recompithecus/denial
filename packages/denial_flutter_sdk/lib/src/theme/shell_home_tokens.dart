@@ -87,6 +87,18 @@ class ShellDrawerTokens {
   final TextStyle emptyText;
 }
 
+/// What an open folder's panel is made of.
+enum ShellFolderFill {
+  /// The frosted wallpaper under [ShellFolderTokens.tint], as Denial draws
+  /// it.
+  frost,
+
+  /// The theme's floating panel: its panel colours top to bottom, at the
+  /// panel opacity (opaque when the theme's tiers are and transparency is
+  /// off). Names inside take the panel's ink.
+  panel,
+}
+
 /// An open folder: a panel grown out of the folder's icon, its name above.
 @immutable
 class ShellFolderTokens {
@@ -108,6 +120,9 @@ class ShellFolderTokens {
       fontWeight: FontWeight.w600,
       letterSpacing: 0,
     ),
+    this.fill = ShellFolderFill.frost,
+    this.edge = false,
+    this.label,
   });
 
   /// The panel to the screen's sides.
@@ -128,13 +143,26 @@ class ShellFolderTokens {
   /// Over home beneath the frost.
   final Color scrim;
 
-  /// Over the frost inside the panel.
+  /// Over the frost inside the panel, with [ShellFolderFill.frost].
   final Color tint;
   final Duration open;
   final Duration close;
 
   /// The folder's name; light ink and the label's shadow apply on top.
   final TextStyle title;
+
+  /// The panel's material.
+  final ShellFolderFill fill;
+
+  /// A hairline (the theme's) round the panel, following its corners as it
+  /// grows.
+  final bool edge;
+
+  /// The names under the apps inside the panel, at this size whatever the
+  /// user's label size; with [ShellFolderFill.panel] in the panel's ink and
+  /// without a shadow, else in light ink over the label's shadow. Null draws
+  /// home's names, as Denial does.
+  final TextStyle? label;
 }
 
 /// The menu a hold on an icon opens, on home and in the drawer.

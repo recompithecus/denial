@@ -246,6 +246,46 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     _card = Rect.fromLTWH((size.width - width) / 2, top, width, height);
   }
 
+  /// The panel's material, full size behind the moving clip: the frost, or
+  /// the theme's panel colours running from the card's top to its bottom.
+  Widget _fill(BuildContext context, Size size) {
+    if (_look.fill == ShellFolderFill.frost) return HomeFrost(overlay: _tint);
+    final theme = context.shellTheme;
+    final colors = theme.colors;
+    final height = math.max(1.0, size.height);
+    final panel = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment(0, _card.top / height * 2 - 1),
+          end: Alignment(0, _card.bottom / height * 2 - 1),
+          colors: theme
+              .panelGradient(
+                colors.panelBackground,
+                colors.panelBackgroundBottom,
+              )
+              .colors,
+        ),
+      ),
+    );
+    if (theme.effectivePanelOpacity >= 1) return panel;
+    return Stack(
+      fit: StackFit.expand,
+      children: [const HomeFrost(overlay: Color(0x00000000)), panel],
+    );
+  }
+
+  /// The names under the panel's apps, or null for home's.
+  TextStyle? _labelOf(BuildContext context) {
+    final label = _look.label;
+    if (label == null) return null;
+    return _look.fill == ShellFolderFill.panel
+        ? label.copyWith(color: context.shellColors.panelText, shadows: const [])
+        : label.copyWith(
+            color: ShellMediaColors.lightForeground,
+            shadows: HomeAppTile.labelShadowsOf(context),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = _shown;
@@ -269,6 +309,20 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
         builder: (context, constraints) {
           _layOut(constraints.biggest, apps.length);
           final name = folder.folderName ?? '';
+          final label = _labelOf(context);
+          final tiles = Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (var position = 0; position < apps.length; position++)
+                HomeSlidingTile(
+                  key: ValueKey(apps[position].id),
+                  rect: _localTile(position),
+                  item: apps[position],
+                  index: found.index,
+                  inFolder: true,
+                ),
+            ],
+          );
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -286,7 +340,7 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                     shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                 endRadius: context.shellTheme.scaledRadius(_radius),
                 transformChild: false,
-                child: HomeFrost(overlay: _tint),
+                child: _fill(context, constraints.biggest),
               ),
               // A tap between the apps stays on the panel, not the scrim.
               if (_folders.open.value != null)
@@ -328,25 +382,12 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                       shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                   endRadius: context.shellTheme.scaledRadius(_radius),
                   cover: true,
+                  outline: _look.edge ? context.shellColors.hairline : null,
                   child: FadeSnapshot(
                     opacity: _apps,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        for (
-                          var position = 0;
-                          position < apps.length;
-                          position++
-                        )
-                          HomeSlidingTile(
-                            key: ValueKey(apps[position].id),
-                            rect: _localTile(position),
-                            item: apps[position],
-                            index: found.index,
-                            inFolder: true,
-                          ),
-                      ],
-                    ),
+                    child: label == null
+                        ? tiles
+                        : HomeTileLabelScope(style: label, child: tiles),
                   ),
                 ),
               ),
