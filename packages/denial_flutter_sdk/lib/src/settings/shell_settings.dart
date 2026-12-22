@@ -1473,6 +1473,7 @@ class ShellOskSettings {
     this.resizeApps = false,
     this.split = true,
     this.landscapeStrip = ShellOskLandscapeStrip.between,
+    this.dictation = false,
   });
 
   final bool autocorrect;
@@ -1483,6 +1484,11 @@ class ShellOskSettings {
   final bool split;
   /// Where the split keyboard's suggestions stand.
   final ShellOskLandscapeStrip landscapeStrip;
+
+  /// The keyboard has a microphone that dictates through the speech
+  /// provider (`org.denialwm.Speech`). Off, the provider is never
+  /// activated and no microphone shows.
+  final bool dictation;
 
   /// deniald resizes the phone app the keyboard types into to the space
   /// above it, once per keyboard motion, instead of the keyboard covering it.
@@ -1535,6 +1541,7 @@ class ShellOskSettings {
     bool? resizeApps,
     bool? split,
     ShellOskLandscapeStrip? landscapeStrip,
+    bool? dictation,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -1546,6 +1553,7 @@ class ShellOskSettings {
       resizeApps: resizeApps ?? this.resizeApps,
       split: split ?? this.split,
       landscapeStrip: landscapeStrip ?? this.landscapeStrip,
+      dictation: dictation ?? this.dictation,
     );
   }
 
@@ -1557,6 +1565,7 @@ class ShellOskSettings {
     'resizeApps': resizeApps,
     'split': split,
     'landscapeStrip': landscapeStrip.name,
+    'dictation': dictation,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -1605,6 +1614,9 @@ class ShellOskSettings {
         json['landscapeStrip'],
         defaults.landscapeStrip,
       ),
+      dictation: json['dictation'] is bool
+          ? json['dictation'] as bool
+          : defaults.dictation,
     );
   }
 
@@ -1617,7 +1629,8 @@ class ShellOskSettings {
         other.activePredictionLanguage == activePredictionLanguage &&
         other.resizeApps == resizeApps &&
         other.split == split &&
-        other.landscapeStrip == landscapeStrip;
+        other.landscapeStrip == landscapeStrip &&
+        other.dictation == dictation;
   }
 
   @override
@@ -1629,6 +1642,7 @@ class ShellOskSettings {
     resizeApps,
     split,
     landscapeStrip,
+    dictation,
   );
 }
 
