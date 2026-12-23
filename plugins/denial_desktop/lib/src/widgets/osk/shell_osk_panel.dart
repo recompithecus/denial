@@ -1964,7 +1964,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 micWidth: narrow
                     ? OskHalvesSlots.micWidth
                     : _SuggestionStrip._toggleWidth,
-                wordSize: _SheetStyle.of(context).suggestionSize,
+                wordSize: _flatKeys(context)
+                    ? _SheetStyle.of(context).suggestionSize
+                    : narrow
+                    ? 22
+                    : 25,
               ),
         deck: deck,
         shortcuts: shortcuts,
@@ -4111,7 +4115,6 @@ class _ShortcutsToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.shellTheme.accentPalette;
     return Semantics(
       button: true,
       toggled: shown,
@@ -4124,23 +4127,36 @@ class _ShortcutsToggle extends StatelessWidget {
           child: Center(
             child: sheet && _flatKeys(context)
                 ? _SheetShortcutsFace(shown: shown)
-                : Container(
-                    width: 44,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: shown ? accent.container : null,
-                      borderRadius: context.shellTheme.borderRadius(12),
-                    ),
-                    child: Icon(
-                      Icons.terminal_rounded,
-                      size: 24,
-                      color: shown
-                          ? accent.onContainer
-                          : context.shellColors.textSecondary,
-                    ),
-                  ),
+                : _SlotFace(Icons.terminal_rounded, shown: shown),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A strip slot's face in Denial's own shape, filled with the accent while
+/// what it toggles is on (the terminal row, the mic).
+class _SlotFace extends StatelessWidget {
+  const _SlotFace(this.icon, {required this.shown});
+
+  final IconData icon;
+  final bool shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.shellTheme.accentPalette;
+    return Container(
+      width: 44,
+      height: 40,
+      decoration: BoxDecoration(
+        color: shown ? accent.container : null,
+        borderRadius: context.shellTheme.borderRadius(12),
+      ),
+      child: Icon(
+        icon,
+        size: 24,
+        color: shown ? accent.onContainer : context.shellColors.textSecondary,
       ),
     );
   }

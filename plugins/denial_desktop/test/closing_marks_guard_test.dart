@@ -38,6 +38,7 @@ const _left = <String, (int, String)>{
     1,
     'clear search',
   ),
+  'lib/src/widgets/osk/osk_dictation_strip.dart': (1, 'Cancel'),
   'lib/src/widgets/clipboard_history_card.dart': (1, 'delete item'),
 };
 
