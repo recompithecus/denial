@@ -3,17 +3,17 @@
     "denialApps": {
       "flake": false,
       "locked": {
-        "lastModified": 1797958006,
-        "narHash": "sha256-s40978CDJoF+iHeJx2uNO1kRrkHogekc+AzVc7qAo90=",
+        "lastModified": 1798069205,
+        "narHash": "sha256-V5FMdwkEuVIYFaTL0adzQLk16n8kq6s7IqvjUCxguhw=",
         "owner": "recompithecus",
         "repo": "nutus",
-        "rev": "af8c5d3cab6d5a3e5e7eca99c9779c981d7dae9e",
+        "rev": "dce3b15a303e428ac2e86887e8d6dfc8bc4f4e55",
         "type": "github"
       },
       "original": {
         "owner": "recompithecus",
         "repo": "nutus",
-        "rev": "af8c5d3cab6d5a3e5e7eca99c9779c981d7dae9e",
+        "rev": "dce3b15a303e428ac2e86887e8d6dfc8bc4f4e55",
         "type": "github"
       }
     },
