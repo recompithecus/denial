@@ -1,0 +1,96 @@
+import 'dart:convert';
+
+import 'shell_design_tokens.dart';
+import 'shell_theme_codec.dart';
+import 'shell_theme_fields.dart';
+
+/// A theme file, `<data dir>/denial/themes/<id>.json`:
+///
+/// ```json
+/// {"format": 1, "id": "quiet", "name": "Quiet", "shell": {}, "apps": {}}
+/// ```
+///
+/// `shell` holds [ShellDesignTokens]' fields by their own names; one left
+/// out is Denial's. `apps` is the apps' and is not looked at.
+abstract final class ShellThemeFile {
+  static const int format = 1;
+  static const int maximumBytes = 1024 * 1024;
+
+  static final RegExp _id = RegExp(r'^[a-z0-9][a-z0-9-]*$');
+
+  /// Whether a file may give the theme [id].
+  static bool isId(String id) =>
+      id != ShellDesignTokens.denialId && _id.hasMatch(id);
+
+  /// The `shell` section of the file [text] gives for [id], as JSON; null
+  /// when it has none. Throws a [FormatException] when the file is refused.
+  static Object? section(String text, String id, List<String> unknown) {
+    final json = jsonDecode(text);
+    if (json is! Map<String, Object?>) {
+      throw const FormatException('not a JSON object');
+    }
+    if (json['format'] != format) {
+      throw FormatException('format ${json['format']} is not $format');
+    }
+    if (json['id'] != id) {
+      throw FormatException('id ${json['id']} is not the file name\'s, $id');
+    }
+    if (!json.containsKey('shell')) return null;
+    const known = {'format', 'id', 'name', 'shell', 'apps'};
+    unknown.addAll(json.keys.where((key) => !known.contains(key)));
+    final shell = json['shell'];
+    if (shell is! Map<String, Object?>) {
+      throw FormatException('shell: expected an object, found $shell');
+    }
+    return shell;
+  }
+
+  /// The theme [id] that [section] describes. Throws a [FormatException]
+  /// naming the first field that is wrong; [unknown] gets the names of
+  /// fields this build does not know.
+  static ShellDesignTokens tokens(
+    Object? section,
+    String id,
+    List<String> unknown,
+  ) => ShellThemeReader.readObject(
+    section,
+    'shell',
+    unknown,
+    (fields) => shellDesignTokens(fields, ShellDesignTokens.denial, id: id),
+  );
+
+  /// The `shell` section that reads back as [tokens]: the fields that differ
+  /// from Denial's, or every field when [complete].
+  static Map<String, Object?> sectionOf(
+    ShellDesignTokens tokens, {
+    bool complete = false,
+  }) {
+    final section = _write(tokens);
+    return complete
+        ? section
+        : _changed(section, _write(ShellDesignTokens.denial));
+  }
+
+  static Map<String, Object?> _write(ShellDesignTokens tokens) {
+    final writer = ShellThemeWriter();
+    shellDesignTokens(writer, tokens, id: tokens.id);
+    return writer.json;
+  }
+
+  static Map<String, Object?> _changed(
+    Map<String, Object?> json,
+    Map<String, Object?> base,
+  ) {
+    final changed = <String, Object?>{};
+    json.forEach((key, value) {
+      final from = base[key];
+      if (value is Map<String, Object?> && from is Map<String, Object?>) {
+        final inner = _changed(value, from);
+        if (inner.isNotEmpty) changed[key] = inner;
+      } else if (jsonEncode(value) != jsonEncode(from)) {
+        changed[key] = value;
+      }
+    });
+    return changed;
+  }
+}
