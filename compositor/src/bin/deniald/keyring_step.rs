@@ -1,11 +1,20 @@
+//! Not a duplicate of upstream's PIN hook (1a4895c0, #417): the hook hands
+//! the PIN to the denial-pin PAM service, and this step is the fallback for
+//! a keyring the PIN did not open (no denial-pin service, a keyring on the
+//! account password or an old PIN, a daemon that was not running). Without
+//! it, Settings' "Ask after a restart" does nothing.
+//!
 //! The keyring step after a restart (`lockScreen.keyringAfterRestart`, on
 //! unless turned off): at the first unlock since the phone started, when
 //! the user has a lock PIN, Denial asks the Secret Service to unlock the
-//! default collection with the standard `Unlock` call. A PIN can never
-//! unlock a keyring locked with the account password (denial#417), so the
-//! daemon (gnome-keyring or oo7) asks for the password through the session's
-//! keyring prompter, Denial's own card; Later on the card leaves the keyring
-//! locked and the next app that needs a key asks again.
+//! default collection with the standard `Unlock` call. Where the denial-pin
+//! PAM service is set up, the PIN itself goes to it right after the unlock
+//! and may open the keyring (denial#417): the step waits for that hand-off
+//! first, a few seconds at most, and leaves an open keyring alone. A keyring
+//! the PIN did not open (locked with the account password, or an old PIN)
+//! is asked for through the session's keyring prompter, Denial's own card,
+//! which words what it asks for; Later on the card leaves the keyring locked
+//! and the next app that needs a key asks again.
 //!
 //! Nothing here knows the password or a key. Nothing locks the keyring
 //! again when the screen locks: it stays unlocked until the phone restarts
@@ -37,6 +46,9 @@ const SERVICE_PATH: &str = "/org/freedesktop/secrets";
 const SERVICE: &str = "org.freedesktop.Secret.Service";
 const COLLECTION: &str = "org.freedesktop.Secret.Collection";
 const PROMPT: &str = "org.freedesktop.Secret.Prompt";
+/// The longest the step waits for the PIN's hand-off to the denial-pin PAM
+/// service (measured: under 30 ms with gnome-keyring).
+const HAND_OFF_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// The window id the prompt is shown for: a hint for the card's words.
 const WINDOW: &str = "denial:app=org.denialwm.LockScreen;for=restart";
 
@@ -93,10 +105,15 @@ fn step(runtime: &Path) {
         Plan::NoPin => {
             debug!("no lock PIN: the keyring step does not ask");
         }
-        Plan::Ask => match async_io::block_on(unlock(runtime)) {
-            Ok(asked) => info!(asked, "keyring step after the restart"),
-            Err(error) => debug!(%error, "keyring step: no Secret Service to ask"),
-        },
+        Plan::Ask => {
+            if !authentication::wait_for_pin_hand_off(HAND_OFF_WAIT) {
+                debug!("keyring step: the PIN's hand-off is still running; looking anyway");
+            }
+            match async_io::block_on(unlock(runtime)) {
+                Ok(asked) => info!(asked, "keyring step after the restart"),
+                Err(error) => debug!(%error, "keyring step: no Secret Service to ask"),
+            }
+        }
     }
     if let Err(error) = touch(&marker) {
         debug!(%error, "could not record the keyring step");
