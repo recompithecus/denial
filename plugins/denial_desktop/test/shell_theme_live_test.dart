@@ -147,13 +147,18 @@ void main() {
   testWidgets('every part of the look changes with the file', (tester) async {
     addTearDown(() => Motion.useCurves(ShellCurveScale.denial));
     final settings = await mount(tester);
-    void look(Map<String, Object?> shell, {Map<String, Object?>? suggests}) {
+    void look(
+      Map<String, Object?> shell, {
+      Map<String, Object?>? suggests,
+      String? surfaces,
+    }) {
       final target = file('look')..parent.createSync(recursive: true);
       File('${target.path}.tmp')
         ..writeAsStringSync(
           jsonEncode({
             'format': 1,
             'id': 'look',
+            'surfaces': ?surfaces,
             'suggests': ?suggests,
             'shell': shell,
           }),
@@ -189,10 +194,10 @@ void main() {
       'colors',
       () => theme().colors.panelBackground == const Color(0xff201018),
     );
-    look({'surfaces': 'opaque'});
+    look({}, surfaces: 'opaque');
     await until('surfaces', () => theme().effectivePanelOpacity == 1);
     expect(theme().colors, denial.colors);
-    look({'surfaces': 'glass'});
+    look({}, surfaces: 'glass');
     await until('glass', () => theme().windowGlassShading != null);
     look({
       'elevation': {

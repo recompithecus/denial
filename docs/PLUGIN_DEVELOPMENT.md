@@ -922,13 +922,28 @@ A theme can also be data: `~/.local/share/denial/themes/quiet.json`, or
 file gives the theme. No build and no restart: choosing it, editing it and
 deleting it change the running shell.
 
+A theme with fonts of its own is a folder, `themes/quiet/`, with the same JSON
+as `theme.json` and up to eight `.ttf` or `.otf` files, 8 MiB each, in
+`fonts/`. Within one themes folder it goes before `quiet.json`. The theme names
+the fonts by their own family names; nothing else in the shell finds them. A
+font that cannot be used is skipped with a line in the log.
+
 ```json
 {
   "format": 1,
   "id": "quiet",
   "name": "Quiet",
+  "surfaces": "opaque",
+  "suggests": { "accent": "#a9bfd8" },
   "shell": {
     "fontFamily": "Inter",
+    "colors": {
+      "light": { "panelBackground": "#f5f5f9" },
+      "dark": { "panelBackground": "#14171d" }
+    },
+    "elevation": {
+      "shadow": { "offset": { "y": 10 }, "blur": 34, "alpha": 0.42 }
+    },
     "states": { "opaqueTiers": true, "inFlowOutlines": false },
     "motion": { "quick": 150 },
     "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null }
@@ -945,6 +960,25 @@ version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
 
+`suggests.accent` is an opaque colour. It shows only while the user's accent
+source is `theme`; choosing a theme never changes that setting.
+
+`colors.light` and `colors.dark` have `ShellColorScheme`'s fields and come
+together, for the user picks which one shows. Text must be readable or the file
+is refused: `textPrimary` and `panelText` at least 4.5:1 and `textSecondary` at
+least 3:1 on every surface with text, each at least 90 % opaque.
+
+`surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
+apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`
+for what floats, and `inFlowShadows` for cards in a list. `states.highlightInset`
+is how far a highlight stands in from its row. These are one value, or one each
+for `touch` and `pointer`. `motion.curves` has `standard`, `emphasized`,
+`decelerate` and `accelerate`, each the four numbers of a cubic Bézier. Without
+a theme's, every surface and animation keeps its own.
+
+A widget that floats goes in a `ShellFloating`, outside anything that clips it
+to its shape, or takes `context.floatingShadow()` in a `ShellSurfaceDecoration`.
+
 `components` picks the shape of a whole part of the shell, each from a list the
 shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
 one strip in the theme's ground whose parts move into a menu as it narrows.
@@ -957,14 +991,14 @@ slowest decay at least 1 per second. Whatever a file sets, the lock's PIN pad
 gets its room first (`lock_pin_fit.dart`): a widget that is needed to get into
 the phone holds in its layout, not by a file's ranges.
 
-The shell follows the themes folder and the two above it with inotify, so it
+The shell follows the theme's folder, the themes folder and the two above it with inotify, so it
 sees the file replaced, written, created or deleted, and those folders made,
 renamed away or, being links, turned. It cannot see a change above the data
 folder (a Nix profile switch) or a symlinked file's target edited in place;
 the next change of any shell setting reads it again.
 
-`ShellThemeFile.sectionOf(tokens)` writes compiled tokens as a `shell` section,
-to turn a plugin's theme into a file. A field added to a token class needs its
+`ShellThemeFile.fileOf(tokens)` writes compiled tokens as a theme file, and
+`sectionOf` its `shell` section alone. A field added to a token class needs its
 line in `shell_theme_codec*.dart`; a test says so.
 
 ## Make an action available to shortcuts

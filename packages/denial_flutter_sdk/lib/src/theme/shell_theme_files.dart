@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../icons/shell_icon_family.dart';
 import 'shell_design_tokens.dart';
+import 'shell_state_style.dart' show ShellSurfaces;
 import 'shell_theme_file.dart';
 import 'shell_theme_fonts.dart';
 
@@ -25,14 +26,17 @@ class ShellThemeFiles {
   final ShellThemeFonts _fonts = ShellThemeFonts();
 
   final ShellIconFamilies _icons = ShellIconFamilies();
-  final Map<String, ShellIconFamily?> _iconsOf = {};
 
-  /// The icons the theme [id] brings, as last [read].
-  ShellIconFamily? iconsOf(String id) =>
-      _versions[id]?.tokens == null ? null : _iconsOf[id];
+  /// The icons the theme [id] brings, as last [read], whether or not its
+  /// file has a section for the shell.
+  ShellIconFamily? iconsOf(String id) => _versions[id]?.icons;
 
   /// The accent the theme [id] suggests, as last [read].
   Color? accentOf(String id) => _versions[id]?.accent;
+
+  /// What the theme [id] makes surfaces of, as last [read], whether or not
+  /// its file has a section for the shell.
+  ShellSurfaces? surfacesOf(String id) => _versions[id]?.surfaces;
 
   /// The theme [id]'s file gives, or null without one. A file that stopped
   /// being valid keeps its last good theme. The same `shell` section with
@@ -52,40 +56,45 @@ class ShellThemeFiles {
     } catch (error) {
       return _refuse(id, path, '$error', error);
     }
-    _iconsOf[id] = package == null ? null : await _icons.read(package);
+    final icons = package == null ? null : await _icons.read(package);
     final last = _versions[id];
     // Before the tokens: they name the fonts as the engine has them.
     final families = package == null
         ? const <String, String>{}
         : await _fonts.load(p.join(package, 'fonts'));
-    if (last?.content == text && identical(last?.families, families)) {
-      return last?.tokens;
+    if (last != null &&
+        last.content == text &&
+        identical(last.families, families)) {
+      if (!last.refused) _versions[id] = _withIcons(last, icons);
+      return last.tokens;
     }
     try {
       final unknown = <String>[];
       final parts = ShellThemeFile.parts(text, id, unknown);
-      if (parts == null) {
-        // No theme for the shell: as if there were no file.
-        _versions[id] = (
-          content: text,
-          section: null,
-          families: families,
-          tokens: null,
-          accent: null,
-        );
-        return null;
-      }
-      final section = jsonEncode(parts.shell);
-      final tokens =
-          section == last?.section && mapEquals(families, last?.families)
+      final section = parts.shell == null ? null : jsonEncode(parts.shell);
+      final tokens = section == null
+          // No tokens of its own for the shell.
+          ? null
+          : section == last?.section &&
+                parts.surfaces == last?.surfaces &&
+                mapEquals(families, last?.families)
           ? last?.tokens
-          : ShellThemeFile.tokens(parts.shell, id, unknown, families: families);
+          : ShellThemeFile.tokens(
+              parts.shell,
+              id,
+              unknown,
+              surfaces: parts.surfaces,
+              families: families,
+            );
       _versions[id] = (
         content: text,
         section: section,
         families: families,
         tokens: tokens,
+        surfaces: parts.surfaces,
         accent: parts.accent,
+        icons: icons,
+        refused: false,
       );
       if (unknown.isNotEmpty) {
         debugPrint('Theme file $path: unknown ${unknown.join(', ')}');
@@ -121,7 +130,10 @@ class ShellThemeFiles {
         section: last?.section,
         families: last?.families ?? const {},
         tokens: last?.tokens,
+        surfaces: last?.surfaces,
         accent: last?.accent,
+        icons: last?.icons,
+        refused: true,
       );
     }
     return last?.tokens;
@@ -165,5 +177,19 @@ typedef _Version = ({
   String? section,
   Map<String, String> families,
   ShellDesignTokens? tokens,
+  ShellSurfaces? surfaces,
   Color? accent,
+  ShellIconFamily? icons,
+  bool refused,
 });
+
+_Version _withIcons(_Version version, ShellIconFamily? icons) => (
+  content: version.content,
+  section: version.section,
+  families: version.families,
+  tokens: version.tokens,
+  surfaces: version.surfaces,
+  accent: version.accent,
+  icons: icons,
+  refused: false,
+);

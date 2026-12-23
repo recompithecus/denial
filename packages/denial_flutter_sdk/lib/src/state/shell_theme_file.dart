@@ -7,15 +7,18 @@ import '../icons/shell_icon_family.dart';
 import '../launcher/launcher_providers.dart';
 import '../settings/settings_controller.dart';
 import '../theme/shell_design_tokens.dart';
+import '../theme/shell_state_style.dart' show ShellSurfaces;
 import '../theme/shell_theme_files.dart';
 import '../theme/shell_theme_watch.dart';
 
 /// The theme the shell shows: the id, and the tokens of its theme file when
-/// it has one, with the icons it brings and the accent it suggests. While [searching] nobody
-/// has looked for the file yet.
+/// it has one, with what that file makes surfaces of, the icons it brings
+/// and the accent it suggests, which hold without tokens too. While [searching] nobody has
+/// looked for the file yet.
 typedef ShellThemeChoice = ({
   String id,
   ShellDesignTokens? file,
+  ShellSurfaces? surfaces,
   ShellIconFamily? icons,
   Color? accent,
   bool searching,
@@ -51,6 +54,7 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
     return (
       id: id,
       file: null,
+      surfaces: null,
       icons: null,
       accent: null,
       searching: searching,
@@ -82,7 +86,14 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
     if (id == ShellDesignTokens.denialId) {
       // Built in, never a file: nothing to read or to watch.
       _stopWatching();
-      state = (id: id, file: null, icons: null, accent: null, searching: false);
+      state = (
+        id: id,
+        file: null,
+        surfaces: null,
+        icons: null,
+        accent: null,
+        searching: false,
+      );
       return;
     }
     if (_watch?.id != id) {
@@ -95,6 +106,7 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
       state = (
         id: id,
         file: file,
+        surfaces: _files.surfacesOf(id),
         icons: _files.iconsOf(id),
         accent: _files.accentOf(id),
         searching: false,

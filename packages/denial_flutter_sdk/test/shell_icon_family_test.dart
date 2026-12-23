@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:denial_flutter_sdk/environment.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_icons.dart';
+import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -196,6 +197,54 @@ void main() {
       expect(log, hasLength(1));
     }
   });
+
+  test(
+    'icons hold without a shell section, and a bad stroke is theirs alone',
+    () async {
+      Future<(ShellThemeFiles, String)> read(Map<String, Object?> more) async {
+        family('own', theme: {'format': 1, 'id': 'own', ...more});
+        final files = ShellThemeFiles(['${root.path}/denial/themes']);
+        await files.read('own');
+        final said = log.join('\n');
+        log.clear();
+        return (files, said);
+      }
+
+      var (files, said) = await read({
+        'icons': {'stroke': 1.75},
+      });
+      expect(files.iconsOf('own')?.stroke, 1.75);
+      expect(said, isEmpty);
+
+      (files, said) = await read({
+        'icons': {'stroke': 1.75, 'plates': true},
+      });
+      expect(files.iconsOf('own')?.stroke, 1.75);
+      expect(said, contains('unknown icons.plates'));
+
+      (files, said) = await read({
+        'icons': {'stroke': 9},
+        'shell': <String, Object>{},
+      });
+      expect(files.iconsOf('own'), isNull);
+      expect(await files.read('own'), isNotNull);
+      expect(said, contains('icons.stroke'));
+
+      // A refused file on a cold start brings nothing.
+      (files, said) = await read({'format': 2});
+      expect(files.iconsOf('own'), isNull);
+      expect(said, contains('refused'));
+
+      // A compiled theme written out keeps the stroke it is given.
+      final written = ShellThemeFile.fileOf(
+        const ShellDesignTokens(id: 'own'),
+        iconStroke: 1.75,
+      );
+      (files, said) = await read(written);
+      expect(files.iconsOf('own')?.stroke, 1.75);
+      expect(said, isEmpty);
+    },
+  );
 
   test(
     'a family comes with its theme, and gives way to the next at once',
