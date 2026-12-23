@@ -656,7 +656,13 @@ fn a_session_started_unlocked_allows_fingerprints_at_once() {
 /// Records the PINs passed on, and how the session stood then.
 struct KeyringBackend {
     pins: Arc<Mutex<Vec<Vec<u8>>>>,
+    /// Holds the hand-off until the test lets it go.
+    gate: Option<std::sync::mpsc::Receiver<()>>,
 }
+
+/// The tests that pass a PIN on, one at a time: the hand-off's flag is
+/// the session's, shared by them.
+static PASSING_ON: Mutex<()> = Mutex::new(());
 
 impl AuthenticationBackend for KeyringBackend {
     fn available(&self) -> bool {
@@ -685,18 +691,23 @@ impl AuthenticationBackend for KeyringBackend {
     }
 
     fn pass_on_pin(&self, _username: &str, pin: &SecureString) {
+        if let Some(gate) = &self.gate {
+            let _ = gate.recv();
+        }
         self.pins.lock().unwrap().push(pin.as_bytes().to_vec());
     }
 }
 
 #[test]
 fn only_a_pin_that_unlocks_is_passed_on() {
+    let _one = PASSING_ON.lock().unwrap_or_else(|e| e.into_inner());
     let store = temporary_pin_store("passed-on");
     write_quick_record(&store, "2580");
     let pins = Arc::new(Mutex::new(Vec::new()));
     let controller = AuthenticationController::with_backend(
         Box::new(KeyringBackend {
             pins: Arc::clone(&pins),
+            gate: None,
         }),
         Some(store.clone()),
         true,
@@ -725,6 +736,50 @@ fn only_a_pin_that_unlocks_is_passed_on() {
         );
     }
     // Dropping the controller joins its worker.
+    drop(controller);
+    assert_eq!(*pins.lock().unwrap(), [b"2580".to_vec()]);
+    remove_pin_store(&store);
+}
+
+#[test]
+fn a_step_after_the_unlock_waits_for_the_pins_hand_off() {
+    use std::time::Duration;
+    let _one = PASSING_ON.lock().unwrap_or_else(|e| e.into_inner());
+    let store = temporary_pin_store("hand-off");
+    write_quick_record(&store, "2580");
+    let pins = Arc::new(Mutex::new(Vec::new()));
+    let (release, gate) = std::sync::mpsc::channel();
+    let controller = AuthenticationController::with_backend(
+        Box::new(KeyringBackend {
+            pins: Arc::clone(&pins),
+            gate: Some(gate),
+        }),
+        Some(store.clone()),
+        true,
+    )
+    .unwrap();
+    controller.begin(false);
+    let prompt = wait_for_event(&controller, |event| {
+        matches!(event.kind, AuthenticationEventKind::Prompt { .. })
+    });
+    let AuthenticationEventKind::Prompt { sequence, .. } = prompt.kind else {
+        unreachable!();
+    };
+    assert!(controller.respond(
+        prompt.state.attempt_id,
+        sequence,
+        SecureString::new(b"2580")
+    ));
+    wait_for_event(&controller, |event| {
+        matches!(
+            event.kind,
+            AuthenticationEventKind::Result { success: true, .. }
+        )
+    });
+    // The session is open; the PIN is still on its way.
+    assert!(!crate::wait_for_pin_hand_off(Duration::from_millis(50)));
+    release.send(()).unwrap();
+    assert!(crate::wait_for_pin_hand_off(Duration::from_secs(5)));
     drop(controller);
     assert_eq!(*pins.lock().unwrap(), [b"2580".to_vec()]);
     remove_pin_store(&store);

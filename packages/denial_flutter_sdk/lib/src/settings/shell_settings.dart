@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'input_deck_settings.dart';
 export 'input_deck_settings.dart';
+import 'lock_screen_settings.dart';
+export 'lock_screen_settings.dart';
 
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:flutter/foundation.dart';
@@ -965,155 +967,6 @@ class ShellOverlaySettings {
     notifications,
     systemHud,
     openOverFullscreen,
-  );
-}
-
-/// Which side of a tablet's landscape lock screen keeps the PIN pad.
-enum LockPadSide { left, right }
-
-/// Visual layout for the lock screen clock.
-enum LockClockStyle { classic, editorial, stacked, compact, mono }
-
-@immutable
-class ShellLockScreenSettings {
-  const ShellLockScreenSettings({
-    this.useSystemWallpaper = true,
-    this.wallpaper = '',
-    this.dimAmount = 0.24,
-    this.blurRadius = 8,
-    this.clockStyle = LockClockStyle.classic,
-    this.clockScale = 1,
-    this.showSystemStatus = true,
-    this.fingerprintUnlock = true,
-    this.callsApp = defaultCallsApp,
-    this.tabletPadSide = LockPadSide.right,
-    this.tabletClockX = 0.5,
-    this.tabletClockY = defaultTabletClockY,
-    this.tabletClockScale = defaultTabletClockScale,
-  });
-
-  static const defaultCallsApp = 'org.denialwm.Calls';
-
-  /// Where a tablet's clock sits by default: a little above a third of the
-  /// screen, as on a phone.
-  static const double defaultTabletClockY = 0.27;
-  static const double defaultTabletClockScale = 1.25;
-  static const double minimumTabletClockScale = 0.6;
-  static const double maximumTabletClockScale = 1.8;
-
-  final bool useSystemWallpaper;
-
-  /// Persisted wallpaper resource. Empty follows the desktop wallpaper.
-  final String wallpaper;
-  final double dimAmount;
-  final double blurRadius;
-  final LockClockStyle clockStyle;
-  final double clockScale;
-  final bool showSystemStatus;
-
-  /// The lock screen offers the fingerprint reader; Denial reads this
-  /// itself and keeps the reader unarmed when it is off.
-  final bool fingerprintUnlock;
-
-  /// The desktop entry of the calls app. While its call notification stands,
-  /// this app's window shows over the lock screen and takes touch there.
-  final String callsApp;
-
-  /// A tablet in landscape keeps a third of its lock screen for the PIN pad,
-  /// on this side; the clock and notifications use the other two thirds.
-  final LockPadSide tabletPadSide;
-
-  /// The centre of a tablet's clock, as fractions of the width beside the
-  /// pad and of the screen's height. The lock screen keeps the clock inside.
-  final double tabletClockX;
-  final double tabletClockY;
-
-  /// The size of a tablet's clock; phones use [clockScale].
-  final double tabletClockScale;
-
-  ShellLockScreenSettings copyWith({
-    bool? useSystemWallpaper,
-    String? wallpaper,
-    double? dimAmount,
-    double? blurRadius,
-    LockClockStyle? clockStyle,
-    double? clockScale,
-    bool? showSystemStatus,
-    bool? fingerprintUnlock,
-    String? callsApp,
-    LockPadSide? tabletPadSide,
-    double? tabletClockX,
-    double? tabletClockY,
-    double? tabletClockScale,
-  }) {
-    return ShellLockScreenSettings(
-      useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
-      wallpaper: wallpaper ?? this.wallpaper,
-      dimAmount: dimAmount ?? this.dimAmount,
-      blurRadius: blurRadius ?? this.blurRadius,
-      clockStyle: clockStyle ?? this.clockStyle,
-      clockScale: clockScale ?? this.clockScale,
-      showSystemStatus: showSystemStatus ?? this.showSystemStatus,
-      fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
-      callsApp: callsApp ?? this.callsApp,
-      tabletPadSide: tabletPadSide ?? this.tabletPadSide,
-      tabletClockX: tabletClockX ?? this.tabletClockX,
-      tabletClockY: tabletClockY ?? this.tabletClockY,
-      tabletClockScale: tabletClockScale ?? this.tabletClockScale,
-    );
-  }
-
-  Map<String, Object> toJson() {
-    return <String, Object>{
-      'useSystemWallpaper': useSystemWallpaper,
-      'wallpaper': wallpaper,
-      'dimAmount': dimAmount,
-      'blurRadius': blurRadius,
-      'clockStyle': clockStyle.name,
-      'clockScale': clockScale,
-      'showSystemStatus': showSystemStatus,
-      'fingerprintUnlock': fingerprintUnlock,
-      'callsApp': callsApp,
-      'tabletPadSide': tabletPadSide.name,
-      'tabletClockX': tabletClockX,
-      'tabletClockY': tabletClockY,
-      'tabletClockScale': tabletClockScale,
-    };
-  }
-
-  @override
-  bool operator ==(Object other) {
-    return other is ShellLockScreenSettings &&
-        other.useSystemWallpaper == useSystemWallpaper &&
-        other.wallpaper == wallpaper &&
-        other.dimAmount == dimAmount &&
-        other.blurRadius == blurRadius &&
-        other.clockStyle == clockStyle &&
-        other.clockScale == clockScale &&
-        other.showSystemStatus == showSystemStatus &&
-        other.fingerprintUnlock == fingerprintUnlock &&
-        other.callsApp == callsApp &&
-        other.tabletPadSide == tabletPadSide &&
-        other.tabletClockX == tabletClockX &&
-        other.tabletClockY == tabletClockY &&
-        other.tabletClockScale == tabletClockScale;
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    useSystemWallpaper,
-    wallpaper,
-    dimAmount,
-    blurRadius,
-    clockStyle,
-    clockScale,
-    showSystemStatus,
-    fingerprintUnlock,
-    callsApp,
-    tabletPadSide,
-    tabletClockX,
-    tabletClockY,
-    tabletClockScale,
   );
 }
 
@@ -2492,71 +2345,7 @@ class ShellSettings {
           defaults.animations.shadeStyle,
         ),
       ),
-      lockScreen: ShellLockScreenSettings(
-        useSystemWallpaper: lockJson['useSystemWallpaper'] is bool
-            ? lockJson['useSystemWallpaper'] as bool
-            : defaults.lockScreen.useSystemWallpaper,
-        wallpaper: lockJson['wallpaper'] is String
-            ? lockJson['wallpaper'] as String
-            : defaults.lockScreen.wallpaper,
-        dimAmount: _number(
-          lockJson['dimAmount'],
-          defaults.lockScreen.dimAmount,
-          0,
-          0.85,
-        ),
-        blurRadius: _number(
-          lockJson['blurRadius'],
-          defaults.lockScreen.blurRadius,
-          0,
-          32,
-        ),
-        clockStyle: _enumValue(
-          LockClockStyle.values,
-          lockJson['clockStyle'],
-          defaults.lockScreen.clockStyle,
-        ),
-        clockScale: _number(
-          lockJson['clockScale'],
-          defaults.lockScreen.clockScale,
-          0.65,
-          1.4,
-        ),
-        showSystemStatus: lockJson['showSystemStatus'] is bool
-            ? lockJson['showSystemStatus'] as bool
-            : defaults.lockScreen.showSystemStatus,
-        fingerprintUnlock: lockJson['fingerprintUnlock'] is bool
-            ? lockJson['fingerprintUnlock'] as bool
-            : defaults.lockScreen.fingerprintUnlock,
-        callsApp:
-            lockJson['callsApp'] is String &&
-                (lockJson['callsApp'] as String).isNotEmpty
-            ? lockJson['callsApp'] as String
-            : defaults.lockScreen.callsApp,
-        tabletPadSide: _enumValue(
-          LockPadSide.values,
-          lockJson['tabletPadSide'],
-          defaults.lockScreen.tabletPadSide,
-        ),
-        tabletClockX: _number(
-          lockJson['tabletClockX'],
-          defaults.lockScreen.tabletClockX,
-          0,
-          1,
-        ),
-        tabletClockY: _number(
-          lockJson['tabletClockY'],
-          defaults.lockScreen.tabletClockY,
-          0,
-          1,
-        ),
-        tabletClockScale: _number(
-          lockJson['tabletClockScale'],
-          defaults.lockScreen.tabletClockScale,
-          ShellLockScreenSettings.minimumTabletClockScale,
-          ShellLockScreenSettings.maximumTabletClockScale,
-        ),
-      ),
+      lockScreen: _lockScreenFromJson(lockJson, defaults.lockScreen),
       power: ShellPowerSettings(
         powerButtonAction: _enumValue(
           PowerButtonAction.values,
@@ -2942,4 +2731,65 @@ String _cursorThemeId(Object? value, String fallback) {
     return fallback;
   }
   return id;
+}
+
+/// The document's `lockScreen` object, each value checked, else
+/// [defaults]'s.
+ShellLockScreenSettings _lockScreenFromJson(
+  Map<String, Object?> lockJson,
+  ShellLockScreenSettings defaults,
+) {
+  return ShellLockScreenSettings(
+    useSystemWallpaper: lockJson['useSystemWallpaper'] is bool
+        ? lockJson['useSystemWallpaper'] as bool
+        : defaults.useSystemWallpaper,
+    wallpaper: lockJson['wallpaper'] is String
+        ? lockJson['wallpaper'] as String
+        : defaults.wallpaper,
+    dimAmount: _number(lockJson['dimAmount'], defaults.dimAmount, 0, 0.85),
+    blurRadius: _number(lockJson['blurRadius'], defaults.blurRadius, 0, 32),
+    clockStyle: _enumValue(
+      LockClockStyle.values,
+      lockJson['clockStyle'],
+      defaults.clockStyle,
+    ),
+    clockScale: _number(lockJson['clockScale'], defaults.clockScale, 0.65, 1.4),
+    showSystemStatus: lockJson['showSystemStatus'] is bool
+        ? lockJson['showSystemStatus'] as bool
+        : defaults.showSystemStatus,
+    fingerprintUnlock: lockJson['fingerprintUnlock'] is bool
+        ? lockJson['fingerprintUnlock'] as bool
+        : defaults.fingerprintUnlock,
+    callsApp:
+        lockJson['callsApp'] is String &&
+            (lockJson['callsApp'] as String).isNotEmpty
+        ? lockJson['callsApp'] as String
+        : defaults.callsApp,
+    tabletPadSide: _enumValue(
+      LockPadSide.values,
+      lockJson['tabletPadSide'],
+      defaults.tabletPadSide,
+    ),
+    tabletClockX: _number(
+      lockJson['tabletClockX'],
+      defaults.tabletClockX,
+      0,
+      1,
+    ),
+    tabletClockY: _number(
+      lockJson['tabletClockY'],
+      defaults.tabletClockY,
+      0,
+      1,
+    ),
+    tabletClockScale: _number(
+      lockJson['tabletClockScale'],
+      defaults.tabletClockScale,
+      ShellLockScreenSettings.minimumTabletClockScale,
+      ShellLockScreenSettings.maximumTabletClockScale,
+    ),
+    keyringAfterRestart: lockJson['keyringAfterRestart'] is bool
+        ? lockJson['keyringAfterRestart'] as bool
+        : defaults.keyringAfterRestart,
+  );
 }
