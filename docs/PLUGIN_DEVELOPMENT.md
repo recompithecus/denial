@@ -670,7 +670,7 @@ them all:
 |---|---|---|
 | `ShellDashboardCard` | `dashboard.dart` | A card in the desktop's dashboard |
 | `ShellQuickTile` | `dashboard.dart` | A tile in the phone's quick settings |
-| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar, for a state the user left on |
+| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar and the desktop's strip-shaped top bar, for a state the user left on |
 | `ShellLauncherSource` | `launcher.dart` | Results in the launcher's search |
 | `ShellLockWidget` | `lock_screen.dart` | A widget on the lock screen |
 
