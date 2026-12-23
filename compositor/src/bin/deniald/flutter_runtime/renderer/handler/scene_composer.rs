@@ -304,6 +304,7 @@ impl FlutterGlHandler {
                 look: grade.and_then(|grade| grade.look),
                 placement,
                 sampled,
+                unseen: Vec::new(),
             });
         }
         Ok(match self.composer_convert(&sampled, grade)? {
@@ -817,6 +818,8 @@ impl FlutterGlHandler {
         let (image, image_view, format, (width, height)) = image?.lent();
         let presentation = if texture_id == crate::flutter_runtime::cursor_scene::TEXTURE {
             self.cursor_image_placement()
+        } else if self.uses_native_window_texture(texture_id) {
+            self.native_window_presentation(texture_id)
         } else {
             let sources = lock(&self.external_texture_sources);
             sources
@@ -1021,6 +1024,7 @@ impl FlutterGlHandler {
             look: grade.and_then(|grade| grade.look),
             placement,
             sampled,
+            unseen: Vec::new(),
         })
     }
 
@@ -1045,7 +1049,7 @@ impl FlutterGlHandler {
         }
         let mut resolver = ReplayResolver {
             handler: self,
-            slots: HashMap::new(),
+            slots: HashMap::default(),
         };
         let outcome = composer.replay_retained(
             view_id,
@@ -1059,6 +1063,7 @@ impl FlutterGlHandler {
             Ok(ReplayOutcome::Submitted {
                 submitted,
                 clients,
+                credits,
                 frame_damage,
                 buffer_damage,
                 shows_cursor,
@@ -1091,6 +1096,8 @@ impl FlutterGlHandler {
                                 _buffer_guard: guard.clone(),
                             });
                         }
+                    }
+                    for client in clients.iter().chain(&credits) {
                         if let Some(token) =
                             client.source.feedback().filter(|token| token.pending())
                             && !feedback.iter().any(|seen: &crate::surface_feedback::SurfaceFeedback| {
@@ -1150,11 +1157,11 @@ impl FlutterGlHandler {
                 };
                 Some(crate::flutter_runtime::RetainedReplayResult::Ready(ready))
             }
-            Ok(ReplayOutcome::Unchanged { clients }) => {
+            Ok(ReplayOutcome::Unchanged { clients, credits }) => {
                 let mut sampled_queued = Vec::new();
                 {
                     let mut sources = lock(&self.external_texture_sources);
-                    for client in &clients {
+                    for client in clients.iter().chain(&credits) {
                         if let Some(slot) = sources.get_mut(&client.texture_id)
                             && slot.mark_sampled(client.generation)
                         {

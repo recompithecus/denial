@@ -275,7 +275,7 @@ Flutter source revision:     493b58a7f990b9f69491a0116208c713946ece77
 Engine artifact revision:    95122026668d749d712dbdb069255e7385e5029f
 Dart version and revision:   3.14.3, a1c36d80a694895d4174b7229251261d7d524d2d
 Skia upstream revision:      0e5d8d1be81b22f5529a41cf4810dd89b63527ba
-Flutter fork revision:       166b273c3001a6a4debfdb305c083b7a1e9a0732
+Flutter fork revision:       622d73da5f8b0e548fcc28b2e2a79ca3e86ccd8c
 Source lock:                 prebuilt/flutter-engine/SOURCE_LOCK.json
 Embedder header checksum:    recorded in packaging/flutter-engine-abi.json
 ```
@@ -304,8 +304,26 @@ pkgver="${DENIAL_PACKAGE_VERSION}"
 epoch=1
 _flutter_generation=3.50.3.denial1
 
-provides=("denial-flutter-engine-abi=${_flutter_generation}")
+_flutter_dart=3.14.3
+
+provides=(
+  "denial-flutter-engine-abi=${_flutter_generation}"
+  "denial-flutter-dart=${_flutter_dart}"
+)
 ```
+
+`denial-flutter-dart` is the engine's Dart version, for Flutter apps that are
+not Denial. An app built with the stock Flutter SDK against the stock embedder
+API (`flutter_embedder.h`) runs on Denial's engine: Denial's additions to the
+embedder structures are optional, and its compiled Dart only needs the same
+Dart. Such an app depends on `denial-flutter-dart=X.Y.Z`, never on
+`denial-flutter-engine-abi`, so Denial's own engine changes install under it
+and only a Flutter update with a new Dart asks for its rebuild. Every format
+provides it (`denial-flutter-dart (= X.Y.Z)` in deb, `denial-flutter-dart =
+X.Y.Z` in rpm, `denial-flutter-dart=X.Y.Z` in apk), and
+`tools/read-denial-flutter-dart` reads it from the engine manifests. Raise it
+with the manifests' `dart_version` when the engine moves to a new Flutter; the
+package checks fail while a recipe names another.
 
 The build-only package advertises the matching AOT generation:
 
