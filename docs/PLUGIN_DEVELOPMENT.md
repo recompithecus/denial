@@ -945,6 +945,10 @@ version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
 
+`components` picks the shape of a whole part of the shell, each from a list the
+shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
+one strip in the theme's ground whose parts move into a menu as it narrows.
+
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
 to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a
 PIN digit's share of its key (`lock.digitShare`, 0.3 to 0.9) and a drawer

@@ -1,5 +1,17 @@
 import 'package:flutter/foundation.dart';
 
+/// How the desktop's top bar is drawn.
+enum ShellTopBarShape {
+  /// Each part a glass card of its own over the bare wallpaper, springing in
+  /// one after another, the load as sparklines.
+  cards,
+
+  /// One strip across the edge in the theme's ground: every part the bar's
+  /// full height to hit, a unit apart, its values plain numbers. Parts that do
+  /// not fit move into a menu.
+  strip,
+}
+
 /// The shapes a theme picks for whole parts of the shell, each from a list
 /// of kinds the shell draws itself: a theme names a kind, it never draws.
 ///
@@ -20,8 +32,11 @@ import 'package:flutter/foundation.dart';
 /// until a new field is in the file format too.
 @immutable
 class ShellComponentTokens {
-  const ShellComponentTokens();
+  const ShellComponentTokens({this.topBar = ShellTopBarShape.cards});
 
   /// Denial's own shapes.
   static const ShellComponentTokens denial = ShellComponentTokens();
+
+  /// The desktop's top bar.
+  final ShellTopBarShape topBar;
 }
