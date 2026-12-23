@@ -87,6 +87,7 @@ Future<void> pumpSurface(
   double textScale = 1,
   Locale? locale,
   ShellTransparencyMode transparency = ShellTransparencyMode.off,
+  Color backdrop = const Color(0xff000000),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -132,7 +133,7 @@ Future<void> pumpSurface(
                 child: SizedBox.fromSize(
                   size: size,
                   child: ColoredBox(
-                    color: const Color(0xff000000),
+                    color: backdrop,
                     child: scene.build(size, props),
                   ),
                 ),

@@ -670,7 +670,7 @@ them all:
 |---|---|---|
 | `ShellDashboardCard` | `dashboard.dart` | A card in the desktop's dashboard |
 | `ShellQuickTile` | `dashboard.dart` | A tile in the phone's quick settings |
-| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar, for a state the user left on |
+| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar and the desktop's strip-shaped top bar, for a state the user left on |
 | `ShellLauncherSource` | `launcher.dart` | Results in the launcher's search |
 | `ShellLockWidget` | `lock_screen.dart` | A widget on the lock screen |
 
@@ -922,13 +922,28 @@ A theme can also be data: `~/.local/share/denial/themes/quiet.json`, or
 file gives the theme. No build and no restart: choosing it, editing it and
 deleting it change the running shell.
 
+A theme with fonts of its own is a folder, `themes/quiet/`, with the same JSON
+as `theme.json` and up to eight `.ttf` or `.otf` files, 8 MiB each, in
+`fonts/`. Within one themes folder it goes before `quiet.json`. The theme names
+the fonts by their own family names; nothing else in the shell finds them. A
+font that cannot be used is skipped with a line in the log.
+
 ```json
 {
   "format": 1,
   "id": "quiet",
   "name": "Quiet",
+  "suggests": { "accent": "#a9bfd8" },
   "shell": {
     "fontFamily": "Inter",
+    "colors": {
+      "light": { "panelBackground": "#f5f5f9" },
+      "dark": { "panelBackground": "#14171d" }
+    },
+    "surfaces": "opaque",
+    "elevation": {
+      "shadow": { "offset": { "y": 10 }, "blur": 34, "alpha": 0.42 }
+    },
     "states": { "opaqueTiers": true, "inFlowOutlines": false },
     "motion": { "quick": 150 },
     "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null },
@@ -946,12 +961,33 @@ version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
 
-`components` picks the shape of a whole part from the kinds the shell draws.
+`suggests.accent` is an opaque colour. It shows only while the user's accent
+source is `theme`; choosing a theme never changes that setting.
+
+`colors.light` and `colors.dark` have `ShellColorScheme`'s fields and come
+together, for the user picks which one shows. Text must be readable or the file
+is refused: `textPrimary` and `panelText` at least 4.5:1 and `textSecondary` at
+least 3:1 on every surface with text, each at least 90 % opaque.
+
+`surfaces` is `opaque` or `glass`; left out, the user's transparency setting
+decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`
+for what floats, and `inFlowShadows` for cards in a list. `states.highlightInset`
+is how far a highlight stands in from its row. These are one value, or one each
+for `touch` and `pointer`. `motion.curves` has `standard`, `emphasized`,
+`decelerate` and `accelerate`, each the four numbers of a cubic Bézier. Without
+a theme's, every surface and animation keeps its own.
+
+A widget that floats goes in a `ShellFloating`, outside anything that clips it
+to its shape, or takes `context.floatingShadow()` in a `ShellSurfaceDecoration`.
+
+`components` picks the shape of a whole part of the shell, each from a list the
+shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
+one strip in the theme's ground whose parts move into a menu as it narrows.
 `keyboard` is the on-screen keyboard: `outlined`, Denial's own, or `flat`, caps
-without outlines in two tiers of fill with line icons and a balloon joined to
-the held key, which takes its type, weights, corners and timing from the theme.
-Both have the same keys in the same places and the same height; the input
-deck's keyboard is always Denial's.
+without outlines in two tiers of fill with line icons and a balloon joined to the held key, which
+takes its type, weights, corners and timing from the theme. Both have the same
+keys in the same places and are as tall; the input deck's keyboard is always
+Denial's.
 
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
 to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a
@@ -961,7 +997,7 @@ slowest decay at least 1 per second. Whatever a file sets, the lock's PIN pad
 gets its room first (`lock_pin_fit.dart`): a widget that is needed to get into
 the phone holds in its layout, not by a file's ranges.
 
-The shell follows the themes folder and the two above it with inotify, so it
+The shell follows the theme's folder, the themes folder and the two above it with inotify, so it
 sees the file replaced, written, created or deleted, and those folders made,
 renamed away or, being links, turned. It cannot see a change above the data
 folder (a Nix profile switch) or a symlinked file's target edited in place;

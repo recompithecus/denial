@@ -192,7 +192,7 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
         child: FocusTraversalGroup(
           child: Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
+            decoration: ShellSurfaceDecoration(
               color: theme.panelColor(context.shellColors.panelBackground),
               borderRadius: BorderRadius.circular(theme.panelRadius),
               boxShadow: context.floatingShadow(),

@@ -112,7 +112,7 @@ class DashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShellSurfaceDecoration(
         color: context.shellTheme.cardColor(
           context.shellColors.surfaceContainerLow,
         ),

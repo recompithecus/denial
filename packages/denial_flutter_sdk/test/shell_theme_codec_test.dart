@@ -257,6 +257,7 @@ void main() {
         <String>['tabular'],
       ],
       'recents.load': ['stripe', 3, <String, Object?>{}],
+      'components.topBar': ['strips', 1, true, <String, Object?>{}],
       'recents.bad': ['red', '#fff', '#12345', 255, 'ffd2453b'],
       'home.drawer.minColumns': [0, 4.5],
       'fontFamily': [3, 'a\nb', 'x' * 129],
@@ -544,6 +545,9 @@ void main() {
     refused('dark', {'textSecondary': '#5a5f6b'}, 'textSecondary');
     refused('dark', {'chip': '#f4eff4'}, 'chip');
     refused('light', {'panelBackgroundBottom': '#202020'}, 'BackgroundBottom');
+    // A see-through surface has the wallpaper behind its text.
+    refused('dark', {'surfaceContainerLow': '#001a1d23'}, 'an alpha of 0.00');
+    refused('light', {'panelBackground': '#e0f5f5f9'}, 'panelBackground');
     // See-through ink is as faint as it looks.
     refused('dark', {'textPrimary': '#20f4eff4'}, 'textPrimary');
     // The bounds: 4.5 on white is #767676, 3 is #949494.
@@ -608,6 +612,18 @@ void main() {
     expect(unknown, ['shell.components.doorbell']);
   });
 
+  test('components left out are Denial\'s, and an unknown one only named', () {
+    final none = _read({'components': <String, Object?>{}}).components;
+    expect(none.topBar, ShellTopBarShape.cards);
+    // A newer theme's part leaves an older shell its own shape.
+    final unknown = <String>[];
+    final read = _read({
+      'components': {'topBar': 'strip', 'notYetHere': 'round'},
+    }, unknown);
+    expect(read.components.topBar, ShellTopBarShape.strip);
+    expect(unknown, ['shell.components.notYetHere']);
+  });
+
   test('a part\'s kind is one the shell knows', () {
     // What a field of `components` is read with.
     const kinds = Choice(ShellFolderFill.values);
@@ -659,6 +675,8 @@ void main() {
         'touch': {'width': 1, 'alpha': 0.24},
       },
       {'width': 1},
+      // Over what it lies round.
+      {'width': 8.1, 'alpha': 0.24},
       <String, Object?>{},
     ]) {
       expect(

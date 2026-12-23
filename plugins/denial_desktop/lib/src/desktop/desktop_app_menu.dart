@@ -227,7 +227,7 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
                 explicitChildNodes: true,
                 label: context.l10n.homeAppMenuSemantics(widget.name),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: ShellSurfaceDecoration(
                     borderRadius: shape,
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,

@@ -31,7 +31,7 @@ export 'src/theme/motion.dart'
         unit;
 export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
 export 'src/theme/shell_component_tokens.dart'
-    show ShellComponentTokens, ShellKeyboardShape;
+    show ShellComponentTokens, ShellKeyboardShape, ShellTopBarShape;
 export 'src/theme/shell_curve_scale.dart' show ShellCurveScale;
 export 'src/theme/shell_density.dart'
     show ShellByInput, ShellDensity, ShellDensityScope;
@@ -64,6 +64,14 @@ export 'src/theme/shell_shade_tokens.dart' show ShellShadeTokens;
 export 'src/theme/shell_space_scale.dart' show ShellSpace, ShellSpaceScale;
 export 'src/theme/shell_state_style.dart'
     show ShellStateStyle, ShellSurfaceTier, ShellSurfaces;
+export 'src/theme/shell_surface_shadow.dart'
+    show
+        ShellShadowFade,
+        ShellShadowRoom,
+        ShellSurfaceDecoration,
+        ShellSurfaceShadow,
+        paintSurfaceShadows,
+        shadowReach;
 export 'src/theme/shell_theme_catalog.dart' show ShellThemeCatalog;
 export 'src/theme/shell_theme_elevation.dart'
     show

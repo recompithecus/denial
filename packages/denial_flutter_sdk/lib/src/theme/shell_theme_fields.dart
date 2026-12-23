@@ -45,11 +45,19 @@ abstract interface class ShellThemeFields {
 /// Reads fields from decoded JSON. Throws a [FormatException] that names the
 /// field when a value is of the wrong type or out of range.
 class ShellThemeReader implements ShellThemeFields {
-  ShellThemeReader(this._json, this._path, this._unknown);
+  ShellThemeReader(
+    this._json,
+    this._path,
+    this._unknown, [
+    this._families = const {},
+  ]);
 
   final Map<String, Object?> _json;
   final String _path;
   final List<String> _unknown;
+
+  /// The theme's own fonts, by the family names it knows them by.
+  final Map<String, String> _families;
   final Set<String> _known = <String>{};
 
   /// Reads [json] at [path] with [read]; the names of fields nobody asked
@@ -58,14 +66,15 @@ class ShellThemeReader implements ShellThemeFields {
     Object? json,
     String path,
     List<String> unknown,
-    T Function(ShellThemeFields fields) read,
-  ) {
+    T Function(ShellThemeFields fields) read, {
+    Map<String, String> families = const {},
+  }) {
     if (json is! Map<String, Object?>) {
       throw FormatException(
         '$path: expected an object, found ${themeQuote(json)}',
       );
     }
-    final reader = ShellThemeReader(json, path, unknown);
+    final reader = ShellThemeReader(json, path, unknown, families);
     final value = read(reader);
     unknown.addAll(
       json.keys
@@ -83,10 +92,25 @@ class ShellThemeReader implements ShellThemeFields {
       throw FormatException('$_path.$key: missing, and Denial has none');
     }
     final json = _json[key];
-    if (kind.accepts(json)) return kind.read(json);
+    if (kind.accepts(json)) {
+      final value = kind.read(json);
+      return _families.isEmpty ? value : _loaded(value, kind);
+    }
     throw FormatException(
       '$_path.$key: expected ${kind.what}, found ${themeQuote(json)}',
     );
+  }
+
+  /// A font family as the engine has it, when the theme brings the font.
+  T _loaded<T>(T value, ShellThemeValue<Object?> kind) {
+    String own(String family) => _families[family] ?? family;
+    final inner = kind is Optional ? kind.kind : kind;
+    return switch (value) {
+      final String family when inner is _Family => own(family) as T,
+      final List<String> families when inner is _Families =>
+        [for (final family in families) own(family)] as T,
+      _ => value,
+    };
   }
 
   @override
@@ -102,6 +126,7 @@ class ShellThemeReader implements ShellThemeFields {
       '$_path.$key',
       _unknown,
       (fields) => read(fields, current),
+      families: _families,
     );
   }
 
@@ -119,6 +144,7 @@ class ShellThemeReader implements ShellThemeFields {
       '$_path.$key',
       _unknown,
       (fields) => read(fields, current),
+      families: _families,
     );
   }
 
@@ -191,6 +217,9 @@ abstract class ShellThemeValue<T> {
 /// The kinds of value a theme file holds.
 abstract final class As {
   static const length = _Number('a length from 0 to 10000', 0, 10000);
+
+  /// The width of a line round a surface, which grows inward over it.
+  static const outline = _Number('a width from 0 to 8', 0, 8);
   static const textSize = _Number('a text size from 1 to 200', 1, 200);
   static const signed = _Number('a number from -100 to 100', -100, 100);
   static const share = _Number('a share from 0 to 1', 0, 1);
@@ -232,6 +261,9 @@ abstract final class As {
   static const curve = _Bezier();
   static const weight = _Weight();
   static const color = _Color();
+
+  /// For a place that cannot show an alpha, which would be lost.
+  static const opaqueColor = _OpaqueColor();
   static const family = _Family();
   static const families = _Families();
   static const features = _Features();
@@ -447,6 +479,15 @@ class _Color extends ShellThemeValue<Color> {
     final hex = value.toARGB32().toRadixString(16).padLeft(8, '0');
     return '#${hex.startsWith('ff') ? hex.substring(2) : hex}';
   }
+}
+
+class _OpaqueColor extends _Color {
+  const _OpaqueColor();
+
+  @override
+  String get what => 'an opaque colour, "#RRGGBB"';
+  @override
+  bool accepts(Object? json) => super.accepts(json) && read(json).a == 1;
 }
 
 class _Family extends ShellThemeValue<String> {

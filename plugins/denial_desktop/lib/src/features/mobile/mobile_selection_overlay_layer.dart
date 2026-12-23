@@ -660,7 +660,7 @@ class _SelectionOverlayPill extends StatelessWidget {
         animation: fade,
         builder: (context, child) {
           return DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: ShellSurfaceDecoration(
               borderRadius: radius,
               boxShadow: fade.value <= 0.001
                   ? const []
@@ -674,14 +674,7 @@ class _SelectionOverlayPill extends StatelessWidget {
                           ),
                         ],
                       ))
-                        BoxShadow(
-                          color: shadow.color.withValues(
-                            alpha: shadow.color.a * fade.value,
-                          ),
-                          blurRadius: shadow.blurRadius,
-                          offset: shadow.offset,
-                          blurStyle: shadow.blurStyle,
-                        ),
+                        shadow.faded(fade.value),
                     ],
             ),
             child: child,

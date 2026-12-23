@@ -65,6 +65,7 @@ ShellComponentTokens _componentTokens(
     d.keyboard,
     const Choice(ShellKeyboardShape.values),
   ),
+  topBar: f.field('topBar', d.topBar, const Choice(ShellTopBarShape.values)),
 );
 
 ShellElevationTokens _elevationTokens(
@@ -77,7 +78,7 @@ ShellElevationTokens _elevationTokens(
 );
 
 ShellHairline _hairline(ShellThemeFields f, ShellHairline? d) => ShellHairline(
-  width: f.field('width', d?.width, As.length),
+  width: f.field('width', d?.width, As.outline),
   alpha: f.field('alpha', d?.alpha, As.share),
 );
 

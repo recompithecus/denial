@@ -87,9 +87,13 @@ ShellColorScheme _colorScheme(ShellThemeFields f, ShellColorScheme d) {
 const double shellPrimaryContrast = 4.5;
 const double shellSecondaryContrast = 3;
 
+/// The least alpha of a surface with text on it. Glass is not a colour's to
+/// make: `surfaces` and the user's setting do, over these colours.
+const double shellSurfaceAlpha = 0.9;
+
 /// What makes [colors]' text unreadable on a surface it is drawn on, or
-/// null. The surfaces count as opaque: what shows through one is the
-/// wallpaper's, which no theme knows.
+/// null. The surfaces count as opaque, and must come close to it: what shows
+/// through one is the wallpaper's, which no theme knows.
 ///
 /// [ShellColorScheme.windowFrameSurface] is not among them: it lies behind
 /// a window's own picture and carries no text.
@@ -113,6 +117,10 @@ String? shellTextFault(ShellColorScheme colors) {
     ('textSecondary', colors.textSecondary, shellSecondaryContrast),
   ];
   for (final MapEntry(key: name, value: color) in surfaces.entries) {
+    if (color.a < shellSurfaceAlpha) {
+      return '$name has an alpha of ${color.a.toStringAsFixed(2)}, '
+          'under $shellSurfaceAlpha: text on it needs a surface';
+    }
     final surface = color.withValues(alpha: 1);
     for (final (ink, text, least) in inks) {
       final contrast = shellContrast(Color.alphaBlend(text, surface), surface);

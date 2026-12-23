@@ -4,38 +4,44 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-/// Follows one file name in [folders], each `<data dir>/denial/themes`,
-/// which need not exist yet.
+import 'shell_theme_fonts.dart';
+
+/// Follows the theme [id] in [folders], each `<data dir>/denial/themes`,
+/// which need not exist yet: its single file, its package's `theme.json`
+/// and its package's fonts.
 ///
 /// It watches the themes folder and the two above it, up to the data
-/// folder, so it sees the file replaced, written, created or deleted, and a
-/// folder on the way made, renamed away or, being a link, turned. A data
-/// folder that does not exist is awaited in its nearest existing ancestor.
-/// A change above the data folder (a Nix profile switch) and a symlinked
-/// file's target written in place are not seen; [arm] finds the first again
-/// when called.
+/// folder, and the package's folders below, so it sees a file replaced,
+/// written, created or deleted, and a folder on the way made, renamed away
+/// or, being a link, turned. A data folder that does not exist is awaited in
+/// its nearest existing ancestor. A change above the data folder (a Nix
+/// profile switch) and a symlinked file's target written in place are not
+/// seen; [arm] finds the first again when called.
 class ShellThemeWatch {
-  ShellThemeWatch(this.folders, this.name, this.onChanged);
+  ShellThemeWatch(this.folders, this.id, this.onChanged);
 
   final List<String> folders;
-  final String name;
+  final String id;
 
   /// Called shortly after the last of a burst of events.
   final void Function() onChanged;
 
   static const Duration _burst = Duration(milliseconds: 50);
 
-  final Map<_Place, StreamSubscription<FileSystemEvent>> _watched = {};
+  /// Where the theme's files are awaited now, and the one watch on each
+  /// real folder of them: two data folders can be links to one.
+  Set<_Place> _places = {};
+  final Map<String, StreamSubscription<FileSystemEvent>> _watched = {};
 
-  /// Places that could not be watched: left alone, since trying again would
-  /// fail again, at once and for ever, until the folder above says it
+  /// Folders that could not be watched: left alone, since trying again
+  /// would fail again, at once and for ever, until the folder above says it
   /// changed. Each is logged once.
-  final Set<_Place> _unwatchable = {};
+  final Set<String> _unwatchable = {};
   final Set<String> _logged = {};
   Timer? _timer;
   bool _cancelled = false;
 
-  /// Watches where the file is, or would appear, now. Call it before each
+  /// Watches where the files are, or would appear, now. Call it before each
   /// read, so that no change falls between the two.
   Future<void> arm() async {
     // A folder may appear between looking and watching: look again until
@@ -43,11 +49,16 @@ class ShellThemeWatch {
     for (var attempt = 0; attempt < 8 && !_cancelled; attempt++) {
       final places = <_Place>{
         for (final folder in folders) ...await _placesOf(folder),
-      }..removeAll(_unwatchable);
-      final watched = _watched.keys.toSet();
-      if (_cancelled || setEquals(places, watched)) return;
-      watched.difference(places).forEach(_drop);
-      places.difference(watched).forEach(_watch);
+      };
+      if (_cancelled) return;
+      _places = places;
+      final targets = {for (final place in places) place.target};
+      final missing = targets
+          .difference(_watched.keys.toSet())
+          .difference(_unwatchable);
+      _watched.keys.toSet().difference(targets).forEach(_drop);
+      if (missing.isEmpty) return;
+      missing.forEach(_watch);
     }
   }
 
@@ -57,28 +68,35 @@ class ShellThemeWatch {
     _watched.keys.toList().forEach(_drop);
   }
 
-  void _drop(_Place place) => unawaited(_watched.remove(place)?.cancel());
+  void _drop(String target) => unawaited(_watched.remove(target)?.cancel());
 
-  void _watch(_Place place) {
+  void _watch(String target) {
     void failed(Object error) {
-      _watched.remove(place);
-      _unwatchable.add(place);
-      if (_logged.add(place.folder)) {
-        debugPrint('Theme files: cannot watch ${place.folder}: $error');
+      _watched.remove(target);
+      _unwatchable.add(target);
+      if (_logged.add(target)) {
+        debugPrint('Theme files: cannot watch $target: $error');
       }
     }
 
     try {
-      _watched[place] = Directory(place.folder).watch().listen(
+      _watched[target] = Directory(target).watch().listen(
         (event) {
-          if (!_names(event).contains(place.awaited)) return;
-          _forget(p.join(place.folder, place.awaited));
-          _changed();
+          final names = _names(event);
+          for (final place in _places.toList()) {
+            if (place.target != target) continue;
+            for (final name in names.where(place.awaits)) {
+              _forget(p.join(place.folder, name));
+              _changed();
+            }
+          }
         },
         onDone: () {
           // The folder itself was moved or deleted.
-          _watched.remove(place);
-          _forget(place.folder);
+          _watched.remove(target);
+          for (final place in _places.toList()) {
+            if (place.target == target) _forget(place.folder);
+          }
           _changed();
         },
         onError: failed,
@@ -92,17 +110,19 @@ class ShellThemeWatch {
   /// Stops watching [folder] and below: what has that path now may be
   /// another folder, while a watch stays with the one it was put on.
   void _forget(String folder) {
-    bool within(_Place place) =>
-        place.folder == folder || p.isWithin(folder, place.folder);
-    _watched.keys.where(within).toList().forEach(_drop);
-    _unwatchable.removeWhere(within);
+    for (final place in _places.toList()) {
+      if (place.folder != folder && !p.isWithin(folder, place.folder)) continue;
+      _places.remove(place);
+      _unwatchable.remove(place.target);
+      _drop(place.target);
+    }
   }
 
-  static Iterable<String> _names(FileSystemEvent event) => [
+  static Set<String> _names(FileSystemEvent event) => {
     p.basename(event.path),
     if (event is FileSystemMoveEvent && event.destination != null)
       p.basename(event.destination!),
-  ];
+  };
 
   void _changed() {
     if (_cancelled) return;
@@ -110,17 +130,19 @@ class ShellThemeWatch {
     _timer = Timer(_burst, onChanged);
   }
 
-  /// The folders to watch for the file in [themes], and the name awaited in
-  /// each: from the data folder down as far as they exist, or the nearest
-  /// ancestor when it does not.
+  /// The folders to watch for the theme in [themes]: from the data folder
+  /// down as far as they exist, or the nearest ancestor when it does not.
   Future<List<_Place>> _placesOf(String themes) async {
     final denial = p.dirname(themes);
     final data = p.dirname(denial);
+    final package = p.join(themes, id);
     final places = <_Place>[];
     for (final (folder, awaited) in [
-      (data, p.basename(denial)),
-      (denial, p.basename(themes)),
-      (themes, name),
+      (data, [p.basename(denial)]),
+      (denial, [p.basename(themes)]),
+      (themes, [id, '$id.json']),
+      (package, ['theme.json', 'fonts']),
+      (p.join(package, 'fonts'), const <String>[]),
     ]) {
       final place = await _placeAt(folder, awaited);
       if (place == null) break;
@@ -128,23 +150,33 @@ class ShellThemeWatch {
     }
     var at = data;
     while (places.isEmpty && p.dirname(at) != at) {
-      final place = await _placeAt(p.dirname(at), p.basename(at));
+      final place = await _placeAt(p.dirname(at), [p.basename(at)]);
       if (place != null) places.add(place);
       at = p.dirname(at);
     }
     return places;
   }
 
-  static Future<_Place?> _placeAt(String folder, String awaited) async {
+  static Future<_Place?> _placeAt(String folder, List<String> awaited) async {
     try {
       final target = await Directory(folder).resolveSymbolicLinks();
       if (!await Directory(target).exists()) return null;
-      return (folder: folder, target: target, awaited: awaited);
+      return _Place(folder, target, awaited);
     } on FileSystemException {
       return null;
     }
   }
 }
 
-/// A watched folder, what it resolves to, and the name awaited in it.
-typedef _Place = ({String folder, String target, String awaited});
+/// A folder on the way to a theme, what it resolves to, and the names that
+/// matter in it: any font's when it lists none.
+class _Place {
+  const _Place(this.folder, this.target, this._awaited);
+
+  final String folder;
+  final String target;
+  final List<String> _awaited;
+
+  bool awaits(String name) =>
+      _awaited.isEmpty ? ShellThemeFonts.isFont(name) : _awaited.contains(name);
+}

@@ -3927,6 +3927,26 @@
   "@settingsWorkspaceSwitchingVertical": {
     "description": "Label for vertical workspace transition motion."
   },
+  "systemBarMore": "More",
+  "@systemBarMore": {
+    "description": "Opens the desktop bar's menu of the parts that do not fit it."
+  },
+  "systemBarPowerSettings": "Power settings",
+  "@systemBarPowerSettings": {
+    "description": "Opens the power page of Settings from the desktop bar's battery menu."
+  },
+  "systemBarWorkspacePosition": "{active} of {total}",
+  "@systemBarWorkspacePosition": {
+    "description": "The active workspace and how many there are, on a narrow desktop bar.",
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "workspaceLabel": "Workspace {workspace}",
   "@workspaceLabel": {
     "description": "Accessible and visible label for a numbered workspace.",

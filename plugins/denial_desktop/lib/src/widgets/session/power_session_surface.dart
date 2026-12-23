@@ -51,7 +51,6 @@ class PowerSessionSurface extends StatelessWidget {
             color: theme.panelColor(context.shellColors.panelBackground),
             borderRadius: BorderRadius.circular(theme.panelRadius),
             border: context.floatingBorder,
-            boxShadow: context.floatingShadow(),
           ),
           child: PowerSessionContent(onClose: onClose),
         ),
