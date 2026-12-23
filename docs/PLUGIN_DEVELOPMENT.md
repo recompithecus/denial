@@ -915,6 +915,45 @@ Widgets read the tokens through `context.shellTokens`, and
 resolve them for the surface's `ShellDensity` (touch on the phone, pointer on
 the desk).
 
+### A theme as a file
+
+A theme can also be data: `~/.local/share/denial/themes/quiet.json`, or
+`denial/themes/` in any of `$XDG_DATA_DIRS`. The first folder that has the
+file gives the theme. No build and no restart: choosing it, editing it and
+deleting it change the running shell.
+
+```json
+{
+  "format": 1,
+  "id": "quiet",
+  "name": "Quiet",
+  "shell": {
+    "fontFamily": "Inter",
+    "states": { "opaqueTiers": true, "inFlowOutlines": false },
+    "motion": { "quick": 150 },
+    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null }
+  }
+}
+```
+
+`id` is the file's name. `shell` has `ShellDesignTokens`' fields by their own
+names, and a field left out is Denial's. Lengths and ratios are numbers,
+durations whole milliseconds, colours `#RRGGBB` or `#AARRGGBB`, and null means
+none where a token is optional. One wrong value refuses the whole file, with a
+line in the log that names the field: a file in use keeps its last good
+version, else the compiled theme of that id applies, else Denial's look. An
+unknown field is logged and ignored. A file without `shell` is no theme for the
+shell; other sections (`apps`) are not the shell's.
+
+The shell follows the folder with inotify, so it sees the file replaced,
+written, created or deleted, also in a folder made later. It cannot see a
+symlink above the folder change (a Nix profile switch) or a symlinked file's
+target edited in place; the next change of any shell setting reads it again.
+
+`ShellThemeFile.sectionOf(tokens)` writes compiled tokens as a `shell` section,
+to turn a plugin's theme into a file. A field added to a token class needs its
+line in `shell_theme_codec*.dart`; a test says so.
+
 ## Make an action available to shortcuts
 
 Implement `ShellAction` as in the example above. A package can contribute multiple
