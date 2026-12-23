@@ -146,6 +146,7 @@ class ReferenceInputLayoutCoordinator {
           resolvedEdgePanelProgress,
           shortcuts: shortcuts,
           shape: keyboardShape,
+          stripOverHalves: stripOverHalves,
         ).top,
       );
       _publishInputLayout(
