@@ -25,7 +25,7 @@
     flake = false;
   };
   inputs.gpui = {
-    url = "github:denialwm/gpui/c3cc30a6287eb0f20d4fc9414f081be5cb5adebc";
+    url = "github:denialwm/gpui/e4022fe093673cacb87835c7269a9cfcd36fd57f";
     flake = false;
   };
 
