@@ -1414,6 +1414,16 @@ class ShellSoundSettings {
   );
 }
 
+/// Where a split keyboard's suggestions stand.
+enum ShellOskLandscapeStrip {
+  /// Between the halves, over the shortcut keys.
+  between,
+
+  /// Along the keyboard's top edge, each word over a half, under a thumb;
+  /// the keyboard grows by the strip.
+  halves,
+}
+
 @immutable
 class ShellOskSettings {
   const ShellOskSettings({
@@ -1423,6 +1433,7 @@ class ShellOskSettings {
     this.activePredictionLanguage,
     this.resizeApps = false,
     this.split = true,
+    this.landscapeStrip = ShellOskLandscapeStrip.between,
   });
 
   final bool autocorrect;
@@ -1431,6 +1442,8 @@ class ShellOskSettings {
   /// A keyboard on a view wide enough for it parts in two halves, one under
   /// each thumb. Off, it stays one board across the view.
   final bool split;
+  /// Where the split keyboard's suggestions stand.
+  final ShellOskLandscapeStrip landscapeStrip;
 
   /// deniald resizes the phone app the keyboard types into to the space
   /// above it, once per keyboard motion, instead of the keyboard covering it.
@@ -1482,6 +1495,7 @@ class ShellOskSettings {
     bool clearActivePredictionLanguage = false,
     bool? resizeApps,
     bool? split,
+    ShellOskLandscapeStrip? landscapeStrip,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -1492,6 +1506,7 @@ class ShellOskSettings {
           : activePredictionLanguage ?? this.activePredictionLanguage,
       resizeApps: resizeApps ?? this.resizeApps,
       split: split ?? this.split,
+      landscapeStrip: landscapeStrip ?? this.landscapeStrip,
     );
   }
 
@@ -1502,6 +1517,7 @@ class ShellOskSettings {
     'activePredictionLanguage': activePredictionLanguage,
     'resizeApps': resizeApps,
     'split': split,
+    'landscapeStrip': landscapeStrip.name,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -1545,6 +1561,11 @@ class ShellOskSettings {
           ? json['resizeApps'] as bool
           : defaults.resizeApps,
       split: json['split'] is bool ? json['split'] as bool : defaults.split,
+      landscapeStrip: _enumValue(
+        ShellOskLandscapeStrip.values,
+        json['landscapeStrip'],
+        defaults.landscapeStrip,
+      ),
     );
   }
 
@@ -1556,7 +1577,8 @@ class ShellOskSettings {
         listEquals(other.predictionLanguages, predictionLanguages) &&
         other.activePredictionLanguage == activePredictionLanguage &&
         other.resizeApps == resizeApps &&
-        other.split == split;
+        other.split == split &&
+        other.landscapeStrip == landscapeStrip;
   }
 
   @override
@@ -1567,6 +1589,7 @@ class ShellOskSettings {
     activePredictionLanguage,
     resizeApps,
     split,
+    landscapeStrip,
   );
 }
 
