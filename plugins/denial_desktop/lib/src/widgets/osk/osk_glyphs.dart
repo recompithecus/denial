@@ -19,6 +19,9 @@ abstract final class OskLook {
   static const stripLine = 42.0;
   static const chipLine = 28.0;
 
+  /// The strongest veil under a glyph or letter, which keeps its ink.
+  static const mostVeil = 0.25;
+
   static const letterShare = 0.72;
   static const iconSize = 24.0;
   static const iconShare = 0.68;

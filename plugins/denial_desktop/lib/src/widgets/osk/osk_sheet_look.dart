@@ -54,7 +54,7 @@ class _SheetKeyCap extends StatelessWidget {
                 style,
                 constraints.biggest,
                 selected
-                    ? context.shellTheme.accentPalette.primary
+                    ? _SheetStyle.accentOf(context)
                     : letterTier || pressed
                     ? colors.panelText
                     : colors.textSecondary,
@@ -533,7 +533,7 @@ class _SheetStyle {
       chipLabelSize = _label(type.title, scaler, OskLook.chipLine),
       medium = theme.tokens.type.medium,
       regular = theme.tokens.type.regular,
-      veil = theme.tokens.states.veil,
+      veil = math.min(theme.tokens.states.veil, OskLook.mostVeil),
       pressHold = _echo(theme.tokens.motion.tuned.pressHold),
       balloonIn = _echo(theme.tokens.motion.microIn),
       balloonOut = _echo(theme.tokens.motion.microOut);
@@ -550,6 +550,21 @@ class _SheetStyle {
         ? theme.colors.surfaceContainerHighest
         : theme.colors.surfaceContainer;
   }
+
+  /// The accent of a key that is on, moved in tone where it would not show
+  /// on the caps: a Shift nobody sees is a password nobody can type.
+  static Color accentOf(BuildContext context) {
+    final theme = context.shellTheme;
+    final accent = theme.accentPalette.primary;
+    final cap = theme.colors.surfaceContainerHighest.withValues(alpha: 1);
+    return shellContrast(accent, cap) >= _onContrast
+        ? accent
+        : const ShellAccentRule(contrast: _onContrast)
+              .accent(accent, theme.colors);
+  }
+
+  /// What a glyph needs to be told from its ground (WCAG 1.4.11).
+  static const double _onContrast = 3;
 
   /// A label in [step], large enough to read and, in the reader's text size,
   /// no taller than [line].

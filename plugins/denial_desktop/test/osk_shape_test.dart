@@ -1,8 +1,10 @@
 // The keyboard's two shapes (ShellKeyboardShape): the same keys in the same
 // places, typed on alike, whatever a theme gives, and a switch between them
 // while the keyboard is up.
+import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart';
 import 'package:denial_desktop/src/widgets/osk/shell_osk_panel.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -421,6 +423,69 @@ void main() {
       }
     });
   }
+
+  testWidgets('what is on shows on the flat shape, whatever a theme gives', (
+    tester,
+  ) async {
+    for (final json in [const <String, Object?>{}, _most]) {
+      for (final colors in [ShellColorScheme.dark, ShellColorScheme.light]) {
+        final board = OskBoard(tester, _asama);
+        await board.show(
+          shapeTokens(ShellKeyboardShape.flat, json),
+          shortcuts: true,
+          colors: colors,
+          fresh: true,
+        );
+        Color solid(Color color, Color ground) =>
+            Color.alphaBlend(color, ground.withValues(alpha: 1));
+        final tier1 = solid(colors.surfaceContainer, colors.panelBackground);
+        final tier2 = solid(
+          colors.surfaceContainerHighest,
+          colors.panelBackground,
+        );
+
+        // Shift's arrow, in an accent Denial leaves as the user chose it.
+        await board.tap('Shift');
+        final shift = tester.widget<OskGlyph>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is OskGlyph && widget.shape == OskGlyphShape.shiftOn,
+          ),
+        );
+        expect(shellContrast(shift.color, tier1), greaterThanOrEqualTo(3));
+        await board.tap('Shift', after: _slow);
+
+        // Ink on the veil: the shown row's toggle, the chosen accent.
+        void onVeil(Finder ink, Color color, Color ground) {
+          final slot = tester.widget<Container>(
+            find.ancestor(of: ink, matching: find.byType(Container)).first,
+          );
+          final veil = (slot.decoration! as BoxDecoration).color!;
+          expect(
+            shellContrast(color, solid(veil, ground)),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+
+        final toggle = find.byWidgetPredicate(
+          (widget) =>
+              widget is OskGlyph && widget.shape == OskGlyphShape.terminal,
+        );
+        onVeil(
+          toggle,
+          tester.widget<OskGlyph>(toggle).color,
+          colors.panelBackground,
+        );
+        await board.answer();
+        final finger = await tester.startGesture(board.rectOf('e').center);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(seconds: 1));
+        onVeil(find.text('é'), colors.panelText, tier2);
+        await finger.up();
+        await board.rest();
+      }
+    }
+  });
 
   testWidgets('a balloon and a press end within a second, whatever a theme '
       'gives', (tester) async {

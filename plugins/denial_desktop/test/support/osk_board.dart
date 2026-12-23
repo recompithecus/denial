@@ -6,6 +6,7 @@ import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/widgets/osk/shell_osk_panel.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/platform.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/gestures.dart';
@@ -66,6 +67,7 @@ class OskBoard {
     DenialTextInputState? editor,
     Duration change = Duration.zero,
     bool fresh = false,
+    ShellColorScheme colors = ShellColorScheme.dark,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -82,7 +84,11 @@ class OskBoard {
         supportedLocales: AppLocalizations.supportedLocales,
         home: AnimatedShellTheme(
           duration: change,
-          data: ShellThemeData(cornerRadiusScale: 1.2, tokens: tokens),
+          data: ShellThemeData(
+            colors: colors,
+            cornerRadiusScale: 1.2,
+            tokens: tokens,
+          ),
           child: MediaQuery(
             data: MediaQueryData(
               size: size,
