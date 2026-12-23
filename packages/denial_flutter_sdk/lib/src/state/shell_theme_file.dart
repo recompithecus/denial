@@ -6,6 +6,7 @@ import '../launcher/launcher_providers.dart';
 import '../settings/settings_controller.dart';
 import '../theme/shell_design_tokens.dart';
 import '../theme/shell_theme_files.dart';
+import '../theme/shell_theme_watch.dart';
 
 /// The theme the shell shows: the id, and the tokens of its theme file when
 /// it has one. While [searching] nobody has looked for the file yet.

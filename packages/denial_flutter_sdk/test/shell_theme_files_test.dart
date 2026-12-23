@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:denial_flutter_sdk/applications.dart' show RuntimePaths;
 import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
+import 'package:denial_flutter_sdk/src/theme/shell_theme_watch.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
