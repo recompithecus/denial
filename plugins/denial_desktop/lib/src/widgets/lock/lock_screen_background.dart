@@ -1095,17 +1095,22 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
 /// The playing media and the phone's notifications under the clock, as many
 /// as fit, newest first. Settings that hide notification content leave the
 /// media card with its player's name and controls only. They slide with the
-/// face and let drags through to the swipe; a tap asks for the PIN, then
-/// opens. The media card's controls work while locked.
+/// face; a drag on them scrolls them while they have more to show that way
+/// ([_LockNotesDrag]), and any other goes through to the swipe. A tap asks
+/// for the PIN, then opens. The media card's controls work while locked.
 class _LockNotifications extends ConsumerWidget {
   const _LockNotifications({
     required this.face,
+    required this.drag,
     required this.fade,
     required this.onOpen,
   });
 
   /// Where they go: [_MobileFace.notifications].
   final _MobileFace face;
+
+  /// The drags that scroll them, from the face's pan.
+  final _LockNotesDrag drag;
 
   /// Out as the always-on picture comes, back as the screen lights.
   final Animation<double> fade;
@@ -1142,8 +1147,10 @@ class _LockNotifications extends ConsumerWidget {
     return Positioned.fromRect(
       rect: rect,
       child: ClipRect(
+        key: drag.viewport,
         child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
+          controller: drag.controller,
+          physics: const _LockNotesPhysics(),
           // Above the clock, the newest card sits next to it.
           reverse: above,
           child: BackdropGroup(
