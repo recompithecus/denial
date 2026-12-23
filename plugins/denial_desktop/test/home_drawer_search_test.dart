@@ -103,11 +103,9 @@ void main() {
       ...['f', 'fi', 'te', 'te ed', 'office', 'e', 'r', 'web', 'desktop'],
       ...['LIBRE', ' text  editor ', 'folder', 'note', 'zzz'],
     ]) {
-      expect(
-        found(query),
-        [for (final app in desk.match(query)) app.name],
-        reason: query,
-      );
+      expect(found(query), [
+        for (final app in desk.match(query)) app.name,
+      ], reason: query);
     }
   });
 
