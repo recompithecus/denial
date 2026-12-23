@@ -131,7 +131,10 @@ void main() {
               shape: (split: true, height: keys),
               stripOverHalves: halves,
             );
-        expect(height(1.2, halves: false), greaterThan(height(1, halves: false)));
+        expect(
+          height(1.2, halves: false),
+          greaterThan(height(1, halves: false)),
+        );
         expect(
           height(1.2, halves: true) - height(1.2, halves: false),
           closeTo(ReferenceShellMetrics.oskHalvesStripHeight, 0.01),
