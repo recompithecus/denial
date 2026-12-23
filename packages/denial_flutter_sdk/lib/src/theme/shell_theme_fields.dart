@@ -258,6 +258,9 @@ abstract final class As {
   static const curve = _Bezier();
   static const weight = _Weight();
   static const color = _Color();
+
+  /// For a place that cannot show an alpha, which would be lost.
+  static const opaqueColor = _OpaqueColor();
   static const family = _Family();
   static const families = _Families();
   static const features = _Features();
@@ -473,6 +476,15 @@ class _Color extends ShellThemeValue<Color> {
     final hex = value.toARGB32().toRadixString(16).padLeft(8, '0');
     return '#${hex.startsWith('ff') ? hex.substring(2) : hex}';
   }
+}
+
+class _OpaqueColor extends _Color {
+  const _OpaqueColor();
+
+  @override
+  String get what => 'an opaque colour, "#RRGGBB"';
+  @override
+  bool accepts(Object? json) => super.accepts(json) && read(json).a == 1;
 }
 
 class _Family extends ShellThemeValue<String> {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
 
 import 'shell_design_tokens.dart';
 import 'shell_theme_codec.dart';
@@ -8,7 +9,8 @@ import 'shell_theme_fields.dart';
 /// a package `<data dir>/denial/themes/<id>/`:
 ///
 /// ```json
-/// {"format": 1, "id": "quiet", "name": "Quiet", "shell": {}, "apps": {}}
+/// {"format": 1, "id": "quiet", "name": "Quiet",
+///  "suggests": {"accent": "#c7b7fa"}, "shell": {}, "apps": {}}
 /// ```
 ///
 /// `shell` holds [ShellDesignTokens]' fields by their own names; one left
@@ -23,9 +25,14 @@ abstract final class ShellThemeFile {
   static bool isId(String id) =>
       id != ShellDesignTokens.denialId && _id.hasMatch(id);
 
-  /// The `shell` section of the file [text] gives for [id], as JSON; null
-  /// when it has none. Throws a [FormatException] when the file is refused.
-  static Object? section(String text, String id, List<String> unknown) {
+  /// What the file [text] has for the shell under [id]: its `shell` section,
+  /// as JSON, and the accent it suggests. Null without a section. Throws a
+  /// [FormatException] when the file is refused.
+  static ({Object shell, Color? accent})? parts(
+    String text,
+    String id,
+    List<String> unknown,
+  ) {
     final json = jsonDecode(text);
     if (json is! Map<String, Object?>) {
       throw const FormatException('not a JSON object');
@@ -41,7 +48,7 @@ abstract final class ShellThemeFile {
       );
     }
     if (!json.containsKey('shell')) return null;
-    const known = {'format', 'id', 'name', 'shell', 'apps'};
+    const known = {'format', 'id', 'name', 'suggests', 'shell', 'apps'};
     unknown.addAll(
       json.keys.where((key) => !known.contains(key)).map(themeQuote),
     );
@@ -51,7 +58,16 @@ abstract final class ShellThemeFile {
         'shell: expected an object, found ${themeQuote(shell)}',
       );
     }
-    return shell;
+    final accent = !json.containsKey('suggests')
+        ? null
+        : ShellThemeReader.readObject<Color?>(
+            json['suggests'],
+            'suggests',
+            unknown,
+            (fields) =>
+                fields.field('accent', null, const Optional(As.opaqueColor)),
+          );
+    return (shell: shell, accent: accent);
   }
 
   /// The theme [id] that [section] describes. Throws a [FormatException]

@@ -8,7 +8,7 @@ import 'package:denial_flutter_sdk/applications.dart' show RuntimePaths;
 import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_watch.dart';
 import 'package:denial_flutter_sdk/themes.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _file({
@@ -231,6 +231,45 @@ void main() {
     expect(identical(await files.read('quiet'), first), isTrue);
     expect(log, isEmpty);
   });
+
+  test(
+    'a theme suggests an accent, and that alone changes no tokens',
+    () async {
+      Map<String, Object?> suggests(Object? value) => {'suggests': value};
+      file().writeAsStringSync(
+        _file(shell: _base(6), more: suggests({'accent': '#c7b7fa'})),
+      );
+      final tokens = await files.read('quiet');
+      expect(files.accentOf('quiet'), const Color(0xffc7b7fa));
+      file().writeAsStringSync(
+        _file(shell: _base(6), more: suggests({'accent': '#ffa9bfd8'})),
+      );
+      expect(identical(await files.read('quiet'), tokens), isTrue);
+      expect(files.accentOf('quiet'), const Color(0xffa9bfd8));
+      // An alpha has no place in an accent, and a wrong one refuses the file.
+      for (final wrong in [
+        {'accent': '#80a9bfd8'},
+        {'accent': 'mist'},
+        '#a9bfd8',
+        null,
+      ]) {
+        file().writeAsStringSync(_file(shell: _base(7), more: suggests(wrong)));
+        expect(identical(await files.read('quiet'), tokens), isTrue);
+        expect(files.accentOf('quiet'), const Color(0xffa9bfd8));
+      }
+      expect(log, hasLength(4));
+      log.clear();
+      file().writeAsStringSync(
+        _file(shell: _base(7), more: suggests({'wallpaper': 1})),
+      );
+      expect((await files.read('quiet'))?.radii.base, 7);
+      expect(files.accentOf('quiet'), isNull);
+      expect(log.single, contains('suggests.wallpaper'));
+      file().deleteSync();
+      await files.read('quiet');
+      expect(files.accentOf('quiet'), isNull);
+    },
+  );
 
   test('the same content gives the same instance', () async {
     file().writeAsStringSync(_file(shell: _base(6)));

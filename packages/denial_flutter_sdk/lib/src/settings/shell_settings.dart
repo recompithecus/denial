@@ -25,7 +25,9 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../theme/shell_design_tokens.dart';
 
-enum ShellAccentSource { wallpaper, custom }
+/// Where the accent comes from: the wallpaper, the colour the user set, or
+/// the one the theme suggests. Without a suggestion it is the user's.
+enum ShellAccentSource { wallpaper, custom, theme }
 
 enum DesktopColorSchemePreference {
   preferDark,

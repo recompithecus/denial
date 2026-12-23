@@ -138,6 +138,24 @@ void main() {
     expect(reduced, isTrue);
   });
 
+  test('the accent can be the theme\'s, and says so in the settings', () {
+    final settings = ShellSettings.fromJson(<String, dynamic>{
+      'appearance': <String, dynamic>{'accentSource': 'theme'},
+    });
+    expect(settings.appearance.accentSource, ShellAccentSource.theme);
+    final json = settings.toJson()['appearance'] as Map<String, Object?>;
+    expect(json['accentSource'], 'theme');
+    // Picking a theme leaves the source alone.
+    expect(
+      settings.appearance.copyWith(theme: 'quiet').accentSource,
+      ShellAccentSource.theme,
+    );
+    expect(
+      const ShellSettings().appearance.copyWith(theme: 'quiet').accentSource,
+      const ShellSettings().appearance.accentSource,
+    );
+  });
+
   test('appearance.theme defaults to denial and survives a save', () {
     final settings = ShellSettings.fromJson(<String, dynamic>{});
     expect(settings.appearance.theme, 'denial');

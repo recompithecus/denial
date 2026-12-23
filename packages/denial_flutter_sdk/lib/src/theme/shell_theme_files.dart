@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -21,6 +22,9 @@ class ShellThemeFiles {
   /// `shell` section in use since, which a refused version leaves alone.
   final Map<String, _Version> _versions = {};
   final ShellThemeFonts _fonts = ShellThemeFonts();
+
+  /// The accent the theme [id] suggests, as last [read].
+  Color? accentOf(String id) => _versions[id]?.accent;
 
   /// The theme [id]'s file gives, or null without one. A file that stopped
   /// being valid keeps its last good theme. The same `shell` section with
@@ -50,27 +54,29 @@ class ShellThemeFiles {
     }
     try {
       final unknown = <String>[];
-      final json = ShellThemeFile.section(text, id, unknown);
-      if (json == null) {
+      final parts = ShellThemeFile.parts(text, id, unknown);
+      if (parts == null) {
         // No theme for the shell: as if there were no file.
         _versions[id] = (
           content: text,
           section: null,
           families: families,
           tokens: null,
+          accent: null,
         );
         return null;
       }
-      final section = jsonEncode(json);
+      final section = jsonEncode(parts.shell);
       final tokens =
           section == last?.section && mapEquals(families, last?.families)
           ? last?.tokens
-          : ShellThemeFile.tokens(json, id, unknown, families: families);
+          : ShellThemeFile.tokens(parts.shell, id, unknown, families: families);
       _versions[id] = (
         content: text,
         section: section,
         families: families,
         tokens: tokens,
+        accent: parts.accent,
       );
       if (unknown.isNotEmpty) {
         debugPrint('Theme file $path: unknown ${unknown.join(', ')}');
@@ -106,6 +112,7 @@ class ShellThemeFiles {
         section: last?.section,
         families: last?.families ?? const {},
         tokens: last?.tokens,
+        accent: last?.accent,
       );
     }
     return last?.tokens;
@@ -149,4 +156,5 @@ typedef _Version = ({
   String? section,
   Map<String, String> families,
   ShellDesignTokens? tokens,
+  Color? accent,
 });
