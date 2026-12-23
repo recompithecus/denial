@@ -434,7 +434,7 @@ class _ColorOsNotificationReveal extends StatelessWidget {
     final phase = ((entrance * total - staggerIndex * stagger) / duration)
         .clamp(0.0, 1.0)
         .toDouble();
-    return Curves.easeOutCubic.transform(phase);
+    return Motion.standard.transform(phase);
   }
 
   @override

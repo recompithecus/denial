@@ -413,7 +413,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                 AnimatedPositioned(
                   key: const ValueKey('qs-edit-divider'),
                   duration: animDuration,
-                  curve: Curves.easeOutCubic,
+                  curve: Motion.standard,
                   left: 0,
                   right: 0,
                   top: dividerY - 0.75,
@@ -433,7 +433,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                   AnimatedPositioned(
                     key: const ValueKey('qs-edit-placeholder'),
                     duration: animDuration,
-                    curve: Curves.easeOutCubic,
+                    curve: Motion.standard,
                     left: slot.box.left,
                     top: slot.box.top,
                     width: slot.box.width,
@@ -461,7 +461,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                     duration: placed.id == _dragId
                         ? Duration.zero
                         : animDuration,
-                    curve: Curves.easeOutCubic,
+                    curve: Motion.standard,
                     left: placed.id == _dragId
                         ? _dragPointerLocal.dx - _dragGrabOffset.dx
                         : placed.box.left,
@@ -478,7 +478,7 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                       child: AnimatedScale(
                         scale: placed.id == _dragId ? 1.05 : 1.0,
                         duration: animDuration,
-                        curve: Curves.easeOutCubic,
+                        curve: Motion.standard,
                         onEnd: () {
                           if (_dragId == null && placed.id == _liftedId) {
                             setState(() => _liftedId = null);

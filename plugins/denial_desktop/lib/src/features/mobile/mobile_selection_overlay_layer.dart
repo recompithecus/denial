@@ -102,13 +102,13 @@ class _MobileSelectionOverlayLayerState
     )..addListener(_onAnimationTick);
     _fade = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: Motion.standard,
+      reverseCurve: Motion.leave,
     );
     _slide = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: Motion.standard,
+      reverseCurve: Motion.leave,
     );
     _shadeProgress = ref.read(shadeProgressProvider)
       ..addListener(_onShadeProgress);

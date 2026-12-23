@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'backdrop_blur_level.dart';
 import 'shell_accent_rule.dart';
 import 'glass_configuration.dart';
+import 'motion.dart';
 import 'shell_color_scheme.dart';
 import 'shell_density.dart';
 import 'shell_design_tokens.dart';
@@ -471,6 +472,18 @@ class ShellDefaultTextStyle extends StatelessWidget {
 class _AnimatedShellThemeState
     extends AnimatedWidgetBaseState<AnimatedShellTheme> {
   _ShellThemeDataTween? _theme;
+
+  @override
+  void initState() {
+    super.initState();
+    Motion.useCurves(widget.data.tokens.motion.curves);
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedShellTheme oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    Motion.useCurves(widget.data.tokens.motion.curves);
+  }
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {

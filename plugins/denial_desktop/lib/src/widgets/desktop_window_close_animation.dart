@@ -229,7 +229,7 @@ class _ExplosionPainter extends CustomPainter {
 
     final shockwave = interval(progress, 0.04, 0.58);
     if (shockwave > 0.0 && shockwave < 1.0) {
-      final eased = Curves.easeOutCubic.transform(shockwave);
+      final eased = Motion.standard.transform(shockwave);
       canvas.drawCircle(
         center,
         shortestSide * (0.09 + eased * 0.64),
@@ -293,7 +293,7 @@ class _ExplosionParticlePainter extends CustomPainter {
       if (local <= 0.0 || local >= 1.0) {
         continue;
       }
-      final travel = Curves.easeOutCubic.transform(local);
+      final travel = Motion.standard.transform(local);
       final gravity = local * local * travelScale * 0.34;
       final start = Offset(particle.x * size.width, particle.y * size.height);
       final radial = start - center;

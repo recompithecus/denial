@@ -2110,7 +2110,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
       child: AnimatedScale(
         scale: widget.pressing ? 0.965 : 1.0,
         duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
         child: _buildCardContent(),
       ),
     );

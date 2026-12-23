@@ -228,6 +228,7 @@ abstract final class As {
   static const count = _Whole('a whole number from 1 to 1000', 1, 1000);
   static const flag = _Flag();
   static const duration = _Milliseconds();
+  static const curve = _Bezier();
   static const weight = _Weight();
   static const color = _Color();
   static const family = _Family();
@@ -357,6 +358,33 @@ class _Milliseconds extends ShellThemeValue<Duration> {
   Duration read(Object? json) => Duration(milliseconds: (json! as num).toInt());
   @override
   Object? write(Duration value) => value.inMilliseconds;
+}
+
+/// A cubic bezier from 0,0 to 1,1 by its two handles, as CSS writes one:
+/// `[0.2, 0, 0, 1]`. Time only goes forward, so both x lie in 0..1; y may
+/// overshoot a little.
+class _Bezier extends ShellThemeValue<Cubic> {
+  const _Bezier() : super('four numbers of a bezier, x from 0 to 1');
+
+  static const _x = _Number('', 0, 1);
+  static const _y = _Number('', -2, 3);
+
+  @override
+  bool accepts(Object? json) => switch (json) {
+    [final x1, final y1, final x2, final y2] =>
+      _x.accepts(x1) && _y.accepts(y1) && _x.accepts(x2) && _y.accepts(y2),
+    _ => false,
+  };
+  @override
+  Cubic read(Object? json) {
+    final [x1, y1, x2, y2] = (json! as List).cast<num>();
+    return Cubic(x1.toDouble(), y1.toDouble(), x2.toDouble(), y2.toDouble());
+  }
+
+  @override
+  Object? write(Cubic value) => [
+    for (final part in [value.a, value.b, value.c, value.d]) _short(part),
+  ];
 }
 
 class _Weight extends ShellThemeValue<FontWeight> {

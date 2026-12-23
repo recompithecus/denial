@@ -206,7 +206,7 @@ class _HomeResizeFrameState extends ConsumerState<HomeResizeFrame>
             ? Rect.lerp(
                 widget.gridToLocal(released),
                 span,
-                Curves.easeOutCubic.transform(_settle.value),
+                Motion.standard.transform(_settle.value),
               )!
             : span;
         final radius = context.shellTheme.scaledRadius(18);
@@ -223,7 +223,7 @@ class _HomeResizeFrameState extends ConsumerState<HomeResizeFrame>
                   AnimatedPositioned.fromRect(
                     rect: span,
                     duration: Motion.scaled(const Duration(milliseconds: 140)),
-                    curve: Curves.easeOutCubic,
+                    curve: Motion.standard,
                     child: IgnorePointer(
                       child: FadeTransition(
                         opacity: _fillOpacity,

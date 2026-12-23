@@ -82,7 +82,15 @@ Map<String, Object?> _leaves(Map<String, Object?> json, [String prefix = '']) =>
 Iterable<Object?> _others(String path, Object? value) => [
   if (value is bool) !value,
   if (value is num) ...[value + 1, value / 2, 0.5, 2],
-  if (value == null) ...['opaque', 3, true, 'even', 'none', 'Some Face'],
+  if (value == null) ...[
+    'opaque',
+    [0.1, 0, 0.9, 1],
+    3,
+    true,
+    'even',
+    'none',
+    'Some Face',
+  ],
   if (value is List) <String>['tnum'],
   if (value case final String colour when colour.startsWith('#')) ...[
     // The next colour, as readable as this one.
@@ -235,6 +243,16 @@ void main() {
       'home.drawer.minColumns': [0, 4.5],
       'fontFamily': [3, 'a\nb', 'x' * 129],
       'space': [22, <Object?>[]],
+      'surfaces': ['frosted', true, 1],
+      'motion.curves.standard': [
+        'ease',
+        [0.2, 0, 0],
+        [0.2, 0, 0, 1, 1],
+        [-0.1, 0, 0, 1],
+        [0.2, 0, 1.1, 1],
+        [0.2, 9, 0, 1],
+        [0.2, '0', 0, 1],
+      ],
     };
     wrong.forEach((path, values) {
       for (final value in values) {
@@ -536,6 +554,32 @@ void main() {
         'shell.shade.title.color',
       ]),
     );
+  });
+
+  test('a theme\'s curves are read, each left out Denial\'s', () {
+    final tokens = _read({
+      'motion': {
+        'curves': {
+          'standard': [0.2, 0, 0, 1],
+          'accelerate': [0.5, -0.2, 0.8, 1.2],
+        },
+      },
+    });
+    final curves = tokens.motion.curves;
+    expect(
+      curves.standard?.transform(0.3),
+      const Cubic(0.2, 0, 0, 1).transform(0.3),
+    );
+    expect(curves.accelerate?.d, 1.2);
+    expect(curves.emphasized, isNull);
+    expect(ShellThemeFile.sectionOf(tokens), {
+      'motion': {
+        'curves': {
+          'standard': [0.2, 0, 0, 1],
+          'accelerate': [0.5, -0.2, 0.8, 1.2],
+        },
+      },
+    });
   });
 
   test('durations are as tuned, whatever the animation speed', () {

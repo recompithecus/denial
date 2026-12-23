@@ -143,8 +143,8 @@ class _QuickSettingsMediaTileState
                         Expanded(
                           child: AnimatedSwitcher(
                             duration: duration,
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
+                            switchInCurve: Motion.standard,
+                            switchOutCurve: Motion.leave,
                             child: hasMedia
                                 ? Align(
                                     key: ValueKey(track),
@@ -313,9 +313,7 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
     with SingleTickerProviderStateMixin {
   late final _artwork = MediaTileArtwork<ResizeImage>(_show);
   late final _controller = MotionController(vsync: this, value: 1);
-  late final _progress = _controller.drive(
-    CurveTween(curve: Curves.easeOutCubic),
-  );
+  late final _progress = _controller.drive(CurveTween(curve: Motion.standard));
   ResizeImage? _from;
   ResizeImage? _to;
   int _direction = 0;
@@ -491,7 +489,7 @@ class _MediaTransportButtonState extends State<_MediaTransportButton> {
         child: AnimatedScale(
           scale: _pressed ? 0.88 : 1.0,
           duration: Motion.scaled(const Duration(milliseconds: 110)),
-          curve: Curves.easeOutCubic,
+          curve: Motion.standard,
           child: SizedBox(
             height: 48,
             child: Center(

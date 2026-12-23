@@ -8,6 +8,7 @@ export 'src/theme/shell_theme.dart'
         ShellThemeData,
         liquidMotionReducedOf;
 export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
+export 'src/theme/shell_curve_scale.dart' show ShellCurveScale;
 export 'src/theme/shell_density.dart' show ShellDensity, ShellDensityScope;
 export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
 export 'src/theme/shell_home_tokens.dart'

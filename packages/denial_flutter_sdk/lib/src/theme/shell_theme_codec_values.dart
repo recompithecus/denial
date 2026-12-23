@@ -56,6 +56,14 @@ BoxShadow _shadow(ShellThemeFields f, BoxShadow d) => BoxShadow(
   spreadRadius: f.field('spreadRadius', d.spreadRadius, As.signed),
 );
 
+ShellCurveScale _curveScale(ShellThemeFields f, ShellCurveScale d) =>
+    ShellCurveScale(
+      standard: f.field('standard', d.standard, const Optional(As.curve)),
+      emphasized: f.field('emphasized', d.emphasized, const Optional(As.curve)),
+      decelerate: f.field('decelerate', d.decelerate, const Optional(As.curve)),
+      accelerate: f.field('accelerate', d.accelerate, const Optional(As.curve)),
+    );
+
 SpringDescription _spring(ShellThemeFields f, SpringDescription d) {
   final spring = SpringDescription(
     mass: f.field('mass', d.mass, As.ratio),

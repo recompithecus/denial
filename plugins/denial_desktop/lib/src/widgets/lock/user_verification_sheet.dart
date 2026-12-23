@@ -44,8 +44,8 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
   );
   late final Animation<double> _shown = CurvedAnimation(
     parent: _reveal,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
+    curve: Motion.standard,
+    reverseCurve: Motion.leave,
   );
   late final Animation<Offset> _rise = _shown.drive(_pinStageRise);
   late final AnimationController _shake = MotionController(

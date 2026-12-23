@@ -341,7 +341,7 @@ class _Balloon extends StatelessWidget {
   final Animation<double> enter;
   final Animation<double> exit;
 
-  static const _curve = Cubic(0.2, 0, 0, 1);
+  static const _curve = Motion.md3Emphasized;
 
   @override
   Widget build(BuildContext context) {

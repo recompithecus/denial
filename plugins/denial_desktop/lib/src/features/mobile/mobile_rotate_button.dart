@@ -37,8 +37,8 @@ class _MobileRotateButtonState extends ConsumerState<MobileRotateButton>
   );
   late final _fade = CurvedAnimation(
     parent: _controller,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
+    curve: Motion.standard,
+    reverseCurve: Motion.leave,
   );
   late final StreamSubscription<int> _offers;
   Timer? _timer;

@@ -4,6 +4,7 @@ import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
 import 'shell_color_scheme.dart';
 import 'shell_color_tokens.dart';
+import 'shell_curve_scale.dart';
 import 'shell_design_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
@@ -117,6 +118,7 @@ ShellMotionScale _motionScale(ShellThemeFields f, ShellMotionScale d) {
     quick: f.field('quick', tuned.quick, As.duration),
     settle: f.field('settle', tuned.settle, As.duration),
     structural: f.field('structural', tuned.structural, As.duration),
+    curves: f.object('curves', d.curves, _curveScale),
     spring: f.object('spring', d.spring, _spring),
     liquid: f.field('liquid', d.liquid, As.flag),
   );

@@ -695,8 +695,8 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     return AnimatedSwitcher(
       duration: animate ? _pageMotion : Duration.zero,
       reverseDuration: animate ? _pageMotion * 0.6 : Duration.zero,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+      switchInCurve: Motion.standard,
+      switchOutCurve: Motion.leave,
       layoutBuilder: (current, previous) =>
           Stack(fit: StackFit.expand, children: [...previous, ?current]),
       transitionBuilder: (child, animation) {
@@ -1369,7 +1369,7 @@ class _Progress extends StatelessWidget {
             if (index > 0) const SizedBox(width: 6),
             AnimatedContainer(
               duration: duration,
-              curve: Curves.easeOutCubic,
+              curve: Motion.standard,
               width: index == current ? 22 : 6,
               height: 6,
               decoration: BoxDecoration(
@@ -1569,7 +1569,7 @@ class _Starting extends StatelessWidget {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 520),
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
         builder: (context, scale, child) =>
             Transform.scale(scale: scale, child: child),
         child: Column(
@@ -1643,7 +1643,7 @@ class _FingerprintRing extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 420),
-            curve: Curves.easeOutCubic,
+            curve: Motion.standard,
             builder: (context, value, _) => SizedBox.expand(
               child: CircularProgressIndicator(
                 value: value,
@@ -1936,7 +1936,7 @@ class _PressableState extends State<_Pressable> {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : Motion.pill,
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
         child: widget.child,
       ),
     );

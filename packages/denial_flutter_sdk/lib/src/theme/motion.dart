@@ -3,6 +3,8 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'shell_curve_scale.dart';
+
 /// Single source of truth for the shell's motion language.
 ///
 /// Every animated layer pulls its durations, curves and springs from here so
@@ -114,7 +116,27 @@ class Motion {
   static Duration get unlock => _ms(400);
 
   // Curves -------------------------------------------------------------------
-  static const Curve standard = Curves.easeOutCubic;
+  //
+  // The ones with a role follow the theme (ShellCurveScale), at once and in
+  // animations already running: each is constant, and asks for the theme's
+  // curve as it is read. Without one it is the curve named beside it.
+
+  /// The theme's curves; [AnimatedShellTheme] sets them.
+  static ShellCurveScale _curves = ShellCurveScale.denial;
+  static void useCurves(ShellCurveScale curves) => _curves = curves;
+
+  /// Small changes of state.
+  static const Curve standard = _RoleCurve.standard(Curves.easeOutCubic);
+
+  /// Something small going away, the other half of [standard].
+  static const Curve leave = _RoleCurve.accelerate(Curves.easeInCubic);
+
+  /// Something that goes and comes back.
+  static const Curve travel = _RoleCurve.emphasized(Curves.easeInOutCubic);
+
+  /// A phone's banner coming down, and going up.
+  static const Curve bannerEnter = _RoleCurve.decelerate(Curves.fastOutSlowIn);
+  static const Curve bannerLeave = _RoleCurve.accelerate(Curves.fastOutSlowIn);
   static const Curve workspaceSwitchCurve = _WorkspaceSwitchCurve();
   static const Curve wallpaperTilesFadeCurve = Curves.easeInOut;
 
@@ -125,9 +147,15 @@ class Motion {
   static const Curve sessionTransitionCurve = Curves.easeInOut;
   static const Curve desktopWindowRevealCurve = Curves.easeOut;
   static const Curve emphasized = Curves.easeOutQuart;
-  static const Curve md3Emphasized = Cubic(0.2, 0.0, 0.0, 1.0);
-  static const Curve md3EmphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
-  static const Curve md3EmphasizedAccelerate = Cubic(0.3, 0.0, 0.8, 0.15);
+  static const Curve md3Emphasized = _RoleCurve.emphasized(
+    Cubic(0.2, 0.0, 0.0, 1.0),
+  );
+  static const Curve md3EmphasizedDecelerate = _RoleCurve.decelerate(
+    Cubic(0.05, 0.7, 0.1, 1.0),
+  );
+  static const Curve md3EmphasizedAccelerate = _RoleCurve.accelerate(
+    Cubic(0.3, 0.0, 0.8, 0.15),
+  );
 
   /// Large-distance overview motion. Unlike the panel-oriented MD3 curves,
   /// both curves have zero endpoint velocity so a live window neither jumps
@@ -552,5 +580,30 @@ class MotionTelemetry {
         ..write(entry.value);
     }
     debugPrintSynchronously(buffer.toString());
+  }
+}
+
+enum _CurveRole { standard, emphasized, decelerate, accelerate }
+
+/// The theme's curve for a role, else Denial's [own] for this use of it.
+class _RoleCurve extends Curve {
+  const _RoleCurve.standard(this.own) : _role = _CurveRole.standard;
+  const _RoleCurve.emphasized(this.own) : _role = _CurveRole.emphasized;
+  const _RoleCurve.decelerate(this.own) : _role = _CurveRole.decelerate;
+  const _RoleCurve.accelerate(this.own) : _role = _CurveRole.accelerate;
+
+  final Curve own;
+  final _CurveRole _role;
+
+  @override
+  double transform(double t) {
+    final curves = Motion._curves;
+    final themed = switch (_role) {
+      _CurveRole.standard => curves.standard,
+      _CurveRole.emphasized => curves.emphasized,
+      _CurveRole.decelerate => curves.decelerate,
+      _CurveRole.accelerate => curves.accelerate,
+    };
+    return (themed ?? own).transform(t);
   }
 }

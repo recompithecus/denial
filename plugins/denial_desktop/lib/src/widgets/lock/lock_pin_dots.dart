@@ -98,7 +98,7 @@ class _PinDotState extends State<_PinDot> with TickerProviderStateMixin {
   late final Animation<double> _disc = CurvedAnimation(
     parent: _fill,
     curve: Curves.easeOutBack,
-    reverseCurve: Curves.easeInCubic,
+    reverseCurve: Motion.leave,
   );
   Timer? _drain;
 
@@ -201,7 +201,7 @@ class _PinDotPainter extends CustomPainter {
       final fade = (1.0 - wave) * (1.0 - wave);
       canvas.drawCircle(
         center,
-        radius * (1.0 + 1.2 * Curves.easeOutCubic.transform(wave)),
+        radius * (1.0 + 1.2 * Motion.standard.transform(wave)),
         Paint()
           ..isAntiAlias = true
           ..style = PaintingStyle.stroke

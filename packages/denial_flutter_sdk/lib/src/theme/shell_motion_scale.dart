@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 
 import 'motion.dart';
+import 'shell_curve_scale.dart';
 
 /// A theme's motion: a few durations by role and one spring for controls.
 /// [Motion] keeps the shell's choreography (overview, launch, recents);
@@ -19,6 +20,7 @@ class ShellMotionScale {
     this._quick = const Duration(milliseconds: 160),
     this._settle = const Duration(milliseconds: 220),
     this._structural = const Duration(milliseconds: 300),
+    this.curves = ShellCurveScale.denial,
     this.spring = Motion.snappy,
     this.liquid = true,
   });
@@ -69,6 +71,9 @@ class ShellMotionScale {
   /// Screen changes.
   Duration get structural => Motion.scaled(_structural);
 
+  /// The curves by role, which [Motion]'s follow.
+  final ShellCurveScale curves;
+
   /// Switches, segmented choices and a touch menu opening.
   final SpringDescription spring;
 
@@ -85,6 +90,7 @@ class ShellMotionScale {
       other._quick == _quick &&
       other._settle == _settle &&
       other._structural == _structural &&
+      identical(other.curves, curves) &&
       other.spring.mass == spring.mass &&
       other.spring.stiffness == spring.stiffness &&
       other.spring.damping == spring.damping &&
@@ -98,6 +104,7 @@ class ShellMotionScale {
     _quick,
     _settle,
     _structural,
+    curves,
     spring.stiffness,
     spring.damping,
     liquid,

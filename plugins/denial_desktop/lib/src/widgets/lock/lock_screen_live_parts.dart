@@ -12,7 +12,7 @@ class _DesktopLockEntrance extends StatelessWidget {
       animation: animation,
       child: child,
       builder: (context, child) {
-        final progress = Curves.easeOutCubic.transform(animation.value);
+        final progress = Motion.standard.transform(animation.value);
         return Opacity(
           opacity: 0.35 + progress * 0.65,
           child: Transform.translate(

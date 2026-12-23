@@ -1,7 +1,7 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/motion.dart' show ShellSprings;
+import 'package:denial_flutter_sdk/motion.dart' show Motion, ShellSprings;
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
@@ -494,7 +494,7 @@ class _MobileSplitDividerHandleState
         child: Center(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOutCubic,
+            curve: Motion.standard,
             width: horizontal ? pillThickness : pillLength,
             height: horizontal ? pillLength : pillThickness,
             decoration: BoxDecoration(

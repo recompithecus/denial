@@ -139,12 +139,12 @@ class _ShadeActionsState extends State<ShadeActions>
     if (raw <= 0.0) return (0.0, _exitScale);
     if (raw >= 1.0) return (1.0, 1.0);
     if (entering) {
-      final opacity = Curves.easeOutCubic.transform(raw);
+      final opacity = Motion.standard.transform(raw);
       final scale =
           _exitScale + (1.0 - _exitScale) * Curves.easeOutBack.transform(raw);
       return (opacity, scale);
     }
-    final exit = Curves.easeInCubic.transform(1.0 - raw);
+    final exit = Motion.leave.transform(1.0 - raw);
     return (1.0 - exit, 1.0 - (1.0 - _exitScale) * exit);
   }
 

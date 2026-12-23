@@ -81,7 +81,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   late final Animation<double> _pinStageReveal = CurvedAnimation(
     parent: _credentialReveal,
     curve: const Interval(0.18, 1.0, curve: Motion.standard),
-    reverseCurve: const Interval(0.0, 0.72, curve: Curves.easeInCubic),
+    reverseCurve: const Interval(0.0, 0.72, curve: Motion.leave),
   );
   bool _credentialShown = false;
 
@@ -190,7 +190,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       if (!_dragging) {
         _animateFaceTo(
           target,
-          curve: faceAway ? Curves.easeOutCubic : Motion.standard,
+          curve: faceAway ? Motion.standard : Motion.standard,
         );
       }
     });
