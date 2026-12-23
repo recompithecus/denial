@@ -56,6 +56,12 @@ BoxShadow _shadow(ShellThemeFields f, BoxShadow d) => BoxShadow(
   spreadRadius: f.field('spreadRadius', d.spreadRadius, As.signed),
 );
 
+/// No part has kinds to pick from yet; a file may have the empty object.
+ShellComponentTokens _componentTokens(
+  ShellThemeFields f,
+  ShellComponentTokens d,
+) => const ShellComponentTokens();
+
 ShellElevationTokens _elevationTokens(
   ShellThemeFields f,
   ShellElevationTokens d,

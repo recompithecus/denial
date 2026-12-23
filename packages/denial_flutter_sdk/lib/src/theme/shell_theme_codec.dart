@@ -4,6 +4,7 @@ import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
 import 'shell_color_scheme.dart';
 import 'shell_color_tokens.dart';
+import 'shell_component_tokens.dart';
 import 'shell_curve_scale.dart';
 import 'shell_density.dart';
 import 'shell_design_tokens.dart';
@@ -60,6 +61,7 @@ ShellDesignTokens shellDesignTokens(
     _notificationTokens,
   ),
   recents: f.object('recents', d.recents, _recentsTokens),
+  components: f.object('components', d.components, _componentTokens),
 );
 
 ShellTypeScale _typeScale(ShellThemeFields f, ShellTypeScale d) =>

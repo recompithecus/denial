@@ -8,6 +8,8 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_codec.dart';
+import 'package:denial_flutter_sdk/src/theme/shell_theme_fields.dart'
+    show Choice;
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -266,6 +268,7 @@ void main() {
         {'touch': 5, 'pointer': -3},
         {'touch': 5, 'pointer': 3, 'pen': 4},
       ],
+      'components': ['denial', 3, <Object?>[]],
       'motion.curves.standard': [
         'ease',
         [0.2, 0, 0],
@@ -576,6 +579,31 @@ void main() {
         'shell.shade.title.color',
       ]),
     );
+  });
+
+  test('components is empty: read, and a part it lacks only named', () {
+    expect(_read({'components': <String, Object?>{}}).components, isNotNull);
+    expect(
+      ShellThemeFile.sectionOf(ShellDesignTokens.denial, complete: true),
+      containsPair('components', isEmpty),
+    );
+    // A newer theme's part leaves an older shell its own shape.
+    final unknown = <String>[];
+    _read({
+      'components': {'keyboard': 'sheet'},
+    }, unknown);
+    expect(unknown, ['shell.components.keyboard']);
+  });
+
+  test('a part\'s kind is one the shell knows', () {
+    // What a field of `components` is read with.
+    const kinds = Choice(ShellFolderFill.values);
+    expect(kinds.accepts('panel'), isTrue);
+    expect(kinds.accepts({'kind': 'panel', 'more': 1}), isTrue);
+    expect(kinds.read({'kind': 'panel'}), ShellFolderFill.panel);
+    for (final other in ['drawn by hand', 3, null, <String, Object?>{}]) {
+      expect(kinds.accepts(other), isFalse, reason: '$other');
+    }
   });
 
   test('a value by input is one for each, or one for both', () {

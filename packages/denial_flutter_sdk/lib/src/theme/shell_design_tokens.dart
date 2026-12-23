@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
 import 'shell_color_tokens.dart';
+import 'shell_component_tokens.dart';
 import 'shell_elevation_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
@@ -41,6 +42,7 @@ class ShellDesignTokens {
     this.lock = ShellLockTokens.denial,
     this.notifications = ShellNotificationTokens.denial,
     this.recents = ShellRecentsTokens.denial,
+    this.components = ShellComponentTokens.denial,
   });
 
   /// The id of Denial's own look: the theme used when the setting names
@@ -89,4 +91,7 @@ class ShellDesignTokens {
 
   /// Recents on a phone: the cards' names and fit, and the load under them.
   final ShellRecentsTokens recents;
+
+  /// The shapes of whole parts, each one of the shell's kinds.
+  final ShellComponentTokens components;
 }
