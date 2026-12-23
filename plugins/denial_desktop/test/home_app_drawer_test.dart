@@ -1,7 +1,5 @@
-import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
-import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_field.dart';
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
@@ -42,38 +40,6 @@ HomeGridItem _app(String name) => HomeGridItem.app(
   ),
 );
 
-/// The open drawer: Files and Maps on home, Terminal taken off it. Built by
-/// name, so this test also runs where local/home-holds-placed-only gives
-/// the drawer the whole catalog as `apps` in place of `slots` and
-/// `offHome`.
-Widget _drawer({
-  required void Function(HomeGridItem app, Rect iconRect) onLaunch,
-  required void Function(HomeGridItem app, Rect tileRect, Offset global) onHold,
-}) {
-  final home = [_app('Files'), _app('Maps')];
-  final offHome = [_app('Terminal')];
-  final named = <Symbol, Object?>{
-    #openness: const AlwaysStoppedAnimation<double>(1),
-    #columns: 4,
-    #onLaunch: onLaunch,
-    #onHold: onHold,
-    #onDrag: (double _) {},
-    #onDragEnd: (double _) {},
-  };
-  try {
-    return Function.apply(HomeAppDrawer.new, const [], {
-      ...named,
-      #slots: home,
-      #offHome: offHome,
-    }) as Widget;
-  } on NoSuchMethodError {
-    return Function.apply(HomeAppDrawer.new, const [], {
-      ...named,
-      #apps: [...home, ...offHome],
-    }) as Widget;
-  }
-}
-
 /// Opens the drawer over a red home, with [topInset] above the shell.
 Future<GlobalKey> _pumpDrawer(
   WidgetTester tester, {
@@ -91,8 +57,7 @@ Future<GlobalKey> _pumpDrawer(
     ProviderScope(
       overrides: [
         referenceShellProvider.overrideWith(_Shell.new),
-        launcherSourcesProvider.overrideWithValue(const []),
-        oskSplitProvider.overrideWithValue(false),
+        oskShapeProvider.overrideWithValue((split: false, height: 1.0)),
       ],
       child: Localizations(
         locale: const Locale('en'),
@@ -110,9 +75,16 @@ Future<GlobalKey> _pumpDrawer(
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: _home),
-                  _drawer(
+                  HomeAppDrawer(
+                    openness: const AlwaysStoppedAnimation<double>(1),
+                    slots: [_app('Files'), _app('Maps')],
+                    // Taken off home.
+                    offHome: [_app('Text Editor'), _app('Terminal')],
+                    columns: 4,
                     onLaunch: (app, _) => onLaunch?.call(app),
                     onHold: (app, _, _) => onHold?.call(app),
+                    onDrag: (_) {},
+                    onDragEnd: (_) {},
                   ),
                 ],
               ),
@@ -126,18 +98,19 @@ Future<GlobalKey> _pumpDrawer(
   return shot;
 }
 
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(EditableText), text);
+  // What the search no longer finds shrinks away.
+  await tester.pumpAndSettle();
+}
+
 void main() {
   for (final topInset in [0.0, 24.0]) {
-    testWidgets('the search field starts below the status bar '
+    testWidgets('the first row starts below the status bar '
         '(system inset $topInset)', (tester) async {
-      await _pumpDrawer(
-        tester,
-        transparency: ShellTransparencyMode.off,
-        topInset: topInset,
-      );
-      final field = tester.getRect(find.byType(HomeDrawerSearchField));
+      await _pumpDrawer(tester, topInset: topInset);
       expect(
-        field.top,
+        tester.getTopLeft(find.text('Files')).dy,
         greaterThanOrEqualTo(topInset + ReferenceShellMetrics.statusBarHeight),
       );
     });
@@ -145,10 +118,7 @@ void main() {
 
   testWidgets('with transparency off the sheet is opaque over the whole '
       'drawer', (tester) async {
-    final shot = await _pumpDrawer(
-      tester,
-      transparency: ShellTransparencyMode.off,
-    );
+    final shot = await _pumpDrawer(tester);
     final boundary =
         shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final pixels = (await tester.runAsync(() async {
@@ -156,7 +126,7 @@ void main() {
       return image.toByteData();
     }))!;
     // Beside the grid, from the top edge, under the status bar, to the
-    // bottom edge: the field's row and the list's alike.
+    // bottom edge.
     for (final y in [1, 40, 100, 400, 800, 1200, _height - 2]) {
       for (final x in [1, _width - 2]) {
         final at = (y * _width + x) * 4;
@@ -173,21 +143,23 @@ void main() {
       'matches', (tester) async {
     await _pumpDrawer(tester);
     expect(find.text('Files'), findsOneWidget);
-    await tester.enterText(find.byType(EditableText), 'term');
-    await tester.pump();
+    await _type(tester, 'term');
     expect(find.text('Terminal'), findsOneWidget);
     expect(find.text('Files'), findsNothing);
     expect(find.text('Maps'), findsNothing);
   });
 
-  testWidgets('Enter opens the best match', (tester) async {
+  testWidgets('Enter opens the best match, of several words too', (
+    tester,
+  ) async {
     final launched = <String>[];
     await _pumpDrawer(tester, onLaunch: (app) => launched.add(app.id));
-    await tester.enterText(find.byType(EditableText), 'ma');
-    await tester.pump();
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pump();
-    expect(launched, ['app:Maps.desktop']);
+    for (final query in ['ma', 'te ed']) {
+      await _type(tester, query);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
+    expect(launched, ['app:Maps.desktop', 'app:Text Editor.desktop']);
   });
 
   testWidgets('a hold on a found app hands it on, as in the whole list', (
@@ -195,14 +167,13 @@ void main() {
   ) async {
     final held = <String>[];
     await _pumpDrawer(tester, onHold: (app) => held.add(app.id));
-    await tester.enterText(find.byType(EditableText), 'term');
-    await tester.pump();
+    await _type(tester, 'term');
     final finger = await tester.startGesture(
       tester.getCenter(find.text('Terminal')),
     );
     await tester.pump(const Duration(milliseconds: 600));
     await finger.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(held, ['app:Terminal.desktop']);
   });
 }
