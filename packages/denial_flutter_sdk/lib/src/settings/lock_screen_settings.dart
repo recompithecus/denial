@@ -20,6 +20,7 @@ class ShellLockScreenSettings {
     this.showSystemStatus = true,
     this.fingerprintUnlock = true,
     this.callsApp = defaultCallsApp,
+    this.clockApp = defaultClockApp,
     this.tabletPadSide = LockPadSide.right,
     this.tabletClockX = 0.5,
     this.tabletClockY = defaultTabletClockY,
@@ -28,6 +29,7 @@ class ShellLockScreenSettings {
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
+  static const defaultClockApp = 'org.denialwm.Clock';
 
   /// Where a tablet's clock sits by default: a little above a third of the
   /// screen, as on a phone.
@@ -53,6 +55,10 @@ class ShellLockScreenSettings {
   /// The desktop entry of the calls app. While its call notification stands,
   /// this app's window shows over the lock screen and takes touch there.
   final String callsApp;
+
+  /// The desktop entry of the clock app. While its `alarm.ringing` notification
+  /// stands, this app's window shows over the lock screen and takes touch there.
+  final String clockApp;
 
   /// A tablet in landscape keeps a third of its lock screen for the PIN pad,
   /// on this side; the clock and notifications use the other two thirds.
@@ -81,6 +87,7 @@ class ShellLockScreenSettings {
     bool? showSystemStatus,
     bool? fingerprintUnlock,
     String? callsApp,
+    String? clockApp,
     LockPadSide? tabletPadSide,
     double? tabletClockX,
     double? tabletClockY,
@@ -97,6 +104,7 @@ class ShellLockScreenSettings {
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
       callsApp: callsApp ?? this.callsApp,
+      clockApp: clockApp ?? this.clockApp,
       tabletPadSide: tabletPadSide ?? this.tabletPadSide,
       tabletClockX: tabletClockX ?? this.tabletClockX,
       tabletClockY: tabletClockY ?? this.tabletClockY,
@@ -116,6 +124,7 @@ class ShellLockScreenSettings {
       'showSystemStatus': showSystemStatus,
       'fingerprintUnlock': fingerprintUnlock,
       'callsApp': callsApp,
+      'clockApp': clockApp,
       'tabletPadSide': tabletPadSide.name,
       'tabletClockX': tabletClockX,
       'tabletClockY': tabletClockY,
@@ -136,6 +145,7 @@ class ShellLockScreenSettings {
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
         other.callsApp == callsApp &&
+        other.clockApp == clockApp &&
         other.tabletPadSide == tabletPadSide &&
         other.tabletClockX == tabletClockX &&
         other.tabletClockY == tabletClockY &&
@@ -154,6 +164,7 @@ class ShellLockScreenSettings {
     showSystemStatus,
     fingerprintUnlock,
     callsApp,
+    clockApp,
     tabletPadSide,
     tabletClockX,
     tabletClockY,

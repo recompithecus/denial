@@ -681,6 +681,7 @@ class ShellLayoutSettings {
   const ShellLayoutSettings({
     this.windowLayout = DesktopWindowLayout.stacking,
     this.windowFrames = false,
+    this.snapZones = true,
     this.keyboardResizeStep = '2%',
     this.scrollingLayoutPreserveSwapSizes = true,
     this.scrollingLayoutWheelSpeed = scrollingLayoutWheelSpeedDefault,
@@ -705,6 +706,10 @@ class ShellLayoutSettings {
   /// window frame plugin ignore it.
   final bool windowFrames;
 
+  /// Whether a window dragged to an edge or a corner of the screen snaps
+  /// there. Only the stacking layout has snap zones.
+  final bool snapZones;
+
   /// Native-validated pixel or percentage amount, preserved across UI saves.
   final String keyboardResizeStep;
   final bool scrollingLayoutPreserveSwapSizes;
@@ -724,6 +729,7 @@ class ShellLayoutSettings {
   ShellLayoutSettings copyWith({
     DesktopWindowLayout? windowLayout,
     bool? windowFrames,
+    bool? snapZones,
     String? keyboardResizeStep,
     bool? scrollingLayoutPreserveSwapSizes,
     double? scrollingLayoutWheelSpeed,
@@ -743,6 +749,7 @@ class ShellLayoutSettings {
     return ShellLayoutSettings(
       windowLayout: windowLayout ?? this.windowLayout,
       windowFrames: windowFrames ?? this.windowFrames,
+      snapZones: snapZones ?? this.snapZones,
       keyboardResizeStep: keyboardResizeStep ?? this.keyboardResizeStep,
       scrollingLayoutPreserveSwapSizes:
           scrollingLayoutPreserveSwapSizes ??
@@ -775,6 +782,7 @@ class ShellLayoutSettings {
     return <String, Object?>{
       'windowLayout': windowLayout.name,
       'windowFrames': windowFrames,
+      'snapZones': snapZones,
       'keyboardResizeStep': keyboardResizeStep,
       'scrollingLayoutPreserveSwapSizes': scrollingLayoutPreserveSwapSizes,
       'scrollingLayoutWheelSpeed': scrollingLayoutWheelSpeed,
@@ -797,6 +805,7 @@ class ShellLayoutSettings {
     return other is ShellLayoutSettings &&
         other.windowLayout == windowLayout &&
         other.windowFrames == windowFrames &&
+        other.snapZones == snapZones &&
         other.keyboardResizeStep == keyboardResizeStep &&
         other.scrollingLayoutPreserveSwapSizes ==
             scrollingLayoutPreserveSwapSizes &&
@@ -819,6 +828,7 @@ class ShellLayoutSettings {
   int get hashCode => Object.hash(
     windowLayout,
     windowFrames,
+    snapZones,
     keyboardResizeStep,
     scrollingLayoutPreserveSwapSizes,
     scrollingLayoutWheelSpeed,
@@ -1400,7 +1410,11 @@ class ShellOskSettings {
     this.activePredictionLanguage,
     this.resizeApps = false,
     this.split = true,
+    this.height = 1.0,
   });
+
+  static const double minimumHeight = 0.8;
+  static const double maximumHeight = 1.3;
 
   final bool autocorrect;
   final bool keyPopup;
@@ -1408,6 +1422,9 @@ class ShellOskSettings {
   /// A keyboard on a view wide enough for it parts in two halves, one under
   /// each thumb. Off, it stays one board across the view.
   final bool split;
+
+  /// The height of the keys against the tuned one.
+  final double height;
 
   /// deniald resizes the phone app the keyboard types into to the space
   /// above it, once per keyboard motion, instead of the keyboard covering it.
@@ -1459,6 +1476,7 @@ class ShellOskSettings {
     bool clearActivePredictionLanguage = false,
     bool? resizeApps,
     bool? split,
+    double? height,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -1469,6 +1487,7 @@ class ShellOskSettings {
           : activePredictionLanguage ?? this.activePredictionLanguage,
       resizeApps: resizeApps ?? this.resizeApps,
       split: split ?? this.split,
+      height: height ?? this.height,
     );
   }
 
@@ -1479,6 +1498,7 @@ class ShellOskSettings {
     'activePredictionLanguage': activePredictionLanguage,
     'resizeApps': resizeApps,
     'split': split,
+    'height': height,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -1522,6 +1542,12 @@ class ShellOskSettings {
           ? json['resizeApps'] as bool
           : defaults.resizeApps,
       split: json['split'] is bool ? json['split'] as bool : defaults.split,
+      height: _number(
+        json['height'],
+        defaults.height,
+        minimumHeight,
+        maximumHeight,
+      ),
     );
   }
 
@@ -1533,7 +1559,8 @@ class ShellOskSettings {
         listEquals(other.predictionLanguages, predictionLanguages) &&
         other.activePredictionLanguage == activePredictionLanguage &&
         other.resizeApps == resizeApps &&
-        other.split == split;
+        other.split == split &&
+        other.height == height;
   }
 
   @override
@@ -1544,6 +1571,7 @@ class ShellOskSettings {
     activePredictionLanguage,
     resizeApps,
     split,
+    height,
   );
 }
 
@@ -2197,6 +2225,9 @@ class ShellSettings {
         windowFrames: layoutJson['windowFrames'] is bool
             ? layoutJson['windowFrames'] as bool
             : defaults.layout.windowFrames,
+        snapZones: layoutJson['snapZones'] is bool
+            ? layoutJson['snapZones'] as bool
+            : defaults.layout.snapZones,
         scrollingLayoutWheelSpeed: _number(
           layoutJson['scrollingLayoutWheelSpeed'],
           defaults.layout.scrollingLayoutWheelSpeed,
@@ -2725,6 +2756,11 @@ ShellLockScreenSettings _lockScreenFromJson(
             (lockJson['callsApp'] as String).isNotEmpty
         ? lockJson['callsApp'] as String
         : defaults.callsApp,
+    clockApp:
+        lockJson['clockApp'] is String &&
+            (lockJson['clockApp'] as String).isNotEmpty
+        ? lockJson['clockApp'] as String
+        : defaults.clockApp,
     tabletPadSide: _enumValue(
       LockPadSide.values,
       lockJson['tabletPadSide'],
