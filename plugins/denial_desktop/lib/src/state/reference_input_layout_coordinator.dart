@@ -141,6 +141,13 @@ class ReferenceInputLayoutCoordinator {
           shortcuts: shortcuts,
           shape: keyboardShape,
         ),
+        keyboardTop: ReferenceShellMetrics.edgePanelRect(
+          viewSize,
+          resolvedEdgePanelProgress,
+          shortcuts: shortcuts,
+          shape: keyboardShape,
+          stripOverHalves: stripOverHalves,
+        ).top,
       );
       _publishInputLayout(
         viewSize: viewSize,
