@@ -931,7 +931,8 @@ deleting it change the running shell.
     "fontFamily": "Inter",
     "states": { "opaqueTiers": true, "inFlowOutlines": false },
     "motion": { "quick": 150 },
-    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null }
+    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null },
+    "components": { "keyboard": "flat" }
   }
 }
 ```
@@ -944,6 +945,13 @@ line in the log that names the field: a file in use keeps its last good
 version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
+
+`components` picks the shape of a whole part from the kinds the shell draws.
+`keyboard` is the on-screen keyboard: `outlined`, Denial's own, or `flat`, caps
+without outlines in two tiers of fill with line icons and a balloon joined to
+the held key, which takes its type, weights, corners and timing from the theme.
+Both have the same keys in the same places and the same height; the input
+deck's keyboard is always Denial's.
 
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
 to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a

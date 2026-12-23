@@ -116,6 +116,7 @@ Iterable<Object?> _others(String path, Object? value) => [
     '#80123456',
     'Some Face',
     'strip',
+    'flat',
     'panel',
     'tier1',
     'statusRow',
@@ -269,6 +270,7 @@ void main() {
         {'touch': 5, 'pointer': 3, 'pen': 4},
       ],
       'components': ['denial', 3, <Object?>[]],
+      'components.keyboard': ['sheet', 3, null, <String, Object?>{}],
       'motion.curves.standard': [
         'ease',
         [0.2, 0, 0],
@@ -581,18 +583,29 @@ void main() {
     );
   });
 
-  test('components is empty: read, and a part it lacks only named', () {
-    expect(_read({'components': <String, Object?>{}}).components, isNotNull);
+  test('a theme picks the keyboard\'s shape; left out it is Denial\'s', () {
     expect(
-      ShellThemeFile.sectionOf(ShellDesignTokens.denial, complete: true),
-      containsPair('components', isEmpty),
+      _read({'components': <String, Object?>{}}).components.keyboard,
+      ShellKeyboardShape.outlined,
     );
+    for (final flat in <Object>[
+      'flat',
+      {'kind': 'flat'},
+    ]) {
+      final tokens = _read({
+        'components': {'keyboard': flat},
+      });
+      expect(tokens.components.keyboard, ShellKeyboardShape.flat);
+      expect(ShellThemeFile.sectionOf(tokens), {
+        'components': {'keyboard': 'flat'},
+      });
+    }
     // A newer theme's part leaves an older shell its own shape.
     final unknown = <String>[];
     _read({
-      'components': {'keyboard': 'sheet'},
+      'components': {'doorbell': 'round'},
     }, unknown);
-    expect(unknown, ['shell.components.keyboard']);
+    expect(unknown, ['shell.components.doorbell']);
   });
 
   test('a part\'s kind is one the shell knows', () {
