@@ -1,7 +1,7 @@
 //! Shared calloop state and bounded cross-stage event queues.
 
 use super::*;
-use std::collections::HashMap;
+use denial_stagecraft::fast_map::{FastHashMap as HashMap, FastHashSet as HashSet};
 
 /// Requests from the control socket, each waiting for its stage of the loop.
 #[derive(Default)]
@@ -119,6 +119,8 @@ pub(super) struct RuntimeState {
     pub(super) clipboard: clipboard::ClipboardManager,
     pub(super) clipboard_capture_tokens: Vec<RegistrationToken>,
     pub(super) clipboard_deferred_capture: Option<wayland_frontend::DeferredClipboardCapture>,
+    pub(super) primary_copy_tokens: Vec<RegistrationToken>,
+    pub(super) pending_flutter_paste: Option<String>,
     pub(super) scene_sync: SceneSyncState,
     pub(super) system_controls: Option<SystemControls>,
     /// An app asked through the inhibit portal to keep the system awake.
@@ -128,6 +130,7 @@ pub(super) struct RuntimeState {
     pub(super) audio_activity: crate::system_controls::AudioActivity,
     pub(super) gamma_control: Arc<Mutex<gamma_control::GammaController>>,
     pub(super) gamma_reapply_requested: bool,
+    pub(super) night_light: night_light::NightLight,
     pub(super) vblank_events: u64,
     pub(super) flutter_events: Vec<flutter_runtime::RuntimeEvent>,
     pub(super) sampled_buffer_releases:
@@ -167,6 +170,9 @@ pub(super) struct RuntimeState {
     /// The call notifications that stand: the calls app's window shows over
     /// the lock screen while one does.
     pub(super) call_notifications: HashMap<u32, CallNotification>,
+    /// Active ringing alarm notifications (`category == "alarm.ringing"`): the
+    /// clock app's window shows over the lock screen while one stands.
+    pub(super) alarm_notifications: HashMap<u32, String>,
     pub(super) control: ControlRequests,
     pub(super) pending_orientation: Option<orientation_sensor::Orientation>,
     pub(super) wake_orientation: orientation_sensor::WakeOrientation,
@@ -296,8 +302,9 @@ impl RuntimeState {
                 .is_some_and(|authentication| authentication.locked())
     }
 
-    /// Follows the call notifications in `events`: `call.incoming` while a
-    /// call rings, `call` while one goes on.
+    /// Follows the call and ringing alarm notifications in `events`:
+    /// `call.incoming` while a call rings, `call` while one goes on, and
+    /// `alarm.ringing` while an alarm or timer rings.
     pub(super) fn note_call_notifications<'a>(
         &mut self,
         events: impl IntoIterator<Item = &'a notification_server::NotificationEvent>,
@@ -307,6 +314,7 @@ impl RuntimeState {
                 Some(notification)
                     if matches!(notification.category.as_str(), "call.incoming" | "call") =>
                 {
+                    self.alarm_notifications.remove(&event.notification_id);
                     self.call_notifications.insert(
                         event.notification_id,
                         CallNotification {
@@ -315,25 +323,40 @@ impl RuntimeState {
                         },
                     );
                 }
+                Some(notification) if notification.category == "alarm.ringing" => {
+                    self.call_notifications.remove(&event.notification_id);
+                    self.alarm_notifications
+                        .insert(event.notification_id, notification.desktop_entry.clone());
+                }
                 _ => {
                     self.call_notifications.remove(&event.notification_id);
+                    self.alarm_notifications.remove(&event.notification_id);
                 }
             }
         }
     }
 
-    /// The calls app whose window shows over the lock screen: the one the
-    /// settings name, while the phone is locked and one of its calls stands.
+    /// The app whose window shows over the lock screen: the calls app while one
+    /// of its calls stands, otherwise the clock app while one of its ringing
+    /// alarms stands.
     pub(super) fn over_lock_app(&self) -> Option<String> {
         if !self.secure_session_locked() {
             return None;
         }
         let frontend = self.wayland.as_ref()?;
         let calls_app = frontend.settings.calls_app();
-        self.call_notifications
+        if self
+            .call_notifications
             .values()
             .any(|call| call.app == calls_app)
-            .then(|| calls_app.to_owned())
+        {
+            return Some(calls_app.to_owned());
+        }
+        let clock_app = frontend.settings.clock_app();
+        self.alarm_notifications
+            .values()
+            .any(|app| app == clock_app)
+            .then(|| clock_app.to_owned())
     }
 
     /// Whether a call of the calls app goes on, past its ringing, on a phone.
@@ -543,11 +566,21 @@ impl RuntimeState {
         self.update_sleep_hold();
     }
 
-    /// Sleep waits while an app asked for it or while sound plays or
-    /// records: it would stop what the user hears.
-    fn update_sleep_hold(&mut self) {
-        self.idle_policy
-            .set_suspend_inhibited(self.portal_suspend_hold || self.audio_activity.holds_sleep());
+    fn logind_sleep_block_inhibited(&self) -> bool {
+        self.system_controls
+            .as_ref()
+            .is_some_and(system_controls::SystemControls::sleep_block_inhibited)
+    }
+
+    /// Sleep waits while an app asked for it, while a logind sleep block
+    /// inhibitor is active, or while sound plays or records: it would stop
+    /// what the user hears or interrupt an inhibited task.
+    pub(super) fn update_sleep_hold(&mut self) {
+        self.idle_policy.set_suspend_inhibited(
+            self.portal_suspend_hold
+                || self.audio_activity.holds_sleep()
+                || self.logind_sleep_block_inhibited(),
+        );
     }
 
     /// What keeps the system awake without keeping the screen on.
@@ -574,6 +607,13 @@ impl RuntimeState {
         if self.portal_suspend_hold {
             report.push(wayland_frontend::SleepHoldReport {
                 why: "dbus",
+                app: None,
+                pid: None,
+            });
+        }
+        if self.logind_sleep_block_inhibited() {
+            report.push(wayland_frontend::SleepHoldReport {
+                why: "logind",
                 app: None,
                 pid: None,
             });

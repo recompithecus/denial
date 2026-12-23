@@ -31,9 +31,11 @@ import 'desktop_covered_outputs.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_home_layout.dart';
 import 'desktop_minimize_layer_handoff.dart';
+import 'desktop_panel_edges.dart';
 import 'desktop_panel_overlay.dart';
 import 'desktop_pixel_alignment.dart';
 import 'desktop_scene_layers.dart';
+import 'desktop_snap_zone_overlay.dart';
 import 'desktop_window_frame.dart';
 import 'desktop_window_layers.dart';
 import 'desktop_window_switcher_bounds.dart';
@@ -386,6 +388,9 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
   // Overview and restore move minimized windows between sibling scene planes.
   // Retain the whole frame subtree so its position and opacity tweens survive.
   final Map<int, GlobalKey> _windowFrameKeys = <int, GlobalKey>{};
+  final GlobalKey _snapZoneOverlayKey = GlobalKey();
+  int? _snapZoneAnchorObjectId;
+  final DesktopPanelEdgePointer _panelEdgePointer = DesktopPanelEdgePointer();
   final DesktopWindowRevealMountRegistry _windowRevealRegistry =
       DesktopWindowRevealMountRegistry();
   late final DesktopMinimizeLayerHandoffController _minimizeLayerHandoff;
@@ -602,6 +607,16 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
     _windowFrameKeys.removeWhere(
       (objectId, _) => !activeObjectIds.contains(objectId),
     );
+    for (final placement in widget.desktop.placements.values) {
+      if (placement.dragging && activeObjectIds.contains(placement.objectId)) {
+        _snapZoneAnchorObjectId = placement.objectId;
+        break;
+      }
+    }
+    if (_snapZoneAnchorObjectId != null &&
+        !activeObjectIds.contains(_snapZoneAnchorObjectId)) {
+      _snapZoneAnchorObjectId = null;
+    }
     _minimizeLayerHandoff.retainOnly(activeObjectIds);
     final animateMinimize = !MediaQuery.disableAnimationsOf(context);
     for (final placement in widget.desktop.placements.values) {
@@ -1002,6 +1017,11 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
         minimizedPlacementExitFrames: _minimizedPlacementExitFrames,
         windowRevealRegistry: _windowRevealRegistry,
         windowFrameKeys: _windowFrameKeys,
+        snapZoneOverlay: Positioned.fill(
+          key: _snapZoneOverlayKey,
+          child: const DesktopSnapZoneOverlay(),
+        ),
+        snapZoneAnchorObjectId: _snapZoneAnchorObjectId,
         onActivateWindow: onActivateWindow,
         onCloseWindow: onCloseWindow,
         onBeginOverviewDrag: onBeginOverviewDrag,
@@ -1212,6 +1232,24 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                   surfacePlane(ShellSurfaceLayer.desktopControls),
                 ],
               ),
+              // Above the bars and below the windows, which cover it.
+              _ShellOutputScale(
+                key: const ValueKey<String>('desktop-panel-edge-triggers'),
+                viewSize: viewSize,
+                displayLayout: displayLayout,
+                outputRect: shellOutputRect,
+                builder: (viewSize, shellOutputRect, _) =>
+                    DesktopPanelEdgeTriggers(
+                      overWindows: false,
+                      pointer: _panelEdgePointer,
+                      viewSize: viewSize,
+                      shellOutputRect: shellOutputRect,
+                      shellMonitorId: displayLayout?.systemBarOutput?.monitorId,
+                      onOpenLauncher: onOpenLauncher,
+                      onOpenDashboard: onOpenDashboard,
+                      onSchedulePanelClose: onSchedulePanelClose,
+                    ),
+              ),
               if (windowSwitcher != null)
                 DesktopWindowSwitcherBackdrop(
                   switcher: windowSwitcher,
@@ -1257,6 +1295,11 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                         overviewEntryFrames: _overviewEntryFrames,
                         overviewDepartingFrames: _overviewDepartingFrames,
                         heldLayers: heldLayers,
+                        snapZoneOverlay: Positioned.fill(
+                          key: _snapZoneOverlayKey,
+                          child: const DesktopSnapZoneOverlay(),
+                        ),
+                        snapZoneAnchorObjectId: _snapZoneAnchorObjectId,
                       ),
                     ),
                   ),
@@ -1287,22 +1330,25 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                 viewSize: viewSize,
                 displayLayout: displayLayout,
                 outputRect: shellOutputRect,
-                builder: (viewSize, shellOutputRect) => DesktopPanelOverlay(
-                  viewSize: viewSize,
-                  shellOutputRect: shellOutputRect,
-                  shellMonitorId: displayLayout?.systemBarOutput?.monitorId,
-                  panelTravel: widget.panelTravel,
-                  applicationSearchFocusNode: applicationSearchFocusNode,
-                  onOpenLauncher: onOpenLauncher,
-                  onDismissPanel: onDismissPanel,
-                  onOpenDashboard: onOpenDashboard,
-                  onOpenSettings: onOpenSettings,
-                  onCancelPanelClose: onCancelPanelClose,
-                  onSchedulePanelClose: onSchedulePanelClose,
-                  onPanelOpened: widget.onPanelOpened,
-                  onLaunchApp: onLaunchApp,
-                  onLaunchLocalApp: onLaunchLocalApp,
-                ),
+                builder: (viewSize, shellOutputRect, otherOutputs) =>
+                    DesktopPanelOverlay(
+                      viewSize: viewSize,
+                      shellOutputRect: shellOutputRect,
+                      shellMonitorId: displayLayout?.systemBarOutput?.monitorId,
+                      otherOutputs: otherOutputs,
+                      edgePointer: _panelEdgePointer,
+                      panelTravel: widget.panelTravel,
+                      applicationSearchFocusNode: applicationSearchFocusNode,
+                      onOpenLauncher: onOpenLauncher,
+                      onDismissPanel: onDismissPanel,
+                      onOpenDashboard: onOpenDashboard,
+                      onOpenSettings: onOpenSettings,
+                      onCancelPanelClose: onCancelPanelClose,
+                      onSchedulePanelClose: onSchedulePanelClose,
+                      onPanelOpened: widget.onPanelOpened,
+                      onLaunchApp: onLaunchApp,
+                      onLaunchLocalApp: onLaunchLocalApp,
+                    ),
               ),
               // Input method popups come after the top and overlay layers.
               for (final popup in popupSurfaces)
@@ -1364,6 +1410,7 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
 /// Elsewhere it spans the whole scene as it is.
 class _ShellOutputScale extends StatelessWidget {
   const _ShellOutputScale({
+    super.key,
     required this.viewSize,
     required this.displayLayout,
     required this.outputRect,
@@ -1374,8 +1421,14 @@ class _ShellOutputScale extends StatelessWidget {
   final DisplayLayout? displayLayout;
   final Rect? outputRect;
 
-  /// The layer, given the size of the scene and the output's rectangle in it.
-  final Widget Function(Size viewSize, Rect? outputRect) builder;
+  /// The layer, given the size of the scene, the output's rectangle in it and
+  /// those of the other outputs the pointer can cross to.
+  final Widget Function(
+    Size viewSize,
+    Rect? outputRect,
+    List<Rect> otherOutputs,
+  )
+  builder;
 
   @override
   Widget build(BuildContext context) {
@@ -1390,8 +1443,13 @@ class _ShellOutputScale extends StatelessWidget {
         }
       }
     }
+    final otherOutputs = <Rect>[
+      for (final output in layout?.outputs ?? const <DisplayOutput>[])
+        if (output.logicalRect != outputRect && !output.inputOnly)
+          output.logicalRect,
+    ];
     if (scale == 1.0 || outputRect == null) {
-      return builder(viewSize, outputRect);
+      return builder(viewSize, outputRect, otherOutputs);
     }
     final size = outputRect.size / scale;
     return Positioned.fromRect(
@@ -1400,7 +1458,13 @@ class _ShellOutputScale extends StatelessWidget {
         scale: scale,
         child: Stack(
           fit: StackFit.expand,
-          children: [builder(size, Offset.zero & size)],
+          children: [
+            builder(size, Offset.zero & size, [
+              for (final other in otherOutputs)
+                (other.topLeft - outputRect.topLeft) / scale &
+                    other.size / scale,
+            ]),
+          ],
         ),
       ),
     );

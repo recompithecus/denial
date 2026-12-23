@@ -582,6 +582,128 @@ pub(super) enum SurfaceTreeRoot {
     },
 }
 
+/// Computes opaque rectangles of child subsurfaces stacked above `parent` in
+/// `parent`'s buffer pixel coordinates (`[x, y, width, height]`).
+///
+/// Only applies when `parent` has `Transform::Normal` and an uncropped 1:1
+/// viewport (`src == dst`), so logical offsets scale directly by
+/// `parent.buffer_scale()`. Child subsurfaces placed below `parent`, unmapped
+/// children, non-opaque children (`alpha < 1.0`), or exact-placed fractional
+/// children are excluded conservatively.
+fn opaque_child_occluders_in_buffer_coords(parent: &WlSurface) -> Vec<[i32; 4]> {
+    if smithay::wayland::compositor::get_children(parent).is_empty() {
+        return Vec::new();
+    }
+    let Some(parent_scale) = with_renderer_surface_state(parent, |state| {
+        if state.buffer_transform() != Transform::Normal {
+            return None;
+        }
+        let view = state.view()?;
+        let uncropped = view.src.loc.x.abs() < 1e-6
+            && view.src.loc.y.abs() < 1e-6
+            && (view.src.size.w - f64::from(view.dst.w)).abs() < 1e-6
+            && (view.src.size.h - f64::from(view.dst.h)).abs() < 1e-6;
+        uncropped.then_some(state.buffer_scale().max(1))
+    })
+    .flatten() else {
+        return Vec::new();
+    };
+
+    let parent_id = parent.id();
+    let mut seen_parent = false;
+    let mut occluders = Vec::new();
+    with_surface_tree_upward(
+        parent,
+        (0i32, 0i32),
+        |surface, states, &origin| {
+            if surface.id() == parent_id {
+                return TraversalAction::DoChildren((0, 0));
+            }
+            if super::exact_placement::current(states).is_some() {
+                return TraversalAction::SkipChildren;
+            }
+            let Some(renderer_state) = states.data_map.get::<RendererSurfaceStateUserData>() else {
+                return TraversalAction::SkipChildren;
+            };
+            let state = renderer_state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if state.buffer().is_none() {
+                return TraversalAction::SkipChildren;
+            }
+            let Some(view) = state.view() else {
+                return TraversalAction::SkipChildren;
+            };
+            TraversalAction::DoChildren((
+                origin.0.saturating_add(view.offset.x),
+                origin.1.saturating_add(view.offset.y),
+            ))
+        },
+        |surface, states, &origin| {
+            if surface.id() == parent_id {
+                seen_parent = true;
+                return;
+            }
+            if !seen_parent || super::exact_placement::current(states).is_some() {
+                return;
+            }
+            let opacity = states
+                .cached_state
+                .get::<AlphaModifierSurfaceCachedState>()
+                .current()
+                .multiplier_f32()
+                .unwrap_or(1.0);
+            if opacity != 1.0 {
+                return;
+            }
+            let Some(renderer_state) = states.data_map.get::<RendererSurfaceStateUserData>() else {
+                return;
+            };
+            let state = renderer_state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if state.buffer().is_none() {
+                return;
+            }
+            let Some(view) = state.view() else {
+                return;
+            };
+            if view.dst.w <= 0 || view.dst.h <= 0 {
+                return;
+            }
+            let Some(opaque_regions) = state.opaque_regions() else {
+                return;
+            };
+            let child_origin = (
+                origin.0.saturating_add(view.offset.x),
+                origin.1.saturating_add(view.offset.y),
+            );
+            let child_bounds = Rectangle::from_size(view.dst);
+            for &opaque in opaque_regions {
+                if let Some(clipped) = opaque.intersection(child_bounds)
+                    && !clipped.is_empty()
+                {
+                    let bx = child_origin
+                        .0
+                        .saturating_add(clipped.loc.x)
+                        .saturating_mul(parent_scale);
+                    let by = child_origin
+                        .1
+                        .saturating_add(clipped.loc.y)
+                        .saturating_mul(parent_scale);
+                    let bw = clipped.size.w.saturating_mul(parent_scale);
+                    let bh = clipped.size.h.saturating_mul(parent_scale);
+                    if bw > 0 && bh > 0 {
+                        occluders.push([bx, by, bw, bh]);
+                    }
+                }
+            }
+        },
+        |_, _, _| true,
+    );
+    occluders
+}
+
 impl WaylandFrontend {
     pub(super) fn surface_id(&self, surface: &WlSurface) -> Option<u64> {
         self.surfaces.stable_id(&surface.id())
@@ -714,6 +836,11 @@ impl WaylandFrontend {
             (Some(commit), rects)
         })
         .unwrap_or((None, None));
+        let occluded_rects = if track_transparency {
+            Vec::new()
+        } else {
+            opaque_child_occluders_in_buffer_coords(surface)
+        };
         let revision = self.next_shm_revision;
         match snapshot_shm_buffer(
             buffer,
@@ -722,6 +849,7 @@ impl WaylandFrontend {
             &self.shm_snapshot_pool,
             track_transparency,
             damage_rects.as_deref(),
+            &occluded_rects,
             snapshot_commit,
             &mut previous,
         ) {
@@ -734,6 +862,11 @@ impl WaylandFrontend {
                     .expect("bounded SHM snapshot accounting must not overflow");
                 if outcome.revision_advanced {
                     self.next_shm_revision = revision.wrapping_add(1).max(1);
+                }
+                if !outcome.state.uncopied.is_empty()
+                    && !self.covered_shm_surfaces.contains(surface)
+                {
+                    self.covered_shm_surfaces.push(surface.clone());
                 }
                 self.surfaces.set_shm_state(surface_id, outcome.state);
                 true
@@ -757,6 +890,42 @@ impl WaylandFrontend {
                     "could not snapshot Wayland SHM buffer for Flutter"
                 );
                 false
+            }
+        }
+    }
+
+    /// Copies the parts of SHM snapshots that were skipped under an opaque
+    /// child and that nothing opaque covers any more. A child can shrink,
+    /// move, turn transparent or go away without a commit of its parent, and
+    /// each of those rebuilds the scene, so this runs before every rebuild.
+    fn copy_uncovered_shm(&mut self) {
+        if self.covered_shm_surfaces.is_empty() {
+            return;
+        }
+        let mut surfaces = std::mem::take(&mut self.covered_shm_surfaces);
+        surfaces.retain(|surface| {
+            surface.is_alive() && self.surfaces.has_uncopied_shm(&surface.id())
+        });
+        for surface in surfaces {
+            // An unpublished buffer brings its own snapshot when it is
+            // published, and that one copies these parts too.
+            if self.surfaces.has_pending_shm_snapshot(&surface.id()) {
+                self.covered_shm_surfaces.push(surface);
+                continue;
+            }
+            // The buffer was released after its snapshot, so the client may be
+            // drawing the next frame into it. Those pixels are in the damage
+            // of the commit that follows, which copies them again. A destroyed
+            // buffer may have lost its memory and is not read: the surface's
+            // next buffer brings these parts.
+            let buffer = with_renderer_surface_state(&surface, |state| {
+                state.buffer().map(|buffer| (**buffer).clone())
+            })
+            .flatten()
+            .filter(|buffer| buffer.is_alive());
+            if let Some(buffer) = buffer {
+                // Lists the surface again while parts stay covered.
+                self.update_surface_shm_frame(&surface, &buffer, false);
             }
         }
     }
@@ -1574,6 +1743,45 @@ impl WaylandFrontend {
         target_offset
     }
 
+    fn wayland_surface_origin_global(&self, surface: &WlSurface) -> Option<Point<i32, Logical>> {
+        let (root, root_origin) = match self.owning_toplevel_surface(surface) {
+            Some(root) => {
+                let window = self.window_for_root_surface(&root)?;
+                let origin = saturating_point_sub(
+                    self.window_geometry_target(&window).loc,
+                    window.geometry().loc,
+                );
+                (root, origin)
+            }
+            // An editor in a layer surface, such as a launcher.
+            None => self.layer_surface_origin(surface)?,
+        };
+        let surface_offset = self.surface_tree_offset(&root, surface)?;
+        Some(saturating_point_add(root_origin, surface_offset))
+    }
+
+    pub(super) fn wayland_selection_rectangle_flutter(&self) -> Option<[i32; 4]> {
+        let (surface, rect) = self.text_input.wayland_cursor_rectangle()?;
+        let origin = self.wayland_surface_origin_global(&surface)?;
+        let global = saturating_point_add(origin, rect.loc);
+        let atlas_x = self
+            .atlas_origin
+            .x
+            .round()
+            .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let atlas_y = self
+            .atlas_origin
+            .y
+            .round()
+            .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        Some([
+            global.x.saturating_sub(atlas_x),
+            global.y.saturating_sub(atlas_y),
+            rect.size.w,
+            rect.size.h,
+        ])
+    }
+
     pub(super) fn input_method_editor_rectangle_global(&self) -> Option<Rectangle<i32, Logical>> {
         let editor = self.input_method.active_editor()?;
         let rectangle = editor.cursor_rectangle.unwrap_or_default();
@@ -1589,20 +1797,7 @@ impl WaylandFrontend {
                     .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32,
             )),
             EditorEndpoint::Wayland { surface, .. } => {
-                let (root, root_origin) = match self.owning_toplevel_surface(&surface) {
-                    Some(root) => {
-                        let window = self.window_for_root_surface(&root)?;
-                        let origin = saturating_point_sub(
-                            self.window_geometry_target(&window).loc,
-                            window.geometry().loc,
-                        );
-                        (root, origin)
-                    }
-                    // An editor in a layer surface, such as a launcher.
-                    None => self.layer_surface_origin(&surface)?,
-                };
-                let surface_offset = self.surface_tree_offset(&root, &surface)?;
-                saturating_point_add(root_origin, surface_offset)
+                self.wayland_surface_origin_global(&surface)?
             }
         };
         Some(Rectangle::new(
@@ -1664,16 +1859,18 @@ impl WaylandFrontend {
 
     pub fn flutter_scene(
         &mut self,
-        dirty_windows: Option<&HashSet<u64>>,
+        dirty_windows: Option<&denial_stagecraft::fast_map::FastHashSet<u64>>,
         previous_windows: &[WindowDescription],
     ) -> Result<
         (
             Vec<WindowDescription>,
             Vec<crate::wire::WidgetDescription>,
+            Vec<crate::wire::SplitDividerDescription>,
             Vec<ExternalTextureFrame>,
         ),
         Box<dyn Error>,
     > {
+        self.copy_uncovered_shm();
         let has_potentially_frozen = self.mobile_shell && self.has_potentially_frozen_windows();
         let use_previous_index = dirty_windows.is_some() || has_potentially_frozen;
         let mut previous_index = std::mem::take(&mut self.scene_previous_index_scratch);
@@ -1749,6 +1946,19 @@ impl WaylandFrontend {
                     windows.push(previous.clone());
                 }
                 windows[window_count].minimized = self.surface_is_minimized(&surface.id());
+                let split_group_id = self.mobile_split_group_id_for_surface(&surface.id());
+                windows[window_count].split_group_id = split_group_id;
+                if split_group_id != 0 {
+                    let geometry = self.window_geometry_target(window);
+                    if geometry.size.w > 0 && geometry.size.h > 0 {
+                        windows[window_count].geometry_x =
+                            f64::from(geometry.loc.x) - self.atlas_origin.x;
+                        windows[window_count].geometry_y =
+                            f64::from(geometry.loc.y) - self.atlas_origin.y;
+                        windows[window_count].geometry_width = f64::from(geometry.size.w);
+                        windows[window_count].geometry_height = f64::from(geometry.size.h);
+                    }
+                }
                 window_count += 1;
                 continue;
             }
@@ -1860,6 +2070,64 @@ impl WaylandFrontend {
                 texture.hidden = !expects_sample;
             }
 
+            let window_opacity = protocol_facts.opacity;
+            let tree_opacity_class = if layers.len() > 1
+                && window_opacity == 1.0
+                && content.size.w > 0
+                && content.size.h > 0
+            {
+                let mut combined_opaque = Vec::new();
+                for layer in &layers {
+                    if layer.popup_root_surface_id != 0
+                        || layer.texture_id == 0
+                        || layer.opacity != 1.0
+                    {
+                        continue;
+                    }
+                    let left = layer.surface_x.ceil() as i32;
+                    let top = layer.surface_y.ceil() as i32;
+                    let right = (layer.surface_x + layer.surface_width).floor() as i32;
+                    let bottom = (layer.surface_y + layer.surface_height).floor() as i32;
+                    if right <= left || bottom <= top {
+                        continue;
+                    }
+                    let layer_rect = Rectangle::new(
+                        (left, top).into(),
+                        (right.saturating_sub(left), bottom.saturating_sub(top)).into(),
+                    );
+                    if layer.opaque {
+                        combined_opaque.push(layer_rect);
+                        continue;
+                    }
+                    let origin = Point::from((
+                        layer.surface_x.round() as i32,
+                        layer.surface_y.round() as i32,
+                    ));
+                    if let Some(child_surface) = self.surfaces_by_id.get(&layer.surface_id) {
+                        with_renderer_surface_state(child_surface, |state| {
+                            if let Some(regions) = state.opaque_regions() {
+                                for rect in regions {
+                                    let translated = Rectangle::new(
+                                        saturating_point_add(origin, rect.loc),
+                                        rect.size,
+                                    );
+                                    if let Some(clipped) = translated.intersection(layer_rect) {
+                                        combined_opaque.push(clipped);
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+                if combined_opaque.is_empty() {
+                    WindowOpacityClass::ContentTranslucent
+                } else {
+                    classify_window_opacity(content, content, Some(&combined_opaque), 1.0)
+                }
+            } else {
+                WindowOpacityClass::ContentTranslucent
+            };
+
             let frame = self.project_mobile_inset(window, content, &mut layers, &mut textures);
 
             for layer in &layers {
@@ -1938,7 +2206,6 @@ impl WaylandFrontend {
             let presentation = self.managed_window_presentation(window);
             let suppress_animations = protocol_facts.x11 && !presentation.server_side_decorated;
             let server_side_decorated = presentation.server_side_decorated;
-            let window_opacity = protocol_facts.opacity;
             if window_opacity < 1.0 {
                 for layer in &mut layers {
                     layer.opacity *= window_opacity;
@@ -1957,48 +2224,34 @@ impl WaylandFrontend {
                 )
             })
             .unwrap_or(WindowOpacityClass::ContentTranslucent);
-            // An invisible carrier root can have opaque child content. Prove
-            // coverage from the complete tree so such windows do not request
-            // backdrop work merely because the root itself is transparent.
-            if layers.len() > 1 && content.size.w > 0 && content.size.h > 0 {
-                let opaque_children = layers
-                    .iter()
-                    .filter(|layer| {
-                        layer.popup_root_surface_id == 0
-                            && layer.texture_id != 0
-                            && layer.opaque
-                            && layer.opacity == 1.0
-                    })
-                    .filter_map(|layer| {
-                        let left = layer.surface_x.ceil() as i32;
-                        let top = layer.surface_y.ceil() as i32;
-                        let right = (layer.surface_x + layer.surface_width).floor() as i32;
-                        let bottom = (layer.surface_y + layer.surface_height).floor() as i32;
-                        (right > left && bottom > top).then(|| {
-                            Rectangle::new(
-                                (left, top).into(),
-                                (right.saturating_sub(left), bottom.saturating_sub(top)).into(),
-                            )
-                        })
-                    });
-                if content.subtract_rects(opaque_children).is_empty() {
-                    opacity_class = WindowOpacityClass::FullyOpaque;
+            // An invisible carrier root can have opaque child content (or
+            // child content with rounded-corner border alpha only). Combine
+            // the tree's declared opaque regions so multi-surface apps do not
+            // request backdrop blur merely because the root is transparent.
+            opacity_class = match (opacity_class, tree_opacity_class) {
+                (WindowOpacityClass::FullyOpaque, _) | (_, WindowOpacityClass::FullyOpaque) => {
+                    WindowOpacityClass::FullyOpaque
                 }
-            }
-            // App-specific: a Chromium browser that declares no opaque
-            // region is opaque all the same (`app_specific`).
+                (WindowOpacityClass::BorderAlphaOnly, _)
+                | (_, WindowOpacityClass::BorderAlphaOnly) => WindowOpacityClass::BorderAlphaOnly,
+                _ => WindowOpacityClass::ContentTranslucent,
+            };
+            // App-specific: Chromium browsers that declare no opaque region
+            // and Gecko/Firefox browsers with GTK3 CSD chrome are opaque all
+            // the same (`app_specific`).
             if opacity_class != WindowOpacityClass::FullyOpaque
                 && opacity * window_opacity == 1.0
-                && surface
-                    .client()
-                    .and_then(|client| {
-                        client
-                            .get_data::<handlers::DenialClientState>()
-                            .map(|state| state.chromium_browser)
-                    })
-                    .unwrap_or(false)
-                && with_renderer_surface_state(&surface, |state| state.opaque_regions().is_none())
-                    .unwrap_or(false)
+                && let Some((chromium_browser, gecko_browser)) = surface.client().and_then(|client| {
+                    client
+                        .get_data::<handlers::DenialClientState>()
+                        .map(|state| (state.chromium_browser, state.gecko_browser))
+                })
+                && (gecko_browser
+                    || (chromium_browser
+                        && with_renderer_surface_state(&surface, |state| {
+                            state.opaque_regions().is_none()
+                        })
+                        .unwrap_or(false)))
             {
                 opacity_class = WindowOpacityClass::FullyOpaque;
             }
@@ -2053,6 +2306,7 @@ impl WaylandFrontend {
                     || self.resizes_above_keyboard(&surface),
                 client_title_bar: presentation.client_title_bar,
                 wants_attention: self.wants_attention(window),
+                split_group_id: self.mobile_split_group_id_for_surface(&surface.id()),
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;
@@ -2169,6 +2423,7 @@ impl WaylandFrontend {
                 keyboard_inset: false,
                 client_title_bar: false,
                 wants_attention: false,
+                split_group_id: 0,
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;
@@ -2338,6 +2593,7 @@ impl WaylandFrontend {
                     geometry_height: f64::from(layer_geometry.size.h),
                     monitor_id: i64::try_from(output.id.0).unwrap_or(-1),
                     workspace_id: -1,
+                    split_group_id: 0,
                     transient_parent_id: 0,
                     minimized: false,
                     fullscreen: false,
@@ -2497,6 +2753,7 @@ impl WaylandFrontend {
                     geometry_height: f64::from(geometry.size.h),
                     monitor_id,
                     workspace_id: 1,
+                    split_group_id: 0,
                     transient_parent_id: 0,
                     minimized: false,
                     fullscreen: false,
@@ -2534,6 +2791,7 @@ impl WaylandFrontend {
             &mut widget_surfaces,
             &mut textures,
         );
+        let split_dividers = self.mobile_split_dividers();
         self.scene_popups_scratch = popups;
         std::mem::swap(&mut self.scene_surface_windows, &mut surface_windows);
         self.scene_surface_windows_scratch = surface_windows;
@@ -2544,7 +2802,7 @@ impl WaylandFrontend {
         self.scene_layer_surface_roots_scratch = layer_surface_roots;
         std::mem::swap(&mut self.scene_surface_widgets, &mut widget_surfaces);
         self.scene_surface_widgets_scratch = widget_surfaces;
-        Ok((windows, widgets, textures))
+        Ok((windows, widgets, split_dividers, textures))
     }
 
     pub fn recycle_flutter_scene(

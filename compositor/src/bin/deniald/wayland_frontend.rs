@@ -81,6 +81,9 @@ use smithay::wayland::selection::data_device::{
 use smithay::wayland::selection::ext_data_control::{
     DataControlHandler as ExtDataControlHandler, DataControlState as ExtDataControlState,
 };
+use smithay::wayland::selection::primary_selection::{
+    PrimarySelectionHandler, PrimarySelectionState, set_primary_focus,
+};
 use smithay::wayland::selection::wlr_data_control::{
     DataControlHandler as WlrDataControlHandler, DataControlState as WlrDataControlState,
 };
@@ -154,6 +157,8 @@ mod frame_timeline;
 mod gamma_control;
 #[path = "wayland_frontend/handlers.rs"]
 mod handlers;
+#[path = "wayland_frontend/headset_lease.rs"]
+mod headset_lease;
 #[path = "wayland_frontend/idle_inhibit.rs"]
 mod idle_inhibit;
 #[path = "wayland_frontend/implicit_fence.rs"]
@@ -210,6 +215,8 @@ mod security_context;
 #[path = "wayland_frontend/startup.rs"]
 mod startup;
 pub(crate) use startup::FrontendConfig;
+#[path = "wayland_frontend/subsurface_position.rs"]
+mod subsurface_position;
 #[path = "wayland_frontend/surface_pipeline.rs"]
 mod surface_pipeline;
 pub(crate) use screencopy::{
@@ -228,6 +235,8 @@ mod touch_gestures;
 #[path = "wayland_frontend/window_layout.rs"]
 mod window_layout_adapter;
 pub(crate) use window_layout_adapter::LayoutDropTarget;
+#[path = "wayland_frontend/mobile_splits.rs"]
+mod mobile_splits;
 #[path = "wayland_frontend/encrypted_home.rs"]
 mod encrypted_home;
 #[path = "wayland_frontend/session_apps.rs"]
@@ -267,7 +276,9 @@ mod workspace;
 mod xwayland;
 
 pub(super) use clipboard_io::DeferredClipboardCapture;
-pub(super) use clipboard_io::{apply_clipboard_actions, cancel_clipboard_captures};
+pub(super) use clipboard_io::{
+    apply_clipboard_actions, cancel_clipboard_captures, cancel_primary_copy,
+};
 use focus::{ClientSurface, KeyboardFocusTarget};
 use handlers::{MAX_WAYLAND_CLIENTS, WaylandClientBudget};
 use idle_inhibit::IdleInhibitors;
@@ -292,13 +303,15 @@ use topology::{
     centered_transient_geometry, choose_popup_output, clamp_window_geometry, configure_output,
     output_logical_bounds, saturating_point_sub,
 };
-use window_management::{ShellFrame, ShellFrames};
+pub(super) use window_management::ShellFrame;
+use window_management::{ShellFrames, shell_content_geometry};
 pub(super) use window_management::{
     apply_window_commands, finalize_topology_window_reconciliation, finish_desk_window_drag,
     queue_local_flutter_window_placement, queue_transient_window_placement, queue_window_placement,
-    refuse_window_commands, synchronize_over_lock_window,
+    refuse_window_commands, release_window_for_move_drag, rest_window_below_top_edge,
+    shell_frame_geometry,
+    synchronize_over_lock_window, window_accepts_deferred_move_grab,
 };
-use window_management::{shell_content_geometry, shell_frame_geometry};
 use window_registry::{WindowId, WindowRegistry};
 pub(crate) use window_rules::WindowRule;
 
@@ -538,6 +551,7 @@ pub(super) struct WaylandFrontend {
     pub shm_state: ShmState,
     pub dmabuf_state: DmabufState,
     drm_syncobj_state: Option<DrmSyncobjState>,
+    headset_leases: headset_lease::HeadsetLeases,
     dmabuf_global: Option<DmabufGlobal>,
     dmabuf_render_node: Option<DrmNode>,
     pending_dmabuf_imports: Vec<(Dmabuf, ImportNotifier)>,
@@ -556,6 +570,8 @@ pub(super) struct WaylandFrontend {
     shm_snapshot_bytes: usize,
     shm_snapshot_budget_bytes: usize,
     next_shm_revision: u64,
+    /// Surfaces whose SHM snapshot is out of date under an opaque child.
+    covered_shm_surfaces: Vec<WlSurface>,
     committed_surfaces_scratch: Vec<WlSurface>,
     published_surface_ids_scratch: Vec<u64>,
     scene_windows_scratch: Vec<WindowDescription>,
@@ -656,6 +672,9 @@ pub(super) struct WaylandFrontend {
     ///
     /// This bypasses Flutter hit testing while a Wayland client owns input.
     pending_cursor_position: Option<(f64, f64)>,
+    /// Scene-space pointer or contact position queued by an active floating
+    /// window move grab so the shell can evaluate per-monitor snap zones.
+    pending_drag_position: Option<(f64, f64)>,
     flutter_touch_slots: HashSet<i32>,
     /// Touch slots delivered to a shared widget surface while simultaneously
     /// observed by Flutter's gesture arena (`slot -> widget_id`).
@@ -688,6 +707,8 @@ pub(super) struct WaylandFrontend {
     pub _output_manager_state: OutputManagerState,
     pub seat_state: SeatState<RuntimeState>,
     pub data_device_state: DataDeviceState,
+    pub primary_selection_state: PrimarySelectionState,
+    primary_selection: clipboard_io::PrimarySelectionTracker,
     ext_data_control_state: ExtDataControlState,
     wlr_data_control_state: WlrDataControlState,
     pub popups: PopupManager,
@@ -707,6 +728,10 @@ pub(super) struct WaylandFrontend {
     widgets: widget::Widgets,
     ambient: ambient::AmbientSurfaces,
     mobile_shell: bool,
+    mobile_splits: mobile_splits::MobileSplitState,
+    /// Connected built-in panels the display policy keeps dark: covered by
+    /// the lid or a monitor, or left off by `disabled=`.
+    dark_panels: Vec<String>,
     /// The output under the last touch down or button press.
     last_press_output: Option<OutputId>,
     idle_inhibitors: IdleInhibitors,
@@ -1242,6 +1267,7 @@ impl WaylandFrontend {
             client_state.peer_uid = Some(credentials.uid);
         }
         client_state.chromium_browser = app_specific::is_chromium_browser(client_state.peer_pid);
+        client_state.gecko_browser = app_specific::is_gecko_browser(client_state.peer_pid);
         client_state.own_dialog =
             security_context.is_none() && own_dialogs::is_dialog_program(client_state.peer_pid);
         client_state.security_context = security_context;
