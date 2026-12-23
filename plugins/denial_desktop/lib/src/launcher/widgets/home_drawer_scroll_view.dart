@@ -2,25 +2,37 @@ import 'package:flutter/widgets.dart';
 
 import '../../widgets/back_gesture_layer.dart';
 
-/// The drawer's list under its search field, which stays while the list
-/// scrolls, with the system Back over both: the drawer covers home, which
-/// has no Back of its own.
+/// The drawer's list over its search field, which sits at the bottom by the
+/// thumb and stays while the list scrolls, with the system Back over both:
+/// the drawer covers home, which has no Back of its own.
+///
+/// While a search shows results the list runs from the bottom up
+/// ([reverse]): the best match sits next to the field.
 class HomeDrawerScrollView extends StatelessWidget {
   const HomeDrawerScrollView({
     super.key,
-    required this.header,
+    required this.top,
+    required this.footer,
     required this.onBack,
     required this.onUserScroll,
+    this.reverse = false,
     this.controller,
     this.physics,
     required this.slivers,
   });
 
-  final Widget header;
+  /// The room the status bar takes, over which the list never scrolls.
+  final Widget top;
+
+  /// The field and the space under it, which follows the keyboard.
+  final Widget footer;
   final VoidCallback onBack;
 
   /// A finger started to scroll the list.
   final VoidCallback onUserScroll;
+
+  /// The list starts at the bottom, next to the field.
+  final bool reverse;
   final ScrollController? controller;
   final ScrollPhysics? physics;
   final List<Widget> slivers;
@@ -32,7 +44,7 @@ class HomeDrawerScrollView extends StatelessWidget {
       children: [
         Column(
           children: [
-            header,
+            top,
             Expanded(
               child: NotificationListener<ScrollStartNotification>(
                 onNotification: (notification) {
@@ -42,10 +54,12 @@ class HomeDrawerScrollView extends StatelessWidget {
                 child: CustomScrollView(
                   controller: controller,
                   physics: physics,
+                  reverse: reverse,
                   slivers: slivers,
                 ),
               ),
             ),
+            footer,
           ],
         ),
         MobileBackGestureLayer(onBack: onBack),
