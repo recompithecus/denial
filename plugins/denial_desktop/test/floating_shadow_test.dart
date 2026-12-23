@@ -1,6 +1,7 @@
 // Every surface that floats casts the theme's shadow, in the pixels drawn:
 // right from its edge, and with nothing above it that clips the shadow away,
 // as a blur's, a Material's or a snapshot's own clip would.
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/desk_scenes.dart';
+import 'support/floating_scenes.dart';
 import 'support/pin_reach.dart';
 import 'support/surface_scenes.dart';
 
@@ -41,6 +43,12 @@ List<Rect> _casting() {
           when themed(shadows):
         final box = element.renderObject! as RenderBox;
         found.add(MatrixUtils.transformRect(box.getTransformTo(null), end));
+      case CustomPaint(:final painter?)
+          when '${painter.runtimeType}' == '_VolumeShadowPainter' &&
+              themed((painter as dynamic).shadows as List<BoxShadow>?):
+        // Its spring moves it a little for a while yet.
+        final hud = painter as dynamic;
+        found.add(hud.motion.capsule(hud.rest, 608.0) as Rect);
       case Material(:final shape?)
           when '${shape.runtimeType}' == '_TrayMenuShape':
         found.add(rectOf(element));
@@ -90,6 +98,7 @@ void main() {
     for (final (:scene, :size) in deskScenes)
       // The list of outputs opens inside the dashboard.
       if (scene.name != 'audio-outputs') (scene, size),
+    for (final (:scene, :size) in floatingScenes) (scene, size),
     for (final scene in surfaceScenes)
       if (const {
         'banner',
@@ -117,6 +126,7 @@ void main() {
       // Nothing of it on the surface's own rows, which it is no part of.
       for (final rect in rects) {
         final own = rect.deflate(1);
+        final corner = min(60, rect.shortestSide / 2);
         final others = [
           for (final other in rects)
             if (other != rect)
@@ -129,8 +139,8 @@ void main() {
             final point = Offset(x, y);
             if (!(Offset.zero & size).contains(point)) continue;
             // A round corner is outside it.
-            if ((x - rect.center.dx).abs() > rect.width / 2 - 36 &&
-                (y - rect.center.dy).abs() > rect.height / 2 - 36) {
+            if ((x - rect.center.dx).abs() > rect.width / 2 - corner &&
+                (y - rect.center.dy).abs() > rect.height / 2 - corner) {
               continue;
             }
             if (others.any((other) => other.contains(point))) continue;
