@@ -83,6 +83,7 @@ class _DesktopApplicationLauncherHostState
           id: entry.key,
           name: entry.value.name,
           searchableText: entry.value.searchableText,
+          description: entry.value.description ?? '',
         ),
       for (final entry in _localApps.entries)
         LauncherApplication(

@@ -9,21 +9,16 @@ class const DesktopApp({
   required final String desktopPath,
   required final List<String> categories,
   final List<String> keywords = const <String>[],
+
+  /// What the entry says the application is: its generic name and its comment.
+  final String? description,
   final String? icon,
   final String? iconPath,
   final String? startupWmClass,
   final List<DesktopAppAction> actions = const <DesktopAppAction>[],
-
-  /// What kind of app it is, such as "Web Browser" (`GenericName`).
-  final String? genericName,
 }) {
-  String get searchableText => <String>[
-    id,
-    name,
-    ?genericName,
-    ...categories,
-    ...keywords,
-  ].join(' ').toLowerCase();
+  String get searchableText =>
+      <String>[id, name, ...categories, ...keywords].join(' ').toLowerCase();
 }
 
 /// One of an application's own shortcuts: a `[Desktop Action id]` group its

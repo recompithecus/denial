@@ -130,7 +130,7 @@ pub(super) fn synchronize_flutter_scene(
             .map(wayland_frontend::WaylandFrontend::live_toplevel_ids)
             .unwrap_or_default()
     });
-    let (windows, widgets, textures) = events
+    let (windows, widgets, split_dividers, textures) = events
         .wayland
         .as_mut()
         .map(|frontend| {
@@ -150,6 +150,7 @@ pub(super) fn synchronize_flutter_scene(
         revision,
         windows,
         widgets,
+        split_dividers,
         textures,
         events
             .wayland
@@ -305,9 +306,12 @@ pub(super) fn synchronize_wayland_cursor(
         let textures = runtime.sync_cursor_buffers(textures)?;
         frontend.recycle_cursor_buffer_updates(textures);
     }
-    if (frontend.clipboard_drag_needs_position() || !runtime.has_stagecraft_cursor())
-        && let Some((x, y)) = position
-    {
+    let drag_position = frontend.take_drag_position_update();
+    if let Some((x, y)) = drag_position.or_else(|| {
+        (frontend.clipboard_drag_needs_position() || !runtime.has_stagecraft_cursor())
+            .then_some(position)
+            .flatten()
+    }) {
         runtime.send_cursor_position(x, y)?;
     }
     runtime.update_cursor_scene(position)?;

@@ -4,12 +4,16 @@ import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-LauncherApplication _app(String name, [String more = '']) =>
-    LauncherApplication(
-      id: name,
-      name: name,
-      searchableText: '$name $more'.toLowerCase(),
-    );
+LauncherApplication _app(
+  String name, [
+  String more = '',
+  String description = '',
+]) => LauncherApplication(
+  id: name,
+  name: name,
+  searchableText: '$name $more'.toLowerCase(),
+  description: description,
+);
 
 List<String> _names(List<LauncherApplication> apps) => [
   for (final app in apps) app.name,
@@ -97,6 +101,18 @@ void main() {
 
     test('every word must match somewhere', () {
       expect(index.match('web calculator'), isEmpty);
+    });
+
+    test('a description comes after everything else', () {
+      final described = LauncherSearchIndex([
+        _app('Epiphany', 'network', 'Web Browser\nBrowse the web'),
+        _app('Firefox', 'web browser'),
+        _app('Webcam', 'video'),
+      ]);
+      expect(_names(described.match('web')), ['Webcam', 'Firefox', 'Epiphany']);
+      expect(_names(described.match('BROWSER')), ['Firefox', 'Epiphany']);
+      // Its words may be in either.
+      expect(_names(described.match('network web')), ['Epiphany']);
     });
 
     test('runs of space count as one', () {
