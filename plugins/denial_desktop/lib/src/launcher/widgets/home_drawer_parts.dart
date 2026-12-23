@@ -62,7 +62,11 @@ class HomeSheetPullPhysics extends ClampingScrollPhysics {
 
 /// An app as the drawer draws it: home's tile, or the theme's own denser one.
 class HomeDrawerAppFace extends StatelessWidget {
-  const HomeDrawerAppFace({super.key, required this.app, this.showLabel = true});
+  const HomeDrawerAppFace({
+    super.key,
+    required this.app,
+    this.showLabel = true,
+  });
 
   final HomeGridItem app;
   final bool showLabel;
