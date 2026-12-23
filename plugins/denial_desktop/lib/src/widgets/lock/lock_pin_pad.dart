@@ -114,13 +114,28 @@ class PinKeypad extends StatelessWidget {
               .min(constraints.maxWidth * 0.25, constraints.maxHeight * 0.19)
               .clamp(48.0, 92.0)
               .toDouble();
+          final look = context.shellTokens.lock;
+          // The keys first, then the gaps a theme sets, then the dots.
+          final spare = constraints.maxHeight - keySize * 4.3;
+          final rowGap = math.min(
+            keySize * look.rowGap,
+            math.max(0.0, spare - math.min(look.dot, keySize * 0.5)) / 3,
+          );
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _PinDots(length: length, filled: filled, error: error),
+              _PinShrink(
+                height: math.max(0, spare - 3 * rowGap),
+                child: _PinDots(length: length, filled: filled, error: error),
+              ),
               SizedBox(height: keySize * 0.3),
               _PinPad(
                 keySize: keySize,
+                columnGap: math.min(
+                  keySize * look.columnGap,
+                  math.max(0, constraints.maxWidth - 3 * keySize) / 2,
+                ),
+                rowGap: rowGap,
                 reveal: kAlwaysCompleteAnimation,
                 glass: false,
                 enabled: enabled,
@@ -147,6 +162,8 @@ class PinKeypad extends StatelessWidget {
 class _PinPad extends StatelessWidget {
   const _PinPad({
     required this.keySize,
+    required this.columnGap,
+    required this.rowGap,
     required this.reveal,
     required this.glass,
     required this.enabled,
@@ -156,6 +173,8 @@ class _PinPad extends StatelessWidget {
   });
 
   final double keySize;
+  final double columnGap;
+  final double rowGap;
   final Animation<double> reveal;
 
   /// Glass keys, as the lock screen's; plain ones where the backdrop is not
@@ -183,10 +202,7 @@ class _PinPad extends StatelessWidget {
   /// [trailing].
   static const _slots = <int?>[1, 2, 3, 4, 5, 6, 7, 8, 9, null, 0, null];
 
-  Widget _grid(BuildContext context, Widget Function(int slot) key) {
-    final look = context.shellTokens.lock;
-    final columnGap = keySize * look.columnGap;
-    final rowGap = keySize * look.rowGap;
+  Widget _grid(Widget Function(int slot) key) {
     Widget row(int first) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -215,7 +231,7 @@ class _PinPad extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final glass = this.glass && theme.effectivePanelOpacity < 1.0;
-    final keys = _grid(context, (slot) {
+    final keys = _grid((slot) {
       final digit = _slots[slot];
       if (digit == null) return slot == 9 ? leading : trailing;
       return _PinDigitKey(
@@ -239,7 +255,6 @@ class _PinPad extends StatelessWidget {
       children: [
         BackdropGroup(
           child: _grid(
-            context,
             (slot) => SizedBox.square(
               dimension: keySize,
               child: _slots[slot] == null
@@ -270,6 +285,25 @@ class _PinLink extends StatelessWidget {
   /// Theme ink by default; the PIN stage passes its fixed light ink.
   final Color? color;
 
+  static TextStyle _style(BuildContext context) =>
+      ShellText.base.merge(context.shellTokens.lock.link);
+
+  /// How tall a link is that wraps at [width].
+  static double heightOf(BuildContext context, String label, double width) {
+    final padding = context.shellTokens.lock.linkPadding;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style.merge(_style(context)),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: math.max(0, width - padding.horizontal));
+    final height = painter.height;
+    painter.dispose();
+    return height + padding.vertical;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -285,11 +319,9 @@ class _PinLink extends StatelessWidget {
               padding: context.shellTokens.lock.linkPadding,
               child: Text(
                 label,
-                style: ShellText.base
-                    .merge(context.shellTokens.lock.link)
-                    .copyWith(
-                      color: color ?? context.shellColors.textSecondary,
-                    ),
+                style: _style(
+                  context,
+                ).copyWith(color: color ?? context.shellColors.textSecondary),
               ),
             ),
           ),

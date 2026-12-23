@@ -1,5 +1,13 @@
 part of 'lock_screen_layer.dart';
 
+/// The fills under a key's light label, at most this strong: any stronger
+/// and the label is lost on them.
+double _keyFill(double alpha) => math.min(alpha, 0.25);
+double _pressedFill(double alpha) => math.min(alpha, 0.5);
+
+/// A press fades within this, so its fill never stays under a label.
+const Duration _longestRelease = Duration(seconds: 1);
+
 /// Responds on touch-down, like a dial pad: the highlight appears at once and
 /// fades after release. Only the key's own layer repaints.
 class _PinKeyPress extends StatefulWidget {
@@ -33,7 +41,11 @@ class _PinKeyPressState extends State<_PinKeyPress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _press.duration = Motion.scaled(context.shellTokens.lock.keyRelease);
+    _press.duration = Motion.scaled(
+      context.shellTokens.lock.keyRelease < _longestRelease
+          ? context.shellTokens.lock.keyRelease
+          : _longestRelease,
+    );
   }
 
   @override
@@ -109,7 +121,8 @@ class _PinDigitKey extends StatelessWidget {
     final foreground = _PinInk.of(context);
     final ink = enabled
         ? foreground
-        : foreground.withValues(alpha: look.keyDisabledInk);
+        : foreground.withValues(alpha: math.max(look.keyDisabledInk, 0.25));
+    final digitShare = look.digitShare.clamp(0.3, 0.9).toDouble();
     return _PinKeyPress(
       size: size,
       enabled: enabled,
@@ -119,42 +132,51 @@ class _PinDigitKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: foreground.withValues(
-            alpha: glass ? 0 : (enabled ? look.keyRest : look.keyRestDisabled),
+            alpha: glass
+                ? 0
+                : _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
           ),
           pressed: foreground.withValues(
-            alpha: glass ? look.keyPressedGlass : look.keyPressed,
+            alpha: _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
           ),
         ),
+        // Its label stays inside the key, the digit the larger part of it.
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$digit',
-                style: ShellText.base.copyWith(
-                  color: ink,
-                  fontSize: size * look.digitShare,
-                  height: 1.0,
-                  fontWeight: look.digitWeight,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$digit',
+                  style: ShellText.base.copyWith(
+                    color: ink,
+                    fontSize: size * digitShare,
+                    height: 1.0,
+                    fontWeight: look.digitWeight,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-              SizedBox(
-                height: size * look.lettersBox,
-                child: letters.isEmpty
-                    ? null
-                    : Text(
-                        letters,
-                        style: ShellText.base.copyWith(
-                          color: ink.withValues(alpha: ink.a * look.lettersInk),
-                          fontSize: size * look.lettersShare,
-                          height: 1.25,
-                          fontWeight: look.lettersWeight,
-                          letterSpacing: size * look.lettersTracking,
+                SizedBox(
+                  height: size * math.min(look.lettersBox, 0.3),
+                  child: letters.isEmpty
+                      ? null
+                      : Text(
+                          letters,
+                          style: ShellText.base.copyWith(
+                            color: ink.withValues(
+                              alpha: ink.a * look.lettersInk,
+                            ),
+                            fontSize: size * math.min(look.lettersShare, 0.25),
+                            height: 1.25,
+                            fontWeight: look.lettersWeight,
+                            letterSpacing:
+                                size * look.lettersTracking.clamp(-0.1, 0.1),
+                          ),
                         ),
-                      ),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -191,10 +213,14 @@ class _PinIconKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: look.plainKeyPressed),
+          pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
-          child: Icon(icon, size: size * look.keyGlyphShare, color: ink),
+          child: Icon(
+            icon,
+            size: size * look.keyGlyphShare.clamp(0.25, 0.8),
+            color: ink,
+          ),
         ),
       ),
     );
@@ -225,7 +251,7 @@ class _PinTextKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: look.plainKeyPressed),
+          pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
           child: Text(
@@ -233,7 +259,12 @@ class _PinTextKey extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.fade,
             softWrap: false,
-            style: ShellText.base.merge(look.textKey).copyWith(color: ink),
+            style: ShellText.base
+                .merge(look.textKey)
+                .copyWith(
+                  color: ink,
+                  fontSize: look.textKey.fontSize?.clamp(8, size * 0.4),
+                ),
           ),
         ),
       ),

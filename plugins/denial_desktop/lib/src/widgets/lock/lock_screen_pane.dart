@@ -366,7 +366,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
           // A drag on the notifications scrolls them while they have more
           // to show that way; any other drag moves the face.
           onPanDown: allowsSwipe
-              ? (details) => _notes.down(details.globalPosition)
+              ? (details) => _notes.down(details, size.height)
               : null,
           onPanStart: allowsSwipe
               ? (details) {
@@ -592,6 +592,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
               if (widget.authenticationEnabled)
                 _LockFingerprintFeedback(
                   visible: authentication.fingerprintRejected,
+                  pad: switch (revealed) {
+                    _LockCredential.pin ||
+                    _LockCredential.sim => _revealedDock?.size ?? size,
+                    _ => null,
+                  },
                 ),
             ],
           ),

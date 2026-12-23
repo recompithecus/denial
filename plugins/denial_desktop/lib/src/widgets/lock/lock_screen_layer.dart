@@ -80,6 +80,7 @@ part 'lock_auth_buttons.dart';
 part 'lock_authentication_panels.dart';
 part 'lock_notifications.dart';
 part 'lock_pin_dots.dart';
+part 'lock_pin_fit.dart';
 part 'lock_pin_frame.dart';
 part 'lock_pin_keys.dart';
 part 'lock_pin_pad.dart';

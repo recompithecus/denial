@@ -48,9 +48,14 @@ class _PinStageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final message = this.message;
-    final look = context.shellTokens.lock;
-    final scrim = ShellMediaColors.darkness.withValues(alpha: look.stageScrim);
+    // Never lighter than Denial's: the digits are light, and the wallpaper
+    // can be too.
+    final scrim = ShellMediaColors.darkness.withValues(
+      alpha: math.max(
+        context.shellTokens.lock.stageScrim,
+        ShellLockTokens.denial.stageScrim,
+      ),
+    );
     final dock = this.dock;
     final docked = dock != null;
     return Positioned(
@@ -80,99 +85,52 @@ class _PinStageFrame extends StatelessWidget {
                 focusNode: focusNode,
                 autofocus: true,
                 onKeyEvent: onKeyEvent,
-                child: SafeArea(
-                  minimum: look.stageInsets,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final keySize = math
-                          .min(
-                            constraints.maxWidth * 0.25,
-                            constraints.maxHeight * 0.11,
-                          )
-                          .clamp(64.0, 92.0)
-                          .toDouble();
-                      final compact = constraints.maxHeight < 600;
-                      return Column(
-                        children: [
-                          // Docked, the title and dots sit just above the
-                          // keys.
-                          Spacer(flex: compact || docked ? 1 : 3),
-                          FadeSnapshot(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final link = this.link;
+                    final fit = _PinFit.of(
+                      context,
+                      constraints.biggest,
+                      docked: docked,
+                      link: link != null,
+                    );
+                    return CustomMultiChildLayout(
+                      delegate: _PinStageLayout(fit, docked: docked),
+                      children: [
+                        LayoutId(
+                          id: _PinPart.head,
+                          child: FadeSnapshot(
                             opacity: reveal,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  icon,
-                                  size: look.stageGlyph,
-                                  color:
-                                      ShellMediaColors.lightForegroundSecondary,
-                                ),
-                                SizedBox(height: look.stageGlyphGap),
-                                Text(
-                                  title,
-                                  textAlign: TextAlign.center,
-                                  style: ShellText.base
-                                      .merge(look.title)
-                                      .copyWith(
-                                        color: ShellMediaColors.lightForeground,
-                                      ),
-                                ),
-                                SizedBox(height: look.titleGap),
-                                CompositedTranslation(
-                                  translation: shakeOffset,
-                                  devicePixelRatio:
-                                      MediaQuery.devicePixelRatioOf(context),
-                                  child: _PinDots(
-                                    length: length,
-                                    filled: filled,
-                                    error: error,
-                                  ),
-                                ),
-                                SizedBox(height: look.dotsGap),
-                                SizedBox(
-                                  height: look.messageHeight,
-                                  child: message == null
-                                      ? null
-                                      : Semantics(
-                                          liveRegion: true,
-                                          child: Text(
-                                            message,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.center,
-                                            style: ShellText.base
-                                                .merge(look.message)
-                                                .copyWith(color: messageColor),
-                                          ),
-                                        ),
-                                ),
-                              ],
-                            ),
+                            child: _head(context, fit),
                           ),
-                          if (docked)
-                            SizedBox(height: look.padGap)
-                          else
-                            Spacer(flex: compact ? 1 : 2),
-                          _PinPad(
-                            keySize: keySize,
+                        ),
+                        LayoutId(
+                          id: _PinPart.pad,
+                          child: _PinPad(
+                            keySize: fit.keySize,
+                            columnGap: fit.columnGap,
+                            rowGap: fit.rowGap,
                             reveal: reveal,
                             glass: true,
                             enabled: enabled,
                             onDigit: onDigit,
                             leading:
-                                leading?.call(keySize) ??
-                                SizedBox.square(dimension: keySize),
-                            trailing: trailing(keySize),
+                                leading?.call(fit.keySize) ??
+                                SizedBox.square(dimension: fit.keySize),
+                            trailing: trailing(fit.keySize),
                           ),
-                          SizedBox(height: compact ? 10 : 22),
-                          if (link case final link?)
-                            FadeSnapshot(opacity: reveal, child: link),
-                          SizedBox(height: compact ? 4 : 10),
-                        ],
-                      );
-                    },
-                  ),
+                        ),
+                        if (link != null)
+                          LayoutId(
+                            id: _PinPart.link,
+                            child: FadeSnapshot(
+                              opacity: reveal,
+                              child: _PinShrink(width: fit.width, child: link),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -181,4 +139,92 @@ class _PinStageFrame extends StatelessWidget {
       ),
     );
   }
+
+  /// The glyph, the title, the dots and the message line.
+  Widget _head(BuildContext context, _PinFit fit) {
+    final message = this.message;
+    final look = context.shellTokens.lock;
+    return _PinShrink(
+      width: fit.width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: fit.glyph,
+            color: ShellMediaColors.lightForegroundSecondary,
+          ),
+          SizedBox(height: fit.glyphGap),
+          _PinShrink(
+            width: fit.width,
+            height: fit.titleHeight,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: ShellText.base
+                  .merge(look.title)
+                  .copyWith(color: ShellMediaColors.lightForeground),
+            ),
+          ),
+          SizedBox(height: fit.titleGap),
+          CompositedTranslation(
+            translation: shakeOffset,
+            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            child: _PinShrink(
+              height: fit.dots,
+              child: _PinDots(length: length, filled: filled, error: error),
+            ),
+          ),
+          SizedBox(height: fit.dotsGap),
+          SizedBox(
+            height: fit.message,
+            child: message == null
+                ? null
+                : Semantics(
+                    liveRegion: true,
+                    child: _PinShrink(
+                      width: fit.width,
+                      child: Text(
+                        message,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: ShellText.base
+                            .merge(look.message)
+                            .copyWith(color: messageColor),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [child] at its own size, or drawn smaller where it is given less.
+/// [width] is where its text wraps.
+class _PinShrink extends StatelessWidget {
+  const _PinShrink({
+    this.width = double.infinity,
+    this.height = double.infinity,
+    required this.child,
+  });
+
+  final double width;
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: height),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: child,
+      ),
+    ),
+  );
 }

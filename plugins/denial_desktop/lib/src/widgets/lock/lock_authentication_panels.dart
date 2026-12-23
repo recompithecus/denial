@@ -581,76 +581,118 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
 }
 
 /// Independent feedback also appears before the password panel is opened.
+/// It stays on the screen, and above the PIN pad while one is up.
 class _LockFingerprintFeedback extends StatelessWidget {
-  const _LockFingerprintFeedback({required this.visible});
+  const _LockFingerprintFeedback({required this.visible, required this.pad});
 
   final bool visible;
 
+  /// The size of the stage a PIN pad shows in, and null without one.
+  final Size? pad;
+
+  /// Under this much room a hint could not be read: it does not show.
+  static const double _leastRoom = 24;
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
-    final look = context.shellTokens.lock;
-    return Positioned(
-      top: look.hintTop,
-      left: 24,
-      right: 24,
-      child: SafeArea(
-        bottom: false,
-        child: IgnorePointer(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : look.hintFade,
-              child: visible
-                  ? Semantics(
-                      key: const ValueKey('fingerprint-rejected'),
-                      liveRegion: true,
-                      child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: look.hintMaxWidth,
-                        ),
-                        padding: look.hintPadding,
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHigh,
-                          borderRadius: context.shellTheme.borderRadius(
-                            look.hintRadius,
-                          ),
-                          border: Border.all(
-                            color: colors.performanceBad.withValues(
-                              alpha: look.hintBorder,
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ExcludeSemantics(
-                              child: Icon(
-                                Icons.fingerprint_rounded,
-                                color: colors.performanceBad,
-                                size: look.hintGlyph,
-                              ),
-                            ),
-                            SizedBox(width: look.hintGap),
-                            Flexible(
-                              child: Text(
-                                context.l10n.lockFingerprintNotRecognized,
-                                style: ShellText.base
-                                    .merge(look.hintText)
-                                    .copyWith(color: colors.textPrimary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
+    final pad = this.pad;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final inset = MediaQuery.paddingOf(context);
+            final foot = pad == null
+                ? constraints.maxHeight
+                : _padTop(context, Size(pad.width, constraints.maxHeight));
+            final hintTop = context.shellTokens.lock.hintTop;
+            final top =
+                inset.top +
+                math.min(hintTop, constraints.maxHeight - inset.top - 120);
+            final room = foot - top;
+            if (room < _leastRoom) return const SizedBox.shrink();
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                24 + inset.left,
+                top,
+                24 + inset.right,
+                constraints.maxHeight - foot,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: _PinShrink(
+                  width: math.max(
+                    0,
+                    constraints.maxWidth - 48 - inset.horizontal,
+                  ),
+                  child: _hint(context),
+                ),
+              ),
+            );
+          },
         ),
       ),
+    );
+  }
+
+  /// The top of the pad in a [stage], as high as it can be.
+  static double _padTop(BuildContext context, Size stage) {
+    final fit = _PinFit.of(context, stage, docked: false, link: true);
+    final label = context.l10n.lockUsePassword;
+    return fit.padTop(
+      stage.height,
+      _PinLink.heightOf(context, label, fit.width),
+    );
+  }
+
+  Widget _hint(BuildContext context) {
+    final colors = context.shellColors;
+    final look = context.shellTokens.lock;
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : look.hintFade,
+      child: visible
+          ? Semantics(
+              key: const ValueKey('fingerprint-rejected'),
+              liveRegion: true,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: look.hintMaxWidth),
+                padding: look.hintPadding,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh,
+                  borderRadius: context.shellTheme.borderRadius(
+                    look.hintRadius,
+                  ),
+                  border: Border.all(
+                    color: colors.performanceBad.withValues(
+                      alpha: look.hintBorder,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.fingerprint_rounded,
+                        color: colors.performanceBad,
+                        size: look.hintGlyph,
+                      ),
+                    ),
+                    SizedBox(width: look.hintGap),
+                    Flexible(
+                      child: Text(
+                        context.l10n.lockFingerprintNotRecognized,
+                        style: ShellText.base
+                            .merge(look.hintText)
+                            .copyWith(color: colors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }
