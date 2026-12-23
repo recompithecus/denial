@@ -12,6 +12,9 @@ class ShellShadeTokens {
     this.wideSpinner = 20,
     this.glyphGap = 2,
     this.lineGap = 3,
+    this.meterGap = 5,
+    this.meterHeight = 3,
+    this.meterTrack = 0.16,
     this.smallGlyph = 30,
     this.smallSpinner = 22,
     this.spinnerStroke = 2,
@@ -53,6 +56,13 @@ class ShellShadeTokens {
 
   /// A tile's name to the line under it.
   final double lineGap;
+
+  /// A wide tile's meter (Mobile data's share of its limit): its gap
+  /// under the line above, its height, and its track as the tile's ink at
+  /// this alpha. It is rounded at its ends.
+  final double meterGap;
+  final double meterHeight;
+  final double meterTrack;
   final double smallGlyph;
   final double smallSpinner;
   final double spinnerStroke;
