@@ -75,6 +75,29 @@ abstract final class ShadeHeaderClock {
 
   /// Reference-unit gap between the status row and the header block.
   static const double statusGap = 12;
+
+  /// Reference-unit width of the quick-settings header actions at the end
+  /// of the block: three round buttons and the gaps between them.
+  static const double actionsWidth = 36.0 * 3 + 12 * 2;
+
+  /// Reference-unit space kept between the clock or date and the actions.
+  static const double actionsGap = 12;
+
+  /// The width, in logical pixels, that the grown clock and the date may
+  /// take in a header [width] wide: from the clock's start inset to
+  /// [actionsGap] before the actions. [scale] is the shade's reference
+  /// scale and [endPadding] the view padding on the actions' side. The
+  /// actions are controls and keep their size; the clock and the date are
+  /// readouts and shrink to fit this room.
+  static double room({
+    required double width,
+    required double scale,
+    double endPadding = 0,
+  }) {
+    final reserved = (inset * 2 + actionsWidth + actionsGap) * scale;
+    final room = width - endPadding - reserved;
+    return room > 0 ? room : 0;
+  }
 }
 
 EdgeInsets _divideInsets(EdgeInsets insets, double divisor) => EdgeInsets.only(
@@ -111,11 +134,14 @@ class ShadeReferenceViewport extends StatelessWidget {
           viewInsets: _divideInsets(media.viewInsets, scale),
           systemGestureInsets: _divideInsets(media.systemGestureInsets, scale),
         );
+        // The reference box is laid out at its own size, also when it is
+        // larger than the viewport (a scale below 1), and then drawn to fill
+        // the viewport exactly.
         return ClipRect(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Transform.scale(
-              scale: scale,
+          child: SizedBox.fromSize(
+            size: viewport,
+            child: FittedBox(
+              fit: BoxFit.fill,
               alignment: Alignment.topLeft,
               child: SizedBox.fromSize(
                 size: referenceSize,
