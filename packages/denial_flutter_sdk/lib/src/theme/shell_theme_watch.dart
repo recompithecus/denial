@@ -24,6 +24,10 @@ class ShellThemeWatch {
   static const Duration _burst = Duration(milliseconds: 50);
 
   final Map<_Place, StreamSubscription<FileSystemEvent>> _watched = {};
+
+  /// Places that could not be watched: logged once and left alone, since
+  /// trying again would fail again, at once and for ever.
+  final Set<_Place> _unwatchable = {};
   Timer? _timer;
   bool _cancelled = false;
 
@@ -35,7 +39,7 @@ class ShellThemeWatch {
     for (var attempt = 0; attempt < 8 && !_cancelled; attempt++) {
       final places = <_Place>{
         for (final folder in folders) ?await _place(folder),
-      };
+      }..removeAll(_unwatchable);
       if (_cancelled || setEquals(places, _watched.keys.toSet())) return;
       for (final place in _watched.keys.toSet().difference(places)) {
         unawaited(_watched.remove(place)?.cancel());
@@ -55,9 +59,16 @@ class ShellThemeWatch {
 
   void _watch(_Place place) {
     void ended() {
-      // The folder itself went away, or can no longer be watched.
+      // The folder itself went away.
       _watched.remove(place);
       _changed();
+    }
+
+    void failed(Object error) {
+      _watched.remove(place);
+      if (_unwatchable.add(place)) {
+        debugPrint('Theme files: cannot watch ${place.folder}: $error');
+      }
     }
 
     try {
@@ -66,11 +77,11 @@ class ShellThemeWatch {
           if (_names(event).contains(place.awaited)) _changed();
         },
         onDone: ended,
-        onError: (Object _) => ended(),
+        onError: failed,
         cancelOnError: true,
       );
     } on FileSystemException catch (error) {
-      debugPrint('Theme files: cannot watch ${place.folder}: $error');
+      failed(error);
     }
   }
 

@@ -325,6 +325,29 @@ void main() {
 
 
 
+    test('a folder that cannot be watched is logged once and left', () async {
+      file().writeAsStringSync(_file());
+      Process.runSync('chmod', ['311', home.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', home.path]));
+      var looks = 0;
+      watch = ShellThemeWatch([home.path], 'quiet.json', () {
+        looks++;
+        unawaited(watch.arm());
+      });
+      await watch.arm();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(looks, lessThanOrEqualTo(1));
+      await watch.arm();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(log.where((line) => line.contains(home.path)), hasLength(1));
+      // Its parent is still followed: allowed again, it is watched again.
+      Process.runSync('chmod', ['755', home.path]);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final before = looks;
+      file().writeAsStringSync(_file(shell: _base(6)));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(looks, greaterThan(before));
+    });
 
     test('a profile switched above the folder is found by arming', () async {
       for (final (name, base) in [('one', 6), ('two', 7)]) {
