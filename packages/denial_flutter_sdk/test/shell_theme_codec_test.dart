@@ -542,6 +542,9 @@ void main() {
     refused('dark', {'textSecondary': '#5a5f6b'}, 'textSecondary');
     refused('dark', {'chip': '#f4eff4'}, 'chip');
     refused('light', {'panelBackgroundBottom': '#202020'}, 'BackgroundBottom');
+    // A see-through surface has the wallpaper behind its text.
+    refused('dark', {'surfaceContainerLow': '#001a1d23'}, 'an alpha of 0.00');
+    refused('light', {'panelBackground': '#e0f5f5f9'}, 'panelBackground');
     // See-through ink is as faint as it looks.
     refused('dark', {'textPrimary': '#20f4eff4'}, 'textPrimary');
     // The bounds: 4.5 on white is #767676, 3 is #949494.
@@ -646,6 +649,8 @@ void main() {
         'touch': {'width': 1, 'alpha': 0.24},
       },
       {'width': 1},
+      // Over what it lies round.
+      {'width': 8.1, 'alpha': 0.24},
       <String, Object?>{},
     ]) {
       expect(

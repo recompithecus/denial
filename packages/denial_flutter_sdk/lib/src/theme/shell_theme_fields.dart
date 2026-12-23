@@ -217,6 +217,9 @@ abstract class ShellThemeValue<T> {
 /// The kinds of value a theme file holds.
 abstract final class As {
   static const length = _Number('a length from 0 to 10000', 0, 10000);
+
+  /// The width of a line round a surface, which grows inward over it.
+  static const outline = _Number('a width from 0 to 8', 0, 8);
   static const textSize = _Number('a text size from 1 to 200', 1, 200);
   static const signed = _Number('a number from -100 to 100', -100, 100);
   static const share = _Number('a share from 0 to 1', 0, 1);
