@@ -691,6 +691,7 @@ class ShellLayoutSettings {
   const ShellLayoutSettings({
     this.windowLayout = DesktopWindowLayout.stacking,
     this.windowFrames = false,
+    this.snapZones = true,
     this.keyboardResizeStep = '2%',
     this.scrollingLayoutPreserveSwapSizes = true,
     this.scrollingLayoutWheelSpeed = scrollingLayoutWheelSpeedDefault,
@@ -715,6 +716,10 @@ class ShellLayoutSettings {
   /// window frame plugin ignore it.
   final bool windowFrames;
 
+  /// Whether a window dragged to an edge or a corner of the screen snaps
+  /// there. Only the stacking layout has snap zones.
+  final bool snapZones;
+
   /// Native-validated pixel or percentage amount, preserved across UI saves.
   final String keyboardResizeStep;
   final bool scrollingLayoutPreserveSwapSizes;
@@ -734,6 +739,7 @@ class ShellLayoutSettings {
   ShellLayoutSettings copyWith({
     DesktopWindowLayout? windowLayout,
     bool? windowFrames,
+    bool? snapZones,
     String? keyboardResizeStep,
     bool? scrollingLayoutPreserveSwapSizes,
     double? scrollingLayoutWheelSpeed,
@@ -753,6 +759,7 @@ class ShellLayoutSettings {
     return ShellLayoutSettings(
       windowLayout: windowLayout ?? this.windowLayout,
       windowFrames: windowFrames ?? this.windowFrames,
+      snapZones: snapZones ?? this.snapZones,
       keyboardResizeStep: keyboardResizeStep ?? this.keyboardResizeStep,
       scrollingLayoutPreserveSwapSizes:
           scrollingLayoutPreserveSwapSizes ??
@@ -785,6 +792,7 @@ class ShellLayoutSettings {
     return <String, Object?>{
       'windowLayout': windowLayout.name,
       'windowFrames': windowFrames,
+      'snapZones': snapZones,
       'keyboardResizeStep': keyboardResizeStep,
       'scrollingLayoutPreserveSwapSizes': scrollingLayoutPreserveSwapSizes,
       'scrollingLayoutWheelSpeed': scrollingLayoutWheelSpeed,
@@ -807,6 +815,7 @@ class ShellLayoutSettings {
     return other is ShellLayoutSettings &&
         other.windowLayout == windowLayout &&
         other.windowFrames == windowFrames &&
+        other.snapZones == snapZones &&
         other.keyboardResizeStep == keyboardResizeStep &&
         other.scrollingLayoutPreserveSwapSizes ==
             scrollingLayoutPreserveSwapSizes &&
@@ -829,6 +838,7 @@ class ShellLayoutSettings {
   int get hashCode => Object.hash(
     windowLayout,
     windowFrames,
+    snapZones,
     keyboardResizeStep,
     scrollingLayoutPreserveSwapSizes,
     scrollingLayoutWheelSpeed,
@@ -975,6 +985,7 @@ class ShellLockScreenSettings {
     this.showSystemStatus = true,
     this.fingerprintUnlock = true,
     this.callsApp = defaultCallsApp,
+    this.clockApp = defaultClockApp,
     this.tabletPadSide = LockPadSide.right,
     this.tabletClockX = 0.5,
     this.tabletClockY = defaultTabletClockY,
@@ -982,6 +993,7 @@ class ShellLockScreenSettings {
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
+  static const defaultClockApp = 'org.denialwm.Clock';
 
   /// Where a tablet's clock sits by default: a little above a third of the
   /// screen, as on a phone.
@@ -1008,6 +1020,10 @@ class ShellLockScreenSettings {
   /// this app's window shows over the lock screen and takes touch there.
   final String callsApp;
 
+  /// The desktop entry of the clock app. While its `alarm.ringing` notification
+  /// stands, this app's window shows over the lock screen and takes touch there.
+  final String clockApp;
+
   /// A tablet in landscape keeps a third of its lock screen for the PIN pad,
   /// on this side; the clock and notifications use the other two thirds.
   final LockPadSide tabletPadSide;
@@ -1030,6 +1046,7 @@ class ShellLockScreenSettings {
     bool? showSystemStatus,
     bool? fingerprintUnlock,
     String? callsApp,
+    String? clockApp,
     LockPadSide? tabletPadSide,
     double? tabletClockX,
     double? tabletClockY,
@@ -1045,6 +1062,7 @@ class ShellLockScreenSettings {
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
       callsApp: callsApp ?? this.callsApp,
+      clockApp: clockApp ?? this.clockApp,
       tabletPadSide: tabletPadSide ?? this.tabletPadSide,
       tabletClockX: tabletClockX ?? this.tabletClockX,
       tabletClockY: tabletClockY ?? this.tabletClockY,
@@ -1063,6 +1081,7 @@ class ShellLockScreenSettings {
       'showSystemStatus': showSystemStatus,
       'fingerprintUnlock': fingerprintUnlock,
       'callsApp': callsApp,
+      'clockApp': clockApp,
       'tabletPadSide': tabletPadSide.name,
       'tabletClockX': tabletClockX,
       'tabletClockY': tabletClockY,
@@ -1082,6 +1101,7 @@ class ShellLockScreenSettings {
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
         other.callsApp == callsApp &&
+        other.clockApp == clockApp &&
         other.tabletPadSide == tabletPadSide &&
         other.tabletClockX == tabletClockX &&
         other.tabletClockY == tabletClockY &&
@@ -1099,6 +1119,7 @@ class ShellLockScreenSettings {
     showSystemStatus,
     fingerprintUnlock,
     callsApp,
+    clockApp,
     tabletPadSide,
     tabletClockX,
     tabletClockY,
@@ -1570,7 +1591,11 @@ class ShellOskSettings {
     this.resizeApps = false,
     this.split = true,
     this.landscapeStrip = ShellOskLandscapeStrip.between,
+    this.height = 1.0,
   });
+
+  static const double minimumHeight = 0.8;
+  static const double maximumHeight = 1.3;
 
   final bool autocorrect;
   final bool keyPopup;
@@ -1578,8 +1603,12 @@ class ShellOskSettings {
   /// A keyboard on a view wide enough for it parts in two halves, one under
   /// each thumb. Off, it stays one board across the view.
   final bool split;
+
   /// Where the split keyboard's suggestions stand.
   final ShellOskLandscapeStrip landscapeStrip;
+
+  /// The height of the keys against the tuned one.
+  final double height;
 
   /// deniald resizes the phone app the keyboard types into to the space
   /// above it, once per keyboard motion, instead of the keyboard covering it.
@@ -1632,6 +1661,7 @@ class ShellOskSettings {
     bool? resizeApps,
     bool? split,
     ShellOskLandscapeStrip? landscapeStrip,
+    double? height,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -1643,6 +1673,7 @@ class ShellOskSettings {
       resizeApps: resizeApps ?? this.resizeApps,
       split: split ?? this.split,
       landscapeStrip: landscapeStrip ?? this.landscapeStrip,
+      height: height ?? this.height,
     );
   }
 
@@ -1654,6 +1685,7 @@ class ShellOskSettings {
     'resizeApps': resizeApps,
     'split': split,
     'landscapeStrip': landscapeStrip.name,
+    'height': height,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -1702,6 +1734,12 @@ class ShellOskSettings {
         json['landscapeStrip'],
         defaults.landscapeStrip,
       ),
+      height: _number(
+        json['height'],
+        defaults.height,
+        minimumHeight,
+        maximumHeight,
+      ),
     );
   }
 
@@ -1714,7 +1752,8 @@ class ShellOskSettings {
         other.activePredictionLanguage == activePredictionLanguage &&
         other.resizeApps == resizeApps &&
         other.split == split &&
-        other.landscapeStrip == landscapeStrip;
+        other.landscapeStrip == landscapeStrip &&
+        other.height == height;
   }
 
   @override
@@ -1726,6 +1765,7 @@ class ShellOskSettings {
     resizeApps,
     split,
     landscapeStrip,
+    height,
   );
 }
 
@@ -2380,6 +2420,9 @@ class ShellSettings {
         windowFrames: layoutJson['windowFrames'] is bool
             ? layoutJson['windowFrames'] as bool
             : defaults.layout.windowFrames,
+        snapZones: layoutJson['snapZones'] is bool
+            ? layoutJson['snapZones'] as bool
+            : defaults.layout.snapZones,
         scrollingLayoutWheelSpeed: _number(
           layoutJson['scrollingLayoutWheelSpeed'],
           defaults.layout.scrollingLayoutWheelSpeed,
@@ -2542,6 +2585,11 @@ class ShellSettings {
                 (lockJson['callsApp'] as String).isNotEmpty
             ? lockJson['callsApp'] as String
             : defaults.lockScreen.callsApp,
+        clockApp:
+            lockJson['clockApp'] is String &&
+                (lockJson['clockApp'] as String).isNotEmpty
+            ? lockJson['clockApp'] as String
+            : defaults.lockScreen.clockApp,
         tabletPadSide: _enumValue(
           LockPadSide.values,
           lockJson['tabletPadSide'],

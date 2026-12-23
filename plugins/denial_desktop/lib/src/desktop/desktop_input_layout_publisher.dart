@@ -12,7 +12,7 @@ import '../features/default_shell/panel_composition.dart';
 import '../state/desktop_window_switcher.dart';
 import '../state/desktop_visibility.dart';
 import '../state/input_deck.dart';
-import '../state/osk_split.dart';
+import '../state/osk_shape.dart';
 import '../state/osk_strip_halves.dart';
 import '../state/reference_shell_metrics.dart';
 
@@ -96,7 +96,7 @@ class _DesktopInputLayoutPublisherState
         ),
       ),
     );
-    ref.watch(oskSplitProvider);
+    ref.watch(oskShapeProvider);
     ref.watch(oskStripOverHalvesProvider);
     ref.watch(desktopLauncherProvider);
     ref.watch(desktopWindowFrameProvider);
@@ -212,7 +212,7 @@ class _DesktopInputLayoutPublisherState
               ? 0.0
               : ref.read(referenceShellProvider.notifier).edgePanelProgress,
           shortcuts: shell.oskShortcuts,
-          split: ref.read(oskSplitProvider),
+          shape: ref.read(oskShapeProvider),
           stripOverHalves: ref.read(oskStripOverHalvesProvider),
         ),
         panelSwipes: panelSwipes,
@@ -247,7 +247,7 @@ class _DesktopInputLayoutPublisherState
             progress: source.softwareKeyboard.progress,
             scrollStripVisible: source.softwareKeyboard.visible,
             shortcuts: source.softwareKeyboard.shortcuts,
-            split: source.softwareKeyboard.split,
+            shape: source.softwareKeyboard.shape,
             stripOverHalves: source.softwareKeyboard.stripOverHalves,
           )
         : const <Rect>[];
@@ -808,7 +808,7 @@ class _DesktopInputLayoutSource {
     bool visible,
     double progress,
     bool shortcuts,
-    bool split,
+    OskShape shape,
     bool stripOverHalves,
   })
   softwareKeyboard;
