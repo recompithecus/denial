@@ -37,7 +37,8 @@ class MobileDataUsageLine {
 ///
 /// - With a limit: what is left, and a bar of what is used.
 /// - At the limit: the bar turns red. "Off at 10 GB limit" only while
-///   mobile data really is off; still up, "Limit reached, still on".
+///   the link really is down (switched off, no session); while it is up,
+///   "Limit reached, still on".
 /// - Turned on after the limit: "No limit until Jan 1", the bar full in
 ///   ink.
 /// - No limit: what is used, with no bar.
@@ -56,16 +57,19 @@ MobileDataUsageLine? mobileDataUsageLine({
   }
   String amount(int bytes) => formatDataAmount(bytes, locale: locale);
   final dataOn = network.enabled;
+  // As divergence judges it: switched off and no session up.
+  final linkDown = !network.enabled && !network.connected;
   final used = QuickTileMeter(fraction: usage.usedFraction);
   const full = QuickTileMeter(fraction: 1, atLimit: true);
   switch (usage.state) {
-    case DataUsageState.cut when !dataOn:
+    // Also `reached` once the link is down: dmail is quicker to say so
+    // than divergence's next count.
+    case DataUsageState.cut || DataUsageState.reached when linkDown:
       return MobileDataUsageLine(
         l10n.mobileDataOffAtLimit(amount(usage.limitBytes)),
         meter: full,
         cutOff: true,
       );
-    // divergence says it cut, but data is on again: the cut did not hold.
     case DataUsageState.cut || DataUsageState.reached:
       return MobileDataUsageLine(l10n.mobileDataLimitStillOn, meter: full);
     case DataUsageState.overridden:
