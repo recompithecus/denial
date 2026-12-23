@@ -87,11 +87,29 @@ export 'src/state/output_configuration.dart'
         OutputConfigurationController,
         OutputConfigurationState,
         outputConfigurationProvider;
+export 'src/state/screen_recorder_command.dart'
+    show
+        ScreenRecorder,
+        readRecordingFacts,
+        readScreenRecordState,
+        screenRecorderArguments,
+        screenRecorderLaunch,
+        screenRecordingFrameArguments,
+        screenRecordingName,
+        screenRecordingsDirectory;
 export 'src/state/screen_recording.dart'
     show
         ScreenRecordingController,
+        ScreenRecordingEvent,
+        ScreenRecordingFailed,
+        ScreenRecordingSaved,
+        ScreenRecordingStarting,
         ScreenRecordingState,
         screenRecordingProvider;
+export 'src/state/screen_recording_file.dart'
+    show ScreenRecordingFile, readScreenRecording;
+export 'src/state/screen_recording_follow.dart'
+    show RunningRecording, ScreenRecordingFollow, ScreenRecordingStep;
 export 'src/state/screenshot_selection.dart'
     show
         ScreenshotSelectionController,
