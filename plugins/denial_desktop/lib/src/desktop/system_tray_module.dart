@@ -13,10 +13,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
+
+import 'system_tray_laid_out.dart';
 
 @immutable
 class SystemTrayIconRequest {
@@ -299,6 +302,7 @@ class SystemTrayModule extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final laidOut = ShellTrayItemScope.maybeOf(context) != null;
     final invoke =
         onInvoke ??
         (item, action, position) => ref
@@ -319,7 +323,7 @@ class SystemTrayModule extends ConsumerWidget {
             .activateMenuEntry(item, entryId);
     final buttons = <Widget>[
       for (var index = 0; index < items.length; index += 1) ...[
-        if (index > 0 && !wrap)
+        if (index > 0 && !wrap && !laidOut)
           SizedBox(width: horizontal ? 4 : 0, height: horizontal ? 0 : 4),
         _SystemTrayButton(
           key: systemTrayItemButtonKey(items[index].id),
@@ -339,6 +343,9 @@ class SystemTrayModule extends ConsumerWidget {
           : Flex(
               direction: horizontal ? Axis.horizontal : Axis.vertical,
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: laidOut
+                  ? CrossAxisAlignment.stretch
+                  : CrossAxisAlignment.center,
               children: buttons,
             ),
     );
@@ -378,6 +385,10 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
   final Set<int> _loadingSubmenus = <int>{};
   final Set<int> _failedSubmenus = <int>{};
   int _menuGeneration = 0;
+  bool _menuOpen = false;
+
+  /// How the surface around the tray lays the item out; null draws Denial's.
+  ShellTrayItemScope? _scope;
 
   /// The output the tray sits on, in scene coordinates, and the part of the
   /// menu overlay it covers. The menu stays inside it, not just inside the
@@ -392,8 +403,17 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     _menuSessions = ref.read(_systemTrayMenuSessionProvider.notifier);
   }
 
-  Future<bool> _invoke(SystemTrayAction action, Offset position) async =>
-      widget.onInvoke(widget.item, action, position);
+  Future<bool> _invoke(SystemTrayAction action, Offset position) async {
+    final done = await widget.onInvoke(widget.item, action, position);
+    if (done && mounted) _scope?.onActivated?.call();
+    return done;
+  }
+
+  void _noteMenuOpen(bool open) {
+    if (mounted && _scope != null && _menuOpen != open) {
+      setState(() => _menuOpen = open);
+    }
+  }
 
   Offset _centerPosition() {
     final box = context.findRenderObject();
@@ -441,7 +461,9 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     if (!mounted || generation != _menuGeneration) {
       return false;
     }
-    _menuController.open(position: _localPosition(position));
+    _menuController.open(
+      position: _scope == null ? _localPosition(position) : null,
+    );
     return true;
   }
 
@@ -566,13 +588,24 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         output.add(
           _menuInputRegion(
             debugLabel: 'System tray menu separator',
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              indent: 6,
-              endIndent: 6,
-              color: context.shellColors.hairlineSoft,
-            ),
+            child: _scope == null
+                ? Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 6,
+                    endIndent: 6,
+                    color: context.shellColors.hairlineSoft,
+                  )
+                : Divider(
+                    height:
+                        context.shellTheme
+                                .space(ShellDensity.of(context))
+                                .panelPad *
+                            2 +
+                        1,
+                    thickness: 1,
+                    color: context.shellColors.hairline,
+                  ),
           ),
         );
         continue;
@@ -628,11 +661,14 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
             leadingIcon: leadingIcon,
             style: style,
             onPressed: entry.enabled && entry.id > 0
-                ? () => unawaited(
-                    Future<bool>.value(
-                      widget.onInvokeMenu(widget.item, entry.id),
-                    ),
-                  )
+                ? () {
+                    unawaited(
+                      Future<bool>.value(
+                        widget.onInvokeMenu(widget.item, entry.id),
+                      ),
+                    );
+                    _scope?.onActivated?.call();
+                  }
                 : null,
             child: child,
           ),
@@ -680,6 +716,8 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     // Material's own shadow until the theme has one, and the accent's line
     // until the theme has a hairline.
     final themed = theme.tokens.elevation;
+    final laidOut = _scope != null;
+    final space = theme.space(density);
     final viewHeight = _menuArea?.height ?? MediaQuery.sizeOf(context).height;
     return MenuStyle(
       backgroundColor: WidgetStatePropertyAll<Color>(
@@ -691,7 +729,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       ),
       elevation: WidgetStatePropertyAll<double>(themed.shadow == null ? 14 : 0),
       padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-        EdgeInsets.symmetric(vertical: 4),
+        EdgeInsets.symmetric(vertical: laidOut ? space.panelPad : 4),
       ),
       minimumSize: WidgetStatePropertyAll<Size>(Size(164, 0)),
       maximumSize: WidgetStatePropertyAll<Size>(
@@ -704,7 +742,9 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       ),
       shape: WidgetStatePropertyAll<OutlinedBorder>(
         _TrayMenuShape(
-          borderRadius: theme.outerBorderRadius(10),
+          borderRadius: laidOut
+              ? BorderRadius.circular(theme.baseRadius(density))
+              : theme.outerBorderRadius(10),
           shadows: shadows,
         ),
       ),
@@ -716,6 +756,15 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     BuildContext context, {
     required bool destructive,
   }) {
+    if (_scope != null) {
+      final theme = context.shellTheme;
+      final density = ShellDensity.of(context);
+      return laidOutTrayEntryStyle(
+        context,
+        destructive: destructive,
+        shape: _rowShape(theme, density, radius: theme.baseRadius(density)),
+      );
+    }
     final accent = ShellTheme.of(context).accentPalette;
     return ButtonStyle(
       foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
@@ -819,6 +868,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         : 'System tray';
     void activate() => unawaited(_activatePrimary(_centerPosition()));
     _outputBounds = ShellInputClip.boundsOf(context);
+    final scope = _scope = ShellTrayItemScope.maybeOf(context);
     // A menu keeps to the part of its overlay between display features.
     // Cover all of the overlay outside this output with them. Padding would
     // not reach it: OverlayPortal gives its child the overlay's padding.
@@ -839,10 +889,22 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         consumeOutsideTap: false,
         useRootOverlay: false,
         clipBehavior: Clip.antiAlias,
-        style: _menuStyle(context),
-        onOpen: () => _menuSessions.show(_menuOwner, _menuController.close),
-        onClose: () => _menuSessions.clear(_menuOwner),
-        menuChildren: _buildMenuChildren(context, _menuEntries),
+        style: scope == null
+            ? _menuStyle(context)
+            : _menuStyle(context).copyWith(alignment: scope.menuAlignment),
+        alignmentOffset: scope?.menuOffset ?? Offset.zero,
+        onOpen: () {
+          _menuSessions.show(_menuOwner, _menuController.close);
+          _noteMenuOpen(true);
+        },
+        onClose: () {
+          _menuSessions.clear(_menuOwner);
+          _noteMenuOpen(false);
+        },
+        menuChildren: [
+          if (scope != null) TrayMenuOwner(title: label),
+          ..._buildMenuChildren(context, _menuEntries),
+        ],
         child: Semantics(
           button: true,
           label: label,
@@ -871,43 +933,54 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
                   ),
                   onSecondaryTapDown: (details) =>
                       unawaited(_openContextMenu(details.globalPosition)),
-                  child: SizedBox.square(
-                    dimension: 22,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: <Widget>[
-                        Center(
-                          child: SizedBox.square(
-                            key: systemTrayItemIconKey(item.id),
-                            dimension: 18,
-                            child: Opacity(
-                              opacity: passive ? 0.52 : 1,
-                              child: RepaintBoundary(
-                                child: _SystemTrayIcon(item: item),
-                              ),
-                            ),
-                          ),
+                  child: scope == null
+                      ? _icon(attention: attention, passive: passive)
+                      : LaidOutTrayItem(
+                          scope: scope,
+                          title: label,
+                          icon: _icon(attention: attention, passive: passive),
+                          menuOpen: _menuOpen,
+                          onActivate: activate,
                         ),
-                        if (attention)
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: widget.accent,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const SizedBox.square(dimension: 4),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _icon({required bool attention, required bool passive}) {
+    final item = widget.item;
+    return SizedBox.square(
+      dimension: 22,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Center(
+            child: SizedBox.square(
+              key: systemTrayItemIconKey(item.id),
+              dimension: 18,
+              child: Opacity(
+                opacity: passive ? 0.52 : 1,
+                child: RepaintBoundary(child: _SystemTrayIcon(item: item)),
+              ),
+            ),
+          ),
+          if (attention)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: const SizedBox.square(dimension: 4),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1053,9 +1126,13 @@ String _statusSemantics(SystemTrayStatus status) => switch (status) {
 };
 
 /// A highlighted entry's shape: the row, or the theme's pill inside it.
-OutlinedBorder _rowShape(ShellThemeData theme, ShellDensity density) {
+OutlinedBorder _rowShape(
+  ShellThemeData theme,
+  ShellDensity density, {
+  double? radius,
+}) {
   final inset = theme.highlightInset(density);
-  final row = theme.scaledRadius(6);
+  final row = radius ?? theme.scaledRadius(6);
   return inset == 0
       ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(row))
       : ShellPillBorder(

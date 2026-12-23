@@ -4,10 +4,8 @@
 import 'package:denial_desktop/src/core/shell_plugin_services.dart';
 import 'package:denial_desktop/src/desktop/system_tray_module.dart';
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/panels.dart';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_sdk/system.dart';
 import 'package:denial_top_bar/denial_top_bar.dart';
 import 'package:flutter/services.dart';
