@@ -276,7 +276,7 @@ void main() {
     late ShellThemeWatch watch;
 
     ShellThemeWatch follow(List<String> folders) =>
-        watch = ShellThemeWatch(folders, 'quiet.json', () => changes++);
+        watch = ShellThemeWatch(folders, 'quiet', () => changes++);
 
     /// Waits for a change, then arms again as the shell does.
     Future<void> changed() async {
@@ -423,7 +423,7 @@ void main() {
       Process.runSync('chmod', ['311', home.path]);
       addTearDown(() => Process.runSync('chmod', ['755', home.path]));
       var looks = 0;
-      watch = ShellThemeWatch([home.path], 'quiet.json', () {
+      watch = ShellThemeWatch([home.path], 'quiet', () {
         looks++;
         unawaited(watch.arm());
       });

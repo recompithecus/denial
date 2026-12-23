@@ -7,9 +7,11 @@ import 'package:path/path.dart' as p;
 
 import 'shell_design_tokens.dart';
 import 'shell_theme_file.dart';
+import 'shell_theme_fonts.dart';
 
-/// The theme files in [folders]; the first folder that has a file for an id
-/// gives that theme.
+/// The themes in [folders], each a package `<id>/theme.json` with its fonts
+/// beside it, or a single file `<id>.json`. The first folder that has either
+/// for an id gives that theme; the package goes before the file.
 class ShellThemeFiles {
   ShellThemeFiles(this.folders);
 
@@ -18,17 +20,20 @@ class ShellThemeFiles {
   /// The last version of each id's file: its content, and the theme and
   /// `shell` section in use since, which a refused version leaves alone.
   final Map<String, _Version> _versions = {};
+  final ShellThemeFonts _fonts = ShellThemeFonts();
 
   /// The theme [id]'s file gives, or null without one. A file that stopped
-  /// being valid keeps its last good theme. The same `shell` section gives
-  /// the same instance, which is how the shell compares themes.
+  /// being valid keeps its last good theme. The same `shell` section with
+  /// the same fonts gives the same instance, which is how the shell compares
+  /// themes.
   Future<ShellDesignTokens?> read(String id) async {
     if (!ShellThemeFile.isId(id)) return null;
-    final path = await _find(id);
-    if (path == null) {
+    final found = await _find(id);
+    if (found == null) {
       _versions.remove(id);
       return null;
     }
+    final (:path, :package) = found;
     final String text;
     try {
       text = await _readText(path);
@@ -36,20 +41,37 @@ class ShellThemeFiles {
       return _refuse(id, path, '$error', error);
     }
     final last = _versions[id];
-    if (last?.content == text) return last?.tokens;
+    // Before the tokens: they name the fonts as the engine has them.
+    final families = package == null
+        ? const <String, String>{}
+        : await _fonts.load(p.join(package, 'fonts'));
+    if (last?.content == text && identical(last?.families, families)) {
+      return last?.tokens;
+    }
     try {
       final unknown = <String>[];
       final json = ShellThemeFile.section(text, id, unknown);
       if (json == null) {
         // No theme for the shell: as if there were no file.
-        _versions[id] = (content: text, section: null, tokens: null);
+        _versions[id] = (
+          content: text,
+          section: null,
+          families: families,
+          tokens: null,
+        );
         return null;
       }
       final section = jsonEncode(json);
-      final tokens = section == last?.section
+      final tokens =
+          section == last?.section && mapEquals(families, last?.families)
           ? last?.tokens
-          : ShellThemeFile.tokens(json, id, unknown);
-      _versions[id] = (content: text, section: section, tokens: tokens);
+          : ShellThemeFile.tokens(json, id, unknown, families: families);
+      _versions[id] = (
+        content: text,
+        section: section,
+        families: families,
+        tokens: tokens,
+      );
       if (unknown.isNotEmpty) {
         debugPrint('Theme file $path: unknown ${unknown.join(', ')}');
       }
@@ -82,18 +104,27 @@ class ShellThemeFiles {
       _versions[id] = (
         content: content,
         section: last?.section,
+        families: last?.families ?? const {},
         tokens: last?.tokens,
       );
     }
     return last?.tokens;
   }
 
-  Future<String?> _find(String id) async {
+  /// The theme's JSON, and the folder of its package when it has one.
+  Future<({String path, String? package})?> _find(String id) async {
     for (final folder in folders) {
-      final path = p.join(folder, '$id.json');
-      // Follows symlinks, as a Nix profile's files are.
-      final type = await FileSystemEntity.type(path);
-      if (type == FileSystemEntityType.file) return path;
+      final package = p.join(folder, id);
+      for (final (path, package) in [
+        (p.join(package, 'theme.json'), package),
+        (p.join(folder, '$id.json'), null),
+      ]) {
+        // Follows symlinks, as a Nix profile's files are.
+        final type = await FileSystemEntity.type(path);
+        if (type == FileSystemEntityType.file) {
+          return (path: path, package: package);
+        }
+      }
     }
     return null;
   }
@@ -116,5 +147,6 @@ class ShellThemeFiles {
 typedef _Version = ({
   String content,
   String? section,
+  Map<String, String> families,
   ShellDesignTokens? tokens,
 });

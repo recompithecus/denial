@@ -4,7 +4,8 @@ import 'shell_design_tokens.dart';
 import 'shell_theme_codec.dart';
 import 'shell_theme_fields.dart';
 
-/// A theme file, `<data dir>/denial/themes/<id>.json`:
+/// A theme's JSON: `<data dir>/denial/themes/<id>.json`, or `theme.json` in
+/// a package `<data dir>/denial/themes/<id>/`:
 ///
 /// ```json
 /// {"format": 1, "id": "quiet", "name": "Quiet", "shell": {}, "apps": {}}
@@ -56,15 +57,20 @@ abstract final class ShellThemeFile {
   /// The theme [id] that [section] describes. Throws a [FormatException]
   /// naming the first field that is wrong; [unknown] gets the names of
   /// fields this build does not know.
+  ///
+  /// [families] gives the engine's name for each font family the theme
+  /// brings along; a family that is not among them is the system's.
   static ShellDesignTokens tokens(
     Object? section,
     String id,
-    List<String> unknown,
-  ) => ShellThemeReader.readObject(
+    List<String> unknown, {
+    Map<String, String> families = const {},
+  }) => ShellThemeReader.readObject(
     section,
     'shell',
     unknown,
     (fields) => shellDesignTokens(fields, ShellDesignTokens.denial, id: id),
+    families: families,
   );
 
   /// The `shell` section that reads back as [tokens]: the fields that differ

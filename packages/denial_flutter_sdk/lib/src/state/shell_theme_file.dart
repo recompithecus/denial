@@ -36,7 +36,7 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
   ShellThemeChoice build() {
     _files = ShellThemeFiles(ref.watch(runtimePathsProvider).shellThemeDirs());
     // Every settings change looks again, not only another theme: it is what
-    // finds a file whose change no folder watch can see (a Nix profile
+    // finds a theme whose change no folder watch can see (a Nix profile
     // switch). An unchanged file changes nothing.
     ref.listen(shellSettingsProvider, (_, _) => _look());
     ref.onDispose(_stopWatching);
@@ -74,10 +74,9 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
       state = (id: id, file: null, searching: false);
       return;
     }
-    final name = '$id.json';
-    if (_watch?.name != name) {
+    if (_watch?.id != id) {
       _stopWatching();
-      _watch = ShellThemeWatch(_files.folders, name, _look);
+      _watch = ShellThemeWatch(_files.folders, id, _look);
     }
     await _watch?.arm();
     final file = await _files.read(id);
