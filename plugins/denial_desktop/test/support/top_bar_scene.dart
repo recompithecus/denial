@@ -6,10 +6,11 @@ import 'package:denial_desktop/src/desktop/system_tray_module.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_sdk/system.dart';
 import 'package:denial_top_bar/denial_top_bar.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,65 @@ typedef HeldProvider<T> = NotifierProvider<Held<T>, T>;
 
 HeldProvider<T> _held<T>(T first) =>
     NotifierProvider<Held<T>, T>(() => Held<T>(first));
+
+/// A theme that picks the strip, with every token the strip reads set apart
+/// from Denial's.
+const stripTokens = ShellDesignTokens(
+  id: 'strip',
+  type: ShellTypeScale(
+    touch: ShellTypeSteps(
+      display: ShellTypeStep(34, FontWeight.w500),
+      heading: ShellTypeStep(26, FontWeight.w500),
+      title: ShellTypeStep(20, FontWeight.w500),
+      body: ShellTypeStep(16, FontWeight.w400),
+      caption: ShellTypeStep(14, FontWeight.w400),
+    ),
+    pointer: ShellTypeSteps(
+      display: ShellTypeStep(22, FontWeight.w500, height: 1.15),
+      heading: ShellTypeStep(17, FontWeight.w500, height: 1.25),
+      title: ShellTypeStep(14, FontWeight.w500, height: 1.25),
+      body: ShellTypeStep(12, FontWeight.w400, height: 1.3),
+      caption: ShellTypeStep(12, FontWeight.w400, height: 1.3),
+    ),
+    regular: FontWeight.w400,
+    medium: FontWeight.w500,
+  ),
+  radii: ShellRadiusScale(pointerShare: 0.5),
+  surfaces: ShellSurfaces.opaque,
+  states: ShellStateStyle(
+    opaqueTiers: true,
+    inFlowOutlines: false,
+    highlightInset: ShellByInput(touch: 5.5, pointer: 3),
+    accentFills: false,
+    pressTier: true,
+  ),
+  elevation: ShellElevationTokens(
+    hairline: ShellByInput.both(ShellHairline(width: 1, alpha: 0.24)),
+    shadow: ShellByInput.both(
+      ShellElevationShadow(offset: Offset(0, 8), blur: 26, alpha: 0.45),
+    ),
+  ),
+  components: ShellComponentTokens(topBar: ShellTopBarShape.strip),
+);
+
+class _Mark implements ShellStatusMark {
+  const _Mark(this.id, this.icon, this.label);
+
+  @override
+  final String id;
+  final IconData icon;
+  final String label;
+
+  @override
+  StatusMarkState? watch(BuildContext context, WidgetRef ref) =>
+      StatusMarkState(icon: icon, label: label);
+}
+
+/// Two marks as plugins give them for the phone's status bar.
+const barMarks = <ShellStatusMark>[
+  _Mark('test.silent', Icons.mode_fan_off_outlined, 'Silent mode'),
+  _Mark('test.caffeine', Icons.coffee_outlined, 'Caffeine'),
+];
 
 MprisPlaybackState barTrack({
   String title = 'Weightless',
@@ -133,6 +193,8 @@ class BarFixture {
   final HeldProvider<List<GpuLoad>> gpus;
   final HeldProvider<AsyncValue<DateTime>> clock;
   final HeldProvider<AsyncValue<MprisPlaybackState>> media;
+
+  static const noBattery = BatteryStatus(capacity: null, charging: false);
 
   /// The calls the bar made, in order.
   final List<String> calls = [];
@@ -275,11 +337,13 @@ class BarOnWallpaper extends ConsumerStatefulWidget {
     required this.fixture,
     this.side = PanelEdge.top,
     this.thickness = 33,
+    this.marks = const [],
   });
 
   final BarFixture fixture;
   final PanelEdge side;
   final double thickness;
+  final List<ShellStatusMark> marks;
 
   @override
   ConsumerState<BarOnWallpaper> createState() => _BarOnWallpaperState();
@@ -316,6 +380,7 @@ class _BarOnWallpaperState extends ConsumerState<BarOnWallpaper> {
                   monitorId: 0,
                   side: side,
                   services: _services,
+                  statusMarks: widget.marks,
                 ),
               ),
             ],
@@ -332,12 +397,17 @@ SurfaceScene topBarScene(
   String name = 'top-bar',
   PanelEdge side = PanelEdge.top,
   double thickness = 33,
+  List<ShellStatusMark> marks = const [],
   Future<void> Function(WidgetTester tester)? then,
 }) => (
   name: name,
   overrides: () => const [],
-  build: (size, props) =>
-      BarOnWallpaper(fixture: fixture(), side: side, thickness: thickness),
+  build: (size, props) => BarOnWallpaper(
+    fixture: fixture(),
+    side: side,
+    thickness: thickness,
+    marks: marks,
+  ),
   then: (tester, size, props) async {
     // Denial's cards spring in one after another.
     for (var i = 0; i < 8; i++) {
