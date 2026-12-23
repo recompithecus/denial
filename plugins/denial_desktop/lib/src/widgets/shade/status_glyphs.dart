@@ -483,9 +483,7 @@ class _SignalPainter extends CustomPainter {
     canvas.scale(size.height / _grid);
     final lit = Paint()..color = color;
     final dim = Paint()
-      ..color = color.withValues(
-        alpha: lines == null ? _dimAlpha : _LineMarks.dimAlpha,
-      );
+      ..color = color.withValues(alpha: lines?.dimAlpha ?? _dimAlpha);
     final badged = mark != CellularMark.bars;
     canvas.save();
     if (badged) {
@@ -641,9 +639,7 @@ class _WifiPainter extends CustomPainter {
     canvas.scale(size.height / _grid);
     Color tone(int segment) => segment < level
         ? color
-        : color.withValues(
-            alpha: lines == null ? _dimAlpha : _LineMarks.dimAlpha,
-          );
+        : color.withValues(alpha: lines?.dimAlpha ?? _dimAlpha);
     if (lines case final lines?) {
       return lines.wifi(canvas, (segment) => Paint()..color = tone(segment));
     }

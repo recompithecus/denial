@@ -5,12 +5,14 @@ part of 'status_glyphs.dart';
 /// the same states; only the drawing differs. Filled paths and rounded
 /// rectangles alone, as Denial's marks are, and for their reason.
 class _LineMarks {
-  const _LineMarks._(this.width);
+  const _LineMarks._(this.width, this.dimAlpha);
 
   /// The theme's, or null for Denial's own.
   static _LineMarks? of(BuildContext context) {
     final stroke = ShellIconScope.of(context)?.stroke;
-    return stroke == null ? null : _LineMarks._(stroke * _grid / _ink);
+    if (stroke == null) return null;
+    final coarse = (MediaQuery.maybeDevicePixelRatioOf(context) ?? 1) < 1.5;
+    return _LineMarks._(stroke * _grid / _ink, coarse ? 0.32 : 0.42);
   }
 
   /// A line's width on the marks' grid: `icons.stroke`, at the size an icon
@@ -22,8 +24,10 @@ class _LineMarks {
   /// picture, so they are a little heavier than the icons beside them.
   static const double _ink = 15;
 
-  /// Unlit parts: a thin one at Denial's 0.3 cannot be seen.
-  static const double dimAlpha = 0.42;
+  /// Unlit parts. On a phone a thin one at Denial's 0.3 cannot be seen. On a
+  /// 1x desk a thin lit part falls between two pixels and pales, so the unlit
+  /// ones have to be further from it.
+  final double dimAlpha;
 
   /// Thinner, a lit part no longer stands out from an unlit one.
   double get _line => math.max(width, 1);
@@ -113,8 +117,9 @@ class _LineMarks {
   }
 
   @override
-  bool operator ==(Object other) => other is _LineMarks && other.width == width;
+  bool operator ==(Object other) =>
+      other is _LineMarks && other.width == width && other.dimAlpha == dimAlpha;
 
   @override
-  int get hashCode => width.hashCode;
+  int get hashCode => Object.hash(width, dimAlpha);
 }
