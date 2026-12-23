@@ -7,8 +7,9 @@ import 'package:denial_desktop/src/features/default_shell/panel_composition.dart
 import 'package:denial_desktop/src/launcher/photos/photo_search_providers.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
@@ -61,16 +62,26 @@ class FakePhotoService implements PhotoSearchService {
   Future<void> close() async {}
 }
 
+const OskShape _shape = (split: false, height: 1.0);
+
+/// The shell with the keyboard down, or up for the drawer's field and drawn
+/// [keyboard] tall.
 class _Shell extends ReferenceShellController {
   _Shell({required this.keyboard, required this.locked});
 
-  final bool keyboard;
+  final double keyboard;
   final bool locked;
 
   @override
-  ReferenceShellState build() => ReferenceShellState.initial(
-    ShellState(windows: const [], windowSnapshotSequence: 0, locked: locked),
-  ).copyWith(edgePanelVisible: keyboard);
+  ReferenceShellState build() {
+    reportEdgePanelExtent(keyboard);
+    return ReferenceShellState.initial(
+      ShellState(windows: const [], windowSnapshotSequence: 0, locked: locked),
+    ).copyWith(
+      edgePanelVisible: keyboard > 0,
+      keyboardFieldRides: keyboard > 0,
+    );
+  }
 }
 
 class _Grid extends HomeGridController {
@@ -183,10 +194,19 @@ Future<DrawerLog> pumpPhotoDrawer(
     ProviderScope(
       overrides: [
         referenceShellProvider.overrideWith(
-          () => _Shell(keyboard: keyboard, locked: locked),
+          () => _Shell(
+            keyboard: keyboard
+                ? ReferenceShellMetrics.edgePanelHeight(
+                    size,
+                    shortcuts: false,
+                    shape: _shape,
+                  )
+                : 0,
+            locked: locked,
+          ),
         ),
         launcherSourcesProvider.overrideWithValue(const []),
-        oskSplitProvider.overrideWithValue(false),
+        oskShapeProvider.overrideWithValue(_shape),
         homeGridControllerProvider.overrideWith(
           () => _Grid(showLabels: showLabels),
         ),

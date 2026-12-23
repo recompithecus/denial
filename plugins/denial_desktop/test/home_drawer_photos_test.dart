@@ -5,7 +5,7 @@ import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 import 'package:denial_desktop/src/launcher/photos/home_drawer_photo_slivers.dart';
 import 'package:denial_desktop/src/launcher/photos/home_drawer_photo_tiles.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_results.dart';
-import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_field.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_bar.dart';
 import 'package:denial_flutter_sdk/photo_search.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -64,7 +64,7 @@ void main() {
     await tester.pump();
     expect(find.byType(HomeDrawerPhotoTile), findsNWidgets(2));
     expect(tester.getRect(find.bySemanticsLabel('Maps')), before);
-    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final field = tester.getRect(find.byType(HomeDrawerSearchBar));
     final photo = tester.getRect(find.byType(HomeDrawerPhotoTile).first);
     expect(before.bottom, lessThan(field.top));
     expect(photo.bottom, lessThan(before.top), reason: 'photos above apps');

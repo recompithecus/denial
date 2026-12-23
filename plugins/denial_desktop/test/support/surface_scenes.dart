@@ -13,7 +13,7 @@ import 'package:denial_desktop/src/launcher/widgets/home_app_menu_layer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_folder_panel.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_page_editor.dart';
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
@@ -82,7 +82,7 @@ Future<void> pumpSurface(
       overrides: [
         referenceShellProvider.overrideWith(_Shell.new),
         launcherSourcesProvider.overrideWithValue(const []),
-        oskSplitProvider.overrideWithValue(false),
+        oskShapeProvider.overrideWithValue((split: false, height: 1.0)),
         effectiveShellPresentationProvider.overrideWithValue(
           ReferenceShellProfile.mobile,
         ),

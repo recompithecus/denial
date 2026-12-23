@@ -60,6 +60,24 @@ class HomeSheetPullPhysics extends ClampingScrollPhysics {
   ) => pulling() ? null : super.createBallisticSimulation(position, velocity);
 }
 
+/// An app as the drawer draws it: home's tile, or the theme's own denser one.
+class HomeDrawerAppFace extends StatelessWidget {
+  const HomeDrawerAppFace({super.key, required this.app, this.showLabel = true});
+
+  final HomeGridItem app;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) => HomeDrawerMetrics.of(context).ownTiles
+      ? HomeDrawerTileFace(
+          icon: HomeItemIcon(item: app),
+          name: HomeAppTile.nameOf(context, app),
+          showLabel: showLabel,
+        )
+      : HomeGridItemCard(item: app, allowMerge: false, showLabel: showLabel);
+}
+
+/// An app of the drawer: a tap opens it, a hold hands it on.
 class HomeDrawerAppTile extends StatelessWidget {
   const HomeDrawerAppTile({
     super.key,
@@ -114,17 +132,7 @@ class HomeDrawerAppTile extends StatelessWidget {
                 },
               ),
       },
-      child: HomeDrawerMetrics.of(context).ownTiles
-          ? HomeDrawerTileFace(
-              icon: HomeItemIcon(item: app),
-              name: HomeAppTile.nameOf(context, app),
-              showLabel: showLabel,
-            )
-          : HomeGridItemCard(
-              item: app,
-              allowMerge: false,
-              showLabel: showLabel,
-            ),
+      child: HomeDrawerAppFace(app: app, showLabel: showLabel),
     );
   }
 }

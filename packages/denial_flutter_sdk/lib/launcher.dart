@@ -49,6 +49,7 @@ class LauncherApplication {
     required this.id,
     required this.name,
     required this.searchableText,
+    this.description = '',
   });
 
   final String id;
@@ -56,6 +57,10 @@ class LauncherApplication {
 
   /// Normalized lowercase application metadata for searching.
   final String searchableText;
+
+  /// What the application says it is, such as "Web Browser": its generic name
+  /// and its comment. A search finds it by these after everything else.
+  final String description;
 }
 
 /// Current host data and actions. Rebuilt when catalog, locale, history or
