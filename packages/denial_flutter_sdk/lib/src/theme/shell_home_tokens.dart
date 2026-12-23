@@ -43,25 +43,14 @@ class ShellHomeTokens {
 @immutable
 class ShellDrawerTokens {
   const ShellDrawerTokens({
-    this.fieldHeight = 60,
-    this.glyph = 24,
-    this.pillArea = 72,
+    this.fieldHeight = 72,
+    this.glyph = 30,
+    this.pillArea = 60,
     this.narrowWidth = 400,
-    this.fieldText = const TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w500,
-      height: 1.25,
-      letterSpacing: 0,
-      decoration: TextDecoration.none,
-    ),
+    this.fieldText = const TextStyle(fontSize: 21),
     this.placeholderWeight = FontWeight.w400,
-    this.emptyText = const TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.w400,
-      height: 1.3,
-      letterSpacing: 0,
-      decoration: TextDecoration.none,
-    ),
+    this.emptyText = const TextStyle(fontSize: 20),
+    this.recentText = const TextStyle(fontSize: 16, height: 1.3),
     this.icon,
     this.tileMaxWidth,
     this.minColumns = 4,
@@ -91,21 +80,24 @@ class ShellDrawerTokens {
   /// A glyph inside the field.
   final double glyph;
 
-  /// Under the last row while the keyboard is down: room for the home
-  /// gesture pill.
+  /// Under the field while the keyboard is down: room for the home gesture
+  /// pill.
   final double pillArea;
 
   /// Below this width the drawer's edge drops to half a unit.
   final double narrowWidth;
 
-  /// What is typed in the field.
+  /// What is typed in the field, over the shell's base text.
   final TextStyle fieldText;
 
   /// The placeholder's weight; it takes [fieldText] otherwise.
   final FontWeight placeholderWeight;
 
-  /// The line under the field when a search finds nothing.
+  /// The line said when a search finds nothing, over the shell's base text.
   final TextStyle emptyText;
+
+  /// The word over the Recent row, over the shell's base text.
+  final TextStyle recentText;
 }
 
 /// What an open folder's panel is made of.
