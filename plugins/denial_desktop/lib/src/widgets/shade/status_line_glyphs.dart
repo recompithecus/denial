@@ -96,6 +96,7 @@ class _LineMarks {
   }
 
   static const double _batteryCorner = 3.4;
+  static const _chargeCorner = 1.2;
 
   /// The gap between the case and a full charge.
   static const double _batteryGap = 1.3;
@@ -107,7 +108,7 @@ class _LineMarks {
       inset,
       _batteryBody - inset,
       _grid - inset,
-      const Radius.circular(1.2),
+      const Radius.circular(_chargeCorner),
     );
   }
 
