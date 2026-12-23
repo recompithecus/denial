@@ -114,6 +114,32 @@ void main() {
       int at(ByteData bytes, Offset point) => bytes.getUint8(
         (point.dy.floor() * size.width.toInt() + point.dx.floor()) * 4,
       );
+      // Nothing of it on the surface's own rows, which it is no part of.
+      for (final rect in rects) {
+        final own = rect.deflate(1);
+        final others = [
+          for (final other in rects)
+            if (other != rect)
+              shadowReach(other, const [
+                ShellSurfaceShadow(offset: Offset(0, 9), blurRadius: 30),
+              ]),
+        ];
+        for (var y = own.top.ceilToDouble(); y < own.bottom; y++) {
+          for (var x = own.left.ceilToDouble(); x < own.right; x++) {
+            final point = Offset(x, y);
+            if (!(Offset.zero & size).contains(point)) continue;
+            // A round corner is outside it.
+            if ((x - rect.center.dx).abs() > rect.width / 2 - 36 &&
+                (y - rect.center.dy).abs() > rect.height / 2 - 36) {
+              continue;
+            }
+            if (others.any((other) => other.contains(point))) continue;
+            if (at(lit, point) != at(bare, point)) {
+              fail('the shadow lies on $rect itself, at $point');
+            }
+          }
+        }
+      }
       var checked = 0;
       for (final rect in rects) {
         // Clear of the edge's own antialiasing, on the sides in view.
