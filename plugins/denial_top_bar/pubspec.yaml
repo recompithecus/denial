@@ -25,3 +25,8 @@ denial_plugin:
   provides:
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellSurface
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellWorkArea
+  requires:
+    - contract: package:denial_flutter_sdk/status_bar.dart#ShellStatusMark
+      label: Status bar marks
+      min: 0
+      max: null
