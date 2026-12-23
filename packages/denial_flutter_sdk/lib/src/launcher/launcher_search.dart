@@ -4,52 +4,77 @@ import 'package:flutter/foundation.dart';
 
 import '../../launcher.dart';
 
-/// Finds applications by what a person types. Every launcher uses this one
-/// index, so the desk launcher and the phone's drawer find the same apps in
-/// the same order, and Enter opens the same first one.
-///
-/// A query finds an application when each of its words appears in the
-/// application's searchable text (name, generic name, keywords, categories,
-/// ID). The best matches come first:
-///
-/// 1. the name starts with the query ("fi" finds Files);
-/// 2. each word starts a word of the name ("te ed" finds Text Editor,
-///    "office" finds LibreOffice Writer);
-/// 3. the name holds the query;
-/// 4. the rest of the searchable text holds each word ("browser" finds
-///    Firefox by its generic name).
-///
-/// Within a rank, applications keep the catalog's order. Case and runs of
-/// space do not matter.
+/// Finds applications by what a person types. Every launcher ranks with
+/// [matchLauncherSearch], so the desk launcher and the phone's drawer find the
+/// same apps in the same order, and Enter opens the same first one.
 ///
 /// Build it once per catalog and keep it while the catalog is the same
 /// list; [match] then costs one pass over the applications.
 class LauncherSearchIndex {
   LauncherSearchIndex(this.applications)
-    : _entries = [for (final app in applications) _IndexedApp(app)];
+    : _entries = [
+        for (final app in applications)
+          (
+            app: app,
+            entry: LauncherSearchEntry(
+              name: app.name,
+              searchableText: app.searchableText,
+              description: app.description,
+            ),
+          ),
+      ];
 
   /// The catalog, in the order a match keeps within a rank.
   final List<LauncherApplication> applications;
-  final List<_IndexedApp> _entries;
+  final List<({LauncherApplication app, LauncherSearchEntry entry})> _entries;
 
   /// The applications that [query] finds, best first. A blank query finds
   /// every one, in catalog order.
-  List<LauncherApplication> match(String query) {
-    final normalized = _normalize(query);
-    if (normalized.isEmpty) {
-      return applications;
-    }
-    final terms = normalized.split(' ');
-    final ranks = List.generate(_rankCount, (_) => <LauncherApplication>[]);
-    for (final entry in _entries) {
-      final rank = entry.rank(normalized, terms);
-      if (rank != null) ranks[rank].add(entry.app);
-    }
-    return List.unmodifiable([for (final rank in ranks) ...rank]);
-  }
+  List<LauncherApplication> match(String query) => query.trim().isEmpty
+      ? applications
+      : List.unmodifiable([
+          for (final found in matchLauncherSearch(
+            _entries,
+            (item) => item.entry,
+            query,
+          ))
+            found.app,
+        ]);
 }
 
-const _rankCount = 4;
+/// The [applications] that [query] finds, best first; [entryOf] gives what a
+/// search reads of each. A blank query finds them all.
+///
+/// A query finds an application when each of its words appears in what the
+/// search reads of it. The best matches come first:
+///
+/// 1. the name starts with the query ("fi" finds Files);
+/// 2. each word starts a word of the name ("te ed" finds Text Editor,
+///    "office" finds LibreOffice Writer);
+/// 3. the name holds the query;
+/// 4. the searchable text (ID, name, categories, keywords) holds each word;
+/// 5. it does with the description, the generic name and the comment
+///    ("browser" finds Firefox by its generic name).
+///
+/// Within a rank, applications keep their order. Case and runs of space do
+/// not matter.
+List<T> matchLauncherSearch<T>(
+  Iterable<T> applications,
+  LauncherSearchEntry Function(T application) entryOf,
+  String query,
+) {
+  final normalized = _normalize(query);
+  if (normalized.isEmpty) return List.of(applications);
+  final terms = normalized.split(' ');
+  final ranks = List.generate(_rankCount, (_) => <T>[]);
+  for (final application in applications) {
+    final rank = entryOf(application)._rank(normalized, terms);
+    if (rank != null) ranks[rank].add(application);
+  }
+  return [for (final rank in ranks) ...rank];
+}
+
+const _rankCount = 5;
 
 final _spaces = RegExp(r'\s+');
 
@@ -63,30 +88,41 @@ final _wordBreaks = RegExp(
 String _normalize(String text) =>
     text.trim().toLowerCase().replaceAll(_spaces, ' ');
 
-class _IndexedApp {
-  _IndexedApp(this.app)
-    : name = _normalize(app.name),
-      words = [
-        for (final word in app.name.split(_wordBreaks))
-          if (word.isNotEmpty) word.toLowerCase(),
-      ],
-      text = _normalize(app.searchableText);
+/// What a search reads of one application, prepared once per catalog.
+@immutable
+class LauncherSearchEntry {
+  LauncherSearchEntry({
+    required String name,
+    required String searchableText,
+    String description = '',
+  }) : _name = _normalize(name),
+       _words = [
+         for (final word in name.split(_wordBreaks))
+           if (word.isNotEmpty) word.toLowerCase(),
+       ],
+       _text = _normalize(searchableText),
+       _description = _normalize(description);
 
-  final LauncherApplication app;
-  final String name;
-  final List<String> words;
-  final String text;
+  final String _name;
+  final List<String> _words;
+  final String _text;
+  final String _description;
 
   /// 0 is the best match; null is none.
-  int? rank(String query, List<String> terms) {
-    if (name.startsWith(query)) return 0;
+  int? _rank(String query, List<String> terms) {
+    if (_name.startsWith(query)) return 0;
     if (terms.every(_startsAWord)) return 1;
-    if (name.contains(query)) return 2;
-    if (terms.every(text.contains)) return 3;
+    if (_name.contains(query)) return 2;
+    if (terms.every(_text.contains)) return 3;
+    if (terms.every(
+      (term) => _text.contains(term) || _description.contains(term),
+    )) {
+      return 4;
+    }
     return null;
   }
 
-  bool _startsAWord(String term) => words.any((word) => word.startsWith(term));
+  bool _startsAWord(String term) => _words.any((word) => word.startsWith(term));
 }
 
 /// One thing a [ShellLauncherSource] found, with a key unique across all
