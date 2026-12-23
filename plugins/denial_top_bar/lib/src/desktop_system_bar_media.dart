@@ -522,7 +522,7 @@ class _MediaPlaybackPopup extends StatelessWidget {
                     const Spacer(),
                     Semantics(
                       value:
-                          '${_formatMediaTime(position)} / ${_formatMediaTime(length)}',
+                          '${formatMediaTime(position)} / ${formatMediaTime(length)}',
                       child: ClipRRect(
                         borderRadius: context.shellTheme.borderRadius(99),
                         child: LinearProgressIndicator(
@@ -539,14 +539,14 @@ class _MediaPlaybackPopup extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            _formatMediaTime(position),
+                            formatMediaTime(position),
                             style: ShellText.systemBarCaption.copyWith(
                               color: context.shellColors.textTertiary,
                             ),
                           ),
                         ),
                         Text(
-                          _formatMediaTime(length),
+                          formatMediaTime(length),
                           style: ShellText.systemBarCaption.copyWith(
                             color: context.shellColors.textTertiary,
                           ),
@@ -664,7 +664,7 @@ class _MediaControlButtonState extends State<_MediaControlButton> {
   }
 }
 
-class _MediaArtwork extends ConsumerWidget {
+class _MediaArtwork extends StatelessWidget {
   const _MediaArtwork({
     required this.playback,
     required this.accent,
@@ -676,49 +676,16 @@ class _MediaArtwork extends ConsumerWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final uri = Uri.tryParse(playback.artUrl);
-    Widget artwork = _MediaArtworkFallback(accent: accent);
-    if (uri?.scheme == 'file') {
-      String? path;
-      try {
-        path = uri!.toFilePath();
-      } on UnsupportedError {
-        path = null;
-      }
-      if (path != null) {
-        final bytes = ref
-            .watch(context.presentationServices.imageBytes(path))
-            .value;
-        if (bytes != null) {
-          artwork = Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-            cacheWidth: 320,
-            cacheHeight: 320,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => _MediaArtworkFallback(accent: accent),
-          );
-        }
-      }
-    } else if (uri?.scheme == 'http' || uri?.scheme == 'https') {
-      artwork = Image.network(
-        playback.artUrl,
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.medium,
-        cacheWidth: 320,
-        cacheHeight: 320,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) => _MediaArtworkFallback(accent: accent),
-      );
-    }
+  Widget build(BuildContext context) {
     return RepaintBoundary(
       child: SizedBox.square(
         dimension: size,
         child: ClipRRect(
           borderRadius: context.shellTheme.borderRadius(18),
-          child: artwork,
+          child: MediaArt(
+            playback: playback,
+            fallback: _MediaArtworkFallback(accent: accent),
+          ),
         ),
       ),
     );
@@ -752,16 +719,4 @@ class _MediaArtworkFallback extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatMediaTime(Duration value) {
-  final seconds = value.inSeconds.clamp(0, 7 * 24 * 60 * 60);
-  final hours = seconds ~/ 3600;
-  final minutes = (seconds ~/ 60) % 60;
-  final remainder = seconds % 60;
-  if (hours > 0) {
-    return '$hours:${minutes.toString().padLeft(2, '0')}:'
-        '${remainder.toString().padLeft(2, '0')}';
-  }
-  return '$minutes:${remainder.toString().padLeft(2, '0')}';
 }

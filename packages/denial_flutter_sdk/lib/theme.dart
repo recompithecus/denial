@@ -30,7 +30,8 @@ export 'src/theme/motion.dart'
         springTo,
         unit;
 export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
-export 'src/theme/shell_component_tokens.dart' show ShellComponentTokens;
+export 'src/theme/shell_component_tokens.dart'
+    show ShellComponentTokens, ShellTopBarShape;
 export 'src/theme/shell_curve_scale.dart' show ShellCurveScale;
 export 'src/theme/shell_density.dart'
     show ShellByInput, ShellDensity, ShellDensityScope;

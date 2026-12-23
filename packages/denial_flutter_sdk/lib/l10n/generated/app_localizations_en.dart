@@ -2907,6 +2907,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWorkspaceSwitchingVertical => 'Vertical';
 
   @override
+  String get systemBarMore => 'More';
+
+  @override
+  String get systemBarPowerSettings => 'Power settings';
+
+  @override
+  String systemBarWorkspacePosition(int active, int total) {
+    return '$active of $total';
+  }
+
+  @override
   String workspaceLabel(int workspace) {
     return 'Workspace $workspace';
   }

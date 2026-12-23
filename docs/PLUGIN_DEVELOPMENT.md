@@ -670,7 +670,7 @@ them all:
 |---|---|---|
 | `ShellDashboardCard` | `dashboard.dart` | A card in the desktop's dashboard |
 | `ShellQuickTile` | `dashboard.dart` | A tile in the phone's quick settings |
-| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar, for a state the user left on |
+| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar and the desktop's strip-shaped top bar, for a state the user left on |
 | `ShellLauncherSource` | `launcher.dart` | Results in the launcher's search |
 | `ShellLockWidget` | `lock_screen.dart` | A widget on the lock screen |
 
@@ -944,6 +944,10 @@ line in the log that names the field: a file in use keeps its last good
 version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
+
+`components` picks the shape of a whole part of the shell, each from a list the
+shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
+one strip in the theme's ground whose parts move into a menu as it narrows.
 
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
 to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a

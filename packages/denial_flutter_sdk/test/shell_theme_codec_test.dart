@@ -256,6 +256,7 @@ void main() {
         <String>['tabular'],
       ],
       'recents.load': ['stripe', 3, <String, Object?>{}],
+      'components.topBar': ['strips', 1, true, <String, Object?>{}],
       'recents.bad': ['red', '#fff', '#12345', 255, 'ffd2453b'],
       'home.drawer.minColumns': [0, 4.5],
       'fontFamily': [3, 'a\nb', 'x' * 129],
@@ -584,18 +585,16 @@ void main() {
     );
   });
 
-  test('components is empty: read, and a part it lacks only named', () {
-    expect(_read({'components': <String, Object?>{}}).components, isNotNull);
-    expect(
-      ShellThemeFile.sectionOf(ShellDesignTokens.denial, complete: true),
-      containsPair('components', isEmpty),
-    );
+  test('components left out are Denial\'s, and an unknown one only named', () {
+    final none = _read({'components': <String, Object?>{}}).components;
+    expect(none.topBar, ShellTopBarShape.cards);
     // A newer theme's part leaves an older shell its own shape.
     final unknown = <String>[];
-    _read({
-      'components': {'keyboard': 'sheet'},
+    final read = _read({
+      'components': {'topBar': 'strip', 'notYetHere': 'round'},
     }, unknown);
-    expect(unknown, ['shell.components.keyboard']);
+    expect(read.components.topBar, ShellTopBarShape.strip);
+    expect(unknown, ['shell.components.notYetHere']);
   });
 
   test('a part\'s kind is one the shell knows', () {
