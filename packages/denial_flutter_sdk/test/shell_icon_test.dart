@@ -24,7 +24,9 @@ void main() {
           );
       }
     }
-    final read = await tester.runAsync(() => ShellIconFamily.read(folder.path));
+    final read = await tester.runAsync(
+      () => ShellIconFamilies().read(folder.path),
+    );
     Future<bool> onTheLeft(IconData icon, TextDirection direction) async {
       await tester.pumpWidget(
         Directionality(

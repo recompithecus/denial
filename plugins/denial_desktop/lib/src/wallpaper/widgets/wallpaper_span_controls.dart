@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -316,7 +317,7 @@ class _ShellIconControlState extends State<_ShellIconControl> {
                     : context.shellColors.hairline,
               ),
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: widget.iconSize,
               color: widget.selected

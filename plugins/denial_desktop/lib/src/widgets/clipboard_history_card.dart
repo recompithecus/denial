@@ -259,7 +259,7 @@ class _ClipboardPinButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,
-            child: Icon(
+            child: ShellIcon(
               pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
               size: 13,
               color: onPressed == null
@@ -299,7 +299,7 @@ class _ClipboardDeleteButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,
-            child: Icon(
+            child: ShellIcon(
               Icons.close_rounded,
               size: 12,
               color: onPressed == null

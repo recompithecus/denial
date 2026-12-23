@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -456,14 +458,14 @@ class _WidgetPlaceholder extends StatelessWidget {
               width: 34,
               height: 34,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(
+              errorBuilder: (_, _, _) => ShellIcon(
                 Icons.widgets_rounded,
                 size: 28,
                 color: colors.panelText.withValues(alpha: 0.78),
               ),
             ),
           )
-        : Icon(
+        : ShellIcon(
             Icons.widgets_rounded,
             size: 28,
             color: colors.panelText.withValues(alpha: 0.78),

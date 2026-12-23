@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import 'shell_icon_drawing.dart';
 import 'shell_icon_family.dart';
 
 /// The theme's icons for what is below; without one, or with none in it,
@@ -36,72 +35,97 @@ class ShellIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final family = ShellIconScope.of(context);
-    final drawing = icon == null ? null : family?.of(icon!);
-    if (drawing == null) {
+    final icon = this.icon;
+    final glyph = icon == null ? null : ShellIconScope.of(context)?.of(icon);
+    if (glyph == null) {
       return Icon(icon, size: size, color: color, semanticLabel: semanticLabel);
     }
-    final theme = IconTheme.of(context);
-    final side = size ?? theme.size ?? 14;
-    final ink = color ?? theme.color!;
-    final opacity = theme.opacity ?? 1;
-    return Semantics(
-      label: semanticLabel,
-      child: ExcludeSemantics(
-        child: CustomPaint(
-          size: Size.square(side),
-          painter: _DrawingPainter(
-            drawing,
-            opacity == 1 ? ink : ink.withValues(alpha: ink.a * opacity),
-            side,
-            family!.stroke,
-            // As [Icon] turns the ones that point along the text.
-            icon!.matchTextDirection &&
-                Directionality.of(context) == TextDirection.rtl,
-          ),
-        ),
-      ),
+    return _Glyph(
+      glyph,
+      size: size,
+      color: color,
+      semanticLabel: semanticLabel,
+      // As [Icon] turns the ones that point along the text.
+      turned:
+          icon!.matchTextDirection &&
+          Directionality.of(context) == TextDirection.rtl,
     );
   }
 }
 
-class _DrawingPainter extends CustomPainter {
-  const _DrawingPainter(
-    this.drawing,
-    this.color,
-    this.side,
-    this.stroke,
-    this.mirrored,
-  );
+/// The theme's icon for [meaning], where Denial draws [orElse] of its own
+/// rather than a glyph of a font.
+class ShellMeaningIcon extends StatelessWidget {
+  const ShellMeaningIcon(
+    this.meaning, {
+    super.key,
+    this.on = false,
+    required this.size,
+    required this.color,
+    required this.orElse,
+  });
 
-  final ShellIconDrawing drawing;
+  /// A name in `theme_icons/meanings.json`.
+  final String meaning;
+  final bool on;
+  final double size;
   final Color color;
-
-  /// The icon's own size: a parent that forces a larger box, as a round
-  /// button does, gets it in the middle, as [Icon] is.
-  final double side;
-  final double stroke;
-  final bool mirrored;
+  final Widget orElse;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..save()
-      ..translate((size.width - side) / 2, (size.height - side) / 2);
-    if (mirrored) {
-      canvas
-        ..translate(side, 0)
-        ..scale(-1, 1);
-    }
-    drawing.paint(canvas, side, color, strokeWidth: stroke);
-    canvas.restore();
+  Widget build(BuildContext context) {
+    final glyph = ShellIconScope.of(context)?.glyph(meaning, on: on);
+    return glyph == null ? orElse : _Glyph(glyph, size: size, color: color);
   }
+}
+
+/// Lays [glyph] out as [Icon] does its own.
+class _Glyph extends StatelessWidget {
+  const _Glyph(
+    this.glyph, {
+    required this.size,
+    required this.color,
+    this.semanticLabel,
+    this.turned = false,
+  });
+
+  final ShellIconGlyph glyph;
+  final double? size;
+  final Color? color;
+  final String? semanticLabel;
+  final bool turned;
 
   @override
-  bool shouldRepaint(_DrawingPainter old) =>
-      !identical(old.drawing, drawing) ||
-      old.color != color ||
-      old.side != side ||
-      old.stroke != stroke ||
-      old.mirrored != mirrored;
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    final side = size ?? theme.size ?? kDefaultFontSize;
+    final opacity = theme.opacity ?? 1;
+    var ink = color ?? theme.color!;
+    if (opacity != 1) ink = ink.withValues(alpha: ink.a * opacity);
+    Widget part(int index) => RichText(
+      overflow: TextOverflow.visible,
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: glyph.parts[index].character,
+        style: glyph.style(index, side, ink),
+      ),
+    );
+    Widget drawn = glyph.parts.length == 1
+        ? part(0)
+        : Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [for (var i = 0; i < glyph.parts.length; i++) part(i)],
+          );
+    if (turned) drawn = Transform.flip(flipX: true, child: drawn);
+    return Semantics(
+      label: semanticLabel,
+      child: ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: side,
+          child: Center(child: drawn),
+        ),
+      ),
+    );
+  }
 }

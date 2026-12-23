@@ -170,7 +170,7 @@ class _ClipboardFileTile extends ConsumerWidget {
               child: ColoredBox(
                 color: accent.subtle,
                 child: thumbnail == null
-                    ? Icon(
+                    ? ShellIcon(
                         isFolder
                             ? Icons.folder_rounded
                             : Icons.insert_drive_file_rounded,
@@ -179,7 +179,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                       )
                     : thumbnail.when(
                         data: (bytes) => bytes == null
-                            ? Icon(
+                            ? ShellIcon(
                                 Icons.image_outlined,
                                 size: 24,
                                 color: accent.primary,
@@ -191,7 +191,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                                 filterQuality: FilterQuality.medium,
                                 semanticLabel:
                                     context.l10n.clipboardImageFileThumbnail,
-                                errorBuilder: (_, _, _) => Icon(
+                                errorBuilder: (_, _, _) => ShellIcon(
                                   Icons.broken_image_outlined,
                                   size: 23,
                                   color: accent.primary,
@@ -203,7 +203,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
-                        error: (_, _) => Icon(
+                        error: (_, _) => ShellIcon(
                           Icons.broken_image_outlined,
                           size: 23,
                           color: accent.primary,

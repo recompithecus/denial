@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -88,7 +89,7 @@ class _DashboardIconButtonState extends State<DashboardIconButton> {
                       color: accent.primary,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: widget.enabled

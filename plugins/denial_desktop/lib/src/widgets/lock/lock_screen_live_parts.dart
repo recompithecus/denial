@@ -310,7 +310,7 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                             ),
                             child: SizedBox.square(
                               dimension: 52,
-                              child: Icon(
+                              child: ShellIcon(
                                 Icons.person_outline_rounded,
                                 color: accent.primary,
                                 size: 26,
@@ -345,7 +345,7 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  ShellIcon(
                                     Icons.lock_open_rounded,
                                     size: 18,
                                     color: accent.onPrimary,

@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../icons/shell_icon_family.dart';
 import '../launcher/launcher_providers.dart';
 import '../settings/settings_controller.dart';
 import '../theme/shell_design_tokens.dart';
@@ -10,11 +11,12 @@ import '../theme/shell_theme_files.dart';
 import '../theme/shell_theme_watch.dart';
 
 /// The theme the shell shows: the id, and the tokens of its theme file when
-/// it has one, with the accent that file suggests. While [searching] nobody
+/// it has one, with the icons it brings and the accent it suggests. While [searching] nobody
 /// has looked for the file yet.
 typedef ShellThemeChoice = ({
   String id,
   ShellDesignTokens? file,
+  ShellIconFamily? icons,
   Color? accent,
   bool searching,
 });
@@ -46,7 +48,13 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
     final id = _picked;
     final searching = id != ShellDesignTokens.denialId;
     if (searching) scheduleMicrotask(_look);
-    return (id: id, file: null, accent: null, searching: searching);
+    return (
+      id: id,
+      file: null,
+      icons: null,
+      accent: null,
+      searching: searching,
+    );
   }
 
   void _stopWatching() {
@@ -74,7 +82,7 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
     if (id == ShellDesignTokens.denialId) {
       // Built in, never a file: nothing to read or to watch.
       _stopWatching();
-      state = (id: id, file: null, accent: null, searching: false);
+      state = (id: id, file: null, icons: null, accent: null, searching: false);
       return;
     }
     if (_watch?.id != id) {
@@ -87,6 +95,7 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
       state = (
         id: id,
         file: file,
+        icons: _files.iconsOf(id),
         accent: _files.accentOf(id),
         searching: false,
       );

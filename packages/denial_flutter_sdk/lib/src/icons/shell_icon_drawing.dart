@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui';
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
+
+import 'shell_icon_outline.dart';
 
 /// One icon of a theme: the shapes of an SVG file in the subset a theme may
 /// use, read to numbers. Nothing of the file itself is kept or run: no
@@ -133,71 +135,27 @@ class ShellIconDrawing {
     return text == '-0' ? '0' : text;
   }
 
-  /// The parts drawn at one opacity, each one stroke and one fill, so
-  /// shapes that cross do not darken where they meet.
-  late final List<({double opacity, Path? stroke, Path? fill})> _parts = () {
-    final opacities = <double>{for (final shape in _shapes) shape.opacity};
+  /// What the drawing covers with a stroke [width] wide, a part for each
+  /// opacity: outlines to fill by the nonzero rule.
+  List<({double opacity, List<List<Offset>> outlines})> outlines(double width) {
+    final parts = <double, List<List<Offset>>>{};
+    for (final shape in _shapes) {
+      final lines = flattened(shape.commands);
+      parts.putIfAbsent(shape.opacity, () => [])
+        ..addAll([
+          if (shape.stroked)
+            for (final line in lines) ...stroked(line, width),
+        ])
+        ..addAll([if (shape.filled) ...filled(lines)]);
+    }
     return [
-      for (final opacity in opacities)
-        (
-          opacity: opacity,
-          stroke: _joined((s) => s.stroked && s.opacity == opacity),
-          fill: _joined((s) => s.filled && s.opacity == opacity),
-        ),
+      for (final MapEntry(key: opacity, value: outlines) in parts.entries)
+        if (outlines.isNotEmpty) (opacity: opacity, outlines: outlines),
     ];
-  }();
-
-  Path? _joined(bool Function(_Shape) take) {
-    final chosen = _shapes.where(take);
-    if (chosen.isEmpty) return null;
-    final path = Path();
-    for (final shape in chosen) {
-      path.addPath(shape.path(), Offset.zero);
-    }
-    return path;
-  }
-
-  /// Draws into the square of [size] at the origin, [strokeWidth] in units
-  /// of the 24 grid.
-  void paint(
-    Canvas canvas,
-    double size,
-    Color color, {
-    required double strokeWidth,
-  }) {
-    canvas
-      ..save()
-      ..scale(size / grid);
-    for (final part in _parts) {
-      final ink = color.withValues(alpha: color.a * part.opacity);
-      final both = part.stroke != null && part.fill != null && ink.a < 1;
-      if (both) {
-        canvas.saveLayer(
-          const Rect.fromLTWH(-2, -2, grid + 4, grid + 4),
-          Paint()..color = Color.fromRGBO(0, 0, 0, ink.a),
-        );
-      }
-      final paint = Paint()
-        ..isAntiAlias = true
-        ..color = both ? ink.withValues(alpha: 1) : ink;
-      if (part.fill case final fill?) canvas.drawPath(fill, paint);
-      if (part.stroke case final stroke?) {
-        canvas.drawPath(
-          stroke,
-          paint
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = strokeWidth
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round,
-        );
-      }
-      if (both) canvas.restore();
-    }
-    canvas.restore();
   }
 }
 
-/// A path command with its numbers, made absolute only when it is drawn.
+/// A path command with its numbers, as the file has them.
 typedef _Command = (String, List<double>);
 
 class _Shape {
@@ -318,84 +276,6 @@ class _Shape {
       throw const FormatException('points are not pairs');
     }
     return [('M', points), if (close) ('Z', const [])];
-  }
-
-  Path path() {
-    final path = Path();
-    var x = 0.0, y = 0.0, startX = 0.0, startY = 0.0;
-    // The last curve's control point, for S and T.
-    double? cubicX, cubicY, quadX, quadY;
-    for (final (letter, n) in commands) {
-      final relative = letter == letter.toLowerCase();
-      final kind = letter.toUpperCase();
-      final step = _Numbers.counts[kind]!;
-      if (kind == 'Z') {
-        path.close();
-        x = startX;
-        y = startY;
-        cubicX = cubicY = quadX = quadY = null;
-        continue;
-      }
-      for (var i = 0; i < n.length; i += step) {
-        final dx = relative ? x : 0.0, dy = relative ? y : 0.0;
-        double? nextCubicX, nextCubicY, nextQuadX, nextQuadY;
-        switch (kind) {
-          case 'M' when i == 0:
-            startX = x = n[0] + dx;
-            startY = y = n[1] + dy;
-            path.moveTo(x, y);
-          case 'M' || 'L':
-            path.lineTo(x = n[i] + dx, y = n[i + 1] + dy);
-          case 'H':
-            path.lineTo(x = n[i] + dx, y);
-          case 'V':
-            path.lineTo(x, y = n[i] + dy);
-          case 'C' || 'S':
-            final smooth = kind == 'S';
-            final o = smooth ? i - 2 : i;
-            final x1 = smooth ? 2 * x - (cubicX ?? x) : n[o] + dx;
-            final y1 = smooth ? 2 * y - (cubicY ?? y) : n[o + 1] + dy;
-            nextCubicX = n[o + 2] + dx;
-            nextCubicY = n[o + 3] + dy;
-            x = n[o + 4] + dx;
-            y = n[o + 5] + dy;
-            path.cubicTo(x1, y1, nextCubicX, nextCubicY, x, y);
-          case 'Q':
-            nextQuadX = n[i] + dx;
-            nextQuadY = n[i + 1] + dy;
-            path.quadraticBezierTo(
-              nextQuadX,
-              nextQuadY,
-              x = n[i + 2] + dx,
-              y = n[i + 3] + dy,
-            );
-          case 'T':
-            nextQuadX = 2 * x - (quadX ?? x);
-            nextQuadY = 2 * y - (quadY ?? y);
-            path.quadraticBezierTo(
-              nextQuadX,
-              nextQuadY,
-              x = n[i] + dx,
-              y = n[i + 1] + dy,
-            );
-          case 'A':
-            x = n[i + 5] + dx;
-            y = n[i + 6] + dy;
-            path.arcToPoint(
-              Offset(x, y),
-              radius: Radius.elliptical(n[i].abs(), n[i + 1].abs()),
-              rotation: n[i + 2],
-              largeArc: n[i + 3] == 1,
-              clockwise: n[i + 4] == 1,
-            );
-        }
-        cubicX = nextCubicX;
-        cubicY = nextCubicY;
-        quadX = nextQuadX;
-        quadY = nextQuadY;
-      }
-    }
-    return path;
   }
 }
 

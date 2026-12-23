@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/effects.dart';
@@ -163,7 +165,7 @@ class _MobileRotateButtonState extends ConsumerState<MobileRotateButton>
                           dimension: _size,
                           child: RotatedBox(
                             quarterTurns: 4 - _turns,
-                            child: Icon(
+                            child: ShellIcon(
                               Icons.screen_rotation_rounded,
                               size: 24,
                               color: colors.panelText,

@@ -59,7 +59,7 @@ class _PreviewFallback extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: context.shellColors.textTertiary),
+          ShellIcon(icon, color: context.shellColors.textTertiary),
           const SizedBox(height: 6),
           Text(
             label,
@@ -106,7 +106,7 @@ class _ClipboardMessage extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Icon(icon, size: 28, color: accent.primary),
+                child: ShellIcon(icon, size: 28, color: accent.primary),
               ),
             ),
             const SizedBox(height: 15),

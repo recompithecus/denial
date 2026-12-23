@@ -48,7 +48,9 @@ abstract final class ShellThemeFile {
       );
     }
     if (!json.containsKey('shell')) return null;
-    const known = {'format', 'id', 'name', 'suggests', 'shell', 'apps'};
+    const known = {
+      'format', 'id', 'name', 'suggests', 'icons', 'shell', 'apps', //
+    };
     unknown.addAll(
       json.keys.where((key) => !known.contains(key)).map(themeQuote),
     );

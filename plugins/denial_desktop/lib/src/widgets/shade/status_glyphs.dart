@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -14,6 +16,8 @@ import 'package:denial_sdk/system.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
+
+part 'status_line_glyphs.dart';
 
 /// The status row's one set of sizes, shared by the status bar, the shade
 /// header and the lock screen.
@@ -400,6 +404,7 @@ class SignalGlyph extends StatelessWidget {
         mark: mark,
         level: active ? level.clamp(0, 4) : 0,
         color: foreground,
+        lines: _LineMarks.of(context),
       ),
     );
   }
@@ -410,11 +415,13 @@ class _SignalPainter extends CustomPainter {
     required this.mark,
     required this.level,
     required this.color,
+    required this.lines,
   });
 
   final CellularMark mark;
   final int level;
   final Color color;
+  final _LineMarks? lines;
 
   /// A state without a signal marks the corner the short bars leave empty,
   /// in a box this many units square.
@@ -475,13 +482,19 @@ class _SignalPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.height / _grid);
     final lit = Paint()..color = color;
-    final dim = Paint()..color = color.withValues(alpha: _dimAlpha);
+    final dim = Paint()
+      ..color = color.withValues(
+        alpha: lines == null ? _dimAlpha : _LineMarks.dimAlpha,
+      );
     final badged = mark != CellularMark.bars;
     canvas.save();
     if (badged) {
       canvas.clipPath(_badgedClipPath);
     }
-    for (var i = 0; i < 4; i++) {
+    if (lines case final lines?) {
+      lines.signal(canvas, (bar) => bar < level ? lit : dim);
+    }
+    for (var i = 0; i < (lines == null ? 4 : 0); i++) {
       final left = i * (_barWidth + _barGap);
       canvas.drawRRect(
         RRect.fromLTRBR(
@@ -513,7 +526,10 @@ class _SignalPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SignalPainter old) =>
-      old.mark != mark || old.level != level || old.color != color;
+      old.mark != mark ||
+      old.level != level ||
+      old.color != color ||
+      old.lines != lines;
 }
 
 // Wi-Fi ------------------------------------------------------------------
@@ -575,16 +591,25 @@ class WifiGlyph extends StatelessWidget {
         : 0;
     return CustomPaint(
       size: Size(height * _wifiWidth / _grid, height),
-      painter: _WifiPainter(level: resolvedLevel, color: foreground),
+      painter: _WifiPainter(
+        level: resolvedLevel,
+        color: foreground,
+        lines: _LineMarks.of(context),
+      ),
     );
   }
 }
 
 class _WifiPainter extends CustomPainter {
-  const _WifiPainter({required this.level, required this.color});
+  const _WifiPainter({
+    required this.level,
+    required this.color,
+    required this.lines,
+  });
 
   final int level;
   final Color color;
+  final _LineMarks? lines;
 
   static const double _start = -math.pi / 2 - _wifiHalfAngle;
   static const double _sweep = 2 * _wifiHalfAngle;
@@ -614,8 +639,14 @@ class _WifiPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.height / _grid);
-    Color tone(int segment) =>
-        segment < level ? color : color.withValues(alpha: _dimAlpha);
+    Color tone(int segment) => segment < level
+        ? color
+        : color.withValues(
+            alpha: lines == null ? _dimAlpha : _LineMarks.dimAlpha,
+          );
+    if (lines case final lines?) {
+      return lines.wifi(canvas, (segment) => Paint()..color = tone(segment));
+    }
     // Filled paths avoid stroked drawPath/drawArc and saveLayer so the status
     // bar stays on Stagecraft's direct-draw path without full-screen fallback.
     canvas
@@ -626,7 +657,7 @@ class _WifiPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WifiPainter old) =>
-      old.level != level || old.color != color;
+      old.level != level || old.color != color || old.lines != lines;
 }
 
 // Battery ----------------------------------------------------------------
@@ -672,6 +703,7 @@ class _BatteryGlyph extends StatelessWidget {
         onFill: fill.computeLuminance() > 0.4
             ? ShellMediaColors.darkness
             : ShellMediaColors.contrastLight,
+        lines: _LineMarks.of(context),
       ),
     );
   }
@@ -685,6 +717,7 @@ class _BatteryPainter extends CustomPainter {
     required this.outline,
     required this.foreground,
     required this.onFill,
+    required this.lines,
   });
 
   final double level;
@@ -693,10 +726,61 @@ class _BatteryPainter extends CustomPainter {
   final Color outline;
   final Color foreground;
   final Color onFill;
+  final _LineMarks? lines;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.height / _grid);
+    if (lines case final lines?) {
+      lines.battery(canvas, foreground);
+    } else {
+      _paintCase(canvas);
+    }
+    // The charge is the inner pill cut at its level, so a low charge keeps
+    // its height instead of shrinking to a dot.
+    const pill = Rect.fromLTRB(
+      _batteryInset,
+      _batteryInset,
+      _batteryBody - _batteryInset,
+      _grid - _batteryInset,
+    );
+    final inner =
+        lines?.batteryInner ??
+        RRect.fromRectAndRadius(pill, Radius.circular(pill.height / 2));
+    final charge = level.clamp(0.0, 1.0);
+    if (charge > 0) {
+      canvas
+        ..save()
+        ..clipRect(Rect.fromLTWH(inner.left, 0, inner.width * charge, _grid))
+        ..drawRRect(inner, Paint()..color = fill)
+        ..restore();
+    }
+    // The badge takes a colour that reads on the charge where it crosses
+    // it, and the foreground over the empty rest.
+    final centre = Offset(_batteryBody / 2, _grid / 2);
+    final edge = inner.left + inner.width * charge;
+    void paintBadge(Rect clip, Color color) {
+      canvas
+        ..save()
+        ..clipRect(clip);
+      switch (badge) {
+        case _BatteryBadge.none:
+          break;
+        case _BatteryBadge.bolt:
+          _paintBolt(canvas, centre, color);
+        case _BatteryBadge.plug:
+          _paintPlug(canvas, centre, color);
+      }
+      canvas.restore();
+    }
+
+    if (badge != _BatteryBadge.none) {
+      paintBadge(Rect.fromLTRB(0, 0, edge, _grid), onFill);
+      paintBadge(Rect.fromLTRB(edge, 0, _batteryWidth, _grid), foreground);
+    }
+  }
+
+  void _paintCase(Canvas canvas) {
     const half = _batteryStroke / 2;
     canvas.drawRRect(
       RRect.fromLTRBR(
@@ -723,48 +807,6 @@ class _BatteryPainter extends CustomPainter {
       ),
       Paint()..color = outline,
     );
-    // The charge is the inner pill cut at its level, so a low charge keeps
-    // its height instead of shrinking to a dot.
-    const inner = Rect.fromLTRB(
-      _batteryInset,
-      _batteryInset,
-      _batteryBody - _batteryInset,
-      _grid - _batteryInset,
-    );
-    final charge = level.clamp(0.0, 1.0);
-    if (charge > 0) {
-      canvas
-        ..save()
-        ..clipRect(Rect.fromLTWH(inner.left, 0, inner.width * charge, _grid))
-        ..drawRRect(
-          RRect.fromRectAndRadius(inner, Radius.circular(inner.height / 2)),
-          Paint()..color = fill,
-        )
-        ..restore();
-    }
-    // The badge takes a colour that reads on the charge where it crosses
-    // it, and the foreground over the empty rest.
-    final centre = Offset(_batteryBody / 2, _grid / 2);
-    final edge = inner.left + inner.width * charge;
-    void paintBadge(Rect clip, Color color) {
-      canvas
-        ..save()
-        ..clipRect(clip);
-      switch (badge) {
-        case _BatteryBadge.none:
-          break;
-        case _BatteryBadge.bolt:
-          _paintBolt(canvas, centre, color);
-        case _BatteryBadge.plug:
-          _paintPlug(canvas, centre, color);
-      }
-      canvas.restore();
-    }
-
-    if (badge != _BatteryBadge.none) {
-      paintBadge(Rect.fromLTRB(0, 0, edge, _grid), onFill);
-      paintBadge(Rect.fromLTRB(edge, 0, _batteryWidth, _grid), foreground);
-    }
   }
 
   static final Path _boltPath = () {
@@ -825,7 +867,8 @@ class _BatteryPainter extends CustomPainter {
       old.badge != badge ||
       old.outline != outline ||
       old.foreground != foreground ||
-      old.onFill != onFill;
+      old.onFill != onFill ||
+      old.lines != lines;
 }
 
 Color _batteryFill(BatteryStatus status, Color foreground) {
@@ -1125,7 +1168,7 @@ class _AirplaneGlyph extends StatelessWidget {
       child: OverflowBox(
         maxWidth: height / _ink,
         maxHeight: height / _ink,
-        child: Icon(
+        child: ShellIcon(
           Icons.airplanemode_active_rounded,
           size: height / _ink,
           color: color,

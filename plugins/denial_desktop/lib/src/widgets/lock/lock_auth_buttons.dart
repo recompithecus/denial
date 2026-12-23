@@ -53,7 +53,7 @@ class _MobileLockSubmitButton extends StatelessWidget {
           child: SizedBox(
             width: 42,
             height: 42,
-            child: Icon(
+            child: ShellIcon(
               Icons.arrow_forward_rounded,
               size: 19,
               color: accent.onPrimary,
@@ -188,7 +188,7 @@ class _LockActionButtonState extends State<_LockActionButton> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(widget.icon, size: 17, color: foreground),
+                ShellIcon(widget.icon, size: 17, color: foreground),
                 const SizedBox(width: 7),
                 Flexible(
                   child: Text(

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -82,7 +83,7 @@ class _DashboardEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 34, color: context.shellColors.textTertiary),
+          ShellIcon(icon, size: 34, color: context.shellColors.textTertiary),
           const SizedBox(height: 10),
           Text(
             label,
@@ -154,7 +155,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
             ),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   _bluetoothIcon(device.icon),
                   size: 22,
                   color: device.connected
@@ -196,7 +197,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     ),
                   )
                 else
-                  Icon(
+                  ShellIcon(
                     device.connected ? Icons.link_off_rounded : Icons.link,
                     size: 20,
                     color: device.connected

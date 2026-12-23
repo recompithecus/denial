@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -286,7 +288,7 @@ class _UseAsDisplayButtonState extends State<_UseAsDisplayButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  ShellIcon(
                     Icons.desktop_windows_rounded,
                     size: 17,
                     color: theme.accent,

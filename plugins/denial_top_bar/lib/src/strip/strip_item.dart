@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -196,7 +197,11 @@ class StripWords extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (glyph case final glyph?)
-            Icon(glyph, size: look.glyph, color: look.colors.textSecondary),
+            ShellIcon(
+              glyph,
+              size: look.glyph,
+              color: look.colors.textSecondary,
+            ),
           for (final (i, w) in words.indexed) ...[
             if (horizontal && (i > 0 || glyph != null))
               SizedBox(width: look.gap),

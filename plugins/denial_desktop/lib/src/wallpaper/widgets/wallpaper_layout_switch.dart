@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -150,7 +151,7 @@ class _WallpaperLayoutButtonState extends State<_WallpaperLayoutButton> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(widget.icon, size: 18, color: foreground),
+                ShellIcon(widget.icon, size: 18, color: foreground),
                 const SizedBox(width: 6),
                 Text(
                   widget.label,

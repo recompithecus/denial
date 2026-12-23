@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/app_deck.dart';
 import 'package:denial_desktop/src/state/mobile_split_state.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
@@ -1440,7 +1441,7 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                                 width: 1.5,
                               ),
                             ),
-                            child: Icon(
+                            child: ShellIcon(
                               _joinDirection == DenialSplitDirection.left ||
                                       _joinDirection ==
                                           DenialSplitDirection.right
@@ -2370,7 +2371,7 @@ class _MoveToDeskButton extends StatelessWidget {
               color: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
             ),
           ),
-          child: Icon(Icons.desktop_windows_rounded, size: 20, color: ink),
+          child: ShellIcon(Icons.desktop_windows_rounded, size: 20, color: ink),
         ),
       ),
     );

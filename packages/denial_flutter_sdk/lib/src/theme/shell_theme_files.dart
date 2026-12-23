@@ -6,12 +6,13 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../icons/shell_icon_family.dart';
 import 'shell_design_tokens.dart';
 import 'shell_theme_file.dart';
 import 'shell_theme_fonts.dart';
 
 /// The themes in [folders], each a package `<id>/theme.json` with its fonts
-/// beside it, or a single file `<id>.json`. The first folder that has either
+/// and icons beside it, or a single file `<id>.json`. The first folder that has either
 /// for an id gives that theme; the package goes before the file.
 class ShellThemeFiles {
   ShellThemeFiles(this.folders);
@@ -22,6 +23,13 @@ class ShellThemeFiles {
   /// `shell` section in use since, which a refused version leaves alone.
   final Map<String, _Version> _versions = {};
   final ShellThemeFonts _fonts = ShellThemeFonts();
+
+  final ShellIconFamilies _icons = ShellIconFamilies();
+  final Map<String, ShellIconFamily?> _iconsOf = {};
+
+  /// The icons the theme [id] brings, as last [read].
+  ShellIconFamily? iconsOf(String id) =>
+      _versions[id]?.tokens == null ? null : _iconsOf[id];
 
   /// The accent the theme [id] suggests, as last [read].
   Color? accentOf(String id) => _versions[id]?.accent;
@@ -44,6 +52,7 @@ class ShellThemeFiles {
     } catch (error) {
       return _refuse(id, path, '$error', error);
     }
+    _iconsOf[id] = package == null ? null : await _icons.read(package);
     final last = _versions[id];
     // Before the tokens: they name the fonts as the engine has them.
     final families = package == null

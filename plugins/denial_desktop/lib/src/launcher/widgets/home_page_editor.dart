@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -119,7 +121,7 @@ class HomePageEditor extends StatelessWidget {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                ShellIcon(
                                   Icons.add_rounded,
                                   size: look.addGlyph,
                                   color: ShellMediaColors.lightForeground,
@@ -292,7 +294,7 @@ class _HomePageCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: context.shellColors.hairline),
                     ),
-                    child: Icon(
+                    child: ShellIcon(
                       Icons.remove_rounded,
                       size: look.removeGlyph,
                       color: context.shellColors.panelText,
@@ -496,7 +498,7 @@ class _HomeEditorSwitch extends StatelessWidget {
                 ),
                 child: SizedBox.square(
                   dimension: look.rowPlate,
-                  child: Icon(
+                  child: ShellIcon(
                     icon,
                     size: look.rowGlyph,
                     color: value ? accent.onContainer : colors.panelText,
@@ -593,7 +595,7 @@ class _HomeEditorAction extends StatelessWidget {
                 ),
                 child: SizedBox.square(
                   dimension: look.rowPlate,
-                  child: Icon(
+                  child: ShellIcon(
                     icon,
                     size: look.rowGlyph,
                     color: colors.panelText,
@@ -622,7 +624,7 @@ class _HomeEditorAction extends StatelessWidget {
                 ),
               ),
               SizedBox(width: look.rowGap),
-              Icon(
+              ShellIcon(
                 Icons.chevron_right_rounded,
                 size: look.chevron,
                 color: colors.textSecondary,

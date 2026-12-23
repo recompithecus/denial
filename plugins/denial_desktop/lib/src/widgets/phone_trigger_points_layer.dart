@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -244,7 +245,7 @@ class _TriggerEditorButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 20, color: foreground),
+                ShellIcon(icon, size: 20, color: foreground),
                 const SizedBox(width: 8),
                 Text(
                   label,

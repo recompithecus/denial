@@ -366,7 +366,7 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
                   ? Border.all(color: ShellTheme.of(context).accent)
                   : null,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size:
                   MobileNotificationMetrics.of(context).dismissIcon *

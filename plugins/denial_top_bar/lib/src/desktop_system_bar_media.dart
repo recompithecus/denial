@@ -393,7 +393,7 @@ class _MediaStatusModuleState extends ConsumerState<_MediaStatusModule>
                       : ShellMediaColors.transparentDark,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: ShellIcon(
                   widget.playing
                       ? Icons.graphic_eq_rounded
                       : Icons.music_note_rounded,
@@ -482,7 +482,7 @@ class _MediaPlaybackPopup extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
+                        ShellIcon(
                           Icons.graphic_eq_rounded,
                           size: 14,
                           color: context.shellTheme.accent,
@@ -648,7 +648,7 @@ class _MediaControlButtonState extends State<_MediaControlButton> {
                   : context.shellColors.surfaceContainerHigh,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: widget.prominent ? 20 : 17,
               color: widget.enabled
@@ -711,7 +711,7 @@ class _MediaArtworkFallback extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(
+        child: ShellIcon(
           Icons.music_note_rounded,
           size: 48,
           color: context.shellColors.textPrimary,

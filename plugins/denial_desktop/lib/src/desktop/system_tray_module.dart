@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/workers.dart'
     show BackgroundWorker, serveBackgroundWorker;
 
@@ -840,12 +841,12 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       return reserveSpace ? const SizedBox(width: 16, height: 16) : null;
     }
     if (entry.toggleState < 0) {
-      return Icon(Icons.remove, size: 16);
+      return ShellIcon(Icons.remove, size: 16);
     }
     if (entry.toggleState == 0) {
       return const SizedBox(width: 16, height: 16);
     }
-    return Icon(
+    return ShellIcon(
       entry.toggleType == SystemTrayMenuToggleType.radio
           ? Icons.radio_button_checked
           : Icons.check,

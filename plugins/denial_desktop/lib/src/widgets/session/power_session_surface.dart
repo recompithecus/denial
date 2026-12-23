@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -191,7 +193,7 @@ class _PowerHeader extends StatelessWidget {
             ),
             child: SizedBox.square(
               dimension: 42,
-              child: Icon(
+              child: ShellIcon(
                 Icons.power_settings_new_rounded,
                 size: 22,
                 color: accent.onContainer,
@@ -426,7 +428,7 @@ class _SessionActionTileState extends State<_SessionActionTile> {
                               color: accent.primary,
                             ),
                           )
-                        : Icon(
+                        : ShellIcon(
                             _actionIcon(action),
                             size: 21,
                             color: widget.enabled
@@ -469,7 +471,7 @@ class _SessionActionTileState extends State<_SessionActionTile> {
                 if (action.requiresConfirmation && !widget.compact)
                   Padding(
                     padding: EdgeInsets.only(left: 8),
-                    child: Icon(
+                    child: ShellIcon(
                       Icons.chevron_right_rounded,
                       size: 20,
                       color: context.shellColors.textTertiary,
@@ -521,7 +523,7 @@ class _ConfirmationPane extends StatelessWidget {
                 ),
                 child: SizedBox.square(
                   dimension: 58,
-                  child: Icon(
+                  child: ShellIcon(
                     _actionIcon(action),
                     size: 28,
                     color: accent.onContainer,
@@ -612,7 +614,7 @@ class _PowerNotice extends StatelessWidget {
                 ),
               )
             else
-              Icon(icon, size: 17, color: color),
+              ShellIcon(icon, size: 17, color: color),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
@@ -701,7 +703,7 @@ class _PowerIconButtonState extends State<_PowerIconButton> {
             ),
             child: SizedBox.square(
               dimension: 38,
-              child: Icon(
+              child: ShellIcon(
                 widget.icon,
                 size: 19,
                 color: widget.enabled
@@ -845,7 +847,7 @@ String _actionSubtitle(SessionPowerAction action, AppLocalizations l10n) =>
 IconData _actionIcon(SessionPowerAction action) => switch (action) {
   SessionPowerAction.lock => Icons.lock_rounded,
   SessionPowerAction.logout => Icons.logout_rounded,
-  SessionPowerAction.restartDenial => Icons.refresh_rounded,
+  SessionPowerAction.restartDenial => ShellIcons.restartShell,
   SessionPowerAction.suspend => Icons.bedtime_rounded,
   SessionPowerAction.hibernate => Icons.ac_unit_rounded,
   SessionPowerAction.reboot => Icons.restart_alt_rounded,

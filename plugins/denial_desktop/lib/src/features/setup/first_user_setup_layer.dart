@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart'
@@ -1405,7 +1407,7 @@ class _HeroIcon extends StatelessWidget {
         color: palette.container,
         borderRadius: theme.borderRadius(20),
       ),
-      child: Icon(icon, size: 30, color: palette.onContainer),
+      child: ShellIcon(icon, size: 30, color: palette.onContainer),
     );
   }
 }
@@ -1481,7 +1483,7 @@ class _Notice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          ShellIcon(
             Icons.error_outline_rounded,
             size: 20,
             color: colors.performanceBad,
@@ -1584,7 +1586,7 @@ class _Starting extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: trimmed.isEmpty
-                  ? Icon(
+                  ? ShellIcon(
                       Icons.person_rounded,
                       size: 48,
                       color: palette.onPrimary,
@@ -1661,7 +1663,7 @@ class _FingerprintRing extends StatelessWidget {
               color: palette.container,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: ShellIcon(
               Icons.fingerprint_rounded,
               size: 76,
               color: palette.onContainer,
@@ -1735,7 +1737,7 @@ class _SetupFieldState extends State<_SetupField> {
                 child: Row(
                   children: [
                     if (widget.icon case final icon?) ...[
-                      Icon(icon, size: 22, color: colors.textSecondary),
+                      ShellIcon(icon, size: 22, color: colors.textSecondary),
                       const SizedBox(width: 12),
                     ],
                     Expanded(
@@ -1879,7 +1881,7 @@ class _ChoiceRow extends StatelessWidget {
                         ),
                       ),
                       child: selected
-                          ? Icon(
+                          ? ShellIcon(
                               Icons.check_rounded,
                               size: 15,
                               color: theme.accentPalette.onPrimary,
@@ -1974,7 +1976,7 @@ class _RoundButton extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: colors.hairlineSoft),
           ),
-          child: Icon(icon, size: 22, color: colors.textPrimary),
+          child: ShellIcon(icon, size: 22, color: colors.textPrimary),
         ),
       ),
     );

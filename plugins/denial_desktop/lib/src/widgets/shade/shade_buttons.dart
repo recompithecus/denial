@@ -62,7 +62,7 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
               dimension: widget.expanded == null
                   ? shade.detailsSize
                   : shade.detailsExpandSize,
-              child: Icon(
+              child: ShellIcon(
                 switch (widget.expanded) {
                   null => Icons.chevron_right_rounded,
                   true => Icons.expand_less_rounded,
@@ -320,7 +320,7 @@ class _RoundButtonState extends State<_RoundButton> {
       child: SizedBox(
         width: shade.roundButtonSize,
         height: shade.roundButtonSize,
-        child: Icon(
+        child: ShellIcon(
           widget.icon,
           color: fade(iconColor),
           size:

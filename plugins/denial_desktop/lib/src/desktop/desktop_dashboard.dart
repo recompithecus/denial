@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -601,7 +603,7 @@ class _DashboardBluetoothCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.bluetooth_rounded, size: 21, color: accent),
+              ShellIcon(Icons.bluetooth_rounded, size: 21, color: accent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

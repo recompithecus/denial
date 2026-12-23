@@ -96,7 +96,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                             child: SizedBox(
                               width: 42,
                               height: 42,
-                              child: Icon(
+                              child: ShellIcon(
                                 Icons.lock_outline_rounded,
                                 size: 21,
                                 color: accent.primary,
@@ -686,7 +686,7 @@ class _LockFingerprintFeedback extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ExcludeSemantics(
-                      child: Icon(
+                      child: ShellIcon(
                         Icons.fingerprint_rounded,
                         color: colors.performanceBad,
                         size: look.hintGlyph,

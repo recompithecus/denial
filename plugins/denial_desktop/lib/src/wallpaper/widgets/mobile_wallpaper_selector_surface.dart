@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 
@@ -744,7 +745,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => ColoredBox(
                           color: context.shellColors.surfaceContainerHigh,
-                          child: Icon(
+                          child: ShellIcon(
                             Icons.broken_image_rounded,
                             color: context.shellColors.textTertiary,
                           ),
@@ -753,7 +754,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                     else
                       ColoredBox(
                         color: context.shellColors.surfaceContainerHigh,
-                        child: Icon(
+                        child: ShellIcon(
                           Icons.image_rounded,
                           color: context.shellColors.textTertiary,
                         ),
@@ -845,7 +846,7 @@ class _MobileWallpaperActionButton extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
+                ShellIcon(
                   icon,
                   size: 20,
                   color: primary
@@ -906,7 +907,7 @@ class _MobileWallpaperRoundButton extends StatelessWidget {
             ),
             child: SizedBox.square(
               dimension: 48,
-              child: Icon(
+              child: ShellIcon(
                 icon,
                 size: 24,
                 color: context.shellColors.textPrimary,

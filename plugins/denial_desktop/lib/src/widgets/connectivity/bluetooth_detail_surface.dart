@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
@@ -236,7 +238,7 @@ class _BluetoothDetailSurfaceState
                       children: [
                         Row(
                           children: [
-                            Icon(
+                            ShellIcon(
                               Icons.bluetooth_rounded,
                               size: 23,
                               color: theme.accent,

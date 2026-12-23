@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -80,7 +82,7 @@ class _DashboardMixerState extends ConsumerState<DashboardMixer> {
                 expanded: _expanded,
                 child: Row(
                   children: [
-                    Icon(
+                    ShellIcon(
                       Icons.tune_rounded,
                       size: 18,
                       color: ShellTheme.of(context).accentPalette.primary,
@@ -100,7 +102,7 @@ class _DashboardMixerState extends ConsumerState<DashboardMixer> {
                     AnimatedRotation(
                       turns: _expanded ? .5 : 0,
                       duration: duration,
-                      child: Icon(
+                      child: ShellIcon(
                         Icons.expand_more_rounded,
                         size: 19,
                         color: ShellTheme.of(context).accentPalette.primary,

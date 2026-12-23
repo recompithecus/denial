@@ -1,24 +1,46 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
+import 'dart:ui' show loadFontFromList;
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
 import 'shell_icon_drawing.dart';
+import 'shell_icon_font.dart';
 import 'shell_icon_meanings.dart';
+
+/// One drawing of a theme's, as text: each part a character of [font], drawn
+/// over the others at its opacity.
+@immutable
+class ShellIconGlyph {
+  const ShellIconGlyph._(this.font, this.parts);
+
+  final String font;
+  final List<({String character, double opacity})> parts;
+
+  /// The style that draws part [index] over a square of [size].
+  TextStyle style(int index, double size, Color color) => TextStyle(
+    inherit: false,
+    fontFamily: font,
+    fontSize: size,
+    height: 1,
+    leadingDistribution: TextLeadingDistribution.even,
+    color: parts[index].opacity == 1
+        ? color
+        : color.withValues(alpha: color.a * parts[index].opacity),
+  );
+}
 
 /// The icons one theme brings, by meaning. `<meaning>.svg` is the icon,
 /// `<meaning>.on.svg` the same one while what it stands for is on.
 class ShellIconFamily {
-  const ShellIconFamily._(this._drawings, this.stroke, this.key);
-
-  /// The same for the same files and stroke.
-  final String key;
+  const ShellIconFamily._(this._glyphs, this.stroke);
 
   /// Every drawing the shell uses, the ones for on under `<meaning>.on`.
-  final Map<String, ShellIconDrawing> _drawings;
+  final Map<String, ShellIconGlyph> _glyphs;
 
   /// The stroke, in units of the 24 grid: `icons.stroke` in the theme.
   final double stroke;
@@ -37,87 +59,149 @@ class ShellIconFamily {
 
   static const int mostFiles = 1000;
 
-  ShellIconDrawing? drawing(String meaning, {bool on = false}) =>
-      _drawings[on ? '$meaning.on' : meaning];
+  ShellIconGlyph? glyph(String meaning, {bool on = false}) =>
+      _glyphs[on ? '$meaning.on' : meaning];
 
   /// What the family draws for one of Denial's own, by its meaning.
-  ShellIconDrawing? of(IconData icon) {
+  ShellIconGlyph? of(IconData icon) {
     final entry = ShellIconMeanings.of(icon);
-    return entry == null ? null : drawing(entry.meaning, on: entry.on);
-  }
-
-  /// The family of the theme package [folder], from its `icons` folder and
-  /// `icons.stroke` in its `theme.json`; null when it has none, or one that
-  /// is left out. The files are read and parsed on a thread of their own, and
-  /// each reason for leaving something out is said once.
-  static Future<ShellIconFamily?> read(String folder) async {
-    final (:drawings, :stroke, :key, :said) = await Isolate.run(
-      () => _read(folder),
-    );
-    said.forEach(debugPrint);
-    return drawings == null ? null : ShellIconFamily._(drawings, stroke, key);
+    return entry == null ? null : glyph(entry.meaning, on: entry.on);
   }
 }
 
-typedef _Read = ({
-  Map<String, ShellIconDrawing>? drawings,
+/// Reads the families of theme packages, the last one of each kept.
+class ShellIconFamilies {
+  final Map<String, ({String seen, String? key, ShellIconFamily? family})>
+  _read = {};
+
+  /// The name of each font loaded. The engine keeps a font for as long as
+  /// the shell runs, so the same drawings are loaded once.
+  static final Map<String, String> _fonts = {};
+
+  /// The family of the theme package [folder], from its `icons` folder and
+  /// `icons.stroke` in its `theme.json`; null when it has none, or one that
+  /// is left out. It is read and drawn on a thread of its own, and each
+  /// reason for leaving something out is said once. The same files give the
+  /// same family.
+  Future<ShellIconFamily?> read(String folder) async {
+    final last = _read[folder];
+    final seen = last?.seen;
+    final (:next, :made, :said) = await Isolate.run(() => _make(folder, seen));
+    said.forEach(debugPrint);
+    if (next == seen) return last?.family;
+    if (made != null && made.key == last?.key) {
+      // Written again, and the same.
+      _read[folder] = (seen: next, key: made.key, family: last!.family);
+      return last.family;
+    }
+    ShellIconFamily? family;
+    if (made case (:final glyphs, :final stroke, :final font, :final key)) {
+      var name = _fonts[key];
+      if (name == null) {
+        name = 'theme-icons-${_fonts.length}';
+        await loadFontFromList(font, fontFamily: name);
+        _fonts[key] = name;
+      }
+      var next = ShellIconFont.first;
+      family = ShellIconFamily._({
+        for (final MapEntry(key: meaning, value: opacities) in glyphs.entries)
+          meaning: ShellIconGlyph._(name, [
+            for (final opacity in opacities)
+              (character: String.fromCharCode(next++), opacity: opacity),
+          ]),
+      }, stroke);
+    }
+    _read[folder] = (seen: next, key: made?.key, family: family);
+    return family;
+  }
+}
+
+typedef _Made = ({
+  Map<String, List<double>> glyphs,
   double stroke,
+  Uint8List font,
   String key,
-  List<String> said,
 });
 
-_Read _read(String folder) {
+/// Reads `[folder]/icons` unless it still looks as it was last [seen].
+({String next, _Made? made, List<String> said}) _make(
+  String folder,
+  String? seen,
+) {
   final said = <String>[];
-  _Read none([String? why]) => (
-    drawings: null,
-    stroke: 0,
-    key: '',
+  final icons = p.join(folder, 'icons');
+  final theme = File(p.join(folder, 'theme.json'));
+  final files = <String, ({String path, int size})>{};
+  final looks = StringBuffer();
+  ({String next, _Made? made, List<String> said}) none([Object? why]) => (
+    next: '$looks',
+    made: null,
     said: [...said, if (why != null) 'Theme icons in $folder left out: $why'],
   );
-  final icons = Directory(p.join(folder, 'icons'));
-  if (!icons.existsSync()) return none();
-  final names = <String>{};
-  var entries = 0;
+  void look(String path, FileStat facts) => looks.write(
+    '$path ${facts.size} ${facts.modified.microsecondsSinceEpoch}\n',
+  );
   try {
-    for (final entry in icons.listSync()) {
+    var entries = 0;
+    for (final entry in Directory(icons).listSync()) {
       if (++entries > ShellIconFamily.mostFiles) {
-        return none('more than ${ShellIconFamily.mostFiles} files');
+        looks.write('too many');
+        return '$looks' == seen
+            ? none()
+            : none('more than ${ShellIconFamily.mostFiles} files');
       }
       final name = p.basename(entry.path);
-      if (name.endsWith('.svg')) names.add(name.substring(0, name.length - 4));
+      if (!name.endsWith('.svg')) continue;
+      // Through links, as a Nix profile's files are; never a pipe.
+      final facts = entry.statSync();
+      if (facts.type != FileSystemEntityType.file) continue;
+      final path = File(entry.path).resolveSymbolicLinksSync();
+      files[name.substring(0, name.length - 4)] = (
+        path: path,
+        size: facts.size,
+      );
     }
-  } on FileSystemException catch (error) {
-    return none('$error');
+    for (final name in files.keys.toList()..sort()) {
+      final path = files[name]!.path;
+      look('$name $path', FileStat.statSync(path));
+    }
+    if (files.isEmpty) return none();
+    look('theme', theme.statSync());
+  } on FileSystemException {
+    // No icons, or a folder that went away: the next change looks again.
+    looks.clear();
+    return none();
   }
+  if ('$looks' == seen) return none();
+
   final double stroke;
   try {
-    stroke = _stroke(File(p.join(folder, 'theme.json')));
+    stroke = _stroke(theme);
   } on FormatException catch (error) {
     return none(error.message);
   }
-
-  final drawings = <String, ShellIconDrawing>{};
-  final digests = StringBuffer(stroke);
   ShellIconDrawing? take(String name) {
-    if (!names.contains(name)) return null;
-    final file = File(p.join(icons.path, '$name.svg'));
+    final file = files[name];
+    if (file == null) return null;
     try {
-      // Through links, as a Nix profile's files are; never a pipe.
-      final facts = file.statSync();
-      if (facts.type != FileSystemEntityType.file) return null;
-      if (facts.size > ShellIconDrawing.maximumBytes) {
+      if (file.size > ShellIconDrawing.maximumBytes) {
         throw const FormatException('larger than 64 KiB');
       }
-      final bytes = file.readAsBytesSync();
-      final drawing = ShellIconDrawing.read(bytes);
-      digests.write('$name ${sha256.convert(bytes)}');
-      return drawing;
+      return ShellIconDrawing.read(File(file.path).readAsBytesSync());
     } on FormatException catch (error) {
-      said.add('Theme icon ${file.path} skipped: ${error.message}');
+      said.add('Theme icon $icons/$name.svg skipped: ${error.message}');
     } on FileSystemException catch (error) {
-      said.add('Theme icon ${file.path} skipped: $error');
+      said.add('Theme icon $icons/$name.svg skipped: $error');
     }
     return null;
+  }
+
+  final glyphs = <String, List<double>>{};
+  final outlines = <List<List<Offset>>>[];
+  void draw(String name, ShellIconDrawing drawing) {
+    final parts = drawing.outlines(stroke);
+    glyphs[name] = [for (final part in parts) part.opacity];
+    outlines.addAll([for (final part in parts) part.outlines]);
   }
 
   var covered = 0;
@@ -127,8 +211,8 @@ _Read _read(String folder) {
     final on = paired ? take('$meaning.on') : null;
     // Half of a pair would hide whether the thing is on.
     if (off == null || (paired && on == null)) continue;
-    drawings[meaning] = off;
-    if (on != null) drawings['$meaning.on'] = on;
+    draw(meaning, off);
+    if (on != null) draw('$meaning.on', on);
     covered++;
   }
   // Whole numbers, so both readers draw the line at the same file.
@@ -138,10 +222,15 @@ _Read _read(String folder) {
       '${(ShellIconFamily.leastShare * 100).round()} %',
     );
   }
+  final font = ShellIconFont.of(outlines);
   return (
-    drawings: drawings,
-    stroke: stroke,
-    key: sha256.convert(utf8.encode(digests.toString())).toString(),
+    next: '$looks',
+    made: (
+      glyphs: glyphs,
+      stroke: stroke,
+      font: font,
+      key: '$stroke ${sha256.convert(font)} ${glyphs.keys.join(' ')}',
+    ),
     said: said,
   );
 }

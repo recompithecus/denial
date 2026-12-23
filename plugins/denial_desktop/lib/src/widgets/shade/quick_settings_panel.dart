@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
 import 'dart:async';
@@ -1876,7 +1877,7 @@ class _EmptyNotifications extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            ShellIcon(
               Icons.notifications_none_rounded,
               size: 32 * ShadeReferenceGeometry.inverseScaleOf(context),
               color: context.shellColors.textTertiary,
