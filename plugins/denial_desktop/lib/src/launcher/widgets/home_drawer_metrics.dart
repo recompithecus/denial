@@ -30,28 +30,23 @@ class HomeDrawerMetrics {
   /// Below this width the edge is [narrowEdge].
   double get narrowWidth => _drawer.narrowWidth;
 
-  /// Above the field, under the status bar (sp-m, the page top without a
-  /// bar).
+  /// `page-top` (sp-m): above the first row, under the status bar.
   double get top => _space.m;
 
-  /// `gap-group` (sp-m): the field to the grid under it.
-  double get belowField => _space.m;
+  /// (sp-m): the last row to the field under it, which stands at the bottom.
+  double get aboveField => _space.m;
 
-  /// Under the last row while the keyboard is down: room for the home
-  /// gesture pill (the drawer's clearance before search).
+  /// Under the field while the keyboard is down: room for the home gesture
+  /// pill.
   double get pillArea => _drawer.pillArea;
 
-  /// Under the last row while the keyboard is up (sp-m above its top).
-  double get aboveKeyboard => _space.m;
+  /// (sp-s): the field to the keyboard's top while the keyboard is up.
+  double get aboveKeyboard => _space.s;
 
   /// Between rows of icons (sp-m): as far apart as the columns are.
   double get rowGap => _space.m;
 
-  /// Above and below the line between the apps and what plugins found
-  /// (sp-m each).
-  double get sectionGap => _space.m;
-
-  /// The "nothing found" line under the field (sp-l).
+  /// Around the "nothing found" line (sp-l).
   double get emptyTop => _space.l;
 
   // The field --------------------------------------------------------------
