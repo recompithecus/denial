@@ -1,5 +1,6 @@
-import 'package:flutter/gestures.dart'
-    show LongPressGestureRecognizer, TapGestureRecognizer, VelocityTracker;
+import 'dart:async';
+
+import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,17 +17,17 @@ import '../../features/default_shell/panel_composition.dart'
 import '../../state/reference_shell_controller.dart';
 import '../../widgets/mobile_ui_metrics.dart';
 import '../home_drawer_search.dart';
+import '../photos/home_drawer_photo_search.dart';
+import '../photos/home_drawer_photo_slivers.dart';
+import '../photos/home_drawer_photo_tiles.dart';
 import 'home_app_tile.dart';
 import 'home_drawer_keyboard.dart';
 import 'home_drawer_metrics.dart';
+import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
 import 'home_drawer_results.dart';
 import 'home_drawer_scroll_view.dart';
 import 'home_drawer_search_field.dart';
-import 'home_drawer_tile.dart';
-import 'home_grid_page.dart' show HomeSlidingTile;
-import 'home_item_icon.dart';
-import 'home_tiles.dart';
 
 /// Every app, by name: those on home, folders opened, and those taken off
 /// it, in a full-screen sheet that rises from the bottom as [openness] goes
@@ -79,8 +80,26 @@ class HomeAppDrawer extends ConsumerStatefulWidget {
 }
 
 class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, HomeDrawerPhotoSearch<HomeAppDrawer> {
   final _scroll = ScrollController();
+
+  /// The box the drawer's layers are laid out in: a preview grows in it.
+  final _stack = GlobalKey(debugLabel: 'home-drawer-stack');
+
+  @override
+  HomeDrawerSearch get drawerSearch => _search;
+
+  @override
+  ScrollController get drawerScroll => _scroll;
+
+  @override
+  GlobalKey get drawerStackKey => _stack;
+
+  @override
+  void hideDrawerKeyboard() => _hideKeyboard();
+
+  @override
+  void closeDrawer() => _close();
   final _translation = ValueNotifier(Offset.zero);
   double _height = 0;
   late bool _offstage;
@@ -108,7 +127,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   bool _pulling = false;
   late VelocityTracker _velocity;
 
-  late final _physics = _SheetPullPhysics(pulling: () => _pulling);
+  late final _physics = HomeSheetPullPhysics(pulling: () => _pulling);
 
   List<HomeGridItem?>? _sortedSlots;
   List<HomeGridItem>? _sortedOffHome;
@@ -123,6 +142,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     widget.openness.addListener(_syncOpenness);
     _syncTranslation();
     _search.addListener(_searched);
+    initPhotoSearch();
     final shell = ref.read(referenceShellProvider.notifier);
     _rise = HomeDrawerKeyboardRise(
       vsync: this,
@@ -217,6 +237,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   void dispose() {
     widget.openness.removeListener(_syncOpenness);
     _keyboard?.close();
+    disposePhotoSearch();
     _rise.dispose();
     _search
       ..removeListener(_searched)
@@ -238,13 +259,18 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   bool get _atTop {
     if (!_scroll.hasClients) return true;
     final position = _scroll.position;
-    return _search.active
+    return _searching
         ? position.pixels >= position.maxScrollExtent
         : position.pixels <= position.minScrollExtent;
   }
 
+  /// Results show: words typed, or photos like one.
+  bool get _searching => _search.active || likeThis != null;
+
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
+    // A preview takes its own pull: it closes, not the drawer.
+    if (preview != null) return;
     _velocity.addPosition(event.timeStamp, event.position);
     if (!_pulling && event.delta.dy > 0 && _atTop) {
       _pulling = true;
@@ -290,6 +316,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   void _searched() {
     // What is found starts next to the field.
     if (_scroll.hasClients && _scroll.position.pixels != 0) _scroll.jumpTo(0);
+    photoQueryChanged();
     if (mounted) setState(() {});
   }
 
@@ -303,14 +330,20 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   void _endSearch() {
     _hideKeyboard();
     _search.reset();
+    endPhotoSearch();
   }
 
-  /// Back closes the keyboard, then empties the search, then closes the
-  /// drawer.
+  /// Back closes a photo's preview, then the keyboard, then More like this
+  /// (back to the preview it came from), then empties the search, then
+  /// closes the drawer.
   void _back() {
-    if (_container.read(referenceShellProvider).edgePanelVisible) {
+    if (preview != null) {
+      photoBack();
+    } else if (_container.read(referenceShellProvider).edgePanelVisible) {
       _search.focus.unfocus();
       _container.read(referenceShellProvider.notifier).closeEdgePanel();
+    } else if (photoBack()) {
+      // Left More like this.
     } else if (_search.active) {
       _search.clear();
     } else {
@@ -322,17 +355,24 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   void _close() => widget.onDragEnd(_closingFling);
   static const double _closingFling = 10000;
 
-  /// Enter opens the first thing found: an app, or else what a plugin found.
+  /// Enter opens the first thing found: an app, or else what a plugin
+  /// found, or else the best photo that clearly fits (never a closest one).
   void _openFirst() {
-    if (!_search.active) return;
+    if (!_searching) return;
+    if (likeThis != null) {
+      openEnterPhoto(photoSection(context, appsFound: false, columns: 0));
+      return;
+    }
     if (_search.apps.firstOrNull case final app?) {
       final tile = _firstFound.currentContext;
-      final rect = tile == null ? null : _DrawerTile._rectOf(tile);
+      final rect = tile == null ? null : HomeDrawerAppTile.rectOf(tile);
       if (rect != null) {
         widget.onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
       }
     } else if (_search.hits.firstOrNull case final hit?) {
       _activate(hit);
+    } else {
+      openEnterPhoto(photoSection(context, appsFound: false, columns: 0));
     }
   }
 
@@ -348,13 +388,13 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   /// not fit between the status bar and the field above the keyboard (a
   /// turned phone), the gaps around the list and the field go; when even
   /// then it does not fit, the names go. Nothing else is taken away.
-  _DrawerSpaces _spacesFor(BuildContext context, Size size, bool labels) {
+  HomeDrawerSpaces _spacesFor(BuildContext context, Size size, bool labels) {
     final metrics = HomeDrawerMetrics.of(context);
     final keyboard = _keyboard!.read();
     final keyboardHeight = keyboard.up
         ? homeDrawerKeyboardHeight(size, keyboard)
         : 0.0;
-    final roomy = _DrawerSpaces(
+    final roomy = HomeDrawerSpaces(
       top: metrics.top,
       aboveField: metrics.aboveField,
       aboveKeyboard: metrics.aboveKeyboard,
@@ -367,7 +407,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         keyboardHeight;
     final room = size.height - fixed;
     if (room - roomy.gaps >= metrics.tileHeight(labels: labels)) return roomy;
-    final tight = _DrawerSpaces(
+    final tight = HomeDrawerSpaces(
       top: 0,
       aboveField: 0,
       aboveKeyboard: 0,
@@ -392,7 +432,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
 
   /// The field, over the space that keeps it above the gesture pill, or
   /// above the keyboard while it rises.
-  Widget _footer(BuildContext context, double edge, _DrawerSpaces spaces) {
+  Widget _footer(BuildContext context, double edge, HomeDrawerSpaces spaces) {
     final metrics = HomeDrawerMetrics.of(context);
     final size = MediaQuery.sizeOf(context);
     final keyboard = _keyboard!.read();
@@ -404,7 +444,14 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           split: keyboard.split,
         )) +
         spaces.aboveKeyboard;
-    final field = HomeDrawerSearchField(search: _search, onSubmit: _openFirst);
+    final field = HomeDrawerSearchField(
+      search: _search,
+      onSubmit: _openFirst,
+      // Without the photo service, today's words.
+      placeholder: photosOn ? context.l10n.homeDrawerSearchAppsAndPhotos : null,
+      likeThis: likeThisChip(context),
+      onLeaveLikeThis: leaveLikeThis,
+    );
     return ColoredBox(
       color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
       child: AnimatedBuilder(
@@ -428,7 +475,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     BuildContext context,
     List<HomeGridItem> apps,
     double edge,
-    _DrawerSpaces spaces,
+    HomeDrawerSpaces spaces,
   ) {
     final columns = _columns;
     final recent = homeDrawerRecentApps(
@@ -450,7 +497,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         sliver: SliverGrid(
           gridDelegate: _gridFor(0, labels: spaces.labels),
           delegate: SliverChildBuilderDelegate(
-            (context, index) => _DrawerTile(
+            (context, index) => HomeDrawerAppTile(
               key: ValueKey('recent:${recent[index].id}'),
               app: recent[index],
               showLabel: spaces.labels,
@@ -474,13 +521,23 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   List<Widget> _hitSlivers(
     List<HomeGridItem> apps,
     double edge,
-    double rowGap,
-  ) {
-    final hits = _search.hits;
+    double rowGap, {
+    bool photosFound = false,
+  }) {
+    final hits = likeThis == null ? _search.hits : const <LauncherSourceHit>[];
     final sides = EdgeInsets.symmetric(horizontal: edge);
+    // Nothing found waits for the photos, which may still find something.
+    final nothing =
+        _searching &&
+        apps.isEmpty &&
+        hits.isEmpty &&
+        !photosFound &&
+        !photosPending;
     return [
-      if (_search.active && apps.isEmpty && hits.isEmpty)
-        const SliverToBoxAdapter(child: HomeDrawerNothingFound()),
+      if (nothing)
+        SliverToBoxAdapter(
+          child: HomeDrawerNothingFound(text: nothingFoundText(context)),
+        ),
       if (hits.isNotEmpty) ...[
         if (apps.isNotEmpty)
           SliverPadding(
@@ -516,7 +573,17 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   ) {
     final app = apps[index];
     final first = index == 0 && _search.active;
-    final tile = _DrawerTile(
+    // The row's last place, when more apps are found than it holds.
+    if (index == _rowApps(apps).length) {
+      final more = apps.length - index;
+      return HomeDrawerMoreTile(
+        count: more,
+        label: context.l10n.homeDrawerMoreApps(more),
+        size: HomeDrawerMetrics.of(context).icon,
+        onTap: () => setState(() => _appsExpanded = true),
+      );
+    }
+    final tile = HomeDrawerAppTile(
       key: first ? _firstFound : ValueKey(app.id),
       app: app,
       showLabel: labels,
@@ -527,11 +594,28 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     return first ? HomeDrawerFoundPill(child: tile) : tile;
   }
 
+  /// With the photo service, a search shows one row of apps: the best
+  /// first, and when more are found than fit, the row's last place is
+  /// "+N", which shows them all, as without the service.
+  bool _appsExpanded = false;
+  String _appsQuery = '';
+
+  List<HomeGridItem> _rowApps(List<HomeGridItem> apps) {
+    if (!photosOn || !_search.active || _appsExpanded) return apps;
+    return apps.length > _columns ? apps.sublist(0, _columns - 1) : apps;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final apps = _found(context);
+    if (_appsQuery != _search.controller.text) {
+      _appsQuery = _search.controller.text;
+      _appsExpanded = false;
+    }
+    // More like this finds photos only.
+    final found = _found(context);
+    final apps = likeThis == null ? found : const <HomeGridItem>[];
     final showLabels = ref.watch(
       homeGridControllerProvider.select(
         (value) => value.asData?.value.showLabels ?? true,
@@ -551,7 +635,51 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           widget.columns,
         );
         final spaces = _spacesFor(context, constraints.biggest, showLabels);
-        final searching = _search.active;
+        final searching = _searching;
+        final shownApps = _rowApps(apps);
+        final appCells =
+            shownApps.length + (shownApps.length < apps.length ? 1 : 0);
+        final appTileWidth =
+            (constraints.maxWidth -
+                2 * edge -
+                (_columns - 1) * metrics.columnGap) /
+            _columns;
+        final section = searching
+            ? photoSection(
+                context,
+                appsFound: apps.isNotEmpty,
+                columns: HomeDrawerPhotoMetrics.of(context)
+                    .columnsFor(constraints.maxWidth - 2 * edge),
+              )
+            : const PhotoSection();
+        final overlay = photoPreviewLayer();
+        // The list's height above the field, less the apps and their line:
+        // the room a row of photos has without scrolling.
+        final keyboard = _keyboard!.read();
+        final under = keyboard.up
+            ? homeDrawerKeyboardHeight(constraints.biggest, keyboard) +
+                  spaces.aboveKeyboard
+            : MediaQuery.viewPaddingOf(context).bottom + metrics.pillArea;
+        var photoRoom =
+            constraints.maxHeight -
+            MobileUiMetrics.belowStatusBar(context) -
+            metrics.fieldHeight -
+            spaces.aboveField -
+            under -
+            2 * spaces.top -
+            (apps.isEmpty
+                ? 0
+                : metrics.tileHeight(labels: spaces.labels) +
+                      2 * metrics.sectionGap +
+                      1);
+        // Space yields first: with no room for a row of photos, the line
+        // between apps and photos keeps only a hairline's gap.
+        var lineGap = metrics.sectionGap;
+        final photoMetrics = HomeDrawerPhotoMetrics.of(context);
+        if (apps.isNotEmpty && photoRoom < HomeDrawerPhotoMetrics.minTile) {
+          lineGap = photoMetrics.gap;
+          photoRoom += 2 * (metrics.sectionGap - lineGap);
+        }
         final backing = MobileUiMetrics.sheetBacking(theme);
         // No fade: glass under an opacity layer has nothing to blur.
         // Closed, it paints nothing, yet a finger that pulled it down
@@ -580,6 +708,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                   onPointerUp: _up,
                   onPointerCancel: _up,
                   child: HomeDrawerScrollView(
+                    key: _stack,
+                    overlay: overlay,
                     top: ColoredBox(
                       color: backing,
                       child: SizedBox(
@@ -619,12 +749,37 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                                     index,
                                     spaces.labels,
                                   ),
-                                  childCount: apps.length,
+                                  childCount: appCells,
                                   addRepaintBoundaries: false,
                                 ),
                               ),
                             ),
-                            ..._hitSlivers(apps, edge, metrics.rowGap),
+                            ..._hitSlivers(
+                              apps,
+                              edge,
+                              metrics.rowGap,
+                              photosFound: !section.isEmpty,
+                            ),
+                            if (searching)
+                              ...photoSlivers(
+                                context,
+                                section: section,
+                                edge: edge,
+                                width: constraints.maxWidth,
+                                afterApps:
+                                    apps.isNotEmpty ||
+                                    (likeThis == null &&
+                                        _search.hits.isNotEmpty),
+                                appColumns: _columns,
+                                appTileWidth: appTileWidth,
+                                thumbnails: photoThumbnails,
+                                onOpen: (hit, tile) =>
+                                    unawaited(openPhoto(hit, tile)),
+                                onMore: showMorePhotos,
+                                enterKey: enterPhotoKey,
+                                room: photoRoom,
+                                lineGap: lineGap,
+                              ),
                             // The far end's gap.
                             SliverToBoxAdapter(
                               child: SizedBox(height: spaces.top),
@@ -644,124 +799,6 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           ),
         );
       },
-    );
-  }
-}
-
-/// The gaps around the drawer's list and field, and whether names show.
-class _DrawerSpaces {
-  const _DrawerSpaces({
-    required this.top,
-    required this.aboveField,
-    required this.aboveKeyboard,
-    required this.labels,
-  });
-
-  final double top;
-  final double aboveField;
-  final double aboveKeyboard;
-  final bool labels;
-
-  double get gaps => 2 * top + aboveField + aboveKeyboard;
-
-  _DrawerSpaces withoutLabels() => _DrawerSpaces(
-    top: top,
-    aboveField: aboveField,
-    aboveKeyboard: aboveKeyboard,
-    labels: false,
-  );
-}
-
-/// The list's scrolling, held still while the finger pulls the sheet. A
-/// list shorter than the screen still takes the drag.
-class _SheetPullPhysics extends ClampingScrollPhysics {
-  const _SheetPullPhysics({required this.pulling, super.parent});
-
-  final bool Function() pulling;
-
-  @override
-  _SheetPullPhysics applyTo(ScrollPhysics? ancestor) =>
-      _SheetPullPhysics(pulling: pulling, parent: buildParent(ancestor));
-
-  @override
-  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
-      pulling() ? 0 : super.applyPhysicsToUserOffset(position, offset);
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) => pulling() ? null : super.createBallisticSimulation(position, velocity);
-}
-
-class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({
-    super.key,
-    required this.app,
-    required this.onLaunch,
-    required this.onHold,
-    this.showLabel = true,
-  });
-
-  final HomeGridItem app;
-  final bool showLabel;
-  final void Function(HomeGridItem app, Rect iconRect) onLaunch;
-
-  /// Null: a hold does nothing (an app the user hid).
-  final void Function(HomeGridItem app, Rect tileRect, Offset global)? onHold;
-
-  /// The tile, in global coordinates.
-  static Rect? _rectOf(BuildContext context) {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return MatrixUtils.transformRect(
-      box.getTransformTo(null),
-      Offset.zero & box.size,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hold = onHold;
-    return RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      gestures: {
-        TapGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-              TapGestureRecognizer.new,
-              (tap) => tap.onTap = () {
-                final rect = _rectOf(context);
-                if (rect != null) {
-                  onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
-                }
-              },
-            ),
-        if (hold != null)
-          LongPressGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                () => LongPressGestureRecognizer(
-                  duration: HomeSlidingTile.holdDuration,
-                ),
-                (recognizer) => recognizer.onLongPressStart = (details) {
-                  final rect = _rectOf(context);
-                  if (rect != null) hold(app, rect, details.globalPosition);
-                },
-              ),
-      },
-      child: HomeDrawerMetrics.of(context).ownTiles
-          ? HomeDrawerTileFace(
-              icon: HomeItemIcon(item: app),
-              name: HomeAppTile.nameOf(context, app),
-              showLabel: showLabel,
-            )
-          : HomeGridItemCard(
-              item: app,
-              allowMerge: false,
-              showLabel: showLabel,
-            ),
     );
   }
 }

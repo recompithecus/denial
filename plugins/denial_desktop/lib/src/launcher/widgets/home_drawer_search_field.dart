@@ -13,15 +13,20 @@ import 'home_drawer_metrics.dart';
 /// takes the dark scheme's roles.
 const _scheme = ShellColorScheme.dark;
 
-/// The search field at the top of the app drawer: a pill in the control
+/// The search field at the bottom of the app drawer: a pill in the control
 /// tier with a search glyph, the words typed, and a clear button once
 /// something is typed. A tap focuses it and brings up the keyboard; the
-/// drawer opening never does.
+/// drawer opening never does. While the drawer shows photos like one
+/// photo, that photo stands in the field as [likeThis], and the clear
+/// button leaves it.
 class HomeDrawerSearchField extends StatelessWidget {
   const HomeDrawerSearchField({
     super.key,
     required this.search,
     required this.onSubmit,
+    this.placeholder,
+    this.likeThis,
+    this.onLeaveLikeThis,
   });
 
   final HomeDrawerSearch search;
@@ -29,17 +34,26 @@ class HomeDrawerSearchField extends StatelessWidget {
   /// Enter: opens the first thing found.
   final VoidCallback onSubmit;
 
+  /// The words before anything is typed; today's when null.
+  final String? placeholder;
+
+  /// The photo More like this searches from, as a small picture.
+  final Widget? likeThis;
+  final VoidCallback? onLeaveLikeThis;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final hint = placeholder ?? l10n.desktopSearchApplications;
     final metrics = HomeDrawerMetrics.of(context);
     final ink = _scheme.panelText;
     final textStyle = ShellText.base
         .merge(metrics.fieldText)
         .copyWith(color: ink);
+    final like = likeThis;
     return Semantics(
       textField: true,
-      label: l10n.desktopSearchApplications,
+      label: hint,
       child: SizedBox(
         height: metrics.fieldHeight,
         child: DecoratedBox(
@@ -58,10 +72,27 @@ class HomeDrawerSearchField extends StatelessWidget {
                   builder: (context, field) => Stack(
                     alignment: AlignmentDirectional.centerStart,
                     children: [
-                      if (search.controller.text.isEmpty)
+                      if (search.controller.text.isEmpty && like != null)
+                        IgnorePointer(
+                          child: Row(
+                            children: [
+                              like,
+                              SizedBox(width: metrics.labelGap),
+                              Flexible(
+                                child: Text(
+                                  l10n.homeDrawerLikeThisPhoto,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textStyle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (search.controller.text.isEmpty)
                         IgnorePointer(
                           child: Text(
-                            l10n.desktopSearchApplications,
+                            hint,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textStyle.copyWith(
@@ -98,12 +129,17 @@ class HomeDrawerSearchField extends StatelessWidget {
               ),
               ListenableBuilder(
                 listenable: search.controller,
-                builder: (context, _) => search.controller.text.isEmpty
-                    ? SizedBox(width: metrics.fieldInset)
-                    : _ClearButton(
+                builder: (context, _) => search.controller.text.isNotEmpty
+                    ? _ClearButton(
                         label: l10n.desktopClearApplicationSearch,
                         onTap: search.clear,
-                      ),
+                      )
+                    : like != null && onLeaveLikeThis != null
+                    ? _ClearButton(
+                        label: l10n.homeDrawerLeaveLikeThis,
+                        onTap: onLeaveLikeThis!,
+                      )
+                    : SizedBox(width: metrics.fieldInset),
               ),
             ],
           ),
