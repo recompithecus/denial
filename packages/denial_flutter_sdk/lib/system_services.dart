@@ -51,6 +51,17 @@ export 'src/services/brightness_service.dart'
 export 'src/services/clipboard_history_service.dart'
     show ClipboardHistoryService, clipboardHistoryServiceProvider;
 export 'src/services/cpu_usage_service.dart' show cpuUsageServiceProvider;
+export 'src/services/data_usage_service.dart'
+    show
+        DataUsageEvent,
+        DataUsageLimitReached,
+        DataUsageService,
+        DataUsageSnapshot,
+        DataUsageState,
+        DataUsageWarningReached,
+        dataUsageProvider,
+        dataUsageServiceProvider,
+        formatDataAmount;
 export 'src/services/desktop_power_modes_service.dart'
     show
         DesktopPboProfile,
