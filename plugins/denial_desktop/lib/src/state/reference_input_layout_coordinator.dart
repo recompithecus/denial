@@ -139,6 +139,12 @@ class ReferenceInputLayoutCoordinator {
           shape: keyboardShape,
           fillsScreen: SystemOverlayHints.of(overlay.appId).fillsScreen,
         ),
+        keyboardTop: ReferenceShellMetrics.edgePanelRect(
+          viewSize,
+          resolvedEdgePanelProgress,
+          shortcuts: shortcuts,
+          shape: keyboardShape,
+        ).top,
       );
       _publishInputLayout(
         viewSize: viewSize,

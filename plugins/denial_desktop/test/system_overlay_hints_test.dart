@@ -43,5 +43,34 @@ void main() {
       expect(card.top, ReferenceShellMetrics.statusBarHeight);
       expect(filling, const Rect.fromLTWH(0, 0, 400, 900));
     });
+
+    test('over the keyboard a card tucks its gesture strip under the keys, '
+        'and one that fills the screen keeps its top', () {
+      const view = Size(400, 900);
+      const shape = (split: true, height: 1.0);
+      final keys = ReferenceShellMetrics.edgePanelRect(
+        view,
+        1,
+        shortcuts: false,
+        shape: shape,
+      ).top;
+      Rect rect(Size surface, {required bool fillsScreen}) =>
+          ReferenceShellMetrics.systemOverlayRect(
+            view,
+            surface,
+            1,
+            shortcuts: false,
+            shape: shape,
+            fillsScreen: fillsScreen,
+          );
+      expect(
+        rect(const Size(400, 200), fillsScreen: false).bottom,
+        keys + ReferenceShellMetrics.systemOverlayGestureStrip,
+      );
+      expect(
+        rect(Size(400, keys), fillsScreen: true),
+        Rect.fromLTWH(0, 0, 400, keys),
+      );
+    });
   });
 }
