@@ -1,0 +1,258 @@
+// A theme's icons: the files both readers share, and what makes a family.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:denial_flutter_sdk/environment.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_icons.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _shared = 'theme_icons';
+const _shape = '<svg viewBox="0 0 24 24"><path d="M1 1h2"/></svg>';
+
+class _Settings extends ShellSettingsController {
+  @override
+  ShellSettings build() => const ShellSettings();
+
+  void pick(String theme) => state = state.copyWith(
+    appearance: state.appearance.copyWith(theme: theme),
+  );
+}
+
+void main() {
+  late Directory root;
+  late List<String> log;
+  final print = debugPrint;
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('shell-icons-');
+    log = [];
+    debugPrint = (message, {wrapWidth}) => log.add(message ?? '');
+  });
+  tearDown(() {
+    debugPrint = print;
+    root.deleteSync(recursive: true);
+  });
+
+  List<File> files(String folder) => [
+    for (final entry in Directory('$_shared/$folder').listSync())
+      if (entry is File && entry.path.endsWith('.svg')) entry,
+  ];
+
+  /// The first [count] of the shell's meanings, whole, in package [id].
+  String family(String id, {int? count, String svg = _shape, Object? theme}) {
+    final folder = '${root.path}/denial/themes/$id';
+    Directory('$folder/icons').createSync(recursive: true);
+    for (final MapEntry(key: meaning, value: paired)
+        in ShellIconMeanings.shell.entries.take(count ?? 1000)) {
+      for (final name in [meaning, if (paired) '$meaning.on']) {
+        File('$folder/icons/$name.svg').writeAsStringSync(svg);
+      }
+    }
+    if (theme != null) {
+      File('$folder/theme.json').writeAsStringSync(jsonEncode(theme));
+    }
+    return folder;
+  }
+
+  test('the shared folder is as it was written', () {
+    for (final line in File('$_shared/SHA256SUMS').readAsLinesSync()) {
+      final [sum, name] = line.split('  ');
+      final bytes = File('$_shared/$name').readAsBytesSync();
+      expect('${sha256.convert(bytes)}', sum, reason: name);
+    }
+  });
+
+  test('the shell draws the meanings the shared list gives it', () {
+    final list =
+        jsonDecode(File('$_shared/meanings.json').readAsStringSync()) as Map;
+    expect(ShellIconMeanings.shell, {
+      for (final meaning in list['meanings'] as List)
+        if ((meaning['readers'] as List).contains('shell'))
+          meaning['name']: meaning['on'] == true,
+    });
+  });
+
+  test('every good file gives what it says', () {
+    expect(files('good'), isNotEmpty);
+    for (final file in files('good')) {
+      final expected = File(file.path.replaceFirst('.svg', '.txt'));
+      expect(
+        ShellIconDrawing.read(file.readAsBytesSync()).lines,
+        expected.readAsLinesSync(),
+        reason: file.path,
+      );
+    }
+  });
+
+  test('every bad file is refused', () {
+    expect(files('bad'), isNotEmpty);
+    for (final file in files('bad')) {
+      expect(
+        () => ShellIconDrawing.read(file.readAsBytesSync()),
+        throwsFormatException,
+        reason: file.path,
+      );
+    }
+  });
+
+  test('a file cut or changed anywhere is read or refused', () {
+    for (final file in files('good')) {
+      final svg = file.readAsStringSync();
+      for (var at = 0; at < svg.length; at++) {
+        for (final changed in [
+          svg.substring(0, at),
+          for (final with_ in ['"', '<', 'é', '-', 'e', '.', '\u0000'])
+            svg.replaceRange(at, at + 1, with_),
+        ]) {
+          try {
+            ShellIconDrawing.parse(changed);
+          } on FormatException {
+            // Refused.
+          }
+        }
+      }
+    }
+  });
+
+  test('a family needs four fifths of what the shell draws', () async {
+    final all = ShellIconMeanings.shell.length;
+    final least = (all * 0.8).ceil();
+    expect(
+      await ShellIconFamily.read(family('enough', count: least)),
+      isNotNull,
+    );
+    expect(log, isEmpty);
+    final few = family('few', count: least - 1);
+    expect(await ShellIconFamily.read(few), isNull);
+    expect(log.single, contains('${least - 1} of the $all'));
+    log.clear();
+    expect(await ShellIconFamily.read('${root.path}/nowhere'), isNull);
+    expect(log, isEmpty);
+  });
+
+  test('a bad file is left out alone, and half a pair with its half', () async {
+    final folder = family('parts');
+    File('$folder/icons/search.svg').writeAsStringSync('<svg>');
+    File('$folder/icons/pin.on.svg').deleteSync();
+    File('$folder/icons/no-such-meaning.svg').writeAsStringSync(_shape);
+    final read = (await ShellIconFamily.read(folder))!;
+    expect(read.drawing('search'), isNull);
+    expect(read.drawing('pin'), isNull);
+    expect(read.drawing('close'), isNotNull);
+    expect(read.drawing('night-light', on: true), isNotNull);
+    expect(read.drawing('no-such-meaning'), isNull);
+    expect(log.single, contains('search.svg skipped'));
+  });
+
+  test('more than a thousand files leaves the family out', () async {
+    final folder = family('many');
+    for (var i = 0; i < 1000; i++) {
+      File('$folder/icons/$i.txt').createSync();
+    }
+    expect(await ShellIconFamily.read(folder), isNull);
+    expect(log.single, contains('1000 files'));
+  });
+
+  test('a pipe is not opened, and a link is followed', () async {
+    final folder = family('links');
+    for (final name in ['search', 'close']) {
+      File('$folder/icons/$name.svg').deleteSync();
+    }
+    final made = Process.runSync('mkfifo', ['$folder/icons/search.svg']);
+    expect(made.exitCode, 0);
+    final elsewhere = File('${root.path}/close')..writeAsStringSync(_shape);
+    Link('$folder/icons/close.svg').createSync(elsewhere.path);
+    final read = (await ShellIconFamily.read(folder))!;
+    expect(read.drawing('search'), isNull);
+    expect(read.drawing('close'), isNotNull);
+  });
+
+  test('icons.stroke is the theme\'s, else Denial\'s', () async {
+    Future<double?> stroke(Object? icons) async {
+      final folder = family('stroke', theme: {'format': 1, 'icons': ?icons});
+      return (await ShellIconFamily.read(folder))?.stroke;
+    }
+
+    expect(await stroke(null), ShellIconFamily.denialStroke);
+    expect(await stroke(<String, Object>{}), ShellIconFamily.denialStroke);
+    expect(await stroke({'stroke': 1.75}), 1.75);
+    expect(await stroke({'stroke': 0.5}), 0.5);
+    expect(await stroke({'stroke': 4}), 4);
+    expect(log, isEmpty);
+    for (final bad in [
+      {'stroke': 0.49},
+      {'stroke': 4.1},
+      {'stroke': '2'},
+      {'stroke': null},
+      3,
+    ]) {
+      log.clear();
+      expect(await stroke(bad), isNull, reason: '$bad');
+      expect(log, hasLength(1));
+    }
+  });
+
+  test('one family gives way to the next in one step', () async {
+    family(
+      'one',
+      theme: {
+        'icons': {'stroke': 1},
+      },
+    );
+    family(
+      'two',
+      theme: {
+        'icons': {'stroke': 2},
+      },
+    );
+    final container = ProviderContainer(
+      overrides: [
+        startupEnvironmentProvider.overrideWithValue(
+          StartupEnvironment({
+            'HOME': root.path,
+            'XDG_DATA_HOME': root.path,
+            'XDG_DATA_DIRS': '${root.path}/system',
+          }),
+        ),
+        shellSettingsProvider.overrideWith(_Settings.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final settings =
+        container.read(shellSettingsProvider.notifier) as _Settings;
+    final seen = <double?>[];
+    container.listen(
+      shellIconFamilyProvider,
+      (_, now) => seen.add(now?.stroke),
+    );
+    Future<void> until(int count) async {
+      for (var i = 0; i < 500 && seen.length < count; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(seen, hasLength(count));
+    }
+
+    settings.pick('one');
+    await until(1);
+    settings.pick('two');
+    await until(2);
+    expect(seen, [1, 2]);
+
+    // The same files again, and one edit among many writes: one step.
+    family('two');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(seen, hasLength(2));
+    family('two', svg: _shape.replaceFirst('h2', 'h3'));
+    await until(3);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(seen, [1, 2, 2]);
+
+    settings.pick('denial');
+    await until(4);
+    expect(seen.last, isNull);
+  });
+}
