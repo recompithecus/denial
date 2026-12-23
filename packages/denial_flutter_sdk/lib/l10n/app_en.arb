@@ -1497,6 +1497,46 @@
       }
     }
   },
+  "notificationGroupMore": "{count} more from {applicationName}",
+  "@notificationGroupMore": {
+    "description": "The last line of a notification group that shows only its newest rows: how many more it holds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "applicationName": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationClear": "Clear",
+  "@notificationClear": {
+    "description": "A word on a notification card that clears it, where a theme draws words instead of a cross."
+  },
+  "notificationGroupClearAll": "Clear all",
+  "@notificationGroupClearAll": {
+    "description": "A word on a notification group's head that clears the whole group, where a theme draws words instead of a cross."
+  },
+  "notificationGroupClearAllLabel": "Clear all {count} notifications from {applicationName}",
+  "@notificationGroupClearAllLabel": {
+    "description": "Screen reader label of the word that clears a whole notification group.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "applicationName": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationHide": "Hide",
+  "@notificationHide": {
+    "description": "A word on a notification banner that hides it; the notification stays in the notification list."
+  },
+  "notificationHideLabel": "Hide notification, keep it in the list",
+  "@notificationHideLabel": {
+    "description": "Screen reader label of the banner's Hide word, told apart from dismissing, which clears the notification."
+  },
   "notificationMessage": "{sender}: {text}",
   "@notificationMessage": {
     "description": "One message of a conversation in a notification.",
