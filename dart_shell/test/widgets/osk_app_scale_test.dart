@@ -14,12 +14,13 @@ import 'package:material_ui/material_ui.dart';
 const _ratio = 2.5;
 const _view = Size(1216 / _ratio, 2688 / _ratio);
 
-double _height(double appScale) => ReferenceShellMetrics.edgePanelHeight(
-  _view,
-  shortcuts: false,
-  split: true,
-  appScale: appScale,
-);
+double _height(double appScale, {double keys = 1.0}) =>
+    ReferenceShellMetrics.edgePanelHeight(
+      _view,
+      shortcuts: false,
+      shape: (split: true, height: keys),
+      appScale: appScale,
+    );
 
 /// The sheet's handle and keys at [appScale], as the edge panel draws them.
 Future<void> _show(WidgetTester tester, double appScale) async {
@@ -95,13 +96,22 @@ void main() {
         ReferenceShellMetrics.edgePanelHeight(
           _view,
           shortcuts: false,
-          split: true,
+          shape: (split: true, height: 1.0),
         ),
       );
     });
 
     test('it grows with App size', () {
       expect(_height(1.25), closeTo(_height(1.0) * 1.25, 1e-9));
+    });
+
+    test('osk.height sizes the keys, then App size the whole sheet', () {
+      expect(_height(1.0, keys: 1.2), greaterThan(_height(1.0)));
+      expect(
+        _height(1.25, keys: 1.2),
+        closeTo(_height(1.0, keys: 1.2) * 1.25, 1e-9),
+      );
+      expect(_height(3.0, keys: 1.3), _view.height);
     });
 
     test('never past the view', () {
@@ -141,7 +151,7 @@ void main() {
                 height: ReferenceShellMetrics.edgePanelHeight(
                   _view,
                   shortcuts: false,
-                  split: true,
+                  shape: (split: true, height: 1.0),
                 ),
                 child: Column(
                   children: [

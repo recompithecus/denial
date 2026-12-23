@@ -40,7 +40,7 @@ class ReferenceInputLayoutCoordinator {
     double topInset = 0.0,
     bool appsMoving = false,
     bool resizeApps = false,
-    bool splitKeyboard = true,
+    required OskShape keyboardShape,
     bool stripOverHalves = false,
     double appScale = 1.0,
     DenialWindow? overLockWindow,
@@ -66,7 +66,7 @@ class ReferenceInputLayoutCoordinator {
       viewSize,
       resolvedEdgePanelProgress,
       shortcuts: shortcuts,
-      split: splitKeyboard,
+      shape: keyboardShape,
       stripOverHalves: stripOverHalves,
       appScale: appScale,
     );
@@ -77,7 +77,7 @@ class ReferenceInputLayoutCoordinator {
             progress: resolvedEdgePanelProgress,
             scrollStripVisible: scrollStripVisible,
             shortcuts: shortcuts,
-            split: splitKeyboard,
+            shape: keyboardShape,
             stripOverHalves: stripOverHalves,
             appScale: appScale,
           ),
@@ -143,7 +143,7 @@ class ReferenceInputLayoutCoordinator {
           stripOverHalves: stripOverHalves,
           appScale: appScale,
           shortcuts: shortcuts,
-          split: splitKeyboard,
+          shape: keyboardShape,
         ),
       );
       _publishInputLayout(
@@ -230,7 +230,7 @@ class ReferenceInputLayoutCoordinator {
           ReferenceShellMetrics.edgePanelScrollStripRect(
             viewSize,
             shortcuts: shortcuts,
-            split: splitKeyboard,
+            shape: keyboardShape,
             stripOverHalves: stripOverHalves,
             appScale: appScale,
           ),

@@ -15,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../state/osk_app_scale.dart';
-import '../../state/osk_split.dart';
+import '../../state/osk_shape.dart';
 import '../../state/osk_strip_halves.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
@@ -387,7 +387,7 @@ class _MobileSelectionOverlayLayerState
         shell.suppressed ||
         ref.watch(firstUserHelperProvider) != null ||
         ref.watch(userVerificationVisibleProvider);
-    final split = ref.watch(oskSplitProvider);
+    final shape = ref.watch(oskShapeProvider);
     final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
     final appScale = ref.watch(oskAppScaleProvider);
     final clipboard = ref.watch(clipboardHistoryProvider);
@@ -423,7 +423,7 @@ class _MobileSelectionOverlayLayerState
           final panelHeight = ReferenceShellMetrics.edgePanelHeight(
             viewSize,
             shortcuts: shell.oskShortcuts,
-            split: split,
+            shape: shape,
             stripOverHalves: stripOverHalves,
             appScale: appScale,
           );

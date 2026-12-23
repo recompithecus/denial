@@ -36,7 +36,7 @@ Future<void> _show(
                 ReferenceShellMetrics.edgePanelHeight(
                   _asama,
                   shortcuts: shortcuts,
-                  split: true,
+                  shape: (split: true, height: 1.0),
                 ) -
                 ReferenceShellMetrics.oskHandleHeight,
             child: ShellOskPanel(

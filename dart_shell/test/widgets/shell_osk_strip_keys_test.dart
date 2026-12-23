@@ -14,7 +14,7 @@ double _panelHeight(Size view, {required bool shortcuts}) =>
     ReferenceShellMetrics.edgePanelHeight(
       view,
       shortcuts: shortcuts,
-      split: true,
+      shape: (split: true, height: 1.0),
     ) -
     ReferenceShellMetrics.oskHandleHeight;
 
@@ -95,12 +95,12 @@ void main() {
         ReferenceShellMetrics.edgePanelHeight(
           view,
           shortcuts: true,
-          split: true,
+          shape: (split: true, height: 1.0),
         ),
         ReferenceShellMetrics.edgePanelHeight(
           view,
           shortcuts: false,
-          split: true,
+          shape: (split: true, height: 1.0),
         ),
       );
     }
