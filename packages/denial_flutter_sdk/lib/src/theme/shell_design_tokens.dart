@@ -29,6 +29,7 @@ class ShellDesignTokens {
     this.type = ShellTypeScale.denial,
     this.space = ShellSpaceScale.denial,
     this.radii = ShellRadiusScale.denial,
+    this.surfaces,
     this.states = ShellStateStyle.denial,
     this.motion = ShellMotionScale.denial,
     this.shade = ShellShadeTokens.denial,
@@ -58,6 +59,9 @@ class ShellDesignTokens {
   final ShellTypeScale type;
   final ShellSpaceScale space;
   final ShellRadiusScale radii;
+
+  /// Opaque or glass; null leaves it to the user's transparency setting.
+  final ShellSurfaces? surfaces;
   final ShellStateStyle states;
   final ShellMotionScale motion;
   final ShellShadeTokens shade;

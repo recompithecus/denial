@@ -38,6 +38,11 @@ ShellDesignTokens shellDesignTokens(
   type: f.object('type', d.type, _typeScale),
   space: f.object('space', d.space, _spaceScale),
   radii: f.object('radii', d.radii, _radiusScale),
+  surfaces: f.field(
+    'surfaces',
+    d.surfaces,
+    const Optional(Choice(ShellSurfaces.values)),
+  ),
   states: f.object('states', d.states, _stateStyle),
   motion: f.object('motion', d.motion, _motionScale),
   shade: f.object('shade', d.shade, _shadeTokens),

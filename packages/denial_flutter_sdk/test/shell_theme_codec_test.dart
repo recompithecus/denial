@@ -82,7 +82,7 @@ Map<String, Object?> _leaves(Map<String, Object?> json, [String prefix = '']) =>
 Iterable<Object?> _others(String path, Object? value) => [
   if (value is bool) !value,
   if (value is num) ...[value + 1, value / 2, 0.5, 2],
-  if (value == null) ...[3, true, 'even', 'none', 'Some Face'],
+  if (value == null) ...['opaque', 3, true, 'even', 'none', 'Some Face'],
   if (value is List) <String>['tnum'],
   if (value case final String colour when colour.startsWith('#')) ...[
     // The next colour, as readable as this one.

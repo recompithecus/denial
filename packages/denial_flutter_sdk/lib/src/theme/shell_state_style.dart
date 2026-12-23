@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'glass_configuration.dart';
+
 /// The surface tiers a theme paints with, lowest first.
 enum ShellSurfaceTier {
   /// The ground of a window, sheet or panel.
@@ -10,6 +12,21 @@ enum ShellSurfaceTier {
 
   /// Controls inside a group; keys that type; a pressed tier-1 thing.
   tier2,
+}
+
+/// What a theme makes its surfaces of, whatever the user's transparency
+/// setting is.
+enum ShellSurfaces {
+  /// Each in its own colour, with nothing showing through.
+  opaque,
+
+  /// Glass, as the user tuned it.
+  glass;
+
+  ShellTransparencyMode get transparencyMode => switch (this) {
+    opaque => ShellTransparencyMode.off,
+    glass => ShellTransparencyMode.glass,
+  };
 }
 
 /// How a theme draws surfaces and the states on them: whether the tiers are

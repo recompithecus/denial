@@ -93,7 +93,10 @@ class _ShellThemeResolution {
       ShellSurfaceTier.tier1 => colors.surfaceContainer,
       ShellSurfaceTier.tier2 => colors.surfaceContainerHighest,
     };
-    if (theme.tokens.states.opaqueTiers) return color.withValues(alpha: 1);
+    if (theme.tokens.states.opaqueTiers ||
+        theme.tokens.surfaces == ShellSurfaces.opaque) {
+      return color.withValues(alpha: 1);
+    }
     return tier == ShellSurfaceTier.ground
         ? panelColor(color)
         : cardColor(color);

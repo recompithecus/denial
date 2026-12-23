@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/src/settings/shell_settings.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
@@ -43,6 +44,41 @@ void main() {
     expect(theme.highlightInset(ShellDensity.pointer), 12 / 4);
     expect(theme.surface(ShellSurfaceTier.tier2).a, 1);
     expect(theme, isNot(const ShellThemeData(cornerRadiusScale: 1.2)));
+  });
+
+  test('a theme settles opaque or glass over the user\'s setting', () {
+    ShellThemeData theme(ShellSurfaces? surfaces, ShellTransparencyMode user) =>
+        ShellThemeData(
+          transparencyMode: user,
+          panelOpacity: 0.5,
+          cardOpacity: 0.4,
+          tokens: ShellDesignTokens(id: 'made-of', surfaces: surfaces),
+        );
+    for (final user in ShellTransparencyMode.values) {
+      final own = theme(null, user);
+      expect(own.transparencyMode, user);
+
+      final opaque = theme(ShellSurfaces.opaque, user);
+      expect(opaque.transparencyMode, ShellTransparencyMode.off);
+      expect(opaque.backdropBlurEnabled, isFalse);
+      expect(opaque.windowGlassShading, isNull);
+      expect(opaque.effectivePanelOpacity, 1);
+      expect(opaque.panelColor(opaque.colors.panelBackground).a, 1);
+      expect(opaque.cardColor(opaque.colors.surfaceContainer).a, 1);
+      for (final tier in ShellSurfaceTier.values) {
+        expect(opaque.surface(tier).a, 1, reason: '$tier under $user');
+      }
+
+      final glass = theme(ShellSurfaces.glass, user);
+      expect(glass.transparencyMode, ShellTransparencyMode.glass);
+      expect(glass.windowGlassShading, isNotNull);
+
+      // The user's own choice is still there for the next theme.
+      expect(
+        opaque.copyWith(tokens: ShellDesignTokens.denial).transparencyMode,
+        user,
+      );
+    }
   });
 
   test('a highlight follows its row and never drops below nested', () {

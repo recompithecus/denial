@@ -29,7 +29,7 @@ class ShellThemeData {
     this.windowCornerRadiusScale = ShellRoundness.normal,
     this.panelOpacity = ShellOpacity.panel,
     this.cardOpacity = ShellOpacity.card,
-    this.transparencyMode = ShellTransparencyMode.blur,
+    this._transparencyMode = ShellTransparencyMode.blur,
     this.backdropBlurLevel = ShellBackdropBlurLevel.fast,
     this.backdropBlurOpacityThreshold = 0.2,
     this.glass = const ShellGlassConfiguration(),
@@ -64,7 +64,7 @@ class ShellThemeData {
   final double windowCornerRadiusScale;
   final double panelOpacity;
   final double cardOpacity;
-  final ShellTransparencyMode transparencyMode;
+  final ShellTransparencyMode _transparencyMode;
   final ShellBackdropBlurLevel backdropBlurLevel;
   final double backdropBlurOpacityThreshold;
   final ShellGlassConfiguration glass;
@@ -86,6 +86,10 @@ class ShellThemeData {
 
   _ShellThemeResolution get _resolution =>
       _resolutionCache[this] ??= _ShellThemeResolution(this);
+
+  /// What surfaces are made of: the theme's, when it says, else the user's.
+  ShellTransparencyMode get transparencyMode =>
+      tokens.surfaces?.transparencyMode ?? _transparencyMode;
 
   double get backdropBlurSigma => backdropBlurLevel.sigma;
 
@@ -210,7 +214,7 @@ class ShellThemeData {
       : cardOpacity.clamp(ShellOpacity.minimumCard, 1.0).toDouble();
 
   bool get _opaqueWithoutBlur =>
-      tokens.states.opaqueTiers &&
+      (tokens.states.opaqueTiers || tokens.surfaces == ShellSurfaces.opaque) &&
       transparencyMode == ShellTransparencyMode.off;
 
   Color panelColor(Color color) => _resolution.panelColor(color);
@@ -262,7 +266,7 @@ class ShellThemeData {
           windowCornerRadiusScale ?? this.windowCornerRadiusScale,
       panelOpacity: panelOpacity ?? this.panelOpacity,
       cardOpacity: cardOpacity ?? this.cardOpacity,
-      transparencyMode: transparencyMode ?? this.transparencyMode,
+      transparencyMode: transparencyMode ?? _transparencyMode,
       backdropBlurLevel: backdropBlurLevel ?? this.backdropBlurLevel,
       backdropBlurOpacityThreshold:
           backdropBlurOpacityThreshold ?? this.backdropBlurOpacityThreshold,
@@ -334,8 +338,8 @@ class ShellThemeData {
       panelOpacity: blend(first.panelOpacity, second.panelOpacity),
       cardOpacity: blend(first.cardOpacity, second.cardOpacity),
       transparencyMode: t < 0.5
-          ? first.transparencyMode
-          : second.transparencyMode,
+          ? first._transparencyMode
+          : second._transparencyMode,
       backdropBlurLevel: t < 0.5
           ? first.backdropBlurLevel
           : second.backdropBlurLevel,
@@ -375,7 +379,7 @@ class ShellThemeData {
         other.windowCornerRadiusScale == windowCornerRadiusScale &&
         other.panelOpacity == panelOpacity &&
         other.cardOpacity == cardOpacity &&
-        other.transparencyMode == transparencyMode &&
+        other._transparencyMode == _transparencyMode &&
         other.backdropBlurLevel == backdropBlurLevel &&
         other.backdropBlurOpacityThreshold == backdropBlurOpacityThreshold &&
         other.glass == glass &&
@@ -396,7 +400,7 @@ class ShellThemeData {
     windowCornerRadiusScale,
     panelOpacity,
     cardOpacity,
-    transparencyMode,
+    _transparencyMode,
     backdropBlurLevel,
     backdropBlurOpacityThreshold,
     glass,
