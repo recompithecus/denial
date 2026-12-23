@@ -21,6 +21,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../state/osk_shape.dart';
+import '../../state/osk_strip_halves.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
 import '../../widgets/edge_panel_layer.dart' show KeyboardRide;
@@ -378,6 +379,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
               referenceShellProvider.select((state) => state.oskShortcuts),
             ),
             shape: ref.watch(oskShapeProvider),
+            stripOverHalves: ref.watch(oskStripOverHalvesProvider),
           )
         : 0.0;
     final barClearance = padding.bottom + _barClearance;
