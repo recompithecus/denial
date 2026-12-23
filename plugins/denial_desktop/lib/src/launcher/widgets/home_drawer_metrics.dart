@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/applications.dart' show HomeGridLayout;
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,6 +22,11 @@ class HomeDrawerMetrics {
       theme.tokens.home.drawer,
     );
   }
+
+  /// The drawer is a dark sheet in every appearance, as home is: it takes
+  /// the theme's dark colours.
+  static ShellColorScheme colorsOf(BuildContext context) =>
+      context.shellTokens.colors.dark;
 
   final ShellSpace _space;
   final ShellDrawerTokens _drawer;

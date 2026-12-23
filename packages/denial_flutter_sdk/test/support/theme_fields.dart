@@ -61,6 +61,9 @@ class RecordingFields implements ShellThemeFields {
   }
 
   @override
+  bool gives(String key) => true;
+
+  @override
   void check(bool right, String why) {}
 }
 

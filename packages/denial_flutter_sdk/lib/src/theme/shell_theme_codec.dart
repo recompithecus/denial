@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
+import 'shell_color_scheme.dart';
+import 'shell_color_tokens.dart';
 import 'shell_design_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
@@ -15,6 +17,7 @@ import 'shell_state_style.dart';
 import 'shell_theme_fields.dart';
 import 'shell_type_scale.dart';
 
+part 'shell_theme_codec_colors.dart';
 part 'shell_theme_codec_home.dart';
 part 'shell_theme_codec_lock.dart';
 part 'shell_theme_codec_values.dart';
@@ -31,6 +34,7 @@ ShellDesignTokens shellDesignTokens(
 }) => ShellDesignTokens(
   id: id,
   fontFamily: f.field('fontFamily', d.fontFamily, As.family),
+  colors: f.object('colors', d.colors, _colorTokens),
   type: f.object('type', d.type, _typeScale),
   space: f.object('space', d.space, _spaceScale),
   radii: f.object('radii', d.radii, _radiusScale),

@@ -22,6 +22,7 @@ export 'src/theme/shell_lock_tokens.dart'
     show ShellLockCentredFace, ShellLockGlyphPlacement, ShellLockTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
 export 'src/theme/shell_closing_tokens.dart' show ShellClosingTokens;
+export 'src/theme/shell_color_tokens.dart' show ShellColorTokens;
 export 'src/theme/shell_notification_tokens.dart'
     show
         ShellNotificationActionStyle,

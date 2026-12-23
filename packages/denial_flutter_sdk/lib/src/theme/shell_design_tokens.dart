@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
+import 'shell_color_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
@@ -24,6 +25,7 @@ class ShellDesignTokens {
   const ShellDesignTokens({
     required this.id,
     this.fontFamily = '',
+    this.colors = ShellColorTokens.denial,
     this.type = ShellTypeScale.denial,
     this.space = ShellSpaceScale.denial,
     this.radii = ShellRadiusScale.denial,
@@ -50,6 +52,9 @@ class ShellDesignTokens {
 
   /// The UI face when the user chose none; empty keeps the system's.
   final String fontFamily;
+
+  /// The surfaces, inks and lines, light and dark.
+  final ShellColorTokens colors;
   final ShellTypeScale type;
   final ShellSpaceScale space;
   final ShellRadiusScale radii;

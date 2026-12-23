@@ -1,17 +1,12 @@
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show ShellMouseCursors;
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../home_drawer_search.dart';
 import 'home_drawer_metrics.dart';
-
-/// The drawer is a dark sheet in every appearance, as home is: its field
-/// takes the dark scheme's roles.
-const _scheme = ShellColorScheme.dark;
 
 /// The search field at the top of the app drawer: a pill in the control
 /// tier with a search glyph, the words typed, and a clear button once
@@ -33,7 +28,7 @@ class HomeDrawerSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final metrics = HomeDrawerMetrics.of(context);
-    final ink = _scheme.panelText;
+    final ink = HomeDrawerMetrics.colorsOf(context).panelText;
     final textStyle = ShellText.base
         .merge(metrics.fieldText)
         .copyWith(color: ink);
@@ -44,13 +39,17 @@ class HomeDrawerSearchField extends StatelessWidget {
         height: metrics.fieldHeight,
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: _scheme.surfaceContainerHighest.withValues(alpha: 1),
+            color: HomeDrawerMetrics.colorsOf(context).surfaceContainerHighest
+                .withValues(alpha: 1),
             shape: const StadiumBorder(),
           ),
           child: Row(
             children: [
               SizedBox(width: metrics.fieldInset),
-              _Glyph(_GlyphShape.search, color: _scheme.textSecondary),
+              _Glyph(
+                _GlyphShape.search,
+                color: HomeDrawerMetrics.colorsOf(context).textSecondary,
+              ),
               SizedBox(width: metrics.glyphGap),
               Expanded(
                 child: ListenableBuilder(
@@ -65,7 +64,8 @@ class HomeDrawerSearchField extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textStyle.copyWith(
-                              color: _scheme.textTertiary,
+                              color: HomeDrawerMetrics.colorsOf(context)
+                                  .textTertiary,
                               fontWeight: metrics.placeholderWeight,
                             ),
                           ),
@@ -88,7 +88,8 @@ class HomeDrawerSearchField extends StatelessWidget {
                       onSubmitted: (_) => onSubmit(),
                       style: textStyle,
                       cursorColor: ink,
-                      backgroundCursorColor: _scheme.textSecondary,
+                      backgroundCursorColor: HomeDrawerMetrics.colorsOf(context)
+                          .textSecondary,
                       selectionColor: ink.withValues(
                         alpha: context.shellTokens.states.veil,
                       ),
@@ -132,7 +133,10 @@ class _ClearButton extends StatelessWidget {
         child: SizedBox.square(
           dimension: HomeDrawerMetrics.of(context).clearTarget,
           child: Center(
-            child: _Glyph(_GlyphShape.clear, color: _scheme.textSecondary),
+            child: _Glyph(
+              _GlyphShape.clear,
+              color: HomeDrawerMetrics.colorsOf(context).textSecondary,
+            ),
           ),
         ),
       ),

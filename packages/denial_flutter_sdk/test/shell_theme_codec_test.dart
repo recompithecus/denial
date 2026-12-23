@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_codec.dart';
 import 'package:denial_flutter_sdk/themes.dart';
@@ -53,6 +54,20 @@ Map<String, Object?> _with(
   return copy;
 }
 
+const _surfaces = [
+  'background',
+  'surfaceContainerLow',
+  'surfaceContainer',
+  'surfaceContainerHigh',
+  'surfaceContainerHighest',
+  'panelBackground',
+  'panelBackgroundBottom',
+  'tileOff',
+  'tileIcon',
+  'chip',
+  'launchSurface',
+];
+
 /// Every leaf of [json], by path.
 Map<String, Object?> _leaves(Map<String, Object?> json, [String prefix = '']) =>
     {
@@ -69,6 +84,10 @@ Iterable<Object?> _others(String path, Object? value) => [
   if (value is num) ...[value + 1, value / 2, 0.5, 2],
   if (value == null) ...[3, true, 'even', 'none', 'Some Face'],
   if (value is List) <String>['tnum'],
+  if (value case final String colour when colour.startsWith('#')) ...[
+    // The next colour, as readable as this one.
+    colour.substring(0, colour.length - 1) + (colour.endsWith('0') ? '1' : '0'),
+  ],
   if (value is String) ...[
     '#80123456',
     'Some Face',
@@ -92,7 +111,7 @@ void main() {
     shellDesignTokens(recorder, _full, id: 'full');
     final seen = <String>{};
     recorder.objects.forEach((path, object) {
-      final type = '${object.runtimeType}';
+      final type = '${object.runtimeType}'.split('<').first;
       if (!type.startsWith('Shell')) return;
       seen.add(type);
       expect(
@@ -346,14 +365,21 @@ void main() {
   test('every colour field keeps its alpha', () {
     // Each of the shell's colours is a Color, which holds one.
     final fields = fieldsOf(ShellDesignTokens.denial);
+    final complete = ShellThemeFile.sectionOf(
+      ShellDesignTokens.denial,
+      complete: true,
+    );
     final colours = [
       for (final MapEntry(:key, :value) in fields.entries)
         if (value is Color) key,
     ];
     expect(colours, isNotEmpty);
     for (final path in colours) {
-      final read = _read(_with({}, path, '#80123456'));
-      expect(fieldsOf(read)[path], const Color(0x80123456), reason: path);
+      final own = fields[path]! as Color;
+      final colour = own.withValues(alpha: 0xf0 / 255);
+      final hex = colour.toARGB32().toRadixString(16);
+      final section = _with(complete, path, '#$hex');
+      expect(fieldsOf(_read(section))[path], colour, reason: path);
     }
   });
 
@@ -404,6 +430,94 @@ void main() {
     });
   });
 
+  test('light and dark colours come together', () {
+    for (final one in ['light', 'dark']) {
+      expect(
+        () => _read({
+          'colors': {
+            one: {'chip': '#101010'},
+          },
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('come together'),
+          ),
+        ),
+      );
+    }
+    final tokens = _read({
+      'colors': {
+        'light': <String, Object?>{},
+        'dark': {'chip': '#201c18'},
+      },
+    });
+    expect(tokens.colors.dark.chip, const Color(0xff201c18));
+    expect(tokens.colors.dark.tileOff, ShellColorScheme.dark.tileOff);
+    expect(tokens.colors.light, ShellColorScheme.light);
+    expect(tokens.colors.dark.brightness, Brightness.dark);
+    // Written with its other half, or it would not read back.
+    final section = ShellThemeFile.sectionOf(tokens);
+    expect(section, {
+      'colors': {
+        'light': <String, Object?>{},
+        'dark': {'chip': '#201c18'},
+      },
+    });
+    expect(fieldsOf(_read(section)), fieldsOf(tokens));
+    // Neither is Denial's.
+    expect(
+      _read({'colors': <String, Object?>{}}).colors.dark,
+      ShellColorScheme.dark,
+    );
+  });
+
+  test('text that cannot be read refuses the section', () {
+    Object? colors(String of, Map<String, String> values) => {
+      'colors': {
+        'light': <String, Object?>{},
+        'dark': <String, Object?>{},
+        of: values,
+      },
+    };
+    void refused(String of, Map<String, String> values, String naming) =>
+        expect(
+          () => _read(colors(of, values)),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              allOf(startsWith('shell.colors.$of: '), contains(naming)),
+            ),
+          ),
+          reason: '$values',
+        );
+
+    refused('dark', {'textPrimary': '#343a45'}, 'textPrimary');
+    refused('light', {'panelText': '#dcdce6'}, 'panelText');
+    refused('dark', {'textSecondary': '#5a5f6b'}, 'textSecondary');
+    refused('dark', {'chip': '#f4eff4'}, 'chip');
+    refused('light', {'panelBackgroundBottom': '#202020'}, 'BackgroundBottom');
+    // See-through ink is as faint as it looks.
+    refused('dark', {'textPrimary': '#20f4eff4'}, 'textPrimary');
+    // The bounds: 4.5 on white is #767676, 3 is #949494.
+    Map<String, String> onWhite(String primary, String secondary) => {
+      for (final surface in _surfaces) surface: '#ffffff',
+      'textPrimary': primary,
+      'panelText': primary,
+      'textSecondary': secondary,
+    };
+    _read(colors('light', onWhite('#767676', '#949494')));
+    refused('light', onWhite('#777777', '#949494'), 'under 4.5');
+    refused('light', onWhite('#767676', '#959595'), 'under 3');
+  });
+
+  test('Denial\'s own text is readable on every surface it is drawn on', () {
+    expect(shellTextFault(ShellColorScheme.dark), isNull);
+    expect(shellTextFault(ShellColorScheme.light), isNull);
+  });
+
   test('unknown fields are named and ignored, at any depth', () {
     final unknown = <String>[];
     final tokens = _read({
@@ -450,7 +564,7 @@ Map<String, Set<String>> _declaredFields() {
   final classes = <String, Set<String>>{};
   final sources = Directory('lib/src/theme').listSync().whereType<File>().where(
     (file) =>
-        RegExp(r'/shell_\w+_(tokens|scale|style|rule)\.dart$')
+        RegExp(r'/shell_\w+_(tokens|scale|style|rule|scheme)\.dart$')
             .hasMatch(file.path),
   );
   for (final file in sources) {
@@ -463,5 +577,7 @@ Map<String, Set<String>> _declaredFields() {
   }
   // Worked out from a scale, not given by a theme.
   classes.remove('ShellSpace');
+  // Which of a theme's two it is, not a colour to give.
+  classes['ShellColorScheme']!.remove('brightness');
   return classes;
 }

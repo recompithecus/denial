@@ -1,6 +1,5 @@
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +47,7 @@ class HomeDrawerRecentLabel extends StatelessWidget {
       child: Text(
         context.l10n.homeDrawerRecent,
         style: metrics.emptyText.copyWith(
-          color: ShellColorScheme.dark.textTertiary,
+          color: HomeDrawerMetrics.colorsOf(context).textTertiary,
         ),
       ),
     );

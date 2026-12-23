@@ -33,6 +33,9 @@ abstract interface class ShellThemeFields {
     T Function(ShellThemeFields fields, T? current) read,
   );
 
+  /// Whether the file has [key]; a theme being written gives everything.
+  bool gives(String key);
+
   /// Refuses the section, saying [why], unless the fields just read are
   /// right together.
   void check(bool right, String why);
@@ -119,6 +122,9 @@ class ShellThemeReader implements ShellThemeFields {
   }
 
   @override
+  bool gives(String key) => _json.containsKey(key);
+
+  @override
   void check(bool right, String why) {
     if (!right) throw FormatException('$_path: $why');
   }
@@ -159,6 +165,9 @@ class ShellThemeWriter implements ShellThemeFields {
     }
     return object<T>(key, current, read);
   }
+
+  @override
+  bool gives(String key) => true;
 
   @override
   void check(bool right, String why) {}

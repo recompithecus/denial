@@ -126,7 +126,8 @@ class DenialShell extends ConsumerWidget {
         ? appearance.glass.appearance == ShellGlassAppearance.light
         : appearance.colorSchemePreference.effectiveBrightness ==
               Brightness.light;
-    final colors = light ? ShellColorScheme.light : ShellColorScheme.dark;
+    final tokens = watchShellDesignTokens(ref);
+    final colors = light ? tokens.colors.light : tokens.colors.dark;
     // deniald sets it where translucent windows are too heavy for the memory.
     final opaqueWindows =
         !appearance.windowTransparencyAccepted &&
@@ -150,7 +151,7 @@ class DenialShell extends ConsumerWidget {
           ? 1
           : appearance.unfocusedWindowOpacity,
       liquidAnimations: appearance.liquidAnimations,
-      tokens: watchShellDesignTokens(ref),
+      tokens: tokens,
     );
     final scene = effectivePresentation == ReferenceShellProfile.mobile
         ? _PhoneDeskScene(

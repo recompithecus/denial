@@ -74,9 +74,16 @@ abstract final class ShellThemeFile {
     bool complete = false,
   }) {
     final section = _write(tokens);
-    return complete
-        ? section
-        : _changed(section, _write(ShellDesignTokens.denial));
+    if (complete) return section;
+    final changed = _changed(section, _write(ShellDesignTokens.denial));
+    // Light and dark come together, one of them as Denial has it too.
+    if (changed['colors'] case final Map<String, Object?> colors) {
+      changed['colors'] = {
+        for (final key in const ['light', 'dark'])
+          key: colors[key] ?? const <String, Object?>{},
+      };
+    }
+    return changed;
   }
 
   static Map<String, Object?> _write(ShellDesignTokens tokens) {
