@@ -19,8 +19,7 @@ class ShellIconScope extends InheritedWidget {
 }
 
 /// An [Icon] whose drawing the theme may replace. The theme's is found by
-/// what [icon] means ([ShellIconMeanings]); [meaning] says it where one of
-/// Denial's drawings stands for two things.
+/// what [icon] means ([ShellIconMeanings]).
 class ShellIcon extends StatelessWidget {
   const ShellIcon(
     this.icon, {
@@ -28,19 +27,17 @@ class ShellIcon extends StatelessWidget {
     this.size,
     this.color,
     this.semanticLabel,
-    this.meaning,
   });
 
   final IconData? icon;
   final double? size;
   final Color? color;
   final String? semanticLabel;
-  final String? meaning;
 
   @override
   Widget build(BuildContext context) {
     final family = ShellIconScope.of(context);
-    final drawing = icon == null ? null : family?.of(icon!, meaning: meaning);
+    final drawing = icon == null ? null : family?.of(icon!);
     if (drawing == null) {
       return Icon(icon, size: size, color: color, semanticLabel: semanticLabel);
     }
@@ -58,6 +55,9 @@ class ShellIcon extends StatelessWidget {
             opacity == 1 ? ink : ink.withValues(alpha: ink.a * opacity),
             side,
             family!.stroke,
+            // As [Icon] turns the ones that point along the text.
+            icon!.matchTextDirection &&
+                Directionality.of(context) == TextDirection.rtl,
           ),
         ),
       ),
@@ -66,7 +66,13 @@ class ShellIcon extends StatelessWidget {
 }
 
 class _DrawingPainter extends CustomPainter {
-  const _DrawingPainter(this.drawing, this.color, this.side, this.stroke);
+  const _DrawingPainter(
+    this.drawing,
+    this.color,
+    this.side,
+    this.stroke,
+    this.mirrored,
+  );
 
   final ShellIconDrawing drawing;
   final Color color;
@@ -75,12 +81,18 @@ class _DrawingPainter extends CustomPainter {
   /// button does, gets it in the middle, as [Icon] is.
   final double side;
   final double stroke;
+  final bool mirrored;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..translate((size.width - side) / 2, (size.height - side) / 2);
+    if (mirrored) {
+      canvas
+        ..translate(side, 0)
+        ..scale(-1, 1);
+    }
     drawing.paint(canvas, side, color, strokeWidth: stroke);
     canvas.restore();
   }
@@ -90,5 +102,6 @@ class _DrawingPainter extends CustomPainter {
       !identical(old.drawing, drawing) ||
       old.color != color ||
       old.side != side ||
-      old.stroke != stroke;
+      old.stroke != stroke ||
+      old.mirrored != mirrored;
 }

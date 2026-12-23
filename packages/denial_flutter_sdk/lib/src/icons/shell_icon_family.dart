@@ -40,12 +40,10 @@ class ShellIconFamily {
   ShellIconDrawing? drawing(String meaning, {bool on = false}) =>
       _drawings[on ? '$meaning.on' : meaning];
 
-  /// What the family draws for one of Denial's own, by its meaning, or by
-  /// [meaning] where that drawing stands for two things.
-  ShellIconDrawing? of(IconData icon, {String? meaning}) {
+  /// What the family draws for one of Denial's own, by its meaning.
+  ShellIconDrawing? of(IconData icon) {
     final entry = ShellIconMeanings.of(icon);
-    final name = meaning ?? entry?.meaning;
-    return name == null ? null : drawing(name, on: entry?.on ?? false);
+    return entry == null ? null : drawing(entry.meaning, on: entry.on);
   }
 
   /// The family of the theme package [folder], from its `icons` folder and

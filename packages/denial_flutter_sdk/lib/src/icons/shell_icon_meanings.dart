@@ -2,13 +2,20 @@
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import 'shell_icons.dart';
+
 /// What an icon means to the reader, which is the name a theme draws it
 /// under. Several of Denial's drawings may mean one thing.
 abstract final class ShellIconMeanings {
-  static ({String meaning, bool on})? of(IconData icon) =>
-      icon.fontFamily == Icons.close.fontFamily
-      ? _byCode[icon.codePoint]
-      : null;
+  static ({String meaning, bool on})? of(IconData icon) {
+    if (icon.fontFamily != Icons.close.fontFamily) return null;
+    if (icon.fontFamilyFallback case [final named, ...]
+        when named.startsWith(ShellIcons.meaningPrefix)) {
+      final meaning = named.substring(ShellIcons.meaningPrefix.length);
+      return (meaning: meaning, on: false);
+    }
+    return _byCode[icon.codePoint];
+  }
 
   /// Every meaning the shell draws, and whether it needs a second drawing for
   /// on: the ones `theme_icons/meanings.json` names for the shell. A file
@@ -319,7 +326,7 @@ abstract final class ShellIconMeanings {
     (Icons.remove_circle_outline_rounded, 'take-off', false),
     (Icons.remove_rounded, 'remove', false),
     (Icons.restart_alt, 'reset', false),
-    (Icons.restart_alt_rounded, 'reset', false),
+    (Icons.restart_alt_rounded, 'restart', false),
     (Icons.rocket_launch_rounded, 'power-boost', false),
     (Icons.screen_lock_rotation_rounded, 'rotation-locked', false),
     (Icons.screen_rotation_rounded, 'rotation-auto', false),
