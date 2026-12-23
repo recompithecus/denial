@@ -539,12 +539,14 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
             child: CompositedTranslation(
               translation: rise,
               devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-              child: FadeSnapshot(
-                opacity: reveal,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: ShellFloating(
-                    borderRadius: _sheetCorners(context),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                // Outside the snapshot, which is no larger than the sheet.
+                child: ShellFloating(
+                  borderRadius: _sheetCorners(context),
+                  opacity: reveal,
+                  child: FadeSnapshot(
+                    opacity: reveal,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: context.shellColors.surfaceContainerLow,

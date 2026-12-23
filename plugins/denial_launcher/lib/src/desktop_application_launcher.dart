@@ -405,7 +405,7 @@ class _DesktopApplicationLauncherState
                 _moveSelection(_visibleTargets, -1),
           },
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: ShellSurfaceDecoration(
               color: theme.panelColor(context.shellColors.panelBackground),
               borderRadius: BorderRadius.circular(theme.panelRadius),
               border: context.floatingBorder,

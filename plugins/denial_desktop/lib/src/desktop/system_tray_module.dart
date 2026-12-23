@@ -608,6 +608,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
               leadingIcon: leadingIcon,
               style: style,
               menuStyle: menuStyle,
+              clipBehavior: _menuClip(context),
               useRootOverlay: false,
               hoverOpenDelay: const Duration(milliseconds: 140),
               onOpen: entry.hasSubmenu
@@ -672,6 +673,11 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       ),
     ];
   }
+
+  /// Material clips a menu to its shape, and with it the theme's shadow that
+  /// [_TrayMenuShape] paints round it. A menu's rows stay inside it anyway.
+  Clip _menuClip(BuildContext context) =>
+      context.floatingShadow().isEmpty ? Clip.antiAlias : Clip.none;
 
   MenuStyle _menuStyle(BuildContext context) {
     final theme = context.shellTheme;
@@ -838,7 +844,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         controller: _menuController,
         consumeOutsideTap: false,
         useRootOverlay: false,
-        clipBehavior: Clip.antiAlias,
+        clipBehavior: _menuClip(context),
         style: _menuStyle(context),
         onOpen: () => _menuSessions.show(_menuOwner, _menuController.close),
         onClose: () => _menuSessions.clear(_menuOwner),
@@ -1088,12 +1094,7 @@ class _TrayMenuShape extends RoundedRectangleBorder {
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
     final shape = borderRadius.resolve(textDirection).toRRect(rect);
-    for (final shadow in shadows) {
-      canvas.drawRRect(
-        shape.shift(shadow.offset).inflate(shadow.spreadRadius),
-        shadow.toPaint(),
-      );
-    }
+    paintSurfaceShadows(canvas, shape, shadows);
     super.paint(canvas, rect, textDirection: textDirection);
   }
 

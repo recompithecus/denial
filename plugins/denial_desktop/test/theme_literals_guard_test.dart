@@ -138,6 +138,31 @@ void main() {
     }
   });
 
+  test("a theme's shadow is painted outside its surface", () {
+    // A plain BoxDecoration darkens glass with it.
+    final faults = <String>[];
+    for (final plugin in ['.', '../denial_launcher', '../denial_top_bar']) {
+      for (final file
+          in Directory('$plugin/lib')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((file) => file.path.endsWith('.dart'))) {
+        final source = file.readAsStringSync();
+        for (final use in RegExp(
+          r'boxShadow:[^;]{0,120}?\b(?:floatingShadow|flowShadow)\(',
+        ).allMatches(source)) {
+          final decoration = RegExp(r'\b\w*Decoration\(')
+              .allMatches(source.substring(0, use.start))
+              .last[0];
+          if (decoration != 'ShellSurfaceDecoration(') {
+            faults.add('${file.path}: $decoration');
+          }
+        }
+      }
+    }
+    expect(faults, isEmpty, reason: 'Use ShellSurfaceDecoration.');
+  });
+
   test('the guard sees each kind and skips comments', () {
     const source = '''
       // fontSize: 12, Duration(milliseconds: 90)

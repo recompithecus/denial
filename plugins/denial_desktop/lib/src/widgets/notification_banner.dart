@@ -1,6 +1,7 @@
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart'
     show

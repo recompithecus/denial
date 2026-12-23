@@ -108,7 +108,7 @@ class _AppUndoBarState extends State<AppUndoBar>
       decoration: TextDecoration.none,
     );
     final bar = DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShellSurfaceDecoration(
         borderRadius: radius,
         gradient: LinearGradient(
           begin: Alignment.topCenter,

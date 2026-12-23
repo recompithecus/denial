@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'shell_density.dart';
+import 'shell_surface_shadow.dart';
 import 'shell_theme.dart';
 
 /// How a theme draws what floats ([ShellElevationTokens]) and what is
@@ -24,7 +25,8 @@ extension ShellThemeElevation on ShellThemeData {
   }
 
   /// The shadow under a floating surface: the theme's, else the surface's
-  /// [own] as Denial has it.
+  /// [own] as Denial has it. For a [ShellSurfaceDecoration], or
+  /// [paintSurfaceShadows].
   List<BoxShadow> floatingShadow(
     ShellDensity density, {
     List<BoxShadow> own = const [],
@@ -39,12 +41,10 @@ extension ShellThemeElevation on ShellThemeData {
     if (shadow == null) return null;
     if (shadow.alpha == 0) return const [];
     return [
-      BoxShadow(
+      ShellSurfaceShadow(
         color: const Color(0xff000000).withValues(alpha: shadow.alpha),
         offset: shadow.offset,
         blurRadius: shadow.blur,
-        // Beside the surface only: glass would show it through itself.
-        blurStyle: BlurStyle.outer,
       ),
     ];
   }
@@ -150,13 +150,17 @@ class ShellPillBorder extends OutlinedBorder {
   int get hashCode => Object.hash(inset, radius, side);
 }
 
-/// The theme's shadow round [child], a floating surface that has none of
-/// its own in Denial. It adds nothing without a theme's.
+/// The theme's shadow round [child], a surface that has none of its own in
+/// Denial. It adds nothing without a theme's.
+///
+/// It goes outside whatever clips the surface to its shape (a
+/// `ShellBackdropBlur`, a `FadeSnapshot`), which would cut the shadow off.
 class ShellFloating extends StatelessWidget {
   const ShellFloating({
     super.key,
     required this.borderRadius,
     this.opacity = kAlwaysCompleteAnimation,
+    this.inFlow = false,
     required this.child,
   });
 
@@ -164,29 +168,28 @@ class ShellFloating extends StatelessWidget {
 
   /// The surface's own fade, which the shadow follows.
   final Animation<double> opacity;
+
+  /// Whether it is a card in a list or panel, which casts a shadow only
+  /// where the theme says so.
+  final bool inFlow;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final shadows = context.floatingShadow();
+    final shadows = inFlow
+        ? context.shellTheme.flowShadow(ShellDensity.of(context))
+        : context.floatingShadow();
     if (shadows.isEmpty) return child;
-    return DecoratedBoxTransition(
-      decoration: opacity.drive(
-        DecorationTween(
-          begin: BoxDecoration(
-            borderRadius: borderRadius,
-            boxShadow: [
-              for (final shadow in shadows)
-                BoxShadow(
-                  color: shadow.color.withValues(alpha: 0),
-                  offset: shadow.offset,
-                  blurRadius: shadow.blurRadius,
-                  blurStyle: shadow.blurStyle,
-                ),
-            ],
-          ),
-          end: BoxDecoration(borderRadius: borderRadius, boxShadow: shadows),
+    return AnimatedBuilder(
+      animation: opacity,
+      builder: (context, child) => DecoratedBox(
+        decoration: ShellSurfaceDecoration(
+          borderRadius: borderRadius,
+          boxShadow: [
+            for (final shadow in shadows) shadow.faded(opacity.value),
+          ],
         ),
+        child: child,
       ),
       child: child,
     );

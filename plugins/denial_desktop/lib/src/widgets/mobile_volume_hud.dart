@@ -699,9 +699,7 @@ class _VolumeShadowPainter extends CustomPainter {
       Radius.circular(capsule.shortestSide / 2),
     );
     if (shadows.isNotEmpty) {
-      for (final shadow in shadows) {
-        canvas.drawRRect(shape.shift(shadow.offset), shadow.toPaint());
-      }
+      paintSurfaceShadows(canvas, shape, shadows);
       return;
     }
     final elevation = 6 + 6 * motion.grabbed;
