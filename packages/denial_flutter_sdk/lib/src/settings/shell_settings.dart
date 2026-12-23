@@ -135,23 +135,129 @@ class ShellWeatherSettings {
   int get hashCode => Object.hash(mode, country, city);
 }
 
-/// The display settings deniald acts on. The Settings app shows them on its
-/// Display page; the shade's display dialog changes them too.
+/// Night light (`display.nightLight`): a warmer white that deniald puts in
+/// each display's color stages. The Settings app sets when it shows and how
+/// warm it gets; the shade's tile turns it on and off.
 @immutable
-class ShellDisplaySettings {
-  const ShellDisplaySettings({this.automaticBrightness = false});
+class ShellNightLightSettings {
+  const ShellNightLightSettings({
+    this.enabled = false,
+    this.schedule = ShellNightLightSchedule.always,
+    this.from = '21:00',
+    this.to = '07:00',
+    this.warmth = 0.4,
+  });
 
-  /// The built-in panel's brightness follows the light around it.
-  final bool automaticBrightness;
+  /// The switch. With a schedule, night light shows only inside it; while a
+  /// gamma client such as wlsunset runs, it shows or hides that client's
+  /// tint instead.
+  final bool enabled;
+  final ShellNightLightSchedule schedule;
 
-  ShellDisplaySettings copyWith({bool? automaticBrightness}) {
-    return ShellDisplaySettings(
-      automaticBrightness: automaticBrightness ?? this.automaticBrightness,
+  /// `HH:MM`, for [ShellNightLightSchedule.times], and for
+  /// [ShellNightLightSchedule.sun] where the timezone has no place.
+  final String from;
+  final String to;
+
+  /// 0 (6500 K) to 1 (2000 K).
+  final double warmth;
+
+  ShellNightLightSettings copyWith({bool? enabled}) {
+    return ShellNightLightSettings(
+      enabled: enabled ?? this.enabled,
+      schedule: schedule,
+      from: from,
+      to: to,
+      warmth: warmth,
     );
   }
 
   Map<String, Object> toJson() {
-    return <String, Object>{'automaticBrightness': automaticBrightness};
+    return <String, Object>{
+      'enabled': enabled,
+      'schedule': schedule.name,
+      'from': from,
+      'to': to,
+      'warmth': warmth,
+    };
+  }
+
+  factory ShellNightLightSettings.fromJson(Object? raw) {
+    const defaults = ShellNightLightSettings();
+    final json = _map(raw);
+    final schedule = json['schedule'];
+    final warmth = json['warmth'];
+    return ShellNightLightSettings(
+      enabled: json['enabled'] is bool
+          ? json['enabled'] as bool
+          : defaults.enabled,
+      schedule: ShellNightLightSchedule.values.firstWhere(
+        (value) => value.name == schedule,
+        orElse: () => defaults.schedule,
+      ),
+      from: json['from'] is String ? json['from'] as String : defaults.from,
+      to: json['to'] is String ? json['to'] as String : defaults.to,
+      warmth: warmth is num && warmth.isFinite
+          ? warmth.toDouble().clamp(0.0, 1.0)
+          : defaults.warmth,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ShellNightLightSettings &&
+        other.enabled == enabled &&
+        other.schedule == schedule &&
+        other.from == from &&
+        other.to == to &&
+        other.warmth == warmth;
+  }
+
+  @override
+  int get hashCode => Object.hash(enabled, schedule, from, to, warmth);
+}
+
+/// When night light shows while it is on.
+enum ShellNightLightSchedule {
+  /// Whenever it is on.
+  always,
+
+  /// From `from` to `to`.
+  times,
+
+  /// From sunset to sunrise where the timezone is.
+  sun,
+}
+
+/// The display settings deniald acts on. The Settings app shows them on its
+/// Display page; the shade's display dialog changes them too.
+@immutable
+class ShellDisplaySettings {
+  const ShellDisplaySettings({
+    this.automaticBrightness = false,
+    this.nightLight = const ShellNightLightSettings(),
+  });
+
+  /// The built-in panel's brightness follows the light around it.
+  final bool automaticBrightness;
+
+  final ShellNightLightSettings nightLight;
+
+  ShellDisplaySettings copyWith({
+    bool? automaticBrightness,
+    ShellNightLightSettings? nightLight,
+  }) {
+    return ShellDisplaySettings(
+      automaticBrightness: automaticBrightness ?? this.automaticBrightness,
+      nightLight: nightLight ?? this.nightLight,
+    );
+  }
+
+  Map<String, Object> toJson() {
+    return <String, Object>{
+      'automaticBrightness': automaticBrightness,
+      'nightLight': nightLight.toJson(),
+    };
   }
 
   factory ShellDisplaySettings.fromJson(Object? raw) {
@@ -161,17 +267,19 @@ class ShellDisplaySettings {
       automaticBrightness: json['automaticBrightness'] is bool
           ? json['automaticBrightness'] as bool
           : defaults.automaticBrightness,
+      nightLight: ShellNightLightSettings.fromJson(json['nightLight']),
     );
   }
 
   @override
   bool operator ==(Object other) {
     return other is ShellDisplaySettings &&
-        other.automaticBrightness == automaticBrightness;
+        other.automaticBrightness == automaticBrightness &&
+        other.nightLight == nightLight;
   }
 
   @override
-  int get hashCode => automaticBrightness.hashCode;
+  int get hashCode => Object.hash(automaticBrightness, nightLight);
 }
 
 @immutable
@@ -571,6 +679,7 @@ class ShellLayoutSettings {
   const ShellLayoutSettings({
     this.windowLayout = DesktopWindowLayout.stacking,
     this.windowFrames = false,
+    this.snapZones = true,
     this.keyboardResizeStep = '2%',
     this.scrollingLayoutPreserveSwapSizes = true,
     this.scrollingLayoutWheelSpeed = scrollingLayoutWheelSpeedDefault,
@@ -595,6 +704,10 @@ class ShellLayoutSettings {
   /// window frame plugin ignore it.
   final bool windowFrames;
 
+  /// Whether a window dragged to an edge or a corner of the screen snaps
+  /// there. Only the stacking layout has snap zones.
+  final bool snapZones;
+
   /// Native-validated pixel or percentage amount, preserved across UI saves.
   final String keyboardResizeStep;
   final bool scrollingLayoutPreserveSwapSizes;
@@ -614,6 +727,7 @@ class ShellLayoutSettings {
   ShellLayoutSettings copyWith({
     DesktopWindowLayout? windowLayout,
     bool? windowFrames,
+    bool? snapZones,
     String? keyboardResizeStep,
     bool? scrollingLayoutPreserveSwapSizes,
     double? scrollingLayoutWheelSpeed,
@@ -633,6 +747,7 @@ class ShellLayoutSettings {
     return ShellLayoutSettings(
       windowLayout: windowLayout ?? this.windowLayout,
       windowFrames: windowFrames ?? this.windowFrames,
+      snapZones: snapZones ?? this.snapZones,
       keyboardResizeStep: keyboardResizeStep ?? this.keyboardResizeStep,
       scrollingLayoutPreserveSwapSizes:
           scrollingLayoutPreserveSwapSizes ??
@@ -665,6 +780,7 @@ class ShellLayoutSettings {
     return <String, Object?>{
       'windowLayout': windowLayout.name,
       'windowFrames': windowFrames,
+      'snapZones': snapZones,
       'keyboardResizeStep': keyboardResizeStep,
       'scrollingLayoutPreserveSwapSizes': scrollingLayoutPreserveSwapSizes,
       'scrollingLayoutWheelSpeed': scrollingLayoutWheelSpeed,
@@ -687,6 +803,7 @@ class ShellLayoutSettings {
     return other is ShellLayoutSettings &&
         other.windowLayout == windowLayout &&
         other.windowFrames == windowFrames &&
+        other.snapZones == snapZones &&
         other.keyboardResizeStep == keyboardResizeStep &&
         other.scrollingLayoutPreserveSwapSizes ==
             scrollingLayoutPreserveSwapSizes &&
@@ -709,6 +826,7 @@ class ShellLayoutSettings {
   int get hashCode => Object.hash(
     windowLayout,
     windowFrames,
+    snapZones,
     keyboardResizeStep,
     scrollingLayoutPreserveSwapSizes,
     scrollingLayoutWheelSpeed,
@@ -855,6 +973,7 @@ class ShellLockScreenSettings {
     this.showSystemStatus = true,
     this.fingerprintUnlock = true,
     this.callsApp = defaultCallsApp,
+    this.clockApp = defaultClockApp,
     this.tabletPadSide = LockPadSide.right,
     this.tabletClockX = 0.5,
     this.tabletClockY = defaultTabletClockY,
@@ -862,6 +981,7 @@ class ShellLockScreenSettings {
   });
 
   static const defaultCallsApp = 'org.denialwm.Calls';
+  static const defaultClockApp = 'org.denialwm.Clock';
 
   /// Where a tablet's clock sits by default: a little above a third of the
   /// screen, as on a phone.
@@ -888,6 +1008,10 @@ class ShellLockScreenSettings {
   /// this app's window shows over the lock screen and takes touch there.
   final String callsApp;
 
+  /// The desktop entry of the clock app. While its `alarm.ringing` notification
+  /// stands, this app's window shows over the lock screen and takes touch there.
+  final String clockApp;
+
   /// A tablet in landscape keeps a third of its lock screen for the PIN pad,
   /// on this side; the clock and notifications use the other two thirds.
   final LockPadSide tabletPadSide;
@@ -910,6 +1034,7 @@ class ShellLockScreenSettings {
     bool? showSystemStatus,
     bool? fingerprintUnlock,
     String? callsApp,
+    String? clockApp,
     LockPadSide? tabletPadSide,
     double? tabletClockX,
     double? tabletClockY,
@@ -925,6 +1050,7 @@ class ShellLockScreenSettings {
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
       callsApp: callsApp ?? this.callsApp,
+      clockApp: clockApp ?? this.clockApp,
       tabletPadSide: tabletPadSide ?? this.tabletPadSide,
       tabletClockX: tabletClockX ?? this.tabletClockX,
       tabletClockY: tabletClockY ?? this.tabletClockY,
@@ -943,6 +1069,7 @@ class ShellLockScreenSettings {
       'showSystemStatus': showSystemStatus,
       'fingerprintUnlock': fingerprintUnlock,
       'callsApp': callsApp,
+      'clockApp': clockApp,
       'tabletPadSide': tabletPadSide.name,
       'tabletClockX': tabletClockX,
       'tabletClockY': tabletClockY,
@@ -962,6 +1089,7 @@ class ShellLockScreenSettings {
         other.showSystemStatus == showSystemStatus &&
         other.fingerprintUnlock == fingerprintUnlock &&
         other.callsApp == callsApp &&
+        other.clockApp == clockApp &&
         other.tabletPadSide == tabletPadSide &&
         other.tabletClockX == tabletClockX &&
         other.tabletClockY == tabletClockY &&
@@ -979,6 +1107,7 @@ class ShellLockScreenSettings {
     showSystemStatus,
     fingerprintUnlock,
     callsApp,
+    clockApp,
     tabletPadSide,
     tabletClockX,
     tabletClockY,
@@ -1003,6 +1132,7 @@ class ShellPowerSettings {
     this.idleSleep = IdleSleep.suspend,
     this.onBattery = const ShellBatteryIdleSettings(),
     this.screenOffLockDelaySeconds = 0,
+    this.phoneScreenWithMonitor = true,
   });
 
   /// Idle timeouts are whole seconds, from half a minute to two hours.
@@ -1036,6 +1166,11 @@ class ShellPowerSettings {
   /// locking on or off there, and the idle lock timeout has no say.
   final int screenOffLockDelaySeconds;
 
+  /// A phone's screen stays on beside a monitor. Off, a monitor that shows
+  /// the desktop turns the phone's screen off, as a closed lid does, until
+  /// it is unplugged.
+  final bool phoneScreenWithMonitor;
+
   ShellPowerSettings copyWith({
     PowerButtonAction? powerButtonAction,
     PowerButtonLongPressAction? powerButtonLongPressAction,
@@ -1049,6 +1184,7 @@ class ShellPowerSettings {
     IdleSleep? idleSleep,
     ShellBatteryIdleSettings? onBattery,
     int? screenOffLockDelaySeconds,
+    bool? phoneScreenWithMonitor,
   }) {
     return ShellPowerSettings(
       powerButtonAction: powerButtonAction ?? this.powerButtonAction,
@@ -1068,6 +1204,8 @@ class ShellPowerSettings {
       onBattery: onBattery ?? this.onBattery,
       screenOffLockDelaySeconds:
           screenOffLockDelaySeconds ?? this.screenOffLockDelaySeconds,
+      phoneScreenWithMonitor:
+          phoneScreenWithMonitor ?? this.phoneScreenWithMonitor,
     );
   }
 
@@ -1085,6 +1223,7 @@ class ShellPowerSettings {
       'idleSleep': idleSleep.name,
       'onBattery': onBattery.toJson(),
       'screenOffLockDelaySeconds': screenOffLockDelaySeconds,
+      'phoneScreenWithMonitor': phoneScreenWithMonitor,
     };
   }
 
@@ -1102,7 +1241,8 @@ class ShellPowerSettings {
         other.suspendMode == suspendMode &&
         other.idleSleep == idleSleep &&
         other.onBattery == onBattery &&
-        other.screenOffLockDelaySeconds == screenOffLockDelaySeconds;
+        other.screenOffLockDelaySeconds == screenOffLockDelaySeconds &&
+        other.phoneScreenWithMonitor == phoneScreenWithMonitor;
   }
 
   @override
@@ -1119,6 +1259,7 @@ class ShellPowerSettings {
     idleSleep,
     onBattery,
     screenOffLockDelaySeconds,
+    phoneScreenWithMonitor,
   );
 
   /// The idle timeouts that apply now: the battery ones while a computer
@@ -1427,7 +1568,11 @@ class ShellOskSettings {
     this.activePredictionLanguage,
     this.resizeApps = false,
     this.split = true,
+    this.height = 1.0,
   });
+
+  static const double minimumHeight = 0.8;
+  static const double maximumHeight = 1.3;
 
   final bool autocorrect;
   final bool keyPopup;
@@ -1435,6 +1580,9 @@ class ShellOskSettings {
   /// A keyboard on a view wide enough for it parts in two halves, one under
   /// each thumb. Off, it stays one board across the view.
   final bool split;
+
+  /// The height of the keys against the tuned one.
+  final double height;
 
   /// deniald resizes the phone app the keyboard types into to the space
   /// above it, once per keyboard motion, instead of the keyboard covering it.
@@ -1486,6 +1634,7 @@ class ShellOskSettings {
     bool clearActivePredictionLanguage = false,
     bool? resizeApps,
     bool? split,
+    double? height,
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
@@ -1496,6 +1645,7 @@ class ShellOskSettings {
           : activePredictionLanguage ?? this.activePredictionLanguage,
       resizeApps: resizeApps ?? this.resizeApps,
       split: split ?? this.split,
+      height: height ?? this.height,
     );
   }
 
@@ -1506,6 +1656,7 @@ class ShellOskSettings {
     'activePredictionLanguage': activePredictionLanguage,
     'resizeApps': resizeApps,
     'split': split,
+    'height': height,
   };
 
   factory ShellOskSettings.fromJson(Object? value) {
@@ -1549,6 +1700,12 @@ class ShellOskSettings {
           ? json['resizeApps'] as bool
           : defaults.resizeApps,
       split: json['split'] is bool ? json['split'] as bool : defaults.split,
+      height: _number(
+        json['height'],
+        defaults.height,
+        minimumHeight,
+        maximumHeight,
+      ),
     );
   }
 
@@ -1560,7 +1717,8 @@ class ShellOskSettings {
         listEquals(other.predictionLanguages, predictionLanguages) &&
         other.activePredictionLanguage == activePredictionLanguage &&
         other.resizeApps == resizeApps &&
-        other.split == split;
+        other.split == split &&
+        other.height == height;
   }
 
   @override
@@ -1571,6 +1729,7 @@ class ShellOskSettings {
     activePredictionLanguage,
     resizeApps,
     split,
+    height,
   );
 }
 
@@ -2224,6 +2383,9 @@ class ShellSettings {
         windowFrames: layoutJson['windowFrames'] is bool
             ? layoutJson['windowFrames'] as bool
             : defaults.layout.windowFrames,
+        snapZones: layoutJson['snapZones'] is bool
+            ? layoutJson['snapZones'] as bool
+            : defaults.layout.snapZones,
         scrollingLayoutWheelSpeed: _number(
           layoutJson['scrollingLayoutWheelSpeed'],
           defaults.layout.scrollingLayoutWheelSpeed,
@@ -2386,6 +2548,11 @@ class ShellSettings {
                 (lockJson['callsApp'] as String).isNotEmpty
             ? lockJson['callsApp'] as String
             : defaults.lockScreen.callsApp,
+        clockApp:
+            lockJson['clockApp'] is String &&
+                (lockJson['clockApp'] as String).isNotEmpty
+            ? lockJson['clockApp'] as String
+            : defaults.lockScreen.clockApp,
         tabletPadSide: _enumValue(
           LockPadSide.values,
           lockJson['tabletPadSide'],
@@ -2450,6 +2617,9 @@ class ShellSettings {
           0,
           ShellPowerSettings.maximumScreenOffLockDelaySeconds,
         ),
+        phoneScreenWithMonitor: powerJson['phoneScreenWithMonitor'] is bool
+            ? powerJson['phoneScreenWithMonitor'] as bool
+            : defaults.power.phoneScreenWithMonitor,
       ),
       notifications: ShellNotificationSettings.fromJson(json['notifications']),
       sound: ShellSoundSettings.fromJson(json['sound']),

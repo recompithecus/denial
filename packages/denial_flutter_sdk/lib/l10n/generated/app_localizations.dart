@@ -2379,6 +2379,12 @@ abstract class AppLocalizations {
   /// **'{watts} W'**
   String powerWattsDecimal(String watts);
 
+  /// Label of the button that appears when the phone is held another way while rotation is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate the screen'**
+  String get rotateScreen;
+
   /// Quick Settings toggle that is on while the screen follows the orientation sensor.
   ///
   /// In en, this message translates to:
@@ -2522,6 +2528,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings are unavailable.'**
   String get quickSettingsSettingsUnavailable;
+
+  /// Title of the quick settings tile that turns night light (a warmer screen at night) on and off.
+  ///
+  /// In en, this message translates to:
+  /// **'Night light'**
+  String get quickSettingsNightLight;
+
+  /// Night light tile subtitle while it is on and follows sunset and sunrise.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunset to sunrise'**
+  String get quickSettingsNightLightSun;
 
   /// English UI text for quickSettingsSilent.
   ///
@@ -9157,6 +9175,12 @@ abstract class AppLocalizations {
   /// **'PIN required after restart'**
   String get lockPinAfterRestart;
 
+  /// Lock screen banner, and hint under its PIN entry: fingerprint unlock waits for the PIN or password after five wrong fingers.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many failed fingerprint attempts'**
+  String get lockPinAfterFingerprints;
+
   /// Title above the lock screen PIN entry.
   ///
   /// In en, this message translates to:
@@ -10188,6 +10212,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap to set up'**
   String get homeWidgetNeedsSetup;
+
+  /// Action button on the mobile text selection overlay that copies selected text.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get selectionActionCopy;
+
+  /// Action button on the mobile text selection overlay that cuts selected text.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get selectionActionCut;
+
+  /// Action button on the mobile text selection overlay or keyboard strip that pastes clipboard text.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get selectionActionPaste;
+
+  /// Action button on the mobile text selection overlay that selects all text in the focused field.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectionActionSelectAll;
+
+  /// Accessible label for the button that hides the mobile text selection overlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss selection actions'**
+  String get selectionActionDismiss;
 }
 
 class _AppLocalizationsDelegate

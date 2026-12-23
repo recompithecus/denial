@@ -3,7 +3,7 @@ use super::focus::request_keyboard_focus;
 use super::managed_window::{ManagedWindow, set_client_title_bar};
 use super::window_management::{
     ManagedClientStateRequest, activate_window, apply_managed_client_state_request,
-    managed_client_grab_allowed,
+    deferred_move_restore, managed_client_grab_allowed, managed_client_move_grab_allowed,
 };
 use super::window_management::{
     activate_topmost_window, apply_managed_minimize, queue_client_window_placement_for_monitor,
@@ -185,6 +185,7 @@ impl WaylandClientBudget {
             peer_pid: None,
             peer_uid: None,
             chromium_browser: false,
+            gecko_browser: false,
             own_dialog: false,
             security_context: None,
         })
@@ -261,6 +262,8 @@ pub(super) struct DenialClientState {
     pub(super) peer_uid: Option<u32>,
     /// A Chromium-based browser: see `app_specific`.
     pub(super) chromium_browser: bool,
+    /// A Gecko-based browser: see `app_specific`.
+    pub(super) gecko_browser: bool,
     /// One of Denial's own dialogs: see `own_dialogs`.
     pub(super) own_dialog: bool,
     /// Attached when the client connected through a `wp_security_context_v1`
@@ -285,6 +288,7 @@ impl Default for DenialClientState {
             peer_pid: None,
             peer_uid: None,
             chromium_browser: false,
+            gecko_browser: false,
             own_dialog: false,
             security_context: None,
         }
@@ -1170,7 +1174,7 @@ mod decoration_mode_tests {
     }
 
     #[test]
-    fn every_other_client_gets_the_shell_title_bar() {
+    fn every_other_negotiating_client_gets_the_shell_title_bar() {
         assert!(!client_draws_title_bar(Some(XdgDecorationMode::ServerSide)));
         assert!(!client_draws_title_bar(None));
     }
@@ -1291,6 +1295,10 @@ impl CompositorHandler for RuntimeState {
                 .insert_if_missing_threadsafe(|| DenialSurfaceOwner(client.id()));
         });
         self.frontend_mut().register_surface(surface);
+    }
+
+    fn new_subsurface(&mut self, surface: &WlSurface, parent: &WlSurface) {
+        super::subsurface_position::track::<Self>(surface, parent);
     }
 
     fn commit(&mut self, surface: &WlSurface) {
@@ -1567,6 +1575,9 @@ impl CompositorHandler for RuntimeState {
                     && frontend.recorded_exact_window_geometry(window).is_none()
                 {
                     frontend.configure_mobile_window(window);
+                }
+                if root_committed && frontend.mobile_shell {
+                    frontend.fit_enlarged_app(window);
                 }
                 frontend.reconcile_committed_window_geometry(window);
                 if root_committed {
@@ -1950,8 +1961,11 @@ impl SeatHandler for RuntimeState {
             .shortcut_recording_focus_changed(focused_process);
         self.frontend_mut()
             .cpu_floor_focus(focused_surface.as_ref(), focused_process);
-        set_data_device_focus(&display_handle, seat, client);
+        set_data_device_focus(&display_handle, seat, client.clone());
+        set_primary_focus(&display_handle, seat, client);
         {
+            super::clipboard_io::cancel_primary_copy(self);
+            self.frontend_mut().primary_selection.clear();
             super::clipboard_io::release_deferred_clipboard_capture(self, focused_surface.as_ref());
         }
     }
@@ -2014,20 +2028,32 @@ impl SelectionHandler for RuntimeState {
         if self.secure_session_locked() {
             return;
         }
-        if selection != SelectionTarget::Clipboard {
-            return;
-        }
         let mime_types = source
             .as_ref()
             .map(SelectionSource::mime_types)
             .unwrap_or_default();
-        clipboard_io::observe_selection(self, clipboard_io::CaptureOwner::Wayland, &mime_types);
+        match selection {
+            SelectionTarget::Clipboard => {
+                clipboard_io::observe_selection(
+                    self,
+                    clipboard_io::CaptureOwner::Wayland,
+                    &mime_types,
+                );
+            }
+            SelectionTarget::Primary => {
+                clipboard_io::observe_primary_selection(
+                    self,
+                    clipboard_io::CaptureOwner::Wayland,
+                    &mime_types,
+                );
+            }
+        }
         if let Err(error) = self
             .frontend_mut()
             .xwayland
             .publish_selection(selection, source.map(|_| mime_types))
         {
-            warn!(%error, "could not publish Wayland clipboard to Xwayland");
+            warn!(%error, ?selection, "could not publish Wayland selection to Xwayland");
         }
     }
 
@@ -2042,10 +2068,9 @@ impl SelectionHandler for RuntimeState {
         if self.secure_session_locked() {
             return;
         }
-        if selection != SelectionTarget::Clipboard {
-            return;
-        }
-        if let Some(item_id) = user_data.history_item_id() {
+        if selection == SelectionTarget::Clipboard
+            && let Some(item_id) = user_data.history_item_id()
+        {
             clipboard_io::send_retained_selection(self, item_id, &mime_type, fd);
             return;
         }
@@ -2054,7 +2079,7 @@ impl SelectionHandler for RuntimeState {
             .xwayland
             .send_selection(selection, mime_type, fd)
         {
-            warn!(%error, "could not transfer Xwayland clipboard data to Wayland");
+            warn!(%error, ?selection, "could not transfer Xwayland selection data to Wayland");
         }
     }
 }
@@ -2062,6 +2087,12 @@ impl SelectionHandler for RuntimeState {
 impl DataDeviceHandler for RuntimeState {
     fn data_device_state(&mut self) -> &mut DataDeviceState {
         &mut self.frontend_mut().data_device_state
+    }
+}
+
+impl PrimarySelectionHandler for RuntimeState {
+    fn primary_selection_state(&mut self) -> &mut PrimarySelectionState {
+        &mut self.frontend_mut().primary_selection_state
     }
 }
 
@@ -2278,7 +2309,7 @@ impl XdgShellHandler for RuntimeState {
         let Some(window) = window else {
             return;
         };
-        if !managed_client_grab_allowed(self, &window) {
+        if !managed_client_move_grab_allowed(self, &window) {
             warn!("ignored managed-window move while its geometry is constrained");
             return;
         }
@@ -2296,12 +2327,15 @@ impl XdgShellHandler for RuntimeState {
             );
             return;
         };
-        let initial_location = self
-            .frontend()
-            .space
-            .element_location(&window)
-            .unwrap_or_default();
-        {
+        let (initial_location, pending_restore) = {
+            let frontend = self.frontend();
+            (
+                frontend.space.element_location(&window).unwrap_or_default(),
+                deferred_move_restore(frontend, &window),
+            )
+        };
+        if pending_restore.is_none() {
+            self.frontend_mut().queue_drag_position(start_data.location);
             let geometry = self.frontend().window_geometry_target(&window);
             queue_window_placement(
                 self,
@@ -2314,7 +2348,7 @@ impl XdgShellHandler for RuntimeState {
         let pointer = seat.get_pointer().expect("seat has no pointer");
         pointer.set_grab(
             self,
-            MoveSurfaceGrab::new(start_data, window, initial_location),
+            MoveSurfaceGrab::new(start_data, window, initial_location, pending_restore),
             serial,
             Focus::Clear,
         );
@@ -2689,7 +2723,8 @@ const fn shell_decoration_mode() -> XdgDecorationMode {
 /// Whether a client that asked for `requested` draws its own title bar: one
 /// that asks for client-side decorations, as a browser with its tabs in the
 /// title bar does. The shell then leaves its title bar out and keeps the
-/// rest of its frame.
+/// rest of its frame. A client that never uses xdg-decoration does not get
+/// here: it draws its own too (`ClientTitleBar`).
 const fn client_draws_title_bar(requested: Option<XdgDecorationMode>) -> bool {
     matches!(requested, Some(XdgDecorationMode::ClientSide))
 }

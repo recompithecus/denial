@@ -8,6 +8,7 @@
 //! scene below it changed), one submit, one semaphore export. Imports,
 //! pipelines and descriptor sets are made once and reused.
 
+use ash::vk::Handle as _;
 use ash::{Entry, vk};
 use denial_kms::drm_vulkan::DrmInstance;
 use gpu_allocator::{
@@ -16,19 +17,21 @@ use gpu_allocator::{
 };
 use smithay::backend::allocator::{Buffer, Fourcc, Modifier, dmabuf::Dmabuf, format::FormatSet};
 use std::{
-    collections::HashMap,
     ffi::CStr,
     os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicU64, Ordering},
     },
 };
+
+use super::fast_map::{FastHashMap, crc32c_u64_u32};
 
 use super::material::{self, Frost};
 use super::memory_ledger::{self, MemoryLedger};
 use super::pipeline_store::{
-    Builder as PipelineBuilder, Entry as PipelineEntry, PipelineKey, PipelineStore,
+    Builder as PipelineBuilder, ComputeWarmup, Entry as PipelineEntry, PipelineKey, PipelineStore,
+    listed_conversions,
 };
 use super::record::{
     ClipRecord, ColorGrade, Draw, FEATURES_ALL, FrostPlan, Glass, GradStop, Shape, TexQuad,
@@ -235,7 +238,7 @@ impl Program {
         const CLIPS: u32 = FEATURE_CLIP | FEATURE_CLIPS | FEATURE_PATH | FEATURE_RRECT;
         const GLASS: u32 = FEATURE_GLASS | FEATURE_DISPERSION | FEATURE_COLOR;
         match self {
-            Self::Compose | Self::ComposeSingle | Self::ComposeLayered => {
+            Self::Compose | Self::ComposeSingle => {
                 FEATURE_SLICE
                     | FEATURE_WINDOW
                     | CLIPS
@@ -243,13 +246,15 @@ impl Program {
                     | FEATURE_STRIP
                     | FEATURE_FRAME
             }
+            Self::ComposeLayered => {
+                Self::ComposeSingle.feature_mask() | FEATURE_LAYER_GRADE | FEATURE_LAYER_PLANES
+            }
             Self::Glass => CLIPS | GLASS | FEATURE_SHAPED | FEATURE_OVERLAY,
             Self::WindowGlass | Self::WindowGlassOpaque => {
                 CLIPS | FEATURE_GRADE | FEATURE_STRIP | FEATURE_FRAME | GLASS | FEATURE_BOUNDS
             }
-            // A window drawn from its layers has no backing strip.
             Self::WindowGlassLayered => {
-                CLIPS | FEATURE_GRADE | FEATURE_FRAME | GLASS | FEATURE_BOUNDS
+                Self::WindowGlass.feature_mask() | FEATURE_LAYER_GRADE | FEATURE_LAYER_PLANES
             }
             _ => 0,
         }
@@ -295,6 +300,11 @@ const FROST_FUSED_SPV: &[u8] = include_bytes!("shaders/frost_fused.comp.spv");
 /// Embedded SPIR-V for the zero-apron compute downsample shader (`frost_downsample.comp`).
 const FROST_DOWNSAMPLE_SPV: &[u8] = include_bytes!("shaders/frost_downsample.comp.spv");
 
+/// Embedded SPIR-V for the subgroup-cooperative zero-apron compute downsample
+/// shader (`frost_downsample_subgroup.comp`).
+const FROST_DOWNSAMPLE_SUBGROUP_SPV: &[u8] =
+    include_bytes!("shaders/frost_downsample_subgroup.comp.spv");
+
 /// Embedded SPIR-V for the stacked frost chaining compute shader (`frost_chain.comp`).
 const FROST_CHAIN_SPV: &[u8] = include_bytes!("shaders/frost_chain.comp.spv");
 
@@ -320,22 +330,44 @@ fn shaders_spv_hash() -> u64 {
     }
     mix(FROST_FUSED_SPV);
     mix(FROST_DOWNSAMPLE_SPV);
+    mix(FROST_DOWNSAMPLE_SUBGROUP_SPV);
     mix(FROST_CHAIN_SPV);
     mix(BACKDROP_SAMPLE_SPV);
     h
 }
 
 /// Where the composer keeps what it learns about a GPU across restarts.
-fn cache_dir() -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("XDG_CACHE_HOME")
+fn cache_dir_from(
+    gpu_cache_dir: Option<&std::ffi::OsStr>,
+    xdg_cache_home: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+) -> Option<std::path::PathBuf> {
+    if let Some(dir) = gpu_cache_dir
         .filter(|v| !v.is_empty())
         .map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute())
+    {
+        return Some(dir);
+    }
+    let base = xdg_cache_home
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute())
         .or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|v| !v.is_empty())
-                .map(|home| std::path::PathBuf::from(home).join(".cache"))
+            home.filter(|v| !v.is_empty())
+                .map(std::path::PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|home| home.join(".cache"))
         })?;
     Some(base.join("denial"))
+}
+
+fn cache_dir() -> Option<std::path::PathBuf> {
+    cache_dir_from(
+        std::env::var_os("DENIAL_GPU_CACHE_DIR").as_deref(),
+        std::env::var_os("XDG_CACHE_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    )
 }
 
 /// The pipelines this GPU drew with (`pipeline_store`): kept across driver
@@ -361,23 +393,126 @@ fn pipeline_cache_path(properties: &vk::PhysicalDeviceProperties) -> Option<std:
 }
 
 /// Replaces the file at `path` with `data` at once, or leaves it.
-pub(super) fn write_cache_file(path: &std::path::Path, data: &[u8]) {
+/// Returns whether the replacement succeeded.
+pub(super) fn write_cache_file(path: &std::path::Path, data: &[u8]) -> bool {
     static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
     let Some(parent) = path.parent() else {
-        return;
+        return false;
     };
     if std::fs::create_dir_all(parent).is_err() {
-        return;
+        return false;
     }
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_extension(format!("tmp.{}.{seq}", std::process::id()));
     if std::fs::write(&tmp, data).is_ok() {
-        if std::fs::rename(&tmp, path).is_err() {
-            let _ = std::fs::remove_file(&tmp);
+        if std::fs::rename(&tmp, path).is_ok() {
+            return true;
         }
+        let _ = std::fs::remove_file(&tmp);
     } else {
         let _ = std::fs::remove_file(&tmp);
     }
+    false
+}
+
+/// Flag-specialized compute pipeline slots for frost shaders that declare
+/// `layout(constant_id = 0) const uint kFrostFlags = 0xffffffffu`.
+struct FrostComputeVariants {
+    /// `kFrostFlags = 0` (plain target-source frost, no clamp/strip/opaque).
+    plain: Arc<Mutex<vk::Pipeline>>,
+    /// `kFrostFlags = 1` (`FROST_FLAG_CLAMP`).
+    clamp: Arc<Mutex<vk::Pipeline>>,
+    /// `kFrostFlags = 5` (`FROST_FLAG_CLAMP | FROST_FLAG_FORCE_OPAQUE`).
+    clamp_opaque: Arc<Mutex<vk::Pipeline>>,
+    /// Unspecialized fallback (`kFrostFlags = 0xffffffff`, dynamic `pass.flags`).
+    dynamic: Arc<Mutex<vk::Pipeline>>,
+}
+
+impl FrostComputeVariants {
+    fn new() -> Self {
+        Self {
+            plain: Arc::new(Mutex::new(vk::Pipeline::null())),
+            clamp: Arc::new(Mutex::new(vk::Pipeline::null())),
+            clamp_opaque: Arc::new(Mutex::new(vk::Pipeline::null())),
+            dynamic: Arc::new(Mutex::new(vk::Pipeline::null())),
+        }
+    }
+
+    fn slot_for(&self, flags: u32) -> (&Mutex<vk::Pipeline>, Option<u32>) {
+        match flags {
+            0 => (&self.plain, Some(0)),
+            1 => (&self.clamp, Some(1)),
+            5 => (&self.clamp_opaque, Some(5)),
+            _ => (&self.dynamic, None),
+        }
+    }
+
+    /// Destroys every built pipeline handle in this variant set.
+    ///
+    /// # Safety
+    /// `device` is live and idle (no submissions reference these pipelines).
+    unsafe fn destroy(&self, device: &ash::Device) {
+        for slot in [&self.plain, &self.clamp, &self.clamp_opaque, &self.dynamic] {
+            let pipeline = std::mem::replace(&mut *lock(slot), vk::Pipeline::null());
+            // SAFETY: upheld by caller; vkDestroyPipeline ignores VK_NULL_HANDLE.
+            unsafe { device.destroy_pipeline(pipeline, None) };
+        }
+    }
+}
+
+/// Returns the compute pipeline in `slot`, compiling it into `cache` on first
+/// use. Shared between `stagecraft-pso` startup precompilation and
+/// `flutter-raster` fallback calls so neither thread compiles the same compute
+/// pipeline twice.
+///
+/// When `specialization_flags` is `Some(flags)`, specialization constant 0
+/// (`kFrostFlags`) is bound to `flags` so unused branches fold away.
+///
+/// Returns `(pipeline, true)` when this call compiled the pipeline, or
+/// `(pipeline, false)` when it was already built.
+pub(super) fn get_or_build_compute_pipeline(
+    device: &ash::Device,
+    cache: vk::PipelineCache,
+    slot: &Mutex<vk::Pipeline>,
+    layout: vk::PipelineLayout,
+    module: vk::ShaderModule,
+    specialization_flags: Option<u32>,
+    label: &'static str,
+) -> Result<(vk::Pipeline, bool)> {
+    let mut guard = lock(slot);
+    if *guard != vk::Pipeline::null() {
+        return Ok((*guard, false));
+    }
+    if layout == vk::PipelineLayout::null() || module == vk::ShaderModule::null() {
+        return Err(format!(
+            "Stagecraft {label}: compute shader module or layout is not initialized"
+        ));
+    }
+    let spec_entries = [vk::SpecializationMapEntry::default()
+        .constant_id(0)
+        .offset(0)
+        .size(std::mem::size_of::<u32>())];
+    let spec_data = specialization_flags.unwrap_or(0).to_ne_bytes();
+    let spec_info = vk::SpecializationInfo::default()
+        .map_entries(&spec_entries)
+        .data(&spec_data);
+    let mut stage = vk::PipelineShaderStageCreateInfo::default()
+        .stage(vk::ShaderStageFlags::COMPUTE)
+        .module(module)
+        .name(c"main");
+    if specialization_flags.is_some() {
+        stage = stage.specialization_info(&spec_info);
+    }
+    let create = vk::ComputePipelineCreateInfo::default()
+        .stage(stage)
+        .layout(layout);
+    // SAFETY: valid create info on the live device; `slot` is owned by
+    // `GpuInner`, which joins `stagecraft-pso` before destroying any pipeline,
+    // cache, layout or shader module.
+    let pipeline = unsafe { device.create_compute_pipelines(cache, &[create], None) }
+        .map_err(|(_, e)| vk_error(label, e))?[0];
+    *guard = pipeline;
+    Ok((pipeline, true))
 }
 
 /// Further layers a layered draw samples beside its own image.
@@ -595,6 +730,10 @@ pub(super) fn ycbcr_format(fourcc: Fourcc) -> Option<vk::Format> {
     }
 }
 
+/// How P010's planes are read apart: its ten bits lie at the top of each
+/// sample.
+const PLANE_FORMATS: [vk::Format; 2] = [vk::Format::R16_UNORM, vk::Format::R16G16_UNORM];
+
 /// Whether `fourcc` stores Cr before Cb so the YCbCr conversion must swap
 /// chroma channels (`Yvu420`, `Nv21`).
 pub(super) fn ycbcr_chroma_swapped(fourcc: Fourcc) -> bool {
@@ -602,16 +741,34 @@ pub(super) fn ycbcr_chroma_swapped(fourcc: Fourcc) -> bool {
 }
 
 /// How a YCbCr image's samples become RGB.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct YcbcrKey {
-    format: vk::Format,
-    model: vk::SamplerYcbcrModelConversion,
-    range: vk::SamplerYcbcrRange,
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(super) struct YcbcrKey {
+    pub(super) format: vk::Format,
+    pub(super) model: vk::SamplerYcbcrModelConversion,
+    pub(super) range: vk::SamplerYcbcrRange,
     /// The format stores Cr before Cb (YVU420).
-    swapped: bool,
-    x_offset: vk::ChromaLocation,
-    y_offset: vk::ChromaLocation,
-    filter: vk::Filter,
+    pub(super) swapped: bool,
+    pub(super) x_offset: vk::ChromaLocation,
+    pub(super) y_offset: vk::ChromaLocation,
+    pub(super) filter: vk::Filter,
+}
+
+impl YcbcrKey {
+    /// An image whose modifier has `features` can be sampled through it.
+    fn supported(&self, features: vk::FormatFeatureFlags) -> bool {
+        let mut needs = Usage::Sampled.features();
+        for offset in [self.x_offset, self.y_offset] {
+            needs |= if offset == vk::ChromaLocation::MIDPOINT {
+                vk::FormatFeatureFlags::MIDPOINT_CHROMA_SAMPLES
+            } else {
+                vk::FormatFeatureFlags::COSITED_CHROMA_SAMPLES
+            };
+        }
+        if self.filter == vk::Filter::LINEAR {
+            needs |= vk::FormatFeatureFlags::SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER;
+        }
+        features.contains(needs)
+    }
 }
 
 /// A conversion to RGB with the immutable sampler that applies it and the
@@ -626,26 +783,52 @@ pub(super) struct Ycbcr {
     pub(super) layout: vk::PipelineLayout,
 }
 
-/// The image set's bindings: the sampled image, with `immutable` as its
-/// sampler when given; a window's frost; the client's look; a layered
-/// window's further layers.
-fn image_bindings(immutable: Option<&[vk::Sampler]>) -> [vk::DescriptorSetLayoutBinding<'_>; 4] {
-    let sampled = |binding: u32| {
-        vk::DescriptorSetLayoutBinding::default()
+/// The layouts of a layered draw with a YCbCr image among its further
+/// layers: every layer's sampler is immutable, as one array binding holds
+/// them all.
+struct LayeredLayout {
+    /// The conversion samplers of the draw's own image and its further
+    /// layers; null where the image is RGB.
+    samplers: [vk::Sampler; 1 + LAYERS],
+    image_layout: vk::DescriptorSetLayout,
+    layout: vk::PipelineLayout,
+}
+
+/// The samplers an image set layout carries itself, rather than its
+/// descriptors.
+#[derive(Clone, Copy, Default)]
+struct ImmutableSamplers<'a> {
+    /// The sampled image's, one.
+    image: Option<&'a [vk::Sampler]>,
+    /// Those of a layered window's further layers, `LAYERS`.
+    layers: Option<&'a [vk::Sampler]>,
+}
+
+/// The image set's bindings: the sampled image; a window's frost; the
+/// client's look; a layered window's further layers.
+fn image_bindings(immutable: ImmutableSamplers<'_>) -> [vk::DescriptorSetLayoutBinding<'_>; 4] {
+    let sampled = |binding: u32, count: usize, immutable: Option<&'_ [vk::Sampler]>| {
+        let set = vk::DescriptorSetLayoutBinding::default()
             .binding(binding)
             .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-            .descriptor_count(1)
-            .stage_flags(vk::ShaderStageFlags::FRAGMENT)
-    };
-    let first = match immutable {
-        Some(samplers) => sampled(0).immutable_samplers(samplers),
-        None => sampled(0),
+            .descriptor_count(count as u32)
+            .stage_flags(vk::ShaderStageFlags::FRAGMENT);
+        match immutable {
+            Some(samplers) => {
+                assert_eq!(samplers.len(), count);
+                vk::DescriptorSetLayoutBinding {
+                    p_immutable_samplers: samplers.as_ptr(),
+                    ..set
+                }
+            }
+            None => set,
+        }
     };
     [
-        first,
-        sampled(1),
-        sampled(2),
-        sampled(3).descriptor_count(LAYERS as u32),
+        sampled(0, 1, immutable.image),
+        sampled(1, 1, None),
+        sampled(2, 1, None),
+        sampled(3, LAYERS, immutable.layers),
     ]
 }
 
@@ -806,7 +989,7 @@ pub(super) fn sampled_client_formats(
         drm_node_version(instance, physical, device_number, &extensions).is_some()
     });
     let filtered = physical.map(|physical| {
-        let mut support: HashMap<vk::Format, Vec<ModifierSupport>> = HashMap::new();
+        let mut support: FastHashMap<vk::Format, Vec<ModifierSupport>> = FastHashMap::default();
         formats
             .iter()
             .filter(|format| {
@@ -898,11 +1081,29 @@ pub(super) fn with_async_upload_disabled<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+#[derive(Clone, Copy, Default)]
+struct BindlessBucket {
+    generation: u16,
+    slot: u16,
+}
+
 /// Flat per-frame table deduplicating `(ImageView, ImageLayout)` pairs into
 /// dense bindless slot indices (`0..capacity`).
-struct BindlessTable {
-    entries: Vec<(vk::ImageView, vk::ImageLayout)>,
+///
+/// Uses a 1-entry MRU hit cache followed by a generation-stamped open-address
+/// hash table (512 four-byte buckets = 2 KiB for default 256-slot capacity)
+/// so both deduplication and per-frame `clear()` run in O(1) with zero
+/// per-frame table memset.
+pub struct BindlessTable {
+    pub(super) entries: Vec<(vk::ImageView, vk::ImageLayout)>,
+    buckets: Box<[BindlessBucket]>,
+    mask: usize,
     capacity: usize,
+    generation: u16,
+    last_view: vk::ImageView,
+    last_layout: vk::ImageLayout,
+    last_slot: u32,
+    last_generation: u16,
 }
 
 impl Default for BindlessTable {
@@ -912,45 +1113,114 @@ impl Default for BindlessTable {
 }
 
 impl BindlessTable {
-    fn new(capacity: usize) -> Self {
+    pub fn new(capacity: usize) -> Self {
+        assert!(
+            capacity <= usize::from(u16::MAX) + 1,
+            "BindlessTable capacity {capacity} exceeds u16 slot limit"
+        );
+        let table_len = if capacity == 0 {
+            0
+        } else {
+            capacity.saturating_mul(2).next_power_of_two().max(16)
+        };
         Self {
-            entries: Vec::new(),
+            entries: Vec::with_capacity(capacity.min(BINDLESS_SLOTS as usize)),
+            buckets: vec![BindlessBucket::default(); table_len].into_boxed_slice(),
+            mask: table_len.saturating_sub(1),
             capacity,
+            generation: 1,
+            last_view: vk::ImageView::null(),
+            last_layout: vk::ImageLayout::UNDEFINED,
+            last_slot: 0,
+            last_generation: 0,
         }
     }
 
-    fn clear(&mut self) {
+    #[inline]
+    pub fn clear(&mut self) {
         self.entries.clear();
+        self.last_generation = 0;
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.buckets.fill(BindlessBucket::default());
+            self.generation = 1;
+        }
     }
 
-    fn is_empty(&self) -> bool {
+    #[inline]
+    pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    #[cfg(test)]
-    fn len(&self) -> usize {
+    #[inline]
+    pub fn len(&self) -> usize {
         self.entries.len()
+    }
+
+    #[inline]
+    pub fn entries(&self) -> &[(vk::ImageView, vk::ImageLayout)] {
+        &self.entries
     }
 
     /// Registers `(view, layout)` and returns its slot index, deduplicating
     /// within the frame. Returns `None` if the table is at capacity.
-    fn register(&mut self, view: vk::ImageView, layout: vk::ImageLayout) -> Option<u32> {
-        if let Some(pos) = self
-            .entries
-            .iter()
-            .position(|&(v, l)| v == view && l == layout)
+    #[inline]
+    pub fn register(&mut self, view: vk::ImageView, layout: vk::ImageLayout) -> Option<u32> {
+        if self.last_generation == self.generation
+            && self.last_view == view
+            && self.last_layout == layout
         {
-            return Some(pos as u32);
+            return Some(self.last_slot);
         }
-        if self.entries.len() >= self.capacity {
+        if self.capacity == 0 {
             return None;
         }
-        let slot = self.entries.len() as u32;
-        self.entries.push((view, layout));
-        Some(slot)
+        let hash = crc32c_u64_u32(view.as_raw(), layout.as_raw() as u32);
+        let mask = self.mask;
+        let generation = self.generation;
+        let mut idx = (hash as usize) & mask;
+        loop {
+            // SAFETY: `self.capacity > 0` guarantees `self.buckets.len()` is a
+            // non-zero power of two and `mask == self.buckets.len() - 1`, so
+            // `idx <= mask < self.buckets.len()`.
+            let bucket = unsafe { *self.buckets.get_unchecked(idx) };
+            if bucket.generation != generation {
+                if self.entries.len() >= self.capacity {
+                    return None;
+                }
+                let slot = self.entries.len() as u32;
+                self.entries.push((view, layout));
+                // SAFETY: `idx < self.buckets.len()` as guaranteed above.
+                unsafe {
+                    *self.buckets.get_unchecked_mut(idx) = BindlessBucket {
+                        generation,
+                        slot: slot as u16,
+                    };
+                }
+                self.last_view = view;
+                self.last_layout = layout;
+                self.last_slot = slot;
+                self.last_generation = generation;
+                return Some(slot);
+            }
+            let slot_idx = usize::from(bucket.slot);
+            // SAFETY: Every bucket matching `self.generation` was inserted in
+            // this generation with `slot < self.entries.len()`.
+            let &(v, l) = unsafe { self.entries.get_unchecked(slot_idx) };
+            if v == view && l == layout {
+                let slot = u32::from(bucket.slot);
+                self.last_view = view;
+                self.last_layout = layout;
+                self.last_slot = slot;
+                self.last_generation = generation;
+                return Some(slot);
+            }
+            idx = (idx + 1) & mask;
+        }
     }
 
-    fn pack_slot(slot: u32, nearest: bool) -> u32 {
+    #[inline]
+    pub fn pack_slot(slot: u32, nearest: bool) -> u32 {
         debug_assert!(slot < BINDLESS_NEAREST_BIT);
         slot | if nearest { BINDLESS_NEAREST_BIT } else { 0 }
     }
@@ -1079,6 +1349,8 @@ impl UploadQueue {
     }
 }
 
+type ExtentCache = FastHashMap<(vk::Format, u64, vk::ImageUsageFlags), Option<(u32, u32)>>;
+
 pub(super) struct GpuInner {
     vulkan: DrmInstance,
     physical: vk::PhysicalDevice,
@@ -1135,11 +1407,17 @@ pub(super) struct GpuInner {
     /// Shader modules for compute frost shaders (also stored in `unique_modules`).
     frost_compute_module: vk::ShaderModule,
     frost_downsample_module: vk::ShaderModule,
+    frost_downsample_subgroup_module: vk::ShaderModule,
     frost_chain_module: vk::ShaderModule,
-    /// Lazily created compute pipelines for compute frost shaders.
-    frost_compute_pipeline: Mutex<vk::Pipeline>,
-    frost_downsample_pipeline: Mutex<vk::Pipeline>,
-    frost_chain_pipeline: Mutex<vk::Pipeline>,
+    /// True when the device supports `VK_SUBGROUP_FEATURE_QUAD_BIT` in compute
+    /// shaders with a power-of-two subgroup size in `4..=256`.
+    pub(super) subgroup_quad: bool,
+    /// Compute pipelines for compute frost shaders, precompiled on
+    /// `stagecraft-pso` or created on first use if needed earlier.
+    frost_compute_pipelines: FrostComputeVariants,
+    frost_downsample_pipelines: FrostComputeVariants,
+    frost_downsample_subgroup_pipelines: FrostComputeVariants,
+    frost_chain_pipeline: Arc<Mutex<vk::Pipeline>>,
     /// Push-descriptor set layout and pipeline layout of the backdrop sample
     /// shader (`backdrop_sample.comp`): binding 0 sampled frost, binding 1
     /// the frame's sample buffer, `SamplePass` push constants.
@@ -1147,8 +1425,9 @@ pub(super) struct GpuInner {
     pub(super) sample_layout: vk::PipelineLayout,
     /// Shader module for `backdrop_sample.comp` (also in `unique_modules`).
     sample_module: vk::ShaderModule,
-    /// Created the first time a sample is due.
-    sample_pipeline: Mutex<vk::Pipeline>,
+    /// Backdrop sample compute pipeline, precompiled on `stagecraft-pso` or
+    /// created on first use if needed earlier.
+    sample_pipeline: Arc<Mutex<vk::Pipeline>>,
     /// Vertex and fragment module per program, indexed by `Program as usize`.
     modules: [(vk::ShaderModule, vk::ShaderModule); Program::ALL.len()],
     /// Unique shader modules owned by this device, destroyed in `Drop`.
@@ -1160,19 +1439,21 @@ pub(super) struct GpuInner {
     pipeline_cache: vk::PipelineCache,
     /// On-disk location for persisting `pipeline_cache` across restarts.
     pipeline_cache_path: Option<std::path::PathBuf>,
-    /// Set whenever a compute pipeline was compiled in this session (the
-    /// graphics pipelines' store keeps its own).
-    pipeline_cache_dirty: AtomicBool,
-    /// Graphics pipelines, and the thread that compiles specialized ones.
+    /// Graphics pipelines, compute warmup, and the thread that compiles them.
     pipelines: PipelineStore,
     /// The device samples YCbCr images through conversions.
     ycbcr_conversion: bool,
+    /// Samples P010 as its planes though it has a conversion for it.
+    #[cfg(test)]
+    pub(super) force_planes: std::sync::atomic::AtomicBool,
     /// Conversions made so far, kept for the device's life.
     ycbcr: Mutex<Vec<(YcbcrKey, Ycbcr)>>,
-    modifiers: Mutex<HashMap<vk::Format, Vec<ModifierSupport>>>,
+    /// Made on first use; as few as there are ways windows stack videos.
+    layered_layouts: Mutex<Vec<LayeredLayout>>,
+    modifiers: Mutex<FastHashMap<vk::Format, Vec<ModifierSupport>>>,
     /// Largest importable extent per format, modifier and usage; None when
     /// the combination cannot be imported.
-    extents: Mutex<HashMap<(vk::Format, u64, vk::ImageUsageFlags), Option<(u32, u32)>>>,
+    extents: Mutex<ExtentCache>,
     /// Memory of private images: blocks bound once, images placed in them.
     /// A dedicated allocation maps its memory through the kernel every
     /// time (a quarter millisecond for a frost on a Moto), and frosts and
@@ -1201,14 +1482,7 @@ impl Drop for GpuInner {
                 let _queue = shell_queue::lock();
                 let _ = self.device.device_wait_idle();
             }
-            if self.pipeline_cache != vk::PipelineCache::null()
-                && (self.pipeline_cache_dirty.load(Ordering::Acquire) || self.pipelines.compiled())
-                && let Some(path) = self.pipeline_cache_path.as_deref()
-                && let Ok(data) = self.device.get_pipeline_cache_data(self.pipeline_cache)
-                && !data.is_empty()
-            {
-                write_cache_file(path, &data);
-            }
+            self.pipelines.flush_cache_on_drop();
             for slot in lock(&self.transfer_pool).drain(..) {
                 self.device.destroy_semaphore(slot.wait, None);
                 self.device.destroy_fence(slot.fence, None);
@@ -1226,16 +1500,9 @@ impl Drop for GpuInner {
             for pipeline in self.pipelines.drain() {
                 self.device.destroy_pipeline(pipeline, None);
             }
-            let compute_pipeline = std::mem::replace(
-                &mut *lock(&self.frost_compute_pipeline),
-                vk::Pipeline::null(),
-            );
-            self.device.destroy_pipeline(compute_pipeline, None);
-            let downsample_pipeline = std::mem::replace(
-                &mut *lock(&self.frost_downsample_pipeline),
-                vk::Pipeline::null(),
-            );
-            self.device.destroy_pipeline(downsample_pipeline, None);
+            self.frost_compute_pipelines.destroy(&self.device);
+            self.frost_downsample_pipelines.destroy(&self.device);
+            self.frost_downsample_subgroup_pipelines.destroy(&self.device);
             let chain_pipeline = std::mem::replace(
                 &mut *lock(&self.frost_chain_pipeline),
                 vk::Pipeline::null(),
@@ -1245,6 +1512,11 @@ impl Drop for GpuInner {
                 std::mem::replace(&mut *lock(&self.sample_pipeline), vk::Pipeline::null());
             self.device.destroy_pipeline(sample_pipeline, None);
             self.device.destroy_pipeline_cache(self.pipeline_cache, None);
+            for layered in lock(&self.layered_layouts).drain(..) {
+                self.device.destroy_pipeline_layout(layered.layout, None);
+                self.device
+                    .destroy_descriptor_set_layout(layered.image_layout, None);
+            }
             for (_, ycbcr) in lock(&self.ycbcr).drain(..) {
                 self.device.destroy_pipeline_layout(ycbcr.layout, None);
                 self.device
@@ -1492,16 +1764,29 @@ impl Gpu {
             supported = supported.push_next(&mut supported_reports);
         }
         let mut props12 = vk::PhysicalDeviceVulkan12Properties::default();
+        let mut subgroup_props = vk::PhysicalDeviceSubgroupProperties::default();
         // SAFETY: queries on a Vulkan 1.3 device of this instance.
         let (memory, properties) = unsafe {
             instance.get_physical_device_features2(physical, &mut supported);
-            let mut props2 = vk::PhysicalDeviceProperties2::default().push_next(&mut props12);
+            let mut props2 = vk::PhysicalDeviceProperties2::default()
+                .push_next(&mut props12)
+                .push_next(&mut subgroup_props);
             instance.get_physical_device_properties2(physical, &mut props2);
             (
                 instance.get_physical_device_memory_properties(physical),
                 props2.properties,
             )
         };
+        let subgroup_quad = subgroup_props
+            .supported_stages
+            .contains(vk::ShaderStageFlags::COMPUTE)
+            && subgroup_props
+                .supported_operations
+                .contains(vk::SubgroupFeatureFlags::QUAD)
+            && subgroup_props.subgroup_size >= 4
+            && subgroup_props.subgroup_size <= 256
+            && subgroup_props.subgroup_size.is_power_of_two()
+            && (256 % subgroup_props.subgroup_size == 0);
         let base = supported.features;
         // Impeller's shaders demote fragments to helper invocations where
         // the device can.
@@ -1654,14 +1939,17 @@ impl Gpu {
             frost_compute_layout: vk::PipelineLayout::null(),
             frost_compute_module: vk::ShaderModule::null(),
             frost_downsample_module: vk::ShaderModule::null(),
+            frost_downsample_subgroup_module: vk::ShaderModule::null(),
             frost_chain_module: vk::ShaderModule::null(),
-            frost_compute_pipeline: Mutex::new(vk::Pipeline::null()),
-            frost_downsample_pipeline: Mutex::new(vk::Pipeline::null()),
-            frost_chain_pipeline: Mutex::new(vk::Pipeline::null()),
+            subgroup_quad,
+            frost_compute_pipelines: FrostComputeVariants::new(),
+            frost_downsample_pipelines: FrostComputeVariants::new(),
+            frost_downsample_subgroup_pipelines: FrostComputeVariants::new(),
+            frost_chain_pipeline: Arc::new(Mutex::new(vk::Pipeline::null())),
             sample_set_layout: vk::DescriptorSetLayout::null(),
             sample_layout: vk::PipelineLayout::null(),
             sample_module: vk::ShaderModule::null(),
-            sample_pipeline: Mutex::new(vk::Pipeline::null()),
+            sample_pipeline: Arc::new(Mutex::new(vk::Pipeline::null())),
             modules: [(vk::ShaderModule::null(), vk::ShaderModule::null()); Program::ALL.len()],
             unique_modules: Vec::new(),
             samplers: [vk::Sampler::null(); 2],
@@ -1669,12 +1957,14 @@ impl Gpu {
             descriptor_pool: vk::DescriptorPool::null(),
             pipeline_cache: vk::PipelineCache::null(),
             pipeline_cache_path: pipeline_cache_path(&properties),
-            pipeline_cache_dirty: AtomicBool::new(false),
             pipelines: PipelineStore::new(),
             ycbcr_conversion,
+            #[cfg(test)]
+            force_planes: Default::default(),
             ycbcr: Mutex::new(Vec::new()),
-            modifiers: Mutex::new(HashMap::new()),
-            extents: Mutex::new(HashMap::new()),
+            layered_layouts: Mutex::new(Vec::new()),
+            modifiers: Mutex::new(FastHashMap::default()),
+            extents: Mutex::new(FastHashMap::default()),
             allocator: Mutex::new(None),
             last_shell_queue_gen: AtomicU64::new(shell_queue::generation()),
             transfer_pool: Mutex::new(Vec::new()),
@@ -1701,9 +1991,113 @@ impl Gpu {
                     .contains(needs)
             };
             let layouts = [inner.layout, inner.bindless_layout];
-            inner
-                .pipelines
-                .start(builder, layouts, pipeline_list_path(&properties), usable);
+            let mut compute_warmup_specs = vec![
+                (
+                    Arc::clone(&inner.frost_compute_pipelines.plain),
+                    inner.frost_compute_layout,
+                    inner.frost_compute_module,
+                    Some(0u32),
+                    "frost compute pipeline (plain)",
+                ),
+                (
+                    Arc::clone(&inner.frost_compute_pipelines.clamp_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_compute_module,
+                    Some(5u32),
+                    "frost compute pipeline (clamp+opaque)",
+                ),
+                (
+                    Arc::clone(&inner.frost_compute_pipelines.dynamic),
+                    inner.frost_compute_layout,
+                    inner.frost_compute_module,
+                    None,
+                    "frost compute pipeline (dynamic)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.plain),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_module,
+                    Some(0u32),
+                    "frost downsample compute pipeline (plain)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.clamp_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_module,
+                    Some(5u32),
+                    "frost downsample compute pipeline (clamp+opaque)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.dynamic),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_module,
+                    None,
+                    "frost downsample compute pipeline (dynamic)",
+                ),
+                (
+                    Arc::clone(&inner.frost_chain_pipeline),
+                    inner.frost_compute_layout,
+                    inner.frost_chain_module,
+                    None,
+                    "frost chain compute pipeline",
+                ),
+                (
+                    Arc::clone(&inner.sample_pipeline),
+                    inner.sample_layout,
+                    inner.sample_module,
+                    None,
+                    "backdrop sample pipeline",
+                ),
+            ];
+            if inner.subgroup_quad {
+                compute_warmup_specs.push((
+                    Arc::clone(&inner.frost_downsample_subgroup_pipelines.plain),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_subgroup_module,
+                    Some(0u32),
+                    "frost subgroup downsample pipeline (plain)",
+                ));
+                compute_warmup_specs.push((
+                    Arc::clone(&inner.frost_downsample_subgroup_pipelines.clamp_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_subgroup_module,
+                    Some(5u32),
+                    "frost subgroup downsample pipeline (clamp+opaque)",
+                ));
+            }
+            let compute_warmups = compute_warmup_specs
+                .into_iter()
+                .filter(|(_, layout, module, _, _)| {
+                    *layout != vk::PipelineLayout::null() && *module != vk::ShaderModule::null()
+                })
+                .map(|(slot, layout, module, specialization_flags, label)| ComputeWarmup {
+                    slot,
+                    layout,
+                    module,
+                    specialization_flags,
+                    label,
+                })
+                .collect();
+            // The conversions the list's pipelines sample through, those this
+            // GPU still has: the layouts below are theirs.
+            let list = pipeline_list_path(&properties);
+            for key in list.as_deref().map(listed_conversions).unwrap_or_default() {
+                let supported = inner.ycbcr_conversion
+                    && query_modifiers(instance, physical, key.format)
+                        .iter()
+                        .any(|modifier| key.supported(modifier.features));
+                if supported && let Err(error) = inner.ycbcr(key) {
+                    tracing::warn!(?key, %error, "Stagecraft could not make a listed conversion");
+                }
+            }
+            inner.pipelines.start(
+                builder,
+                layouts,
+                list,
+                inner.pipeline_cache_path.clone(),
+                compute_warmups,
+                usable,
+            );
         }
         // Slices use dedicated allocations, so shared blocks hold only small
         // private images (frost tiles, placeholders, SHM uploads): start at
@@ -1726,6 +2120,8 @@ impl Gpu {
             drm_minor = libc::minor(device_number),
             family,
             bindless_slots = inner.bindless_slots,
+            subgroup_quad = inner.subgroup_quad,
+            subgroup_size = subgroup_props.subgroup_size,
             async_upload_queue = inner.upload_queue.is_some(),
             upload_family = inner.upload_queue.as_ref().map(|u| u.family),
             upload_cross_family = inner.upload_queue.as_ref().is_some_and(|u| u.cross_family),
@@ -1813,7 +2209,7 @@ impl GpuInner {
     /// `self.device` and `self.draws_layout` are live.
     unsafe fn create_image_pipeline_layout(
         &self,
-        immutable: Option<&[vk::Sampler]>,
+        immutable: ImmutableSamplers<'_>,
     ) -> std::result::Result<(vk::DescriptorSetLayout, vk::PipelineLayout), vk::Result> {
         let d = &self.device;
         let bindings = image_bindings(immutable);
@@ -1904,7 +2300,7 @@ impl GpuInner {
                 )
                 .map_err(|e| vk_error("draw set layout", e))?;
             let (image_layout, layout) = self
-                .create_image_pipeline_layout(None)
+                .create_image_pipeline_layout(ImmutableSamplers::default())
                 .map_err(|e| vk_error("pipeline layout", e))?;
             self.image_layout = image_layout;
             self.layout = layout;
@@ -2055,7 +2451,7 @@ impl GpuInner {
                     .map_err(|e| vk_error("bindless descriptor pool", e))?;
             }
             let unique = &mut self.unique_modules;
-            let mut by_name: HashMap<&'static str, vk::ShaderModule> = HashMap::new();
+            let mut by_name: FastHashMap<&'static str, vk::ShaderModule> = FastHashMap::default();
             let mut module = |name: &'static str, bytes: &'static [u8]| -> Result<vk::ShaderModule> {
                 if let Some(&existing) = by_name.get(name) {
                     return Ok(existing);
@@ -2081,6 +2477,12 @@ impl GpuInner {
             }
             self.frost_compute_module = module("frost_fused.comp", FROST_FUSED_SPV)?;
             self.frost_downsample_module = module("frost_downsample.comp", FROST_DOWNSAMPLE_SPV)?;
+            if self.subgroup_quad {
+                self.frost_downsample_subgroup_module = module(
+                    "frost_downsample_subgroup.comp",
+                    FROST_DOWNSAMPLE_SUBGROUP_SPV,
+                )?;
+            }
             self.frost_chain_module = module("frost_chain.comp", FROST_CHAIN_SPV)?;
             self.sample_module = module("backdrop_sample.comp", BACKDROP_SAMPLE_SPV)?;
             self.command_pool = d
@@ -2172,7 +2574,7 @@ impl GpuInner {
         })
     }
 
-    /// The pipeline of `program` specialized for draws that need
+    /// The pipeline of `program` on `layout` specialized for draws that need
     /// `features` (`record::Draw::features`), when it is built. None means
     /// draw with the unspecialized pipeline, which draws them the same: the
     /// set compiles on the compile thread meanwhile, or nothing can be left
@@ -2181,6 +2583,7 @@ impl GpuInner {
         &self,
         program: Program,
         format: vk::Format,
+        layout: vk::PipelineLayout,
         features: u32,
     ) -> Option<vk::Pipeline> {
         let features = program.feature_set(features);
@@ -2190,7 +2593,7 @@ impl GpuInner {
         self.pipelines.ready(PipelineKey {
             program,
             format,
-            layout: self.program_layout(program),
+            layout,
             features,
         })
     }
@@ -2204,104 +2607,140 @@ impl GpuInner {
         }
     }
 
-    /// Lazily creates a compute pipeline using `self.frost_compute_layout`.
-    fn get_or_create_frost_pipeline(
+    /// Lazily creates a compute pipeline into `slot` if `stagecraft-pso` has
+    /// not precompiled it yet.
+    fn get_or_create_compute_pipeline(
         &self,
         slot: &Mutex<vk::Pipeline>,
+        layout: vk::PipelineLayout,
         module: vk::ShaderModule,
+        specialization_flags: Option<u32>,
         label: &'static str,
     ) -> Result<vk::Pipeline> {
-        let mut guard = lock(slot);
-        if *guard != vk::Pipeline::null() {
-            return Ok(*guard);
+        let (pipeline, compiled) = get_or_build_compute_pipeline(
+            &self.device,
+            self.pipeline_cache,
+            slot,
+            layout,
+            module,
+            specialization_flags,
+            label,
+        )?;
+        if compiled {
+            self.pipelines.note_cache_compiled();
         }
-        let stage = vk::PipelineShaderStageCreateInfo::default()
-            .stage(vk::ShaderStageFlags::COMPUTE)
-            .module(module)
-            .name(c"main");
-        let create = vk::ComputePipelineCreateInfo::default()
-            .stage(stage)
-            .layout(self.frost_compute_layout);
-        // SAFETY: valid create info on the live device; stored and destroyed in Drop.
-        let pipeline = unsafe {
-            self.device
-                .create_compute_pipelines(self.pipeline_cache, &[create], None)
-        }
-        .map_err(|(_, e)| vk_error(label, e))?[0];
-        self.pipeline_cache_dirty.store(true, Ordering::Release);
-        *guard = pipeline;
         Ok(pipeline)
     }
 
-    /// Lazily created compute pipeline for the fused LDS frost shader
-    /// (`frost_fused.comp`).
-    pub(super) fn frost_compute_pipeline(&self) -> Result<vk::Pipeline> {
-        self.get_or_create_frost_pipeline(
-            &self.frost_compute_pipeline,
+    /// Compute pipeline for the fused LDS frost shader (`frost_fused.comp`),
+    /// specialized on `kFrostFlags` for hot flag combinations.
+    pub(super) fn frost_compute_pipeline(&self, flags: u32) -> Result<vk::Pipeline> {
+        let (slot, spec) = self.frost_compute_pipelines.slot_for(flags);
+        self.get_or_create_compute_pipeline(
+            slot,
+            self.frost_compute_layout,
             self.frost_compute_module,
+            spec,
             "frost compute pipeline",
         )
     }
 
-    /// Lazily created compute pipeline for the zero-apron compute downsample
-    /// shader (`frost_downsample.comp`).
-    pub(super) fn frost_downsample_pipeline(&self) -> Result<vk::Pipeline> {
-        self.get_or_create_frost_pipeline(
-            &self.frost_downsample_pipeline,
+    /// Compute pipeline for the zero-apron compute downsample shader
+    /// (`frost_downsample.comp`), specialized on `kFrostFlags`.
+    pub(super) fn frost_downsample_pipeline(&self, flags: u32) -> Result<vk::Pipeline> {
+        let (slot, spec) = self.frost_downsample_pipelines.slot_for(flags);
+        self.get_or_create_compute_pipeline(
+            slot,
+            self.frost_compute_layout,
             self.frost_downsample_module,
+            spec,
             "frost downsample compute pipeline",
         )
     }
 
-    /// Lazily created compute pipeline for stacked frost-to-frost chaining
-    /// (`frost_chain.comp`).
+    /// Compute pipeline for the subgroup-cooperative zero-apron compute
+    /// downsample shader (`frost_downsample_subgroup.comp`), specialized on
+    /// `kFrostFlags`. Caller must check `self.subgroup_quad`.
+    pub(super) fn frost_downsample_subgroup_pipeline(&self, flags: u32) -> Result<vk::Pipeline> {
+        let (slot, spec) = self.frost_downsample_subgroup_pipelines.slot_for(flags);
+        self.get_or_create_compute_pipeline(
+            slot,
+            self.frost_compute_layout,
+            self.frost_downsample_subgroup_module,
+            spec,
+            "frost subgroup downsample pipeline",
+        )
+    }
+
+    /// Compute pipeline for stacked frost-to-frost chaining (`frost_chain.comp`).
     pub(super) fn frost_chain_pipeline(&self) -> Result<vk::Pipeline> {
-        self.get_or_create_frost_pipeline(
+        self.get_or_create_compute_pipeline(
             &self.frost_chain_pipeline,
+            self.frost_compute_layout,
             self.frost_chain_module,
+            None,
             "frost chain compute pipeline",
         )
     }
 
-    /// The backdrop sample pipeline (`backdrop_sample.comp`), created the
-    /// first time a sample is due.
+    /// Backdrop sample compute pipeline (`backdrop_sample.comp`).
     pub(super) fn sample_pipeline(&self) -> Result<vk::Pipeline> {
-        let mut slot = lock(&self.sample_pipeline);
-        if *slot != vk::Pipeline::null() {
-            return Ok(*slot);
-        }
-        let stage = vk::PipelineShaderStageCreateInfo::default()
-            .stage(vk::ShaderStageFlags::COMPUTE)
-            .module(self.sample_module)
-            .name(c"main");
-        let create = vk::ComputePipelineCreateInfo::default()
-            .stage(stage)
-            .layout(self.sample_layout);
-        // SAFETY: valid create info on the live device; destroyed in Drop.
-        let pipeline = unsafe {
-            self.device
-                .create_compute_pipelines(self.pipeline_cache, &[create], None)
-        }
-        .map_err(|(_, e)| vk_error("backdrop sample pipeline", e))?[0];
-        self.pipeline_cache_dirty.store(true, Ordering::Release);
-        *slot = pipeline;
-        Ok(pipeline)
+        self.get_or_create_compute_pipeline(
+            &self.sample_pipeline,
+            self.sample_layout,
+            self.sample_module,
+            None,
+            "backdrop sample pipeline",
+        )
     }
 
-    /// The pipeline of `program` that samples `image` at binding 0: through
-    /// its YCbCr conversion when it has one.
-    pub(super) fn pipeline_for(
-        &self,
-        program: Program,
-        format: vk::Format,
-        image: &Image,
-    ) -> Result<vk::Pipeline> {
-        self.pipeline_in(program, format, self.layout_for(image))
-    }
-
-    /// The pipeline layout that samples `image` at binding 0.
+    /// The pipeline layout that samples `image` at binding 0: through its
+    /// YCbCr conversion when it has one.
     pub(super) fn layout_for(&self, image: &Image) -> vk::PipelineLayout {
         image.ycbcr.map_or(self.layout, |ycbcr| ycbcr.layout)
+    }
+
+    /// `layout_for` a draw that samples `layers` beside `image`, each YCbCr
+    /// one through its own conversion.
+    fn layered_layout(&self, image: &Image, layers: &Layers) -> Result<vk::PipelineLayout> {
+        if layers.iter().all(|layer| layer.ycbcr.is_none()) {
+            return Ok(self.layout_for(image));
+        }
+        let conversion = |image: &Image| {
+            image
+                .ycbcr
+                .map_or(vk::Sampler::null(), |ycbcr| ycbcr.sampler)
+        };
+        let samplers: [vk::Sampler; 1 + LAYERS] = std::array::from_fn(|slot| match slot {
+            0 => conversion(image),
+            _ => conversion(&layers[slot - 1]),
+        });
+        let mut made = lock(&self.layered_layouts);
+        if let Some(own) = made.iter().find(|own| own.samplers == samplers) {
+            return Ok(own.layout);
+        }
+        // One binding's samplers are all immutable or none: its RGB layers
+        // take the linear one, which reads a texel's centre as the nearest.
+        let further: [vk::Sampler; LAYERS] = std::array::from_fn(|layer| {
+            match samplers[1 + layer] {
+                sampler if sampler == vk::Sampler::null() => self.samplers[1],
+                sampler => sampler,
+            }
+        });
+        // SAFETY: the samplers live as long as the device.
+        let (image_layout, layout) = unsafe {
+            self.create_image_pipeline_layout(ImmutableSamplers {
+                image: image.ycbcr.is_some().then_some(&samplers[..1]),
+                layers: Some(&further),
+            })
+        }
+        .map_err(|error| vk_error("layered YCbCr layout", error))?;
+        made.push(LayeredLayout {
+            samplers,
+            image_layout,
+            layout,
+        });
+        Ok(layout)
     }
 
     fn pipeline_in(
@@ -2356,7 +2795,11 @@ impl GpuInner {
                 ycbcr.sampler =
                     d.create_sampler(&sampler_info(key.filter).push_next(&mut info), None)?;
                 let samplers = [ycbcr.sampler];
-                let (image_layout, layout) = self.create_image_pipeline_layout(Some(&samplers))?;
+                let (image_layout, layout) =
+                    self.create_image_pipeline_layout(ImmutableSamplers {
+                        image: Some(&samplers),
+                        layers: None,
+                    })?;
                 ycbcr.image_layout = image_layout;
                 ycbcr.layout = layout;
                 Ok(())
@@ -2372,10 +2815,8 @@ impl GpuInner {
             }
             return Err(vk_error("YCbCr conversion", error));
         }
-        tracing::info!(
-            ?key,
-            "Stagecraft samples YCbCr clients through a conversion"
-        );
+        tracing::info!(?key, "Stagecraft made a YCbCr conversion for its clients");
+        self.pipelines.note_conversion(ycbcr.layout, key);
         made.push((key, ycbcr));
         Ok(ycbcr)
     }
@@ -2532,6 +2973,10 @@ pub struct Image {
     pub(super) opaque: bool,
     /// The conversion a YCbCr image is sampled through.
     pub(super) ycbcr: Option<Ycbcr>,
+    /// This image is a YCbCr buffer's luma alone, for a GPU without a
+    /// conversion for the buffer: a layered draw samples its chroma beside
+    /// it and converts them itself.
+    pub(super) chroma: Option<Chroma>,
     /// Present when this image is borrowed zero-copy from Impeller's Vulkan
     /// context on the same device.
     borrowed_release: Option<BorrowedRelease>,
@@ -2541,6 +2986,15 @@ pub struct Image {
     /// Latest graphics timeline semaphore value referencing this image so the
     /// async upload queue waits for prior fragment reads before overwriting it.
     last_graphics_timeline: AtomicU64,
+}
+
+/// The chroma of a buffer sampled as its two planes (`Gpu::import_planes`).
+#[derive(Clone)]
+pub(super) struct Chroma {
+    pub(super) image: Arc<Image>,
+    /// The buffer's matrix and range, as window.glsl's `planesToRgb` reads
+    /// them.
+    pub(super) matrix: u32,
 }
 
 impl Image {
@@ -2565,6 +3019,7 @@ impl Image {
             copyable: false,
             opaque: false,
             ycbcr: None,
+            chroma: None,
             borrowed_release: None,
             last_shm_revision: AtomicU64::new(0),
             last_graphics_timeline: AtomicU64::new(0),
@@ -2691,9 +3146,101 @@ impl Gpu {
         usage: Usage,
         matrix: Option<(u32, u32)>,
     ) -> Result<Arc<Image>> {
+        self.import_as(dmabuf, usage, matrix, vulkan_format(dmabuf.format().code))
+            .map(Arc::new)
+    }
+
+    /// Whether this GPU samples `dmabuf` only as its two planes: a linear
+    /// P010 buffer, which it has no YCbCr conversion for (Turnip).
+    pub(super) fn samples_planes(&self, dmabuf: &Dmabuf) -> bool {
+        let format = dmabuf.format();
+        if format.code != Fourcc::P010
+            || format.modifier != Modifier::Linear
+            || dmabuf.num_planes() != 2
+        {
+            return false;
+        }
+        let gpu = &self.0;
+        let modifier = u64::from(format.modifier);
+        let sampled = |format, planes, needed| {
+            gpu.modifier_support(format, modifier)
+                .is_some_and(|(own, features)| own == planes && features.contains(needed))
+        };
+        #[cfg(test)]
+        let forced = gpu.force_planes.load(Ordering::Relaxed);
+        #[cfg(not(test))]
+        let forced = false;
+        let converts = !forced
+            && gpu.ycbcr_conversion
+            && ycbcr_format(format.code)
+                .is_some_and(|format| sampled(format, 2, vk::FormatFeatureFlags::SAMPLED_IMAGE));
+        !converts
+            && PLANE_FORMATS
+                .iter()
+                .all(|&format| sampled(format, 1, Usage::Sampled.features()))
+    }
+
+    /// Imports a buffer `samples_planes` accepts: its luma, with its chroma
+    /// beside it. `matrix` as for `import`.
+    pub(super) fn import_planes(
+        &self,
+        dmabuf: &Dmabuf,
+        matrix: Option<(u32, u32)>,
+    ) -> Result<Arc<Image>> {
+        use smithay::backend::allocator::dmabuf::DmabufFlags;
+        let (width, height) = (dmabuf.width(), dmabuf.height());
+        let mut planes = dmabuf.handles().zip(dmabuf.offsets()).zip(dmabuf.strides());
+        let mut plane = |size: (u32, u32), format: vk::Format| {
+            let ((handle, offset), stride) = planes.next().ok_or("Stagecraft misses a plane")?;
+            let handle = handle
+                .try_clone_to_owned()
+                .map_err(|error| format!("plane descriptor: {error}"))?;
+            // `format` says how it is read; its fourcc only names one plane.
+            let mut one = Dmabuf::builder(
+                (size.0 as i32, size.1 as i32),
+                Fourcc::R16,
+                Modifier::Linear,
+                DmabufFlags::empty(),
+            );
+            one.add_plane(handle, offset, stride);
+            let one = one.build().ok_or("Stagecraft could not split a buffer")?;
+            self.import_as(&one, Usage::Sampled, None, Some((format, false)))
+        };
+        let mut luma = plane((width, height), PLANE_FORMATS[0])?;
+        let chroma = plane((width.div_ceil(2), height.div_ceil(2)), PLANE_FORMATS[1])?;
+        let ycbcr = crate::plane_candidates::Ycbcr::of((width, height), matrix);
+        let encoding = match ycbcr.encoding {
+            crate::plane_candidates::Encoding::Bt601 => 0,
+            crate::plane_candidates::Encoding::Bt709 => 1,
+            crate::plane_candidates::Encoding::Bt2020 => 2,
+        };
+        luma.opaque = true;
+        luma.chroma = Some(Chroma {
+            image: Arc::new(chroma),
+            matrix: encoding * 2 + u32::from(ycbcr.full_range),
+        });
+        static NOTED: std::sync::Once = std::sync::Once::new();
+        NOTED.call_once(|| {
+            tracing::info!(
+                format = ?dmabuf.format(),
+                "Stagecraft samples the planes of client buffers it has no conversion for"
+            );
+        });
+        Ok(Arc::new(luma))
+    }
+
+    /// `import`, reading the buffer as `rgb`, a format and whether it has no
+    /// alpha, or as its own YCbCr format when None.
+    fn import_as(
+        &self,
+        dmabuf: &Dmabuf,
+        usage: Usage,
+        matrix: Option<(u32, u32)>,
+        rgb: Option<(vk::Format, bool)>,
+    ) -> Result<Image> {
         let gpu = &self.0;
         let format = dmabuf.format();
-        let yuv = match vulkan_format(format.code) {
+        let yuv = match rgb {
             Some(rgb) => Err(rgb),
             None if usage == Usage::Sampled && gpu.ycbcr_conversion => {
                 Ok(ycbcr_format(format.code)
@@ -2981,7 +3528,7 @@ impl Gpu {
         // SAFETY: a view of the bound image (with conversion when YCbCr).
         imported.view =
             unsafe { d.create_image_view(&view, None) }.map_err(|e| vk_error("image view", e))?;
-        Ok(Arc::new(imported))
+        Ok(imported)
     }
 
     /// A device-local `FROST_FORMAT` image with `levels` mip levels; its view
@@ -3736,9 +4283,9 @@ struct FormatPipelines<'a> {
     gpu: &'a GpuInner,
     format: vk::Format,
     cache: [vk::Pipeline; Program::ALL.len()],
-    /// Program, feature set and what draws them in this submission: the
-    /// specialized pipeline, or the unspecialized one while it compiles.
-    sets: [(Program, u32, vk::Pipeline); SUBMISSION_SETS],
+    /// Program, layout, feature set and what draws them in this submission:
+    /// the specialized pipeline, or the unspecialized one while it compiles.
+    sets: [(Program, vk::PipelineLayout, u32, vk::Pipeline); SUBMISSION_SETS],
     set_count: usize,
 }
 
@@ -3748,32 +4295,47 @@ impl<'a> FormatPipelines<'a> {
             gpu,
             format,
             cache: [vk::Pipeline::null(); Program::ALL.len()],
-            sets: [(Program::Compose, 0, vk::Pipeline::null()); SUBMISSION_SETS],
+            sets: [(
+                Program::Compose,
+                vk::PipelineLayout::null(),
+                0,
+                vk::Pipeline::null(),
+            ); SUBMISSION_SETS],
             set_count: 0,
         }
     }
 
-    /// `program` for draws that need `features`: its specialized pipeline
-    /// when built, else the unspecialized one. Never waits for a
+    /// `program` on `layout` for draws that need `features`: its specialized
+    /// pipeline when built, else the unspecialized one. Never waits for a
     /// specialized compile.
-    fn get_for(&mut self, program: Program, features: u32) -> Result<vk::Pipeline> {
+    fn get_for(
+        &mut self,
+        program: Program,
+        layout: vk::PipelineLayout,
+        features: u32,
+    ) -> Result<vk::Pipeline> {
         let features = program.feature_set(features);
-        if features == FEATURES_ALL {
+        let shared = layout == self.gpu.program_layout(program);
+        if shared && features == FEATURES_ALL {
             return self.get(program);
         }
         let known = &self.sets[..self.set_count];
-        if let Some(&(_, _, pipeline)) = known
+        if let Some(&(_, _, _, pipeline)) = known
             .iter()
-            .find(|&&(p, f, _)| p == program && f == features)
+            .find(|&&(p, l, f, _)| p == program && l == layout && f == features)
         {
             return Ok(pipeline);
         }
-        let pipeline = match self.gpu.specialized(program, self.format, features) {
+        let specialized = self
+            .gpu
+            .specialized(program, self.format, layout, features);
+        let pipeline = match specialized {
             Some(pipeline) => pipeline,
-            None => self.get(program)?,
+            None if shared => self.get(program)?,
+            None => self.gpu.pipeline_in(program, self.format, layout)?,
         };
         if self.set_count < SUBMISSION_SETS {
-            self.sets[self.set_count] = (program, features, pipeline);
+            self.sets[self.set_count] = (program, layout, features, pipeline);
             self.set_count += 1;
         }
         Ok(pipeline)
@@ -3912,7 +4474,7 @@ unsafe fn record_merges(
     merges: &[Merge],
     pipeline: vk::Pipeline,
     barriers: &mut Vec<vk::ImageMemoryBarrier2<'static>>,
-) {
+) -> Result<()> {
     let d = &gpu.device;
     let fill_barriers = |barriers: &mut Vec<vk::ImageMemoryBarrier2<'static>>, to_draw: bool| {
         barriers.clear();
@@ -3952,7 +4514,7 @@ unsafe fn record_merges(
     unsafe {
         fill_barriers(barriers, true);
         image_barriers(d, command, barriers.as_slice());
-        d.cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, pipeline);
+        let mut bound = vk::Pipeline::null();
         for merge in merges {
             let (width, height) = merge.image.size;
             // The clear and the draws stay within the render area.
@@ -3977,6 +4539,16 @@ unsafe fn record_merges(
                 [0.0; 4],
             );
             for batch in &merge.batches {
+                let wanted = match batch.image.ycbcr {
+                    Some(ycbcr) => {
+                        gpu.pipeline_in(Program::Compose, merge.image.format, ycbcr.layout)?
+                    }
+                    None => pipeline,
+                };
+                if bound != wanted {
+                    d.cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, wanted);
+                    bound = wanted;
+                }
                 push_images(gpu, command, &batch.image, batch.nearest, Some(&batch.look), None);
                 d.cmd_draw(command, 4, batch.count, 0, batch.first);
             }
@@ -3985,6 +4557,7 @@ unsafe fn record_merges(
         fill_barriers(barriers, false);
         image_barriers(d, command, barriers.as_slice());
     }
+    Ok(())
 }
 
 /// What a composition records, in paint order.
@@ -5056,7 +5629,7 @@ impl Frame {
             area,
             None,
             from,
-            cover_strip,
+            cover_strip.map(|(cover, rect)| (cover, rect, false)),
             None,
             backdrop,
             repair,
@@ -5088,7 +5661,7 @@ impl Frame {
         area: [i32; 4],
         extra_area: Option<[i32; 4]>,
         from: u32,
-        cover_strip: Option<(u32, [i32; 4])>,
+        cover_strip: Option<(u32, [i32; 4], bool)>,
         underlay: Option<UnderlayPass<'_>>,
         backdrop: Option<(&Arc<Image>, [i32; 4])>,
         repair: Option<Repair<'_>>,
@@ -5942,7 +6515,7 @@ impl Frame {
                     merges,
                     merge_pipeline,
                     &mut self.scratch.merge_barriers,
-                );
+                )?;
             }
             stamps.stamp(Some(gpu_timing::MERGES));
             stamps.stamp(Some(gpu_timing::CLEAR));
@@ -7804,13 +8377,32 @@ impl<'a> PassRecorder<'a> {
         nearest: bool,
         look: Option<&Image>,
         frost: Option<&Image>,
-        layers: Option<&Layers>,
     ) {
         let layout = self.gpu.layout_for(image);
+        // SAFETY: upheld by caller.
+        unsafe { self.ensure_images_in(layout, image, nearest, look, frost, None) }
+    }
+
+    /// `ensure_images` with a layered draw's further layers, in the `layout`
+    /// `layered_layout` gives for them.
+    unsafe fn ensure_images_in(
+        &mut self,
+        layout: vk::PipelineLayout,
+        image: &Image,
+        nearest: bool,
+        look: Option<&Image>,
+        frost: Option<&Image>,
+        layers: Option<&Layers>,
+    ) {
         if self.bound_layout != layout {
             self.invalidate_descriptors();
             self.bound_layout = layout;
         }
+        // Chroma has half the luma's texels: it always filters, as a
+        // conversion does. A texel's centre reads the same either way.
+        let nearest = nearest
+            && image.chroma.is_none()
+            && layers.is_none_or(|layers| layers.iter().all(|layer| layer.chroma.is_none()));
         let b0_key = (image.view, nearest, layout);
         let need_b0 = self.bound_binding0 != Some(b0_key);
         let need_frost = frost.is_some_and(|f| self.bound_frost != Some(f.view));
@@ -7895,7 +8487,6 @@ impl<'a> PassRecorder<'a> {
                 batch.nearest,
                 need_look.then_some(&batch.look),
                 None,
-                batch.layers.as_ref(),
             );
         }
     }
@@ -7927,27 +8518,19 @@ impl<'a> PassRecorder<'a> {
     /// (`record::FEATURE_*`): the pipeline specialized for them once built.
     unsafe fn use_program_with(&mut self, program: Program, features: u32) -> Result<()> {
         let layout = self.gpu.program_layout(program);
-        let wanted = self.pipelines.get_for(program, features)?;
         // SAFETY: upheld by caller.
-        unsafe { self.use_pipeline(wanted, layout) };
-        Ok(())
+        unsafe { self.use_program_in(program, layout, features) }
     }
 
-    /// `use_program_with` sampling `image` at binding 0. A YCbCr image's
-    /// pipelines are not specialized: they are rare, and their layout is
-    /// its conversion's.
-    unsafe fn use_program_for(
+    /// `use_program_with` on the `layout` that samples the draw's images,
+    /// which carries the conversions of its YCbCr ones.
+    unsafe fn use_program_in(
         &mut self,
         program: Program,
-        image: &Image,
+        layout: vk::PipelineLayout,
         features: u32,
     ) -> Result<()> {
-        let layout = self.gpu.layout_for(image);
-        let wanted = if image.ycbcr.is_some() {
-            self.gpu.pipeline_for(program, self.into.format, image)?
-        } else {
-            self.pipelines.get_for(program, features)?
-        };
+        let wanted = self.pipelines.get_for(program, layout, features)?;
         // SAFETY: upheld by caller.
         unsafe { self.use_pipeline(wanted, layout) };
         Ok(())
@@ -8061,7 +8644,7 @@ impl<'a> PassRecorder<'a> {
         let command = self.command;
         // SAFETY: recording inside an active render pass; handles are retained.
         unsafe {
-            self.ensure_images(image, false, None, None, None);
+            self.ensure_images(image, false, None, None);
             if !flat_rects.is_empty() {
                 self.use_program(flat_program)?;
                 self.push(flat_pass.as_ref().unwrap());
@@ -8109,9 +8692,20 @@ impl<'a> PassRecorder<'a> {
         });
         // SAFETY: recording inside an active render pass; handles are retained.
         unsafe {
-            if batch.layers.is_some() {
-                self.use_program_with(Program::ComposeLayered, features)?;
-                self.ensure_bound_image(batch, true);
+            if let Some(layers) = &batch.layers {
+                let features = (first..first + count).fold(0, |features, i| {
+                    features | scene.draws[i as usize].layered_features(scene.draws, scene.clips)
+                });
+                let layout = gpu.layered_layout(&batch.image, layers)?;
+                self.use_program_in(Program::ComposeLayered, layout, features)?;
+                self.ensure_images_in(
+                    layout,
+                    &batch.image,
+                    batch.nearest,
+                    Some(&batch.look),
+                    None,
+                    Some(layers),
+                );
                 for draw_index in first..first + count {
                     self.push(&draw_index);
                     d.cmd_draw(command, 4, 1, 0, draw_index);
@@ -8127,8 +8721,8 @@ impl<'a> PassRecorder<'a> {
                 if count == 1 {
                     let d0 = &scene.draws[first as usize];
                     match batch.image.ycbcr {
-                        Some(_) => {
-                            self.use_program_for(Program::ComposeSingle, &batch.image, features)?;
+                        Some(ycbcr) => {
+                            self.use_program_in(Program::ComposeSingle, ycbcr.layout, features)?;
                             self.push(&first);
                         }
                         None if d0.is_simple_slice() => {
@@ -8189,8 +8783,8 @@ impl<'a> PassRecorder<'a> {
                             self.push(&first);
                         }
                     }
-                } else if batch.image.ycbcr.is_some() {
-                    self.use_program_for(Program::Compose, &batch.image, features)?;
+                } else if let Some(ycbcr) = batch.image.ycbcr {
+                    self.use_program_in(Program::Compose, ycbcr.layout, features)?;
                 } else if (first..first + count)
                     .all(|i| scene.draws[i as usize].is_simple_slice())
                 {
@@ -8409,7 +9003,7 @@ impl<'a> PassRecorder<'a> {
                     // sample the glyph atlas with linear filtering there.
                     let run_nearest = nearest
                         && !matches!(prog, Program::DirectTexBlur | Program::DirectTexBlurClipped);
-                    this.ensure_images(image, run_nearest, None, None, None);
+                    this.ensure_images(image, run_nearest, None, None);
                 },
             )
         }
@@ -8644,7 +9238,7 @@ impl<'a> PassRecorder<'a> {
         // SAFETY: recording outside any active render pass; handles are retained.
         unsafe {
             self.begin_rendering(inner_vk, vk::AttachmentLoadOp::DONT_CARE, [0.0; 4]);
-            self.ensure_images(&frost.tile, false, None, None, None);
+            self.ensure_images(&frost.tile, false, None, None);
             let flat_pass = self.glass_flat_pass(material.record);
             self.push(&flat_pass);
             self.use_program(Program::GlassFlatOpaque)?;
@@ -8717,9 +9311,14 @@ impl<'a> PassRecorder<'a> {
         };
         let win_bounds = self.vk_rect(d_win.bounds(size));
         let win_push = [material.record, window.draw];
+        let layout = match &window.layers {
+            Some(layers) => gpu.layered_layout(&window.image, layers)?,
+            None => gpu.layout_for(&window.image),
+        };
         // SAFETY: recording inside an active render pass; handles are retained.
         unsafe {
-            self.ensure_images(
+            self.ensure_images_in(
+                layout,
                 &window.image,
                 window.nearest,
                 Some(&window.look),
@@ -8728,11 +9327,13 @@ impl<'a> PassRecorder<'a> {
             );
             if window.layers.is_some() || window.image.ycbcr.is_some() {
                 self.push(&win_push);
-                if window.layers.is_some() {
-                    self.use_program_with(Program::WindowGlassLayered, features)?;
+                let (program, features) = if window.layers.is_some() {
+                    let layered = d_win.layered_features(scene.draws, scene.clips);
+                    (Program::WindowGlassLayered, features | layered)
                 } else {
-                    self.use_program_for(Program::WindowGlass, &window.image, features)?;
-                }
+                    (Program::WindowGlass, features)
+                };
+                self.use_program_in(program, layout, features)?;
                 for &mat_area in vis_areas {
                     self.set_scissor(mat_area);
                     d.cmd_draw(command, 4, 1, 0, window.draw);
@@ -8802,7 +9403,7 @@ impl<'a> PassRecorder<'a> {
         into: &'a Image,
         from: u32,
         from_step: usize,
-        cover_strip: Option<(u32, [i32; 4])>,
+        cover_strip: Option<(u32, [i32; 4], bool)>,
         frosts: bool,
         preserve_existing: bool,
         area: vk::Rect2D,
@@ -8890,12 +9491,51 @@ impl<'a> PassRecorder<'a> {
             let mut pass_area = area;
             let mut rendering = true;
             // For a transparent overlay over an inset direct-scanout client,
-            // paint only the cover's backing strip scissored to its strip rect
-            // so the primary client body stays alpha=0 underneath.
-            if let Some((cover_idx, strip_rect)) = cover_strip {
+            // paint only the cover's backing strip (or steps 0..=cover when
+            // the cover's top bar draws over a backdrop material) scissored to
+            // its strip rect so the primary client body stays alpha=0 underneath.
+            if let Some((cover_idx, strip_rect, over_material)) = cover_strip {
                 let strip_scissor = intersect_rect(self.vk_rect(strip_rect), pass_area);
-                if !is_empty_rect(strip_scissor)
-                    && let Some(batch) = steps.iter().find_map(|step| match step {
+                if !is_empty_rect(strip_scissor) {
+                    if over_material {
+                        if let Some(cover_step) = steps.iter().position(|step| {
+                            matches!(
+                                step,
+                                Step::Material(m)
+                                    if m.window.as_ref().is_some_and(|w| w.draw == cover_idx)
+                            )
+                        }) {
+                            self.set_scissor(strip_scissor);
+                            for step in &steps[..=cover_step] {
+                                match step {
+                                    Step::Draws(batch) => {
+                                        self.draw_batch_range(
+                                            batch,
+                                            batch.first,
+                                            batch.count,
+                                            strip_scissor,
+                                        )?;
+                                    }
+                                    Step::Shapes { first, count } => {
+                                        self.draw_shapes_step(*first, *count)?;
+                                    }
+                                    Step::TexQuads {
+                                        image,
+                                        nearest,
+                                        first,
+                                        count,
+                                        ..
+                                    } => {
+                                        self.draw_tex_quads_step(image, *nearest, *first, *count)?;
+                                    }
+                                    Step::Material(material) => {
+                                        self.draw_material_step(material, strip_scissor)?;
+                                    }
+                                }
+                            }
+                            self.set_scissor(pass_area);
+                        }
+                    } else if let Some(batch) = steps.iter().find_map(|step| match step {
                         Step::Draws(batch)
                             if batch.first <= cover_idx
                                 && cover_idx < batch.first + batch.count =>
@@ -8903,27 +9543,36 @@ impl<'a> PassRecorder<'a> {
                             Some(batch)
                         }
                         _ => None,
-                    })
-                {
-                    self.set_scissor(strip_scissor);
-                    self.draw_batch_range(batch, cover_idx, 1, strip_scissor)?;
-                    self.set_scissor(pass_area);
+                    }) {
+                        self.set_scissor(strip_scissor);
+                        self.draw_batch_range(batch, cover_idx, 1, strip_scissor)?;
+                        self.set_scissor(pass_area);
+                    }
                 }
             }
             // A transparent overlay draws from draw `from` / step `from_step`
             // up: whatever lies below, materials included, shows on another
-            // plane. Materials count from the cover's batch on.
+            // plane. Materials count from the cover's batch (or window draw) on.
             let mut reached = self.from == 0;
             let mut skip_until = self.from_step;
             for (step_index, step) in steps.iter().enumerate() {
-                if let Step::Draws(batch) = step {
-                    reached |= batch.first + batch.count >= self.from;
+                match step {
+                    Step::Draws(batch) => reached |= batch.first + batch.count >= self.from,
+                    Step::Material(m) => {
+                        if m.window.as_ref().is_some_and(|w| w.draw + 1 >= self.from) {
+                            reached = true;
+                        }
+                    }
+                    _ => {}
                 }
                 if step_index < skip_until {
                     continue;
                 }
                 match step {
                     Step::Draws(batch) if batch.first + batch.count <= self.from => continue,
+                    Step::Material(m) if m.window.as_ref().is_some_and(|w| w.draw < self.from) => {
+                        continue;
+                    }
                     Step::Material(_) | Step::Shapes { .. } | Step::TexQuads { .. }
                         if !reached =>
                     {
@@ -9765,6 +10414,80 @@ mod ycbcr_tests {
     }
 
     #[test]
+    fn bindless_table_zero_capacity_mru_wraparound_and_differential() {
+        use ash::vk::Handle;
+
+        // Capacity 0 always returns None and survives clear().
+        let mut empty = BindlessTable::new(0);
+        let v0 = vk::ImageView::from_raw(1);
+        let ro = vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL;
+        let general = vk::ImageLayout::GENERAL;
+        assert_eq!(empty.register(v0, ro), None);
+        assert!(empty.is_empty());
+        empty.clear();
+        assert_eq!(empty.register(v0, ro), None);
+
+        // MRU hit path and clear invalidation across 70,000 clear() cycles
+        // (exercising full u16::MAX -> 0 -> 1 generation wraparound).
+        let mut wrap = BindlessTable::new(16);
+        let va = vk::ImageView::from_raw(0x7f00_0000_0040);
+        let vb = vk::ImageView::from_raw(0x7f00_0000_0080);
+        for frame in 0u32..70_000 {
+            let first = vk::ImageView::from_raw(0x1000 + u64::from(frame & 31) * 64);
+            let s0 = wrap.register(first, ro);
+            assert_eq!(s0, Some(0), "frame {frame} first insert");
+            // Immediate repeat exercises the MRU cache hit.
+            assert_eq!(wrap.register(first, ro), Some(0), "frame {frame} MRU hit");
+            if frame % 997 == 0 {
+                assert_eq!(wrap.register(va, general), Some(1));
+                assert_eq!(wrap.register(vb, ro), Some(2));
+                assert_eq!(wrap.register(va, general), Some(1));
+            }
+            wrap.clear();
+            assert!(wrap.is_empty());
+        }
+        // After wraparound, stale entries from earlier generations must not hit.
+        assert_eq!(wrap.register(va, general), Some(0));
+        assert_eq!(wrap.register(vb, ro), Some(1));
+
+        // Differential test against a naive Vec::position reference at default
+        // capacity (256) and non-default larger capacity (300).
+        for capacity in [16usize, 256, 300] {
+            let mut fast = BindlessTable::new(capacity);
+            let mut reference: Vec<(vk::ImageView, vk::ImageLayout)> = Vec::new();
+            let mut rng = 0x1234_5678_9abc_def0_u64;
+            let mut next_u64 = || {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                rng
+            };
+            for _frame in 0..8 {
+                fast.clear();
+                reference.clear();
+                for _draw in 0..(capacity * 4) {
+                    let id = (next_u64() % (capacity as u64 + 32)) + 1;
+                    let view = vk::ImageView::from_raw(0x7f80_0000_0000 + id * 64);
+                    let layout = if (next_u64() & 3) == 0 { general } else { ro };
+                    let expected = if let Some(pos) =
+                        reference.iter().position(|&(v, l)| v == view && l == layout)
+                    {
+                        Some(pos as u32)
+                    } else if reference.len() >= capacity {
+                        None
+                    } else {
+                        let slot = reference.len() as u32;
+                        reference.push((view, layout));
+                        Some(slot)
+                    };
+                    assert_eq!(fast.register(view, layout), expected);
+                }
+                assert_eq!(fast.entries(), reference.as_slice());
+            }
+        }
+    }
+
+    #[test]
     fn timeline_counter_is_strictly_monotonic() {
         let counter = TimelineCounter::new();
         let mut prev = 0u64;
@@ -9837,5 +10560,66 @@ mod ycbcr_tests {
         // Single graphics queue only (e.g. mobile Turnip): stays inline.
         let single = [family(gfx, 1, fine)];
         assert_eq!(select_upload_queue_family(0, &single, true), None);
+    }
+
+    #[test]
+    fn cache_dir_prefers_denial_gpu_cache_dir_then_xdg_then_home() {
+        use std::ffi::OsStr;
+        use std::path::PathBuf;
+
+        assert_eq!(
+            cache_dir_from(
+                Some(OsStr::new("/var/cache/denial")),
+                Some(OsStr::new("/xdg/cache")),
+                Some(OsStr::new("/home/user")),
+            ),
+            Some(PathBuf::from("/var/cache/denial"))
+        );
+        // Relative or empty DENIAL_GPU_CACHE_DIR is ignored.
+        assert_eq!(
+            cache_dir_from(
+                Some(OsStr::new("relative/cache")),
+                Some(OsStr::new("/xdg/cache")),
+                Some(OsStr::new("/home/user")),
+            ),
+            Some(PathBuf::from("/xdg/cache/denial"))
+        );
+        assert_eq!(
+            cache_dir_from(
+                Some(OsStr::new("")),
+                Some(OsStr::new("")),
+                Some(OsStr::new("/home/user")),
+            ),
+            Some(PathBuf::from("/home/user/.cache/denial"))
+        );
+        assert_eq!(
+            cache_dir_from(None, Some(OsStr::new("relative/xdg")), Some(OsStr::new("/home/user"))),
+            Some(PathBuf::from("/home/user/.cache/denial"))
+        );
+        assert_eq!(
+            cache_dir_from(None, None, Some(OsStr::new("relative/home"))),
+            None
+        );
+        assert_eq!(cache_dir_from(None, None, None), None);
+    }
+
+    #[test]
+    fn write_cache_file_replaces_atomically_and_reports_failures() {
+        let root = std::env::temp_dir().join(format!(
+            "stagecraft-write-cache-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let file = root.join("nested/cache.bin");
+        assert!(write_cache_file(&file, b"first"));
+        assert_eq!(std::fs::read(&file).unwrap(), b"first");
+        assert!(write_cache_file(&file, b"second"));
+        assert_eq!(std::fs::read(&file).unwrap(), b"second");
+
+        // Writing beneath a regular file parent fails cleanly.
+        let blocked = file.join("impossible.bin");
+        assert!(!write_cache_file(&blocked, b"nope"));
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

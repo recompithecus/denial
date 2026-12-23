@@ -139,7 +139,6 @@ let
     "packaging/arch/denial-files-portal.service"
     "packaging/arch/denial-files.portal"
     "packaging/arch/org.freedesktop.impl.portal.desktop.denial-files.service"
-    "packaging/denial-fingerprint.rules"
     "packaging/denial-protect-session"
     "packaging/denial-protect@.service"
     "packaging/denial-protect.rules"
@@ -253,8 +252,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       $out/share/xdg-desktop-portal/portals/denial.portal
     install -Dm644 ${packageSrc}/packaging/arch/denial-files.portal \
       $out/share/xdg-desktop-portal/portals/denial-files.portal
-    install -Dm644 ${packageSrc}/packaging/denial-fingerprint.rules \
-      $out/share/polkit-1/rules.d/50-denial-fingerprint.rules
     install -Dm644 ${packageSrc}/packaging/denial-protect.rules \
       $out/share/polkit-1/rules.d/50-denial-protect.rules
     install -Dm755 ${packageSrc}/packaging/denial-protect-session \
