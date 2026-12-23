@@ -60,7 +60,7 @@ void main() {
 
   test('typing narrows the apps, best match first', () {
     expect(found('te'), ['Terminal', 'Text Editor', 'LibreOffice Writer']);
-    expect(found('fi'), ['Files', 'Firefox']);
+    expect(found('fi'), ['Files', 'Firefox', 'LibreOffice Writer']);
     expect(found('zzz'), isEmpty);
   });
 
