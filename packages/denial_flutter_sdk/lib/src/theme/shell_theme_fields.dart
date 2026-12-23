@@ -159,22 +159,38 @@ abstract class ShellThemeValue<T> {
 /// The kinds of value a theme file holds.
 abstract final class As {
   static const length = _Number('a length from 0 to 10000', 0, 10000);
-  static const textSize = _Number(
-    'a size over 0, to 1000',
+  static const textSize = _Number('a text size from 1 to 200', 1, 200);
+  static const signed = _Number('a number from -100 to 100', -100, 100);
+  static const share = _Number('a share from 0 to 1', 0, 1);
+  static const ratio = _Number('a ratio from 0.01 to 10', 0.01, 10);
+
+  /// Zero keeps the colour the user chose.
+  static const contrast = _Number(
+    'a contrast from 1 to 21, or 0',
+    1,
+    21,
+    orZero: true,
+  );
+  static const stiffness = _Number(
+    'a stiffness over 0, to 10000',
+    0,
+    10000,
+    over: true,
+  );
+  static const damping = _Number(
+    'a damping over 0, to 1000',
     0,
     1000,
     over: true,
   );
-  static const signed = _Number('a number from -100 to 100', -100, 100);
-  static const share = _Number('a share from 0 to 1', 0, 1);
-  static const ratio = _Number('a ratio over 0, to 10', 0, 10, over: true);
-  static const contrast = _Number('a contrast from 0 to 21', 0, 21);
-  static const physics = _Number(
-    'a number over 0, to 100000',
-    0,
-    100000,
-    over: true,
-  );
+
+  /// A digit's share of its key. Stricter than other shares: outside it a
+  /// digit is too small to read or leaves its key.
+  static const digit = _Number('a share from 0.3 to 0.9', 0.3, 0.9);
+
+  /// The widest a drawer's tile may be. Stricter than other lengths: a
+  /// screen has no room for the columns of a narrower one.
+  static const tileWidth = _Number('a width from 24 to 10000', 24, 10000);
 
   /// A greatest length; null is no limit.
   static const limit = _Limit();
@@ -231,7 +247,13 @@ num _short(double value) =>
     value == value.truncateToDouble() ? value.toInt() : value;
 
 class _Number extends ShellThemeValue<double> {
-  const _Number(super.what, this.least, this.most, {this.over = false});
+  const _Number(
+    super.what,
+    this.least,
+    this.most, {
+    this.over = false,
+    this.orZero = false,
+  });
 
   final double least;
   final double most;
@@ -239,11 +261,14 @@ class _Number extends ShellThemeValue<double> {
   /// Whether the value must be over [least], not at it.
   final bool over;
 
+  /// Whether zero is taken too, under [least].
+  final bool orZero;
+
   @override
   bool accepts(Object? json) =>
       json is num &&
       json.isFinite &&
-      (over ? json > least : json >= least) &&
+      ((over ? json > least : json >= least) || orZero && json == 0) &&
       json <= most;
   @override
   double read(Object? json) => (json! as num).toDouble();
@@ -263,6 +288,10 @@ class _Limit extends ShellThemeValue<double> {
   Object? write(double value) => value.isInfinite ? null : _short(value);
 }
 
+/// A whole number from [least] to [most], written `90` or `90.0`.
+bool _isWhole(Object? json, int least, int most) =>
+    json is num && json >= least && json <= most && json == json.truncate();
+
 class _Whole extends ShellThemeValue<int> {
   const _Whole(super.what, this.least, this.most);
 
@@ -270,9 +299,9 @@ class _Whole extends ShellThemeValue<int> {
   final int most;
 
   @override
-  bool accepts(Object? json) => json is int && json >= least && json <= most;
+  bool accepts(Object? json) => _isWhole(json, least, most);
   @override
-  int read(Object? json) => json! as int;
+  int read(Object? json) => (json! as num).toInt();
   @override
   Object? write(int value) => value;
 }
@@ -292,9 +321,9 @@ class _Milliseconds extends ShellThemeValue<Duration> {
   const _Milliseconds() : super('whole milliseconds from 0 to 60000');
 
   @override
-  bool accepts(Object? json) => json is int && json >= 0 && json <= 60000;
+  bool accepts(Object? json) => _isWhole(json, 0, 60000);
   @override
-  Duration read(Object? json) => Duration(milliseconds: json! as int);
+  Duration read(Object? json) => Duration(milliseconds: (json! as num).toInt());
   @override
   Object? write(Duration value) => value.inMilliseconds;
 }
@@ -303,9 +332,9 @@ class _Weight extends ShellThemeValue<FontWeight> {
   const _Weight() : super('a font weight from 1 to 1000');
 
   @override
-  bool accepts(Object? json) => json is int && json >= 1 && json <= 1000;
+  bool accepts(Object? json) => _isWhole(json, 1, 1000);
   @override
-  FontWeight read(Object? json) => FontWeight(json! as int);
+  FontWeight read(Object? json) => FontWeight((json! as num).toInt());
   @override
   Object? write(FontWeight value) => value.value;
 }

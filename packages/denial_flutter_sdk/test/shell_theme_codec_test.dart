@@ -240,8 +240,49 @@ void main() {
     });
   });
 
+  test('the ranges are the contract\'s, both ends included', () {
+    void range(String path, List<Object> taken, List<Object> refused) {
+      for (final value in taken) {
+        _read(_with({}, path, value));
+      }
+      for (final value in refused) {
+        expect(
+          () => _read(_with({}, path, value)),
+          throwsFormatException,
+          reason: '$path = $value',
+        );
+      }
+    }
+
+    range('radii.base', [0, 10000], [-0.1, 10000.1]);
+    range('type.touch.body.size', [1, 200], [0.99, 200.1]);
+    range('closing.fontSize', [1, 200], [0.99, 200.1]);
+    range('lock.title.fontSize', [1, 200], [0.99, 200.1]);
+    range('states.veil', [0, 1], [-0.01, 1.01]);
+    range('accent.contrast', [0, 1, 21], [0.5, 0.99, -1, 21.1]);
+    range('radii.nestedShare', [0.01, 10], [0.009, 10.1]);
+    range('type.touch.body.height', [0.01, 10], [0, 10.1]);
+    range('motion.quick', [0, 60000], [-1, 60001]);
+    range('lock.digitWeight', [1, 1000], [0, 1001]);
+    range('motion.spring.mass', [0.01, 10], [0, 10.1]);
+    // Stricter: a digit nobody can read, a drawer of endless columns.
+    range('lock.digitShare', [0.3, 0.9], [0.29, 0.91]);
+    range('home.drawer.tileMaxWidth', [24, 10000], [0, 23]);
+  });
 
 
+  test('a whole number may be written 90 or 90.0', () {
+    final tokens = _read(
+      jsonDecode(
+        '{"motion":{"quick":90.0},"lock":{"digitWeight":400.0,'
+        '"notesGroups":2.0},"home":{"drawer":{"minColumns":5.0}}}',
+      ),
+    );
+    expect(tokens.motion.tuned.quick, const Duration(milliseconds: 90));
+    expect(tokens.lock.digitWeight, FontWeight.w400);
+    expect(tokens.lock.notesGroups, 2);
+    expect(tokens.home.drawer.minColumns, 5);
+  });
 
 
   test('an optional object without a part it needs is refused', () {

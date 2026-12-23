@@ -27,7 +27,7 @@ ShellDrawerTokens _drawerTokens(ShellThemeFields f, ShellDrawerTokens d) =>
       tileMaxWidth: f.field(
         'tileMaxWidth',
         d.tileMaxWidth,
-        const Optional(As.length),
+        const Optional(As.tileWidth),
       ),
       minColumns: f.field('minColumns', d.minColumns, As.count),
       columnGap: f.field('columnGap', d.columnGap, As.length),

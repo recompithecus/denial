@@ -58,7 +58,7 @@ BoxShadow _shadow(ShellThemeFields f, BoxShadow d) => BoxShadow(
 
 SpringDescription _spring(ShellThemeFields f, SpringDescription d) =>
     SpringDescription(
-      mass: f.field('mass', d.mass, As.physics),
-      stiffness: f.field('stiffness', d.stiffness, As.physics),
-      damping: f.field('damping', d.damping, As.physics),
+      mass: f.field('mass', d.mass, As.ratio),
+      stiffness: f.field('stiffness', d.stiffness, As.stiffness),
+      damping: f.field('damping', d.damping, As.damping),
     );

@@ -31,7 +31,7 @@ ShellLockTokens _lockTokens(
   dotStroke: f.field('dotStroke', d.dotStroke, As.length),
   columnGap: f.field('columnGap', d.columnGap, As.share),
   rowGap: f.field('rowGap', d.rowGap, As.share),
-  digitShare: f.field('digitShare', d.digitShare, As.ratio),
+  digitShare: f.field('digitShare', d.digitShare, As.digit),
   digitWeight: f.field('digitWeight', d.digitWeight, As.weight),
   lettersBox: f.field('lettersBox', d.lettersBox, As.ratio),
   lettersShare: f.field('lettersShare', d.lettersShare, As.ratio),
