@@ -246,6 +246,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         if (next.locked && !(previous?.locked ?? false)) {
           _fingerprintOffered = null;
         }
+        // After too many wrong fingers a touch opens the PIN entry.
+        if (previous != null &&
+            next.fingerprintPinRequests != previous.fingerprintPinRequests) {
+          _showAuthentication();
+        }
         _beginIfIdle(next);
       });
     }
@@ -591,7 +596,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                 ),
               if (widget.authenticationEnabled)
                 _LockFingerprintFeedback(
-                  visible: authentication.fingerprintRejected,
+                  // The keypad says it itself.
+                  visible:
+                      authentication.fingerprintRejected &&
+                      !(authentication.fingerprintExhausted && credentialShown),
+                  exhausted: authentication.fingerprintExhausted,
                 ),
             ],
           ),
