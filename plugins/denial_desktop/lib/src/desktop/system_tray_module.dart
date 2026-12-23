@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -191,6 +192,14 @@ class _SystemTrayMenuSessionController
   }
 
   void clear(Object owner) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // The item left with its menu open: no provider changes in a build.
+      scheduleMicrotask(() {
+        if (ref.mounted) clear(owner);
+      });
+      return;
+    }
     if (identical(state?.owner, owner)) {
       state = null;
     }

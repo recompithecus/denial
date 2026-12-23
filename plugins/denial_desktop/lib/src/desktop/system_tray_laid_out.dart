@@ -115,10 +115,11 @@ ButtonStyle laidOutTrayEntryStyle(
     backgroundColor: WidgetStateProperty.resolveWith(
       (now) => now.contains(WidgetState.pressed)
           ? colors.panelText.withValues(alpha: states.veil)
-          : now.contains(WidgetState.focused)
-          ? colors.panelText.withValues(alpha: states.veil)
+          // The pointer moves the focus along: only a key's shows as one.
           : now.contains(WidgetState.hovered)
           ? colors.panelText.withValues(alpha: states.hover)
+          : now.contains(WidgetState.focused)
+          ? colors.panelText.withValues(alpha: states.veil)
           : ShellMediaColors.transparentDark,
     ),
     overlayColor: const WidgetStatePropertyAll(
