@@ -105,7 +105,11 @@ class ShellThemeFiles {
     if (bytes.length > most) {
       throw const FormatException('larger than 1 MiB');
     }
-    return utf8.decode(bytes.takeBytes());
+    final file = bytes.takeBytes();
+    if (file case [0xef, 0xbb, 0xbf, ...]) {
+      throw const FormatException('starts with a byte order mark');
+    }
+    return utf8.decode(file);
   }
 }
 

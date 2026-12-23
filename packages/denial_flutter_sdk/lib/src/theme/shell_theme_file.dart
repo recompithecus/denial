@@ -30,17 +30,25 @@ abstract final class ShellThemeFile {
       throw const FormatException('not a JSON object');
     }
     if (json['format'] != format) {
-      throw FormatException('format ${json['format']} is not $format');
+      throw FormatException(
+        'format ${themeQuote(json['format'])} is not $format',
+      );
     }
     if (json['id'] != id) {
-      throw FormatException('id ${json['id']} is not the file name\'s, $id');
+      throw FormatException(
+        'id ${themeQuote(json['id'])} is not the file name\'s, $id',
+      );
     }
     if (!json.containsKey('shell')) return null;
     const known = {'format', 'id', 'name', 'shell', 'apps'};
-    unknown.addAll(json.keys.where((key) => !known.contains(key)));
+    unknown.addAll(
+      json.keys.where((key) => !known.contains(key)).map(themeQuote),
+    );
     final shell = json['shell'];
     if (shell is! Map<String, Object?>) {
-      throw FormatException('shell: expected an object, found $shell');
+      throw FormatException(
+        'shell: expected an object, found ${themeQuote(shell)}',
+      );
     }
     return shell;
   }

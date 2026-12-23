@@ -157,7 +157,38 @@ void main() {
     expect(log, isEmpty);
   });
 
+  test('a byte order mark is refused', () async {
+    file().writeAsStringSync('\ufeff${_file()}');
+    expect(await files.read('quiet'), isNull);
+    expect(log.single, contains('byte order mark'));
+  });
 
+  test('a value in a log line is cut to 80 characters', () async {
+    final long = 'x' * 5000;
+    for (final text in [
+      _file(format: long),
+      _file(id: long),
+      _file(shell: long),
+      _file(shell: {'radii': long}),
+      _file(
+        shell: {
+          'radii': {'base': List.filled(5000, 1)},
+        },
+      ),
+      _file(shell: {'fontFamily': 'a\nb'}),
+    ]) {
+      log.clear();
+      file().writeAsStringSync(text);
+      expect(await files.read('quiet'), isNull);
+      expect(log.single.length, lessThan(300));
+      expect(log.single, isNot(contains('\n')));
+    }
+    expect(log.single, contains('fontFamily'));
+    file().writeAsStringSync(_file(shell: {long: 1}));
+    log.clear();
+    expect(await files.read('quiet'), isNotNull);
+    expect(log.single.length, lessThan(300));
+  });
 
   test('only a theme\'s id opens a file, and never denial', () async {
     file('denial').writeAsStringSync(_file(id: 'denial', shell: _base(3)));

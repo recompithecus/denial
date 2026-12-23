@@ -2,6 +2,12 @@ import 'package:flutter/widgets.dart';
 
 import 'tokens.dart';
 
+/// [value] as a log line quotes it: one line, at most 80 characters.
+String themeQuote(Object? value) {
+  final line = '$value'.replaceAll(RegExp(r'[\x00-\x1f\x7f]+'), ' ');
+  return line.length <= 80 ? line : '${line.substring(0, 79)}…';
+}
+
 /// The fields of one JSON object in a theme file.
 ///
 /// A token class lists its fields once, as calls on this interface
@@ -51,14 +57,16 @@ class ShellThemeReader implements ShellThemeFields {
     T Function(ShellThemeFields fields) read,
   ) {
     if (json is! Map<String, Object?>) {
-      throw FormatException('$path: expected an object, found $json');
+      throw FormatException(
+        '$path: expected an object, found ${themeQuote(json)}',
+      );
     }
     final reader = ShellThemeReader(json, path, unknown);
     final value = read(reader);
     unknown.addAll(
       json.keys
           .where((key) => !reader._known.contains(key))
-          .map((key) => '$path.$key'),
+          .map((key) => '$path.${themeQuote(key)}'),
     );
     return value;
   }
@@ -72,7 +80,9 @@ class ShellThemeReader implements ShellThemeFields {
     }
     final json = _json[key];
     if (kind.accepts(json)) return kind.read(json);
-    throw FormatException('$_path.$key: expected ${kind.what}, found $json');
+    throw FormatException(
+      '$_path.$key: expected ${kind.what}, found ${themeQuote(json)}',
+    );
   }
 
   @override
