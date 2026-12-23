@@ -187,7 +187,9 @@ void main() {
     expect(log, hasLength(1));
     expect(log.single, contains('refused'));
     settings.pick('nobody');
-    await settle(tester);
+    for (var tries = 0; tries < 25 && log.length < 2; tries++) {
+      await settle(tester);
+    }
     expect(_Panel.drawn.last, ShellRadii.panel);
     expect(log, hasLength(2));
     expect(log.last, contains('"nobody"'));

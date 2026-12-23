@@ -5,9 +5,6 @@ part of 'lock_screen_layer.dart';
 double _keyFill(double alpha) => math.min(alpha, 0.25);
 double _pressedFill(double alpha) => math.min(alpha, 0.5);
 
-/// A press fades within this, so its fill never stays under a label.
-const Duration _longestRelease = Duration(seconds: 1);
-
 /// Responds on touch-down, like a dial pad: the highlight appears at once and
 /// fades after release. Only the key's own layer repaints.
 class _PinKeyPress extends StatefulWidget {
@@ -41,11 +38,7 @@ class _PinKeyPressState extends State<_PinKeyPress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _press.duration = Motion.scaled(
-      context.shellTokens.lock.keyRelease < _longestRelease
-          ? context.shellTokens.lock.keyRelease
-          : _longestRelease,
-    );
+    _press.duration = Motion.scaled(context.shellTokens.lock.shownKeyRelease);
   }
 
   @override
