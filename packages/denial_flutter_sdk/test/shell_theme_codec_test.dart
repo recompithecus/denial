@@ -116,6 +116,7 @@ Iterable<Object?> _others(String path, Object? value) => [
     '#80123456',
     'Some Face',
     'strip',
+    'bare',
     'panel',
     'tier1',
     'statusRow',

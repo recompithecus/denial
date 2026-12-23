@@ -61,6 +61,7 @@ ShellComponentTokens _componentTokens(
   ShellComponentTokens d,
 ) => ShellComponentTokens(
   topBar: f.field('topBar', d.topBar, const Choice(ShellTopBarShape.values)),
+  glyphs: f.field('glyphs', d.glyphs, const Choice(ShellGlyphShape.values)),
 );
 
 ShellElevationTokens _elevationTokens(

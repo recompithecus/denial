@@ -25,6 +25,24 @@ class ShellAccentPalette {
     );
   }
 
+  /// The palette of a theme that keeps the accent for what is on: its filled
+  /// roles are the upper tier and the inks on it.
+  ShellAccentPalette _withoutFills(
+    ShellColorScheme colors,
+    ShellStateStyle states,
+  ) => ShellAccentPalette._(
+    primary: primary,
+    onPrimary: onPrimary,
+    container: colors.surfaceContainerHighest.withValues(alpha: 1),
+    onContainer: colors.panelText,
+    onContainerSecondary: colors.textSecondary,
+    mutedContainer: colors.surfaceContainer.withValues(alpha: 1),
+    onMutedContainer: colors.panelText,
+    subtle: colors.panelText.withValues(alpha: states.hover),
+    outline: colors.hairlineSoft,
+    selection: colors.panelText.withValues(alpha: states.veil),
+  );
+
   factory ShellAccentPalette._fromGenerated(
     ColorScheme generated,
     ShellColorScheme colors,
