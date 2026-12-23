@@ -150,6 +150,7 @@ class _SystemLevelHudCard extends StatelessWidget {
     final theme = ShellTheme.of(context);
 
     return ClipRect(
+      clipper: _SlideClipper(context.floatingShadow()),
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: visible ? 1 : 0),
         duration: duration,
@@ -168,69 +169,73 @@ class _SystemLevelHudCard extends StatelessWidget {
           label: semanticLabel,
           value: context.l10n.percentValue(percent),
           child: RepaintBoundary(
-            child: ShellBackdropBlur(
-              separateChild: true,
-              blur: theme.effectivePanelOpacity < 1.0,
+            child: ShellFloating(
               borderRadius: BorderRadius.circular(theme.panelRadius),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: theme.panelGradient(
-                    context.shellColors.panelBackground,
-                    context.shellColors.panelBackgroundBottom,
+              child: ShellBackdropBlur(
+                separateChild: true,
+                blur: theme.effectivePanelOpacity < 1.0,
+                borderRadius: BorderRadius.circular(theme.panelRadius),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: theme.panelGradient(
+                      context.shellColors.panelBackground,
+                      context.shellColors.panelBackgroundBottom,
+                    ),
+                    borderRadius: BorderRadius.circular(theme.panelRadius),
+                    border: context.floatingBorder,
                   ),
-                  borderRadius: BorderRadius.circular(theme.panelRadius),
-                  border: Border.all(color: context.shellColors.hairline),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Row(
-                    children: [
-                      _LimitPulse(
-                        revision: revision,
-                        active: limitReached,
-                        child: Icon(icon, size: 22, color: theme.accent),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Text(title, style: ShellText.cardTitle),
-                                const SizedBox(width: 8),
-                                if (detail case final detail?)
-                                  Expanded(
-                                    child: Text(
-                                      detail,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: ShellText.base.copyWith(
-                                        color: context.shellColors.textTertiary,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  const Spacer(),
-                                Text(
-                                  context.l10n.percentCompact(percent),
-                                  style: ShellText.base.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 9),
-                            _LevelProgress(
-                              level: level,
-                              inactiveColor: inactiveColor,
-                            ),
-                          ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      children: [
+                        _LimitPulse(
+                          revision: revision,
+                          active: limitReached,
+                          child: Icon(icon, size: 22, color: theme.accent),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(title, style: ShellText.cardTitle),
+                                  const SizedBox(width: 8),
+                                  if (detail case final detail?)
+                                    Expanded(
+                                      child: Text(
+                                        detail,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ShellText.base.copyWith(
+                                          color:
+                                              context.shellColors.textTertiary,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    const Spacer(),
+                                  Text(
+                                    context.l10n.percentCompact(percent),
+                                    style: ShellText.base.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 9),
+                              _LevelProgress(
+                                level: level,
+                                inactiveColor: inactiveColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -240,6 +245,28 @@ class _SystemLevelHudCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hides the card while it slides in from below its place, and leaves the
+/// theme's shadow round it whole.
+class _SlideClipper extends CustomClipper<Rect> {
+  const _SlideClipper(this.shadows);
+
+  final List<BoxShadow> shadows;
+
+  @override
+  Rect getClip(Size size) {
+    final card = Offset.zero & size;
+    return shadows.fold(
+      card,
+      (clip, shadow) => clip.expandToInclude(
+        card.shift(shadow.offset).inflate(shadow.blurRadius),
+      ),
+    );
+  }
+
+  @override
+  bool shouldReclip(_SlideClipper oldClipper) => oldClipper.shadows != shadows;
 }
 
 class _LimitPulse extends StatelessWidget {

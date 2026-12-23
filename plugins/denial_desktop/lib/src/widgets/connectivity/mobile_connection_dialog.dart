@@ -166,16 +166,21 @@ class ShadeDialogFrame extends StatelessWidget {
       child: SafeArea(
         minimum: const EdgeInsets.all(inset),
         child: Center(
-          child: Container(
-            width: width,
-            height: height,
-            decoration: BoxDecoration(
-              color: panel.withValues(alpha: panel.a.clamp(0.65, 1.0)),
-              borderRadius: radius,
-              border: Border.all(color: context.shellColors.hairlineSoft),
+          child: ShellFloating(
+            borderRadius: radius,
+            child: Container(
+              width: width,
+              height: height,
+              decoration: BoxDecoration(
+                color: panel.withValues(alpha: panel.a.clamp(0.65, 1.0)),
+                borderRadius: radius,
+                border: Border.all(color: context.shellColors.hairlineSoft),
+              ),
+              padding: const EdgeInsets.all(inset),
+              child: FocusTraversalGroup(
+                child: LayoutBuilder(builder: builder),
+              ),
             ),
-            padding: const EdgeInsets.all(inset),
-            child: FocusTraversalGroup(child: LayoutBuilder(builder: builder)),
           ),
         ),
       ),

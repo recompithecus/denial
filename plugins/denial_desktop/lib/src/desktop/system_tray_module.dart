@@ -674,7 +674,12 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
   }
 
   MenuStyle _menuStyle(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
+    final theme = context.shellTheme;
+    final density = ShellDensity.of(context);
+    final shadows = theme.floatingShadow(density);
+    // Material's own shadow until the theme has one, and the accent's line
+    // until the theme has a hairline.
+    final themed = theme.tokens.elevation;
     final viewHeight = _menuArea?.height ?? MediaQuery.sizeOf(context).height;
     return MenuStyle(
       backgroundColor: WidgetStatePropertyAll<Color>(
@@ -684,7 +689,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       surfaceTintColor: WidgetStatePropertyAll<Color>(
         ShellMediaColors.transparentDark,
       ),
-      elevation: WidgetStatePropertyAll<double>(14),
+      elevation: WidgetStatePropertyAll<double>(themed.shadow == null ? 14 : 0),
       padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
         EdgeInsets.symmetric(vertical: 4),
       ),
@@ -693,11 +698,14 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         Size(320, (viewHeight - 16).clamp(120, 560).toDouble()),
       ),
       side: WidgetStatePropertyAll<BorderSide>(
-        BorderSide(color: accent.outline, width: 1),
+        themed.hairline == null
+            ? BorderSide(color: theme.accentPalette.outline, width: 1)
+            : theme.floatingSide(density),
       ),
       shape: WidgetStatePropertyAll<OutlinedBorder>(
-        RoundedRectangleBorder(
-          borderRadius: context.shellTheme.outerBorderRadius(10),
+        _TrayMenuShape(
+          borderRadius: theme.outerBorderRadius(10),
+          shadows: shadows,
         ),
       ),
       visualDensity: VisualDensity.compact,
@@ -754,9 +762,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.standard,
       shape: WidgetStatePropertyAll<OutlinedBorder>(
-        RoundedRectangleBorder(
-          borderRadius: context.shellTheme.borderRadius(6),
-        ),
+        _rowShape(context.shellTheme, ShellDensity.of(context)),
       ),
       alignment: AlignmentDirectional.centerStart,
     );
@@ -1045,3 +1051,59 @@ String _statusSemantics(SystemTrayStatus status) => switch (status) {
   SystemTrayStatus.active => 'Active',
   SystemTrayStatus.needsAttention => 'Needs attention',
 };
+
+/// A highlighted entry's shape: the row, or the theme's pill inside it.
+OutlinedBorder _rowShape(ShellThemeData theme, ShellDensity density) {
+  final inset = theme.highlightInset(density);
+  final row = theme.scaledRadius(6);
+  return inset == 0
+      ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(row))
+      : ShellPillBorder(
+          inset: inset,
+          radius: theme.tokens.radii.highlight(row, inset),
+        );
+}
+
+/// A menu's shape with the theme's shadow round it: Material draws only
+/// shadows of its own kind.
+class _TrayMenuShape extends RoundedRectangleBorder {
+  const _TrayMenuShape({
+    super.side,
+    super.borderRadius,
+    this.shadows = const [],
+  });
+
+  final List<BoxShadow> shadows;
+
+  @override
+  _TrayMenuShape copyWith({
+    BorderSide? side,
+    BorderRadiusGeometry? borderRadius,
+  }) => _TrayMenuShape(
+    side: side ?? this.side,
+    borderRadius: borderRadius ?? this.borderRadius,
+    shadows: shadows,
+  );
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final shape = borderRadius.resolve(textDirection).toRRect(rect);
+    for (final shadow in shadows) {
+      canvas.drawRRect(
+        shape.shift(shadow.offset).inflate(shadow.spreadRadius),
+        shadow.toPaint(),
+      );
+    }
+    super.paint(canvas, rect, textDirection: textDirection);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TrayMenuShape &&
+      other.side == side &&
+      other.borderRadius == borderRadius &&
+      listEquals(other.shadows, shadows);
+
+  @override
+  int get hashCode => Object.hash(side, borderRadius, Object.hashAll(shadows));
+}

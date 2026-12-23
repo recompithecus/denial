@@ -623,7 +623,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
                   context.shellColors.panelBackground,
                 ),
                 borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-                border: Border.all(color: context.shellColors.hairline),
+                border: context.floatingBorder,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -669,7 +669,7 @@ class _MobileWallpaperPanel extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.panelColor(context.shellColors.panelBackgroundBottom),
             borderRadius: BorderRadius.circular(theme.panelRadius),
-            border: Border.all(color: context.shellColors.hairline),
+            border: context.floatingBorder,
           ),
           child: Padding(padding: const EdgeInsets.all(16), child: child),
         ),
@@ -902,7 +902,7 @@ class _MobileWallpaperRoundButton extends StatelessWidget {
                 context.shellColors.panelBackground,
               ),
               shape: BoxShape.circle,
-              border: Border.all(color: context.shellColors.hairline),
+              border: context.floatingBorder,
             ),
             child: SizedBox.square(
               dimension: 48,

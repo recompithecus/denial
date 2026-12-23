@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -239,7 +240,12 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
         IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: _VolumeShadowPainter(_motion, rest, colors),
+              painter: _VolumeShadowPainter(
+                _motion,
+                rest,
+                colors,
+                context.floatingShadow(),
+              ),
             ),
           ),
         ),
@@ -674,12 +680,15 @@ class _VolumeMotion extends ChangeNotifier {
 }
 
 class _VolumeShadowPainter extends CustomPainter {
-  _VolumeShadowPainter(this.motion, this.rest, this.colors)
+  _VolumeShadowPainter(this.motion, this.rest, this.colors, this.shadows)
     : super(repaint: motion);
 
   final _VolumeMotion motion;
   final Rect rest;
   final _VolumeColors colors;
+
+  /// The theme's shadow, or empty for the capsule's own.
+  final List<BoxShadow> shadows;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -689,6 +698,12 @@ class _VolumeShadowPainter extends CustomPainter {
       capsule,
       Radius.circular(capsule.shortestSide / 2),
     );
+    if (shadows.isNotEmpty) {
+      for (final shadow in shadows) {
+        canvas.drawRRect(shape.shift(shadow.offset), shadow.toPaint());
+      }
+      return;
+    }
     final elevation = 6 + 6 * motion.grabbed;
     // Analytical blurred RRect draws directly via Stagecraft Shape::rrect_blur
     // without triggering an Impeller fallback slice for canvas.drawShadow.
@@ -702,7 +717,9 @@ class _VolumeShadowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_VolumeShadowPainter oldDelegate) =>
-      oldDelegate.rest != rest || oldDelegate.colors != colors;
+      oldDelegate.rest != rest ||
+      oldDelegate.colors != colors ||
+      !listEquals(oldDelegate.shadows, shadows);
 }
 
 /// Closed filled outline of a circular arc with round end caps, matching a

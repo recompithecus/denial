@@ -250,11 +250,12 @@ class NotificationCard extends StatelessWidget {
               (theme.transparencyMode == ShellTransparencyMode.glass ||
                   !MobileNotificationMetrics.of(context).outline)
           ? null
-          : Border.all(
-              color: panelSurface
-                  ? context.shellColors.hairline
-                  : context.shellColors.hairlineSoft,
-            ),
+          : panelSurface
+          ? context.floatingBorder
+          : Border.all(color: context.shellColors.hairlineSoft),
+      boxShadow: panelSurface
+          ? context.floatingShadow()
+          : theme.flowShadow(ShellDensity.of(context)),
     );
   }
 
@@ -550,6 +551,11 @@ BoxDecoration mobileCardDecoration(
     borderRadius: radius,
     border: theme.transparencyMode == ShellTransparencyMode.glass || !outline
         ? null
+        : floating
+        ? context.floatingBorder
         : Border.all(color: context.shellColors.hairline),
+    boxShadow: floating
+        ? context.floatingShadow()
+        : theme.flowShadow(ShellDensity.of(context)),
   );
 }

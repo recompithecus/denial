@@ -307,13 +307,14 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
           child: AnimatedContainer(
             duration: Motion.tile,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
+            decoration: context.shellTheme.highlightFill(
+              ShellDensity.of(context),
               color: widget.device.active
                   ? accent.container
                   : _highlighted
                   ? context.shellColors.surfaceContainerHigh
                   : ShellMediaColors.transparentDark,
-              borderRadius: context.shellTheme.borderRadius(8),
+              radius: context.shellTheme.scaledRadius(8),
             ),
             child: Row(
               children: <Widget>[

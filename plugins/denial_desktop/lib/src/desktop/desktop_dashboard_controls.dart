@@ -117,6 +117,7 @@ class DashboardCard extends StatelessWidget {
           context.shellColors.surfaceContainerLow,
         ),
         borderRadius: context.shellTheme.borderRadius(20),
+        boxShadow: context.shellTheme.flowShadow(ShellDensity.of(context)),
         border: Border.all(color: context.shellColors.hairlineSoft),
       ),
       child: Padding(padding: const EdgeInsets.all(16), child: child),

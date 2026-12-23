@@ -659,18 +659,29 @@ class _SelectionOverlayPill extends StatelessWidget {
       child: AnimatedBuilder(
         animation: fade,
         builder: (context, child) {
-          final shadowAlpha = colors.shadowSoft.a * fade.value;
           return DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              boxShadow: shadowAlpha <= 0.001
+              boxShadow: fade.value <= 0.001
                   ? const []
                   : [
-                      BoxShadow(
-                        color: colors.shadowSoft.withValues(alpha: shadowAlpha),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
+                      for (final shadow in context.floatingShadow(
+                        own: [
+                          BoxShadow(
+                            color: colors.shadowSoft,
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ))
+                        BoxShadow(
+                          color: shadow.color.withValues(
+                            alpha: shadow.color.a * fade.value,
+                          ),
+                          blurRadius: shadow.blurRadius,
+                          offset: shadow.offset,
+                          blurStyle: shadow.blurStyle,
+                        ),
                     ],
             ),
             child: child,
@@ -684,7 +695,7 @@ class _SelectionOverlayPill extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: glass ? null : Border.all(color: colors.hairline),
+              border: glass ? null : context.floatingBorder,
               color: shellTheme.panelColor(colors.panelBackground),
             ),
             child: SingleChildScrollView(
@@ -737,9 +748,7 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
-    final buttonRadius = BorderRadius.circular(
-      (theme.panelRadius - 6).clamp(10.0, 28.0),
-    );
+    final buttonRadius = (theme.panelRadius - 6).clamp(10.0, 28.0);
     return Semantics(
       button: true,
       label: widget.label,
@@ -750,9 +759,12 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
         onTapUp: (_) => _setPressed(false),
         onTap: widget.onTap,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: buttonRadius,
-            color: _pressed ? colors.panelHighlight : null,
+          decoration: theme.highlightFill(
+            ShellDensity.of(context),
+            color: _pressed
+                ? colors.panelHighlight
+                : ShellMediaColors.transparentDark,
+            radius: buttonRadius,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),

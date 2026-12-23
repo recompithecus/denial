@@ -434,7 +434,9 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                     iconGlobal.width * HomeTileMetrics.iconRadiusFraction,
                 endRadius: radius,
                 transformChild: false,
-                shadows: [_look.shadow],
+                shadows: _look.shadow == ShellHoldMenuTokens.denialShadow
+                    ? context.floatingShadow(own: [_look.shadow])
+                    : [_look.shadow],
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -554,7 +556,7 @@ class _Island extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: shape,
-          border: Border.all(color: context.shellColors.hairline),
+          border: context.floatingBorder,
         ),
         // Taps between the rows stay on the island.
         child: GestureDetector(
@@ -624,14 +626,13 @@ class _MenuRowState extends State<_MenuRow> {
           duration: Motion.scaled(look.pressDuration),
           height: widget.height,
           padding: EdgeInsets.symmetric(horizontal: look.rowInset),
-          decoration: BoxDecoration(
+          decoration: context.shellTheme.highlightFill(
+            ShellDensity.of(context),
             // Controls inside an island take the foreground at 8 %.
             color: _pressed
                 ? colors.panelText.withValues(alpha: look.press)
                 : colors.panelText.withValues(alpha: 0),
-            borderRadius: BorderRadius.circular(
-              ShellTheme.of(context).scaledRadius(look.rowRadius),
-            ),
+            radius: context.shellTheme.scaledRadius(look.rowRadius),
           ),
           child: Row(
             children: [

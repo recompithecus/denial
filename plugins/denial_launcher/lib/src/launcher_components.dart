@@ -294,14 +294,15 @@ class _DesktopAppTileState extends State<_DesktopAppTile> {
             duration: Motion.tile,
             curve: Motion.standard,
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
+            decoration: theme.highlightFill(
+              ShellDensity.of(context),
               // Keep the idle endpoint in the accent hue so the implicit
               // alpha transition never flashes through neutral grey before
               // reaching the highlighted state.
               color: highlighted
                   ? theme.cardColor(accent.container)
                   : accent.container.withValues(alpha: 0),
-              borderRadius: context.shellTheme.borderRadius(18),
+              radius: theme.scaledRadius(18),
               border: _selected ? Border.all(color: accent.primary) : null,
             ),
             child: Column(

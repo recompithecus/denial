@@ -351,95 +351,98 @@ class _HomeEditorSettings extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: look.islandMaxWidth),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: look.islandMargin),
-          child: ShellBackdropBlur(
-            separateChild: true,
-            blur: theme.effectivePanelOpacity < 1.0,
+          child: ShellFloating(
             borderRadius: radius,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.panelColor(context.shellColors.panelBackground),
-                borderRadius: radius,
-                border: Border.all(color: context.shellColors.hairline),
-              ),
-              child: SingleChildScrollView(
-                // A short screen scrolls the switches; the cards keep room.
-                child: Padding(
-                  padding: look.islandPadding,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _HomeEditorSwitch(
-                        icon: Icons.apps_rounded,
-                        label: l10n.homeEditorDrawer,
-                        detail: l10n.homeEditorDrawerDetail,
-                        value: drawer,
-                        onChanged: onDrawer,
-                      ),
-                      // Without the drawer every app is on home.
-                      if (drawer)
+            child: ShellBackdropBlur(
+              separateChild: true,
+              blur: theme.effectivePanelOpacity < 1.0,
+              borderRadius: radius,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.panelColor(context.shellColors.panelBackground),
+                  borderRadius: radius,
+                  border: context.floatingBorder,
+                ),
+                child: SingleChildScrollView(
+                  // A short screen scrolls the switches; the cards keep room.
+                  child: Padding(
+                    padding: look.islandPadding,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         _HomeEditorSwitch(
-                          icon: Icons.add_to_home_screen_rounded,
-                          label: l10n.homeEditorNewApps,
-                          detail: l10n.homeEditorNewAppsDetail,
-                          value: newAppsOnHome,
-                          onChanged: onNewAppsOnHome,
+                          icon: Icons.apps_rounded,
+                          label: l10n.homeEditorDrawer,
+                          detail: l10n.homeEditorDrawerDetail,
+                          value: drawer,
+                          onChanged: onDrawer,
                         ),
-                      if (drawer)
+                        // Without the drawer every app is on home.
+                        if (drawer)
+                          _HomeEditorSwitch(
+                            icon: Icons.add_to_home_screen_rounded,
+                            label: l10n.homeEditorNewApps,
+                            detail: l10n.homeEditorNewAppsDetail,
+                            value: newAppsOnHome,
+                            onChanged: onNewAppsOnHome,
+                          ),
+                        if (drawer)
+                          _HomeEditorSwitch(
+                            icon: Icons.keyboard_rounded,
+                            label: l10n.homeEditorDrawerKeyboard,
+                            detail: l10n.homeEditorDrawerKeyboardDetail,
+                            value: keyboardOnOpen,
+                            onChanged: onKeyboardOnOpen,
+                          ),
+                        if (drawer)
+                          _HomeEditorSwitch(
+                            icon: Icons.label_outline_rounded,
+                            label: l10n.homeEditorDrawerNames,
+                            detail: l10n.homeEditorDrawerNamesDetail,
+                            value: showLabels,
+                            onChanged: onShowLabels,
+                          ),
                         _HomeEditorSwitch(
-                          icon: Icons.keyboard_rounded,
-                          label: l10n.homeEditorDrawerKeyboard,
-                          detail: l10n.homeEditorDrawerKeyboardDetail,
-                          value: keyboardOnOpen,
-                          onChanged: onKeyboardOnOpen,
+                          icon: Icons.dock_rounded,
+                          label: l10n.homeEditorSharedRow,
+                          detail: l10n.homeEditorSharedRowDetail,
+                          value: sharedBottomRow,
+                          onChanged: onSharedBottomRow,
                         ),
-                      if (drawer)
-                        _HomeEditorSwitch(
-                          icon: Icons.label_outline_rounded,
-                          label: l10n.homeEditorDrawerNames,
-                          detail: l10n.homeEditorDrawerNamesDetail,
-                          value: showLabels,
-                          onChanged: onShowLabels,
+                        _HomeEditorAction(
+                          icon: Icons.widgets_rounded,
+                          label: l10n.homeEditorWidgets,
+                          detail: l10n.homeEditorWidgetsDetail,
+                          onTap: onOpenWidgets,
                         ),
-                      _HomeEditorSwitch(
-                        icon: Icons.dock_rounded,
-                        label: l10n.homeEditorSharedRow,
-                        detail: l10n.homeEditorSharedRowDetail,
-                        value: sharedBottomRow,
-                        onChanged: onSharedBottomRow,
-                      ),
-                      _HomeEditorAction(
-                        icon: Icons.widgets_rounded,
-                        label: l10n.homeEditorWidgets,
-                        detail: l10n.homeEditorWidgetsDetail,
-                        onTap: onOpenWidgets,
-                      ),
-                      SizedBox(height: look.doneGap),
-                      Semantics(
-                        button: true,
-                        label: l10n.homeEditorDone,
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onDone,
-                          child: Container(
-                            height: look.doneHeight,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: accent.primary,
-                              borderRadius: BorderRadius.circular(
-                                look.doneHeight / 2,
+                        SizedBox(height: look.doneGap),
+                        Semantics(
+                          button: true,
+                          label: l10n.homeEditorDone,
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onDone,
+                            child: Container(
+                              height: look.doneHeight,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent.primary,
+                                borderRadius: BorderRadius.circular(
+                                  look.doneHeight / 2,
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              l10n.homeEditorDone,
-                              style: ShellText.cardTitle.copyWith(
-                                color: accent.onPrimary,
+                              child: Text(
+                                l10n.homeEditorDone,
+                                style: ShellText.cardTitle.copyWith(
+                                  color: accent.onPrimary,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

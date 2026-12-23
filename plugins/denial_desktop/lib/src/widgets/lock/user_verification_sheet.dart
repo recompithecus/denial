@@ -543,139 +543,145 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                 opacity: reveal,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: context.shellColors.surfaceContainerLow,
-                      borderRadius: context.shellTheme.borderRadius(24),
-                      border: Border.all(color: context.shellColors.hairline),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: ShellText.base.copyWith(
-                                    fontSize: 21,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                              ),
-                              _MobileLockCancelButton(
-                                label: l10n.commonCancel,
-                                onPressed: onCancel,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              message,
-                              style: ShellText.base.copyWith(
-                                color: error
-                                    ? context.shellColors.performanceBad
-                                    : context.shellColors.textSecondary,
-                                fontSize: 13,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Semantics(
-                            label: l10n.lockPasswordObscured,
-                            textField: true,
-                            obscured: true,
-                            child: TextFieldTapRegion(
-                              child: AnimatedBuilder(
-                                animation: focusNode,
-                                builder: (context, child) => DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: context.shellColors.background
-                                        .withValues(alpha: 0.72),
-                                    borderRadius: context.shellTheme
-                                        .borderRadius(14),
-                                    border: Border.all(
-                                      color: focusNode.hasFocus
-                                          ? accent.primary
-                                          : context.shellColors.hairline,
+                  child: ShellFloating(
+                    borderRadius: _sheetCorners(context),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.shellColors.surfaceContainerLow,
+                        borderRadius: _sheetCorners(context),
+                        border: context.floatingBorder,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    style: ShellText.base.copyWith(
+                                      fontSize: 21,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.3,
                                     ),
                                   ),
-                                  child: child,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    15,
-                                    5,
-                                    6,
-                                    5,
+                                _MobileLockCancelButton(
+                                  label: l10n.commonCancel,
+                                  onPressed: onCancel,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                message,
+                                style: ShellText.base.copyWith(
+                                  color: error
+                                      ? context.shellColors.performanceBad
+                                      : context.shellColors.textSecondary,
+                                  fontSize: 13,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Semantics(
+                              label: l10n.lockPasswordObscured,
+                              textField: true,
+                              obscured: true,
+                              child: TextFieldTapRegion(
+                                child: AnimatedBuilder(
+                                  animation: focusNode,
+                                  builder: (context, child) => DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: context.shellColors.background
+                                          .withValues(alpha: 0.72),
+                                      borderRadius: context.shellTheme
+                                          .borderRadius(14),
+                                      border: Border.all(
+                                        color: focusNode.hasFocus
+                                            ? accent.primary
+                                            : context.shellColors.hairline,
+                                      ),
+                                    ),
+                                    child: child,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: KeyboardOnTap(
-                                          focusNode: focusNode,
-                                          child: EditableText(
-                                            controller: controller,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      15,
+                                      5,
+                                      6,
+                                      5,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: KeyboardOnTap(
                                             focusNode: focusNode,
-                                            autofocus: true,
-                                            readOnly: !enabled,
-                                            style: context.shellTheme.text.base
-                                                .copyWith(
-                                                  fontSize: 17,
-                                                  letterSpacing: 2.2,
+                                            child: EditableText(
+                                              controller: controller,
+                                              focusNode: focusNode,
+                                              autofocus: true,
+                                              readOnly: !enabled,
+                                              style: context
+                                                  .shellTheme
+                                                  .text
+                                                  .base
+                                                  .copyWith(
+                                                    fontSize: 17,
+                                                    letterSpacing: 2.2,
+                                                  ),
+                                              cursorColor: accent.primary,
+                                              backgroundCursorColor: context
+                                                  .shellColors
+                                                  .textTertiary,
+                                              selectionColor: accent.selection,
+                                              obscureText: true,
+                                              obscuringCharacter: '•',
+                                              autocorrect: false,
+                                              enableSuggestions: false,
+                                              enableInteractiveSelection: false,
+                                              keyboardType:
+                                                  TextInputType.visiblePassword,
+                                              textInputAction:
+                                                  TextInputAction.done,
+                                              inputFormatters: [
+                                                LengthLimitingTextInputFormatter(
+                                                  1024,
                                                 ),
-                                            cursorColor: accent.primary,
-                                            backgroundCursorColor: context
-                                                .shellColors
-                                                .textTertiary,
-                                            selectionColor: accent.selection,
-                                            obscureText: true,
-                                            obscuringCharacter: '•',
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            enableInteractiveSelection: false,
-                                            keyboardType:
-                                                TextInputType.visiblePassword,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            inputFormatters: [
-                                              LengthLimitingTextInputFormatter(
-                                                1024,
-                                              ),
-                                            ],
-                                            onSubmitted: (_) => onSubmit(),
+                                              ],
+                                              onSubmitted: (_) => onSubmit(),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _MobileLockSubmitButton(
-                                        label: l10n.userVerificationConfirm,
-                                        onPressed: onSubmit,
-                                      ),
-                                    ],
+                                        const SizedBox(width: 8),
+                                        _MobileLockSubmitButton(
+                                          label: l10n.userVerificationConfirm,
+                                          onPressed: onSubmit,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (onUsePin case final onUsePin?) ...[
-                            const SizedBox(height: 8),
-                            Center(
-                              child: _PinLink(
-                                label: l10n.lockUsePin,
-                                onPressed: onUsePin,
+                            if (onUsePin case final onUsePin?) ...[
+                              const SizedBox(height: 8),
+                              Center(
+                                child: _PinLink(
+                                  label: l10n.lockUsePin,
+                                  onPressed: onUsePin,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),

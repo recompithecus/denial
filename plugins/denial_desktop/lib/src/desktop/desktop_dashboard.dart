@@ -195,7 +195,8 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
             decoration: BoxDecoration(
               color: theme.panelColor(context.shellColors.panelBackground),
               borderRadius: BorderRadius.circular(theme.panelRadius),
-              border: Border.all(color: context.shellColors.hairline),
+              boxShadow: context.floatingShadow(),
+              border: context.floatingBorder,
             ),
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             child: Column(

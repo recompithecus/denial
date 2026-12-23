@@ -141,29 +141,33 @@ class _MobileRotateButtonState extends ConsumerState<MobileRotateButton>
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _accept,
-                  child: ShellBackdropBlur(
-                    separateChild: true,
-                    blur: theme.effectivePanelOpacity < 1.0,
-                    opacity: _fade,
+                  child: ShellFloating(
                     borderRadius: radius,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        border:
-                            theme.transparencyMode ==
-                                ShellTransparencyMode.glass
-                            ? null
-                            : Border.all(color: colors.hairline),
-                        color: theme.panelColor(colors.panelBackground),
-                      ),
-                      child: SizedBox.square(
-                        dimension: _size,
-                        child: RotatedBox(
-                          quarterTurns: 4 - _turns,
-                          child: Icon(
-                            Icons.screen_rotation_rounded,
-                            size: 24,
-                            color: colors.panelText,
+                    opacity: _fade,
+                    child: ShellBackdropBlur(
+                      separateChild: true,
+                      blur: theme.effectivePanelOpacity < 1.0,
+                      opacity: _fade,
+                      borderRadius: radius,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border:
+                              theme.transparencyMode ==
+                                  ShellTransparencyMode.glass
+                              ? null
+                              : context.floatingBorder,
+                          color: theme.panelColor(colors.panelBackground),
+                        ),
+                        child: SizedBox.square(
+                          dimension: _size,
+                          child: RotatedBox(
+                            quarterTurns: 4 - _turns,
+                            child: Icon(
+                              Icons.screen_rotation_rounded,
+                              size: 24,
+                              color: colors.panelText,
+                            ),
                           ),
                         ),
                       ),

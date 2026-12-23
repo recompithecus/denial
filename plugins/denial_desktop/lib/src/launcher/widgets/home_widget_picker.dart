@@ -97,104 +97,114 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                     horizontal: 18,
                     vertical: 24,
                   ),
-                  child: ShellBackdropBlur(
-                    separateChild: true,
-                    blur: theme.effectivePanelOpacity < 1.0,
+                  child: ShellFloating(
                     borderRadius: radius,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: theme.panelColor(colors.panelBackground),
-                        borderRadius: radius,
-                        border: Border.all(color: colors.hairline),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(22, 18, 14, 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    l10n.homeWidgetPickerTitle,
-                                    style: ShellText.cardTitle.copyWith(
-                                      color: colors.panelText,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                ),
-                                _HeaderIconButton(
-                                  icon: Icons.refresh_rounded,
-                                  label: l10n.homeWidgetPickerRefresh,
-                                  onTap: () => ref
-                                      .read(homeWidgetsControllerProvider)
-                                      .refreshCatalog(),
-                                ),
-                                const SizedBox(width: 6),
-                                ShellCloseControl(
-                                  label: l10n.homeEditorDone,
-                                  onPressed: widget.onClose,
-                                  mark: _HeaderIconButton(
-                                    icon: Icons.close_rounded,
-                                    label: l10n.homeEditorDone,
-                                    onTap: widget.onClose,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: colors.hairline),
-                          Flexible(
-                            child:
-                                sortedGroupNames.isEmpty &&
-                                    launchableEmptyProviders.isEmpty
-                                ? Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                      vertical: 48,
-                                    ),
+                    child: ShellBackdropBlur(
+                      separateChild: true,
+                      blur: theme.effectivePanelOpacity < 1.0,
+                      borderRadius: radius,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.panelColor(colors.panelBackground),
+                          borderRadius: radius,
+                          border: context.floatingBorder,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                22,
+                                18,
+                                14,
+                                12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
                                     child: Text(
-                                      catalogAsync.isLoading
-                                          ? l10n.commonLoading
-                                          : l10n.homeWidgetPickerEmpty,
-                                      style: ShellText.base.copyWith(
-                                        color: colors.textSecondary,
+                                      l10n.homeWidgetPickerTitle,
+                                      style: ShellText.cardTitle.copyWith(
+                                        color: colors.panelText,
+                                        fontSize: 18,
                                       ),
                                     ),
-                                  )
-                                : ListView(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      20,
-                                      14,
-                                      20,
-                                      22,
-                                    ),
-                                    shrinkWrap: true,
-                                    children: [
-                                      for (final group in sortedGroupNames) ...[
-                                        _AppWidgetGroup(
-                                          appName: group,
-                                          entries: groups[group]!,
-                                          geometry: widget.geometry,
-                                          previewRevisions:
-                                              catalogState?.previewRevisions ??
-                                              const <String, int>{},
-                                          failedPreviews:
-                                              catalogState?.failedPreviews ??
-                                              const <String>{},
-                                          onSelect: widget.onSelect,
-                                        ),
-                                        const SizedBox(height: 18),
-                                      ],
-                                      for (final provider
-                                          in launchableEmptyProviders)
-                                        _StoppedProviderCard(
-                                          provider: provider,
-                                        ),
-                                    ],
                                   ),
-                          ),
-                        ],
+                                  _HeaderIconButton(
+                                    icon: Icons.refresh_rounded,
+                                    label: l10n.homeWidgetPickerRefresh,
+                                    onTap: () => ref
+                                        .read(homeWidgetsControllerProvider)
+                                        .refreshCatalog(),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ShellCloseControl(
+                                    label: l10n.homeEditorDone,
+                                    onPressed: widget.onClose,
+                                    mark: _HeaderIconButton(
+                                      icon: Icons.close_rounded,
+                                      label: l10n.homeEditorDone,
+                                      onTap: widget.onClose,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Divider(height: 1, color: colors.hairline),
+                            Flexible(
+                              child:
+                                  sortedGroupNames.isEmpty &&
+                                      launchableEmptyProviders.isEmpty
+                                  ? Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 48,
+                                      ),
+                                      child: Text(
+                                        catalogAsync.isLoading
+                                            ? l10n.commonLoading
+                                            : l10n.homeWidgetPickerEmpty,
+                                        style: ShellText.base.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    )
+                                  : ListView(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        20,
+                                        14,
+                                        20,
+                                        22,
+                                      ),
+                                      shrinkWrap: true,
+                                      children: [
+                                        for (final group
+                                            in sortedGroupNames) ...[
+                                          _AppWidgetGroup(
+                                            appName: group,
+                                            entries: groups[group]!,
+                                            geometry: widget.geometry,
+                                            previewRevisions:
+                                                catalogState
+                                                    ?.previewRevisions ??
+                                                const <String, int>{},
+                                            failedPreviews:
+                                                catalogState?.failedPreviews ??
+                                                const <String>{},
+                                            onSelect: widget.onSelect,
+                                          ),
+                                          const SizedBox(height: 18),
+                                        ],
+                                        for (final provider
+                                            in launchableEmptyProviders)
+                                          _StoppedProviderCard(
+                                            provider: provider,
+                                          ),
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

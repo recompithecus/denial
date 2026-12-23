@@ -408,7 +408,8 @@ class _DesktopApplicationLauncherState
             decoration: BoxDecoration(
               color: theme.panelColor(context.shellColors.panelBackground),
               borderRadius: BorderRadius.circular(theme.panelRadius),
-              border: Border.all(color: context.shellColors.hairline),
+              border: context.floatingBorder,
+              boxShadow: context.floatingShadow(),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),

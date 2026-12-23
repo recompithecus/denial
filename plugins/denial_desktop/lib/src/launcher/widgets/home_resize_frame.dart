@@ -330,10 +330,12 @@ class _WidgetFrameActions extends ConsumerWidget {
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: colors.hairline),
-          boxShadow: const [
-            BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
-          ],
+          border: context.floatingBorder,
+          boxShadow: context.floatingShadow(
+            own: const [
+              BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
+            ],
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

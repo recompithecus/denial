@@ -265,7 +265,9 @@ class _AppMenuRowState extends State<_AppMenuRow> {
               fit: StackFit.expand,
               children: [
                 Padding(
-                  padding: EdgeInsets.all(metrics.highlightInset),
+                  padding: EdgeInsets.all(
+                    metrics.highlightInset(context.shellTheme),
+                  ),
                   child: AnimatedContainer(
                     duration: duration,
                     curve: Motion.standard,
@@ -273,6 +275,7 @@ class _AppMenuRowState extends State<_AppMenuRow> {
                       color: fill,
                       borderRadius: BorderRadius.circular(
                         metrics.highlightRadius(
+                          context.shellTheme,
                           context.shellTheme.scaledRadius(metrics.baseRadius),
                         ),
                       ),

@@ -127,7 +127,7 @@ class WallpaperStatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.panelColor(context.shellColors.panelBackground),
         borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-        border: Border.all(color: context.shellColors.hairline),
+        border: context.floatingBorder,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),

@@ -98,61 +98,66 @@ class _MobilePowerMenu extends ConsumerWidget {
             container: true,
             explicitChildNodes: true,
             label: l10n.mobilePowerMenuSemantics,
-            child: ShellBackdropBlur(
-              separateChild: true,
-              blur: theme.effectivePanelOpacity < 1.0,
+            child: ShellFloating(
               borderRadius: radius,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.panelColor(context.shellColors.panelBackground),
-                  borderRadius: radius,
-                  border: Border.all(color: context.shellColors.hairline),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 30, 28, 26),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final (index, action) in actions.indexed) ...[
-                            if (index > 0) const SizedBox(width: 22),
-                            _MobilePowerButton(
-                              action: action,
-                              enabled:
-                                  !state.busy &&
-                                  state.availabilityFor(action).enabled,
-                              armed: armed == action,
-                              busy: state.busyAction == action,
-                              onPressed: () => _press(ref, action),
-                            ),
+              child: ShellBackdropBlur(
+                separateChild: true,
+                blur: theme.effectivePanelOpacity < 1.0,
+                borderRadius: radius,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.panelColor(
+                      context.shellColors.panelBackground,
+                    ),
+                    borderRadius: radius,
+                    border: context.floatingBorder,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 30, 28, 26),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final (index, action) in actions.indexed) ...[
+                              if (index > 0) const SizedBox(width: 22),
+                              _MobilePowerButton(
+                                action: action,
+                                enabled:
+                                    !state.busy &&
+                                    state.availabilityFor(action).enabled,
+                                armed: armed == action,
+                                busy: state.busyAction == action,
+                                onPressed: () => _press(ref, action),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                      AnimatedSize(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : Motion.cardSettle,
-                        curve: Motion.md3EmphasizedDecelerate,
-                        child: note == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: const EdgeInsets.only(top: 20),
-                                child: Text(
-                                  note,
-                                  textAlign: TextAlign.center,
-                                  style: ShellText.base.copyWith(
-                                    color: armed == null
-                                        ? context.shellColors.textSecondary
-                                        : context.shellColors.panelText,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                        ),
+                        AnimatedSize(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : Motion.cardSettle,
+                          curve: Motion.md3EmphasizedDecelerate,
+                          child: note == null
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 20),
+                                  child: Text(
+                                    note,
+                                    textAlign: TextAlign.center,
+                                    style: ShellText.base.copyWith(
+                                      color: armed == null
+                                          ? context.shellColors.textSecondary
+                                          : context.shellColors.panelText,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                              ),
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

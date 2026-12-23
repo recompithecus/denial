@@ -118,8 +118,8 @@ class _AppUndoBarState extends State<AppUndoBar>
             theme.panelColor(colors.panelBackgroundBottom),
           ],
         ),
-        border: Border.all(color: colors.hairline),
-        boxShadow: AppMenuStyle.undoShadow,
+        border: context.floatingBorder,
+        boxShadow: context.floatingShadow(own: AppMenuStyle.undoShadow),
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: 26, end: 8),
