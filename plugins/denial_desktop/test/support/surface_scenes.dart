@@ -60,12 +60,13 @@ class SurfaceProps {
 ShellThemeData surfaceTheme(
   ShellDesignTokens tokens, {
   ShellColorScheme colors = ShellColorScheme.dark,
+  ShellTransparencyMode transparency = ShellTransparencyMode.off,
 }) => ShellThemeData(
   colors: colors,
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
-  transparencyMode: ShellTransparencyMode.off,
+  transparencyMode: transparency,
   panelOpacity: 0.5,
   cardOpacity: 0.4421052631578947,
   tokens: tokens,
@@ -74,7 +75,8 @@ ShellThemeData surfaceTheme(
 /// Pumps [scene] at [size] under the theme [tokens], dark or in [colors].
 /// [face] is the family text with none of its own resolves to, as the
 /// phone's fallback list does; null keeps the test font. [textScale] and
-/// [locale] set the reader's text size and language.
+/// [locale] set the reader's text size and language, [transparency] the
+/// user's material.
 Future<void> pumpSurface(
   WidgetTester tester,
   SurfaceScene scene,
@@ -84,11 +86,16 @@ Future<void> pumpSurface(
   ShellColorScheme colors = ShellColorScheme.dark,
   double textScale = 1,
   Locale? locale,
+  ShellTransparencyMode transparency = ShellTransparencyMode.off,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final theme = surfaceTheme(tokens, colors: colors);
+  final theme = surfaceTheme(
+    tokens,
+    colors: colors,
+    transparency: transparency,
+  );
   final props = SurfaceProps();
   await tester.pumpWidget(
     ProviderScope(

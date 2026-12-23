@@ -1,5 +1,5 @@
-// Home, lock and notifications under Denial's own theme, against goldens
-// drawn before these surfaces took their values from the theme's tokens:
+// Home, lock, notifications and the desk under Denial's own theme, against
+// goldens drawn before these surfaces took their values from the theme's tokens:
 // Denial's own look must stay exactly as upstream ships it. A theme package
 // draws its own goldens with these scenes: pumpSurface takes its tokens.
 // Test font, so the goldens are the same on every host.
@@ -9,6 +9,7 @@
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/desk_scenes.dart';
 import 'support/surface_scenes.dart';
 
 void main() {
@@ -29,5 +30,17 @@ void main() {
         });
       }
     }
+  }
+
+  for (final (:scene, :size) in deskScenes) {
+    final name = 'denial-${scene.name}';
+    testWidgets(name, (tester) async {
+      await pumpSurface(tester, scene, size, ShellDesignTokens.denial);
+      await expectLater(
+        find.byKey(surfaceBoard),
+        matchesGoldenFile('goldens/surfaces/$name.png'),
+      );
+      await settleSurface(tester);
+    });
   }
 }
