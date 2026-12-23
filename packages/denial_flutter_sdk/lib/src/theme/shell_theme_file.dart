@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ui' show Color;
 
 import 'shell_design_tokens.dart';
+import 'shell_state_style.dart' show ShellSurfaces;
 import 'shell_theme_codec.dart';
 import 'shell_theme_fields.dart';
 
@@ -9,11 +10,11 @@ import 'shell_theme_fields.dart';
 /// a package `<data dir>/denial/themes/<id>/`:
 ///
 /// ```json
-/// {"format": 1, "id": "quiet", "name": "Quiet",
+/// {"format": 1, "id": "quiet", "name": "Quiet", "surfaces": "opaque",
 ///  "suggests": {"accent": "#c7b7fa"}, "shell": {}, "apps": {}}
 /// ```
 ///
-/// `shell` holds [ShellDesignTokens]' fields by their own names; one left
+/// `surfaces` and `suggests` are the shell's and the apps' alike. `shell` holds [ShellDesignTokens]' fields by their own names; one left
 /// out is Denial's. `apps` is the apps' and is not looked at.
 abstract final class ShellThemeFile {
   static const int format = 1;
@@ -26,9 +27,9 @@ abstract final class ShellThemeFile {
       id != ShellDesignTokens.denialId && _id.hasMatch(id);
 
   /// What the file [text] has for the shell under [id]: its `shell` section,
-  /// as JSON, and the accent it suggests. Null without a section. Throws a
-  /// [FormatException] when the file is refused.
-  static ({Object shell, Color? accent})? parts(
+  /// as JSON, or null without one; what it makes surfaces of; and the accent
+  /// it suggests. Throws a [FormatException] when the file is refused.
+  static ({Object? shell, ShellSurfaces? surfaces, Color? accent}) parts(
     String text,
     String id,
     List<String> unknown,
@@ -47,13 +48,14 @@ abstract final class ShellThemeFile {
         'id ${themeQuote(json['id'])} is not the file name\'s, $id',
       );
     }
-    if (!json.containsKey('shell')) return null;
-    const known = {'format', 'id', 'name', 'suggests', 'shell', 'apps'};
+    const known = {
+      'format', 'id', 'name', 'surfaces', 'suggests', 'shell', 'apps', //
+    };
     unknown.addAll(
       json.keys.where((key) => !known.contains(key)).map(themeQuote),
     );
     final shell = json['shell'];
-    if (shell is! Map<String, Object?>) {
+    if (json.containsKey('shell') && shell is! Map<String, Object?>) {
       throw FormatException(
         'shell: expected an object, found ${themeQuote(shell)}',
       );
@@ -67,27 +69,56 @@ abstract final class ShellThemeFile {
             (fields) =>
                 fields.field('accent', null, const Optional(As.opaqueColor)),
           );
-    return (shell: shell, accent: accent);
+    final surfaces = ShellThemeReader.readObject<ShellSurfaces?>(
+      {if (json.containsKey('surfaces')) 'surfaces': json['surfaces']},
+      '',
+      unknown,
+      (fields) => fields.field(
+        'surfaces',
+        null,
+        const Optional(Choice(ShellSurfaces.values)),
+      ),
+    );
+    return (shell: shell, surfaces: surfaces, accent: accent);
   }
 
   /// The theme [id] that [section] describes. Throws a [FormatException]
   /// naming the first field that is wrong; [unknown] gets the names of
   /// fields this build does not know.
   ///
+  /// [surfaces] is the file's own, which stands beside the section.
   /// [families] gives the engine's name for each font family the theme
   /// brings along; a family that is not among them is the system's.
   static ShellDesignTokens tokens(
     Object? section,
     String id,
     List<String> unknown, {
+    ShellSurfaces? surfaces,
     Map<String, String> families = const {},
   }) => ShellThemeReader.readObject(
     section,
     'shell',
     unknown,
-    (fields) => shellDesignTokens(fields, ShellDesignTokens.denial, id: id),
+    (fields) => shellDesignTokens(
+      fields,
+      ShellDesignTokens.denial,
+      id: id,
+      surfaces: surfaces,
+    ),
     families: families,
   );
+
+  /// The theme file, as JSON, that reads back as [tokens].
+  static Map<String, Object?> fileOf(
+    ShellDesignTokens tokens, {
+    String? name,
+  }) => {
+    'format': format,
+    'id': tokens.id,
+    'name': ?name,
+    'surfaces': ?tokens.surfaces?.name,
+    'shell': sectionOf(tokens),
+  };
 
   /// The `shell` section that reads back as [tokens]: the fields that differ
   /// from Denial's, or every field when [complete].
@@ -110,7 +141,7 @@ abstract final class ShellThemeFile {
 
   static Map<String, Object?> _write(ShellDesignTokens tokens) {
     final writer = ShellThemeWriter();
-    shellDesignTokens(writer, tokens, id: tokens.id);
+    shellDesignTokens(writer, tokens, id: tokens.id, surfaces: tokens.surfaces);
     return writer.json;
   }
 

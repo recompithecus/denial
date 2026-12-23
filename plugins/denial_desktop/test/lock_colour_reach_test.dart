@@ -103,11 +103,12 @@ void main() {
   ) async {
     final broken = <String>[];
     for (final MapEntry(key: name, value: section) in _extremes.entries) {
-      for (final (index, surfaces) in [null, 'opaque', 'glass'].indexed) {
+      for (final (index, surfaces) in [null, ...ShellSurfaces.values].indexed) {
         final tokens = ShellThemeFile.tokens(
-          {...section, 'surfaces': ?surfaces},
+          section,
           'extreme',
           [],
+          surfaces: surfaces,
         );
         Motion.useCurves(tokens.motion.curves);
         final wallpaper = index.isEven
@@ -123,8 +124,8 @@ void main() {
               tokens.surfaces?.transparencyMode ?? ShellTransparencyMode.off,
         );
         while (tester.takeException() != null) {}
-        for (final fault in await faults(surfaces != 'glass')) {
-          broken.add('$name, ${surfaces ?? 'as the user set'}: $fault');
+        for (final fault in await faults(surfaces != ShellSurfaces.glass)) {
+          broken.add('$name, ${surfaces?.name ?? 'as the user set'}: $fault');
         }
         await settleSurface(tester);
         while (tester.takeException() != null) {}

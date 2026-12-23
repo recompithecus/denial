@@ -132,7 +132,7 @@ void main() {
   test('every field of every token class has a JSON field', () {
     final declared = _declaredFields();
     final recorder = RecordingFields();
-    shellDesignTokens(recorder, _full, id: 'full');
+    shellDesignTokens(recorder, _full, id: 'full', surfaces: null);
     final seen = <String>{};
     recorder.objects.forEach((path, object) {
       final type = '${object.runtimeType}'.split('<').first;
@@ -148,7 +148,12 @@ void main() {
     seen.add('ShellDesignTokens');
     expect(
       recorder.fieldsOf(''),
-      unorderedEquals(declared['ShellDesignTokens']!..remove('id')),
+      unorderedEquals(
+        declared['ShellDesignTokens']!
+          ..remove('id')
+          // Beside the section: the apps read it too.
+          ..remove('surfaces'),
+      ),
     );
     // Every class was reached: a new token class joins ShellDesignTokens.
     expect(seen, declared.keys.toSet());
@@ -261,7 +266,6 @@ void main() {
       'home.drawer.minColumns': [0, 4.5],
       'fontFamily': [3, 'a\nb', 'x' * 129],
       'space': [22, <Object?>[]],
-      'surfaces': ['frosted', true, 1],
       'states.highlightInset': [
         -1,
         '5',

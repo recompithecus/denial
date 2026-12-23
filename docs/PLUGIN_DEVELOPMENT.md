@@ -933,6 +933,7 @@ font that cannot be used is skipped with a line in the log.
   "format": 1,
   "id": "quiet",
   "name": "Quiet",
+  "surfaces": "opaque",
   "suggests": { "accent": "#a9bfd8" },
   "shell": {
     "fontFamily": "Inter",
@@ -940,7 +941,6 @@ font that cannot be used is skipped with a line in the log.
       "light": { "panelBackground": "#f5f5f9" },
       "dark": { "panelBackground": "#14171d" }
     },
-    "surfaces": "opaque",
     "elevation": {
       "shadow": { "offset": { "y": 10 }, "blur": 34, "alpha": 0.42 }
     },
@@ -968,8 +968,8 @@ together, for the user picks which one shows. Text must be readable or the file
 is refused: `textPrimary` and `panelText` at least 4.5:1 and `textSecondary` at
 least 3:1 on every surface with text, each at least 90 % opaque.
 
-`surfaces` is `opaque` or `glass`; left out, the user's transparency setting
-decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`
+`surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
+apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`
 for what floats, and `inFlowShadows` for cards in a list. `states.highlightInset`
 is how far a highlight stands in from its row. These are one value, or one each
 for `touch` and `pointer`. `motion.curves` has `standard`, `emphasized`,
@@ -997,8 +997,8 @@ renamed away or, being links, turned. It cannot see a change above the data
 folder (a Nix profile switch) or a symlinked file's target edited in place;
 the next change of any shell setting reads it again.
 
-`ShellThemeFile.sectionOf(tokens)` writes compiled tokens as a `shell` section,
-to turn a plugin's theme into a file. A field added to a token class needs its
+`ShellThemeFile.fileOf(tokens)` writes compiled tokens as a theme file, and
+`sectionOf` its `shell` section alone. A field added to a token class needs its
 line in `shell_theme_codec*.dart`; a test says so.
 
 ## Make an action available to shortcuts
