@@ -5,7 +5,9 @@ import 'shell_closing_tokens.dart';
 import 'shell_color_scheme.dart';
 import 'shell_color_tokens.dart';
 import 'shell_curve_scale.dart';
+import 'shell_density.dart';
 import 'shell_design_tokens.dart';
+import 'shell_elevation_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
@@ -45,6 +47,7 @@ ShellDesignTokens shellDesignTokens(
     const Optional(Choice(ShellSurfaces.values)),
   ),
   states: f.object('states', d.states, _stateStyle),
+  elevation: f.object('elevation', d.elevation, _elevationTokens),
   motion: f.object('motion', d.motion, _motionScale),
   shade: f.object('shade', d.shade, _shadeTokens),
   accent: f.object('accent', d.accent, _accentRule),
@@ -145,6 +148,11 @@ ShellStateStyle _stateStyle(ShellThemeFields f, ShellStateStyle d) =>
       opaqueTiers: f.field('opaqueTiers', d.opaqueTiers, As.flag),
       inFlowOutlines: f.field('inFlowOutlines', d.inFlowOutlines, As.flag),
       highlightShare: f.field('highlightShare', d.highlightShare, As.share),
+      highlightInset: f.field(
+        'highlightInset',
+        d.highlightInset,
+        const Optional(ByInput(As.length)),
+      ),
       accentFills: f.field('accentFills', d.accentFills, As.flag),
       pressTier: f.field('pressTier', d.pressTier, As.flag),
       stateEchoes: f.field('stateEchoes', d.stateEchoes, As.flag),

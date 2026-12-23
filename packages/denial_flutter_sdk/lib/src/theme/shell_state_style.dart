@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'glass_configuration.dart';
+import 'shell_density.dart';
 
 /// The surface tiers a theme paints with, lowest first.
 enum ShellSurfaceTier {
@@ -38,6 +39,7 @@ class ShellStateStyle {
     this.opaqueTiers = false,
     this.inFlowOutlines = true,
     this.highlightShare = 0,
+    this.highlightInset,
     this.accentFills = true,
     this.pressTier = false,
     this.stateEchoes = true,
@@ -60,6 +62,10 @@ class ShellStateStyle {
   /// on every side, as a share of the spacing unit. Zero fills the row, and
   /// two highlighted neighbours touch.
   final double highlightShare;
+
+  /// The same as a length for a finger and for a pointer; it goes before
+  /// [highlightShare].
+  final ShellByInput<double>? highlightInset;
 
   /// Whether the accent fills areas: a tile that is on, a slider's filled
   /// part, a primary button. Without, those take the upper tier or ink, and
@@ -90,6 +96,7 @@ class ShellStateStyle {
       other.opaqueTiers == opaqueTiers &&
       other.inFlowOutlines == inFlowOutlines &&
       other.highlightShare == highlightShare &&
+      other.highlightInset == highlightInset &&
       other.accentFills == accentFills &&
       other.pressTier == pressTier &&
       other.stateEchoes == stateEchoes &&
@@ -102,6 +109,7 @@ class ShellStateStyle {
     opaqueTiers,
     inFlowOutlines,
     highlightShare,
+    highlightInset,
     accentFills,
     pressTier,
     stateEchoes,

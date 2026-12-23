@@ -191,6 +191,7 @@ class ShellThemeData {
 
   /// How far a highlight stands in from its row for [density].
   double highlightInset(ShellDensity density) =>
+      tokens.states.highlightInset?.of(density) ??
       tokens.space.of(density).unit * tokens.states.highlightShare;
 
   /// The fill of a surface [tier]: opaque when the theme separates tiers by

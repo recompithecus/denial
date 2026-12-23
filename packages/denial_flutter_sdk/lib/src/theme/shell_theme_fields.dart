@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'shell_density.dart';
 import 'tokens.dart';
 
 /// [value] as a log line quotes it: one line, at most 80 characters.
@@ -251,6 +252,38 @@ class Optional<T extends Object> extends ShellThemeValue<T?> {
   T? read(Object? json) => json == null ? null : kind.read(json);
   @override
   Object? write(T? value) => value == null ? null : kind.write(value);
+}
+
+/// A value for a finger and one for a pointer, `{"touch": 5.5, "pointer":
+/// 3}`, or one for both.
+class ByInput<T extends Object> extends ShellThemeValue<ShellByInput<T>> {
+  const ByInput(this.kind) : super('a value by input');
+
+  final ShellThemeValue<T> kind;
+
+  @override
+  String get what => '${kind.what}, or one each for touch and pointer';
+  @override
+  bool accepts(Object? json) => switch (json) {
+    {'touch': final touch, 'pointer': final pointer} when json.length == 2 =>
+      kind.accepts(touch) && kind.accepts(pointer),
+    _ => kind.accepts(json),
+  };
+  @override
+  ShellByInput<T> read(Object? json) => switch (json) {
+    {'touch': final touch, 'pointer': final pointer} => ShellByInput(
+      touch: kind.read(touch),
+      pointer: kind.read(pointer),
+    ),
+    _ => ShellByInput.both(kind.read(json)),
+  };
+  @override
+  Object? write(ShellByInput<T> value) => value.touch == value.pointer
+      ? kind.write(value.touch)
+      : {
+          'touch': kind.write(value.touch),
+          'pointer': kind.write(value.pointer),
+        };
 }
 
 /// One of an enum's names: `"strip"`, or `{"kind": "strip"}`.

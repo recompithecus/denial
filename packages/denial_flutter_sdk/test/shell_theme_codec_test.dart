@@ -18,6 +18,20 @@ import 'support/theme_fields.dart';
 /// token class appears.
 const _full = ShellDesignTokens(
   id: 'full',
+  elevation: ShellElevationTokens(
+    hairline: ShellByInput(
+      touch: ShellHairline(width: 1, alpha: 0.24),
+      pointer: ShellHairline(width: 2, alpha: 0.3),
+    ),
+    shadow: ShellByInput(
+      touch: ShellElevationShadow(offset: Offset(0, 10), blur: 34, alpha: 0.42),
+      pointer: ShellElevationShadow(
+        offset: Offset(0, 8),
+        blur: 26,
+        alpha: 0.45,
+      ),
+    ),
+  ),
   home: ShellHomeTokens(
     drawer: ShellDrawerTokens(icon: 60, tileMaxWidth: 88, label: TextStyle()),
     folder: ShellFolderTokens(label: TextStyle()),
@@ -120,7 +134,8 @@ void main() {
     final seen = <String>{};
     recorder.objects.forEach((path, object) {
       final type = '${object.runtimeType}'.split('<').first;
-      if (!type.startsWith('Shell')) return;
+      // ShellByInput is any value twice, not a token class.
+      if (!type.startsWith('Shell') || type == 'ShellByInput') return;
       seen.add(type);
       expect(
         recorder.fieldsOf(path),
@@ -244,6 +259,13 @@ void main() {
       'fontFamily': [3, 'a\nb', 'x' * 129],
       'space': [22, <Object?>[]],
       'surfaces': ['frosted', true, 1],
+      'states.highlightInset': [
+        -1,
+        '5',
+        {'touch': 5},
+        {'touch': 5, 'pointer': -3},
+        {'touch': 5, 'pointer': 3, 'pen': 4},
+      ],
       'motion.curves.standard': [
         'ease',
         [0.2, 0, 0],
@@ -554,6 +576,58 @@ void main() {
         'shell.shade.title.color',
       ]),
     );
+  });
+
+  test('a value by input is one for each, or one for both', () {
+    final both = _read({
+      'states': {'highlightInset': 4},
+      'elevation': {
+        'hairline': {'width': 1, 'alpha': 0.24},
+        'shadow': {
+          'offset': {'y': 10},
+          'blur': 34,
+          'alpha': 0.42,
+        },
+      },
+    });
+    expect(both.states.highlightInset, const ShellByInput.both(4.0));
+    expect(both.elevation.hairline?.touch.alpha, 0.24);
+    expect(both.elevation.hairline?.pointer.alpha, 0.24);
+    expect(both.elevation.shadow?.pointer.offset, const Offset(0, 10));
+
+    final each = _read({
+      'states': {
+        'highlightInset': {'touch': 5.5, 'pointer': 3},
+      },
+      'elevation': {
+        'hairline': {
+          'touch': {'width': 1, 'alpha': 0.24},
+          'pointer': {'width': 2, 'alpha': 0.3},
+        },
+      },
+    });
+    expect(each.states.highlightInset?.of(ShellDensity.touch), 5.5);
+    expect(each.states.highlightInset?.of(ShellDensity.pointer), 3);
+    expect(each.elevation.hairline?.of(ShellDensity.pointer).width, 2);
+    expect(each.elevation.shadow, isNull);
+    final section = ShellThemeFile.sectionOf(each);
+    expect(fieldsOf(_read(section)), fieldsOf(each));
+
+    for (final part in [
+      {
+        'touch': {'width': 1, 'alpha': 0.24},
+      },
+      {'width': 1},
+      <String, Object?>{},
+    ]) {
+      expect(
+        () => _read({
+          'elevation': {'hairline': part},
+        }),
+        throwsFormatException,
+        reason: '$part',
+      );
+    }
   });
 
   test('a theme\'s curves are read, each left out Denial\'s', () {

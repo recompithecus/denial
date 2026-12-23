@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
 import 'shell_color_tokens.dart';
+import 'shell_elevation_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
@@ -31,6 +32,7 @@ class ShellDesignTokens {
     this.radii = ShellRadiusScale.denial,
     this.surfaces,
     this.states = ShellStateStyle.denial,
+    this.elevation = ShellElevationTokens.denial,
     this.motion = ShellMotionScale.denial,
     this.shade = ShellShadeTokens.denial,
     this.accent = ShellAccentRule.denial,
@@ -63,6 +65,9 @@ class ShellDesignTokens {
   /// Opaque or glass; null leaves it to the user's transparency setting.
   final ShellSurfaces? surfaces;
   final ShellStateStyle states;
+
+  /// The outline and shadow of what floats.
+  final ShellElevationTokens elevation;
   final ShellMotionScale motion;
   final ShellShadeTokens shade;
 

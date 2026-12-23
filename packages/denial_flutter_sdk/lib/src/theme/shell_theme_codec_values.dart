@@ -56,6 +56,45 @@ BoxShadow _shadow(ShellThemeFields f, BoxShadow d) => BoxShadow(
   spreadRadius: f.field('spreadRadius', d.spreadRadius, As.signed),
 );
 
+ShellElevationTokens _elevationTokens(
+  ShellThemeFields f,
+  ShellElevationTokens d,
+) => ShellElevationTokens(
+  hairline: f.optionalObject('hairline', d.hairline, _byInput(_hairline)),
+  shadow: f.optionalObject('shadow', d.shadow, _byInput(_elevationShadow)),
+  inFlowShadows: f.field('inFlowShadows', d.inFlowShadows, As.flag),
+);
+
+ShellHairline _hairline(ShellThemeFields f, ShellHairline? d) => ShellHairline(
+  width: f.field('width', d?.width, As.length),
+  alpha: f.field('alpha', d?.alpha, As.share),
+);
+
+ShellElevationShadow _elevationShadow(
+  ShellThemeFields f,
+  ShellElevationShadow? d,
+) => ShellElevationShadow(
+  offset: f.object('offset', d?.offset ?? Offset.zero, _offset),
+  blur: f.field('blur', d?.blur, As.length),
+  alpha: f.field('alpha', d?.alpha, As.share),
+);
+
+/// An object for a finger and one for a pointer, `{"touch": …, "pointer":
+/// …}`, or one object for both.
+ShellByInput<T> Function(ShellThemeFields, ShellByInput<T>?)
+_byInput<T extends Object>(T Function(ShellThemeFields f, T? d) read) =>
+    (f, d) {
+      if (!f.gives('touch') && !f.gives('pointer')) {
+        return ShellByInput.both(read(f, d?.touch));
+      }
+      final touch = f.optionalObject('touch', d?.touch, read);
+      final pointer = f.optionalObject('pointer', d?.pointer, read);
+      if (touch == null || pointer == null) {
+        f.check(false, 'touch and pointer come together');
+      }
+      return ShellByInput(touch: touch!, pointer: pointer!);
+    };
+
 ShellCurveScale _curveScale(ShellThemeFields f, ShellCurveScale d) =>
     ShellCurveScale(
       standard: f.field('standard', d.standard, const Optional(As.curve)),
