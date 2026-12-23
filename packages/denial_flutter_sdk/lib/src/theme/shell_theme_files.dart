@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'shell_design_tokens.dart';
+import 'shell_state_style.dart' show ShellSurfaces;
 import 'shell_theme_file.dart';
 import 'shell_theme_fonts.dart';
 
@@ -25,6 +26,10 @@ class ShellThemeFiles {
 
   /// The accent the theme [id] suggests, as last [read].
   Color? accentOf(String id) => _versions[id]?.accent;
+
+  /// What the theme [id] makes surfaces of, as last [read], whether or not
+  /// its file has a section for the shell.
+  ShellSurfaces? surfacesOf(String id) => _versions[id]?.surfaces;
 
   /// The theme [id]'s file gives, or null without one. A file that stopped
   /// being valid keeps its last good theme. The same `shell` section with
@@ -55,27 +60,27 @@ class ShellThemeFiles {
     try {
       final unknown = <String>[];
       final parts = ShellThemeFile.parts(text, id, unknown);
-      if (parts == null) {
-        // No theme for the shell: as if there were no file.
-        _versions[id] = (
-          content: text,
-          section: null,
-          families: families,
-          tokens: null,
-          accent: null,
-        );
-        return null;
-      }
-      final section = jsonEncode(parts.shell);
-      final tokens =
-          section == last?.section && mapEquals(families, last?.families)
+      final section = parts.shell == null ? null : jsonEncode(parts.shell);
+      final tokens = section == null
+          // No tokens of its own for the shell.
+          ? null
+          : section == last?.section &&
+                parts.surfaces == last?.surfaces &&
+                mapEquals(families, last?.families)
           ? last?.tokens
-          : ShellThemeFile.tokens(parts.shell, id, unknown, families: families);
+          : ShellThemeFile.tokens(
+              parts.shell,
+              id,
+              unknown,
+              surfaces: parts.surfaces,
+              families: families,
+            );
       _versions[id] = (
         content: text,
         section: section,
         families: families,
         tokens: tokens,
+        surfaces: parts.surfaces,
         accent: parts.accent,
       );
       if (unknown.isNotEmpty) {
@@ -112,6 +117,7 @@ class ShellThemeFiles {
         section: last?.section,
         families: last?.families ?? const {},
         tokens: last?.tokens,
+        surfaces: last?.surfaces,
         accent: last?.accent,
       );
     }
@@ -156,5 +162,6 @@ typedef _Version = ({
   String? section,
   Map<String, String> families,
   ShellDesignTokens? tokens,
+  ShellSurfaces? surfaces,
   Color? accent,
 });

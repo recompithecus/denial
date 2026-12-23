@@ -31,10 +31,14 @@ part 'shell_theme_codec_values.dart';
 /// Every function here lists one token class's fields, by their own names.
 /// A field added to a token class is added here too; the test
 /// shell_theme_codec_test.dart fails until it is.
+///
+/// [surfaces] is not the section's: the theme file has one for the shell and
+/// the apps.
 ShellDesignTokens shellDesignTokens(
   ShellThemeFields f,
   ShellDesignTokens d, {
   required String id,
+  required ShellSurfaces? surfaces,
 }) => ShellDesignTokens(
   id: id,
   fontFamily: f.field('fontFamily', d.fontFamily, As.family),
@@ -42,11 +46,7 @@ ShellDesignTokens shellDesignTokens(
   type: f.object('type', d.type, _typeScale),
   space: f.object('space', d.space, _spaceScale),
   radii: f.object('radii', d.radii, _radiusScale),
-  surfaces: f.field(
-    'surfaces',
-    d.surfaces,
-    const Optional(Choice(ShellSurfaces.values)),
-  ),
+  surfaces: surfaces,
   states: f.object('states', d.states, _stateStyle),
   elevation: f.object('elevation', d.elevation, _elevationTokens),
   motion: f.object('motion', d.motion, _motionScale),

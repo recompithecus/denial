@@ -244,7 +244,9 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
                 _motion,
                 rest,
                 colors,
-                context.floatingShadow(),
+                theme.tokens.elevation.shadow == null
+                    ? null
+                    : context.floatingShadow(),
               ),
             ),
           ),
@@ -687,8 +689,9 @@ class _VolumeShadowPainter extends CustomPainter {
   final Rect rest;
   final _VolumeColors colors;
 
-  /// The theme's shadow, or empty for the capsule's own.
-  final List<BoxShadow> shadows;
+  /// The theme's shadow, empty where it wants none; null for the capsule's
+  /// own.
+  final List<BoxShadow>? shadows;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -698,7 +701,7 @@ class _VolumeShadowPainter extends CustomPainter {
       capsule,
       Radius.circular(capsule.shortestSide / 2),
     );
-    if (shadows.isNotEmpty) {
+    if (shadows case final shadows?) {
       paintSurfaceShadows(canvas, shape, shadows);
       return;
     }

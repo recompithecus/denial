@@ -94,4 +94,26 @@ class ShellDesignTokens {
 
   /// The shapes of whole parts, each one of the shell's kinds.
   final ShellComponentTokens components;
+
+  /// This theme with its surfaces made of [surfaces].
+  ShellDesignTokens withSurfaces(ShellSurfaces surfaces) => ShellDesignTokens(
+    id: id,
+    fontFamily: fontFamily,
+    colors: colors,
+    type: type,
+    space: space,
+    radii: radii,
+    surfaces: surfaces,
+    states: states,
+    elevation: elevation,
+    motion: motion,
+    shade: shade,
+    accent: accent,
+    closing: closing,
+    home: home,
+    lock: lock,
+    notifications: notifications,
+    recents: recents,
+    components: components,
+  );
 }
