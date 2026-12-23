@@ -732,9 +732,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         ? photoSection(
             context,
             appsFound: apps.isNotEmpty,
-            columns: HomeDrawerPhotoMetrics.of(
-              context,
-            ).columnsFor(_size.width - 2 * _edge),
+            columns: HomeDrawerPhotoMetrics.of(context)
+                .columnsFor(_size.width - 2 * _edge),
           )
         : const PhotoSection();
     return CustomScrollView(
@@ -800,7 +799,13 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
               ),
               if (_searching) ...[
                 ..._hitSlivers(apps, metrics, photosFound: !section.isEmpty),
-                ..._photoSlivers(section, apps, metrics, spaces, keyboardHeight),
+                ..._photoSlivers(
+                  section,
+                  apps,
+                  metrics,
+                  spaces,
+                  keyboardHeight,
+                ),
                 underStatusBar,
               ] else
                 // The last row scrolls clear of the field, wherever it stands.

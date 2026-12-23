@@ -148,8 +148,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (hasQuery ||
-                          (like != null && onLeaveLikeThis != null))
+                      if (hasQuery || (like != null && onLeaveLikeThis != null))
                         Semantics(
                           button: true,
                           label: hasQuery
@@ -157,7 +156,9 @@ class HomeDrawerSearchBar extends StatelessWidget {
                               : l10n.homeDrawerLeaveLikeThis,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: hasQuery ? controller.clear : onLeaveLikeThis,
+                            onTap: hasQuery
+                                ? controller.clear
+                                : onLeaveLikeThis,
                             child: SizedBox.square(
                               dimension: metrics.clearTarget,
                               child: Icon(

@@ -249,17 +249,17 @@ Future<DrawerLog> pumpPhotoDrawer(
                     fontFamily: fontFamily.isEmpty ? null : fontFamily,
                   ),
                   child: HomeAppDrawer(
-                  openness: const AlwaysStoppedAnimation<double>(1),
-                  slots: [for (final name in apps) drawerApp(name)],
-                  offHome: const [],
-                  columns: 4,
-                  onLaunch: (app, _) => log.launched.add(app.id),
-                  onHold: (_, _, _) {},
-                  onDrag: (_) {},
-                  onDragEnd: (velocity) {
-                    if (velocity > 0) log.closes++;
-                  },
-                ),
+                    openness: const AlwaysStoppedAnimation<double>(1),
+                    slots: [for (final name in apps) drawerApp(name)],
+                    offHome: const [],
+                    columns: 4,
+                    onLaunch: (app, _) => log.launched.add(app.id),
+                    onHold: (_, _, _) {},
+                    onDrag: (_) {},
+                    onDragEnd: (velocity) {
+                      if (velocity > 0) log.closes++;
+                    },
+                  ),
                 ),
               ),
             ),
