@@ -98,22 +98,19 @@ class _ClipboardMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: accent.subtle,
-                shape: BoxShape.circle,
-                border: Border.all(color: accent.outline),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Icon(icon, size: 28, color: accent.primary),
-              ),
+            ShellGlyphPlate(
+              size: 60,
+              glyph: 28,
+              icon: icon,
+              fill: accent.subtle,
+              ink: context.shellTheme.tint,
+              border: Border.all(color: accent.outline),
             ),
             const SizedBox(height: 15),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: ShellText.statusClock,
+              style: context.textRoles.statusClock,
             ),
             const SizedBox(height: 7),
             Text(

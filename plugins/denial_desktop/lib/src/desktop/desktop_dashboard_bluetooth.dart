@@ -27,7 +27,7 @@ class DashboardBluetoothDeviceList extends StatelessWidget {
           height: 24,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: ShellTheme.of(context).accent,
+            color: context.shellTheme.tint,
           ),
         ),
       );
@@ -158,7 +158,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                   _bluetoothIcon(device.icon),
                   size: 22,
                   color: device.connected
-                      ? accent.onContainer
+                      ? context.shellTheme.onGlyph(accent.onContainer)
                       : context.shellColors.textPrimary,
                 ),
                 const SizedBox(width: 11),
@@ -192,7 +192,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     height: 21,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent.primary,
+                      color: context.shellTheme.tint,
                     ),
                   )
                 else

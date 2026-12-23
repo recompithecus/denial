@@ -1388,7 +1388,6 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.shellTheme.accent;
     final colors = context.shellColors;
     final listenable = Listenable.merge([
       _joinRect,
@@ -1415,12 +1414,16 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                     opacity: joinAlpha,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.24),
+                        color: context.shellTheme.focusLine.withValues(
+                          alpha: 0.24,
+                        ),
                         borderRadius: BorderRadius.circular(
                           math.max(12.0, widget.cardRadius * 0.72),
                         ),
                         border: Border.all(
-                          color: accent.withValues(alpha: 0.92),
+                          color: context.shellTheme.focusLine.withValues(
+                            alpha: 0.92,
+                          ),
                           width: 2.5,
                         ),
                       ),
@@ -1436,7 +1439,9 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                               ),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: accent.withValues(alpha: 0.75),
+                                color: context.shellTheme.focusLine.withValues(
+                                  alpha: 0.75,
+                                ),
                                 width: 1.5,
                               ),
                             ),
@@ -1465,11 +1470,13 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                     opacity: barAlpha,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: accent,
+                        color: context.shellTheme.focusLine,
                         borderRadius: BorderRadius.circular(3.0),
                         boxShadow: [
                           BoxShadow(
-                            color: accent.withValues(alpha: 0.65),
+                            color: context.shellTheme.focusLine.withValues(
+                              alpha: 0.65,
+                            ),
                             blurRadius: 12.0,
                             spreadRadius: 1.0,
                           ),
@@ -1601,7 +1608,7 @@ class _RecentsDraggedPreviewState extends State<_RecentsDraggedPreview>
                             decoration: BoxDecoration(
                               borderRadius: borderRadius,
                               border: Border.all(
-                                color: theme.accent.withValues(
+                                color: theme.focusLine.withValues(
                                   alpha: 0.72 * clampedT,
                                 ),
                                 width: 2.0,
@@ -1761,7 +1768,7 @@ class _RecentsDropFlightOverlayState extends State<_RecentsDropFlightOverlay>
                               decoration: BoxDecoration(
                                 borderRadius: borderRadius,
                                 border: Border.all(
-                                  color: theme.accent.withValues(
+                                  color: theme.focusLine.withValues(
                                     alpha: 0.72 * chromeFade,
                                   ),
                                   width: 2.0,
@@ -2352,7 +2359,8 @@ class _MoveToDeskButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = ShellTheme.of(context).brightness == Brightness.dark;
+    final theme = ShellTheme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
     return Semantics(
       button: true,
@@ -2365,7 +2373,11 @@ class _MoveToDeskButton extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: dark ? const Color(0x73000000) : const Color(0x8CFFFFFF),
+            color: theme.opaque
+                ? theme.surface(ShellSurfaceTier.ground)
+                : dark
+                ? const Color(0x73000000)
+                : const Color(0x8CFFFFFF),
             border: Border.all(
               color: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
             ),

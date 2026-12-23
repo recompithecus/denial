@@ -857,12 +857,6 @@ class _StatusClock extends ConsumerStatefulWidget {
 }
 
 class _StatusClockState extends ConsumerState<_StatusClock> {
-  static final TextStyle _baseStyle = ShellText.statusClock.copyWith(
-    fontSize: ShadeHeaderClock.fontSize,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.2,
-  );
-
   _ClockFormatKey? _cachedKey;
   String? _cachedTime;
   String? _cachedPrefix;
@@ -916,7 +910,12 @@ class _StatusClockState extends ConsumerState<_StatusClock> {
                   ),
                 ],
         ),
-        style: _baseStyle.copyWith(color: widget.color),
+        style: context.textRoles.statusClock.copyWith(
+          fontSize: ShadeHeaderClock.fontSize,
+          fontWeight: context.textWeight(FontWeight.w700),
+          letterSpacing: 0.2,
+          color: widget.color,
+        ),
       ),
     );
   }

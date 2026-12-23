@@ -128,7 +128,7 @@ class _DesktopAppSearchField extends StatelessWidget {
                               onEditingComplete: () {},
                               onSubmitted: (_) => onSubmit(),
                               style: context.shellTheme.text.base,
-                              cursorColor: accent.primary,
+                              cursorColor: context.shellTheme.caret,
                               backgroundCursorColor:
                                   context.shellColors.textSecondary,
                               selectionColor: accent.selection,
@@ -176,10 +176,9 @@ class _DesktopAppSearchField extends StatelessWidget {
                       borderRadius: context.shellTheme.borderRadius(
                         ShellRadii.chip,
                       ),
-                      border: Border.all(
-                        color: focusNode.hasFocus
-                            ? accent.primary
-                            : context.shellColors.hairline,
+                      border: context.shellTheme.flowBorder(
+                        focused: focusNode.hasFocus,
+                        own: context.shellColors.hairline,
                       ),
                     ),
                   ),
@@ -303,7 +302,9 @@ class _DesktopAppTileState extends State<_DesktopAppTile> {
                   ? theme.cardColor(accent.container)
                   : accent.container.withValues(alpha: 0),
               radius: theme.scaledRadius(18),
-              border: _selected ? Border.all(color: accent.primary) : null,
+              border: _selected
+                  ? Border.all(color: context.shellTheme.focusLine)
+                  : null,
             ),
             child: Column(
               children: [

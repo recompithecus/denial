@@ -34,10 +34,9 @@ class WallpaperSearchField extends StatelessWidget {
         decoration: BoxDecoration(
           color: theme.panelColor(context.shellColors.panelBackground),
           borderRadius: BorderRadius.circular(theme.nestedPanelRadius),
-          border: Border.all(
-            color: focusNode.hasFocus
-                ? accent.primary
-                : context.shellColors.hairline,
+          border: context.shellTheme.flowBorder(
+            focused: focusNode.hasFocus,
+            own: context.shellColors.hairline,
           ),
         ),
         child: SizedBox(
@@ -79,7 +78,7 @@ class WallpaperSearchField extends StatelessWidget {
                           onEditingComplete: () {},
                           onSubmitted: (_) => onSubmit(),
                           style: ShellText.base.copyWith(fontSize: 15),
-                          cursorColor: accent.primary,
+                          cursorColor: context.shellTheme.caret,
                           backgroundCursorColor:
                               context.shellColors.textSecondary,
                           selectionColor: accent.selection,
@@ -141,7 +140,7 @@ class WallpaperStatusChip extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: context.shellColors.textSecondary,
                 ),
               ),
@@ -283,7 +282,7 @@ class _WallpaperRetryButtonState extends State<_WallpaperRetryButton> {
               shape: BoxShape.circle,
               border: Border.all(
                 color: _focused
-                    ? ShellTheme.of(context).accent
+                    ? context.shellTheme.focusLine
                     : widget.color.withValues(alpha: 0.28),
               ),
             ),
@@ -310,14 +309,13 @@ class WallpaperEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final l10n = context.l10n;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (loading)
-            CircularProgressIndicator(color: accent.primary)
+            CircularProgressIndicator(color: context.shellTheme.tint)
           else
             Icon(
               Icons.image_search_rounded,
@@ -329,7 +327,7 @@ class WallpaperEmptyState extends StatelessWidget {
             error == null
                 ? l10n.wallpaperNoneFound
                 : l10n.wallpaperServiceUnavailable,
-            style: ShellText.cardTitle.copyWith(
+            style: context.textRoles.cardTitle.copyWith(
               color: context.shellColors.textSecondary,
               fontSize: 15,
             ),

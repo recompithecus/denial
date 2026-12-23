@@ -253,7 +253,7 @@ class NotificationCard extends StatelessWidget {
           ? null
           : panelSurface
           ? context.floatingBorder
-          : Border.all(color: context.shellColors.hairlineSoft),
+          : context.shellTheme.flowBorder(),
       // A banner's shadow is cast by what clips it, NotificationBannerView.
       boxShadow: panelSurface
           ? null
@@ -579,6 +579,6 @@ BoxDecoration mobileCardDecoration(
         ? null
         : floating
         ? context.floatingBorder
-        : Border.all(color: context.shellColors.hairline),
+        : context.shellTheme.flowBorder(own: context.shellColors.hairline),
   );
 }

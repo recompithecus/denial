@@ -83,7 +83,7 @@ class _DashboardMixerState extends ConsumerState<DashboardMixer> {
                     Icon(
                       Icons.tune_rounded,
                       size: 18,
-                      color: ShellTheme.of(context).accentPalette.primary,
+                      color: context.shellTheme.tint,
                     ),
                     const SizedBox(width: 9),
                     Expanded(
@@ -103,7 +103,7 @@ class _DashboardMixerState extends ConsumerState<DashboardMixer> {
                       child: Icon(
                         Icons.expand_more_rounded,
                         size: 19,
-                        color: ShellTheme.of(context).accentPalette.primary,
+                        color: context.shellTheme.tint,
                       ),
                     ),
                   ],
@@ -143,7 +143,7 @@ class _DashboardMixerStreams extends ConsumerWidget {
                   dimension: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: ShellTheme.of(context).accent,
+                    color: context.shellTheme.tint,
                   ),
                 ),
               )
@@ -217,7 +217,6 @@ class _AppVolumeRowState extends State<_AppVolumeRow> {
   @override
   Widget build(BuildContext context) {
     final percent = (widget.stream.level * 100).round();
-    final accent = ShellTheme.of(context).accent;
     final l10n = context.l10n;
     return Focus(
       focusNode: _focusNode,
@@ -254,7 +253,11 @@ class _AppVolumeRowState extends State<_AppVolumeRow> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: context.shellTheme.borderRadius(8),
-              border: Border.all(color: _focused ? accent : Colors.transparent),
+              border: Border.all(
+                color: _focused
+                    ? context.shellTheme.focusLine
+                    : Colors.transparent,
+              ),
             ),
             child: Column(
               children: [
@@ -298,7 +301,7 @@ class _AppVolumeRowState extends State<_AppVolumeRow> {
                         value: widget.stream.level,
                         activeColor: widget.stream.muted
                             ? context.shellColors.glyphInactive
-                            : accent,
+                            : context.shellTheme.level,
                         inactiveColor: context.shellColors.volumeTrack,
                         onChanged: widget.onChanged,
                         onChangeEnd: widget.onChangeEnd,

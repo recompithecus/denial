@@ -236,7 +236,6 @@ class _ClipboardPinButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       button: true,
       toggled: pinned,
@@ -248,12 +247,12 @@ class _ClipboardPinButton extends StatelessWidget {
         dimension: 20,
         child: Material(
           color: Color.alphaBlend(
-            accent.primary.withValues(alpha: pinned ? 0.34 : 0.18),
+            context.shellTheme.wash(pinned ? 0.34 : 0.18),
             context.shellColors.surfaceContainerHigh,
           ).withValues(alpha: 0.94),
           shape: CircleBorder(
             side: BorderSide(
-              color: accent.primary.withValues(alpha: pinned ? 0.7 : 0.38),
+              color: context.shellTheme.wash(pinned ? 0.7 : 0.38),
             ),
           ),
           child: InkWell(
@@ -265,7 +264,7 @@ class _ClipboardPinButton extends StatelessWidget {
               color: onPressed == null
                   ? context.shellColors.textTertiary
                   : pinned
-                  ? accent.primary
+                  ? context.shellTheme.onMark
                   : context.shellColors.textPrimary,
             ),
           ),
@@ -282,7 +281,6 @@ class _ClipboardDeleteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       button: true,
       label: context.l10n.clipboardDeleteItem,
@@ -290,11 +288,11 @@ class _ClipboardDeleteButton extends StatelessWidget {
         dimension: 16,
         child: Material(
           color: Color.alphaBlend(
-            accent.primary.withValues(alpha: 0.18),
+            context.shellTheme.wash(0.18),
             context.shellColors.surfaceContainerHigh,
           ).withValues(alpha: 0.9),
           shape: CircleBorder(
-            side: BorderSide(color: accent.primary.withValues(alpha: 0.38)),
+            side: BorderSide(color: context.shellTheme.wash(0.38)),
           ),
           child: InkWell(
             customBorder: const CircleBorder(),

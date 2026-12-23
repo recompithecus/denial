@@ -151,7 +151,9 @@ class _MobilePowerMenu extends ConsumerWidget {
                                           ? context.shellColors.textSecondary
                                           : context.shellColors.panelText,
                                       fontSize: 14,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: context.textWeight(
+                                        FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -211,10 +213,10 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
         : widget.armed
         ? powerOff
               ? (colors.performanceBad, const Color(0xFFFFFFFF))
-              : (accent.primary, accent.onPrimary)
+              : (context.shellTheme.action, context.shellTheme.onAction)
         : powerOff
         ? (colors.performanceBad.withValues(alpha: 0.18), colors.performanceBad)
-        : (accent.container, accent.onContainer);
+        : (context.shellTheme.disc(accent.container), accent.onContainer);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.tile;
@@ -264,7 +266,7 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
             const SizedBox(height: 12),
             Text(
               label,
-              style: ShellText.cardTitle.copyWith(
+              style: context.textRoles.cardTitle.copyWith(
                 color: widget.enabled ? colors.panelText : colors.textTertiary,
               ),
             ),

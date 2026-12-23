@@ -772,7 +772,7 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
                     widget.label,
                     maxLines: 1,
                     softWrap: false,
-                    style: ShellText.cardTitle.copyWith(
+                    style: context.textRoles.cardTitle.copyWith(
                       color: colors.panelText,
                       fontSize: 18,
                       fontWeight: FontWeight.w500,
