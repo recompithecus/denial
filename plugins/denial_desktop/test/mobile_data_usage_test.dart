@@ -94,6 +94,27 @@ void main() {
     expect(shown.cutOff, isFalse);
   });
 
+  test('reached, then the link goes down before divergence counts again', () {
+    final shown = line(
+      usage(total: 10 * _gb, state: DataUsageState.reached),
+      network: dataOff,
+    )!;
+    expect(shown.subtitle, 'Off at 10 GB limit');
+    expect(shown.cutOff, isTrue);
+  });
+
+  test('switched off but the session still up is not off yet', () {
+    const goingDown = MobileNetworkSnapshot(
+      modemPath: '/org/dmail',
+      connected: true,
+    );
+    final shown = line(
+      usage(total: 10 * _gb, state: DataUsageState.cut),
+      network: goingDown,
+    )!;
+    expect(shown.subtitle, 'Limit reached, still on');
+  });
+
   test('reached: the limit could not turn data off', () {
     expect(
       line(usage(total: 10 * _gb, state: DataUsageState.reached)),
