@@ -583,9 +583,16 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
 /// Independent feedback also appears before the password panel is opened.
 /// It stays on the screen, and above the PIN pad while one is up.
 class _LockFingerprintFeedback extends StatelessWidget {
-  const _LockFingerprintFeedback({required this.visible, required this.pad});
+  const _LockFingerprintFeedback({
+    required this.visible,
+    required this.exhausted,
+    required this.pad,
+  });
 
   final bool visible;
+
+  /// That finger was one too many: the PIN is next.
+  final bool exhausted;
 
   /// The size of the stage a PIN pad shows in, and null without one.
   final Size? pad;
@@ -682,7 +689,9 @@ class _LockFingerprintFeedback extends StatelessWidget {
                     SizedBox(width: look.hintGap),
                     Flexible(
                       child: Text(
-                        context.l10n.lockFingerprintNotRecognized,
+                        exhausted
+                            ? context.l10n.lockPinAfterFingerprints
+                            : context.l10n.lockFingerprintNotRecognized,
                         style: ShellText.base
                             .merge(look.hintText)
                             .copyWith(color: colors.textPrimary),
