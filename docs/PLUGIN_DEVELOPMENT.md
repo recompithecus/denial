@@ -945,10 +945,19 @@ version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
 
-The shell follows the folder with inotify, so it sees the file replaced,
-written, created or deleted, also in a folder made later. It cannot see a
-symlink above the folder change (a Nix profile switch) or a symlinked file's
-target edited in place; the next change of any shell setting reads it again.
+Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
+to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a
+PIN digit's share of its key (`lock.digitShare`, 0.3 to 0.9) and a drawer
+tile's width (`home.drawer.tileMaxWidth`, from 24). A spring must settle, its
+slowest decay at least 1 per second. Whatever a file sets, the lock's PIN pad
+gets its room first (`lock_pin_fit.dart`): a widget that is needed to get into
+the phone holds in its layout, not by a file's ranges.
+
+The shell follows the themes folder and the two above it with inotify, so it
+sees the file replaced, written, created or deleted, and those folders made,
+renamed away or, being links, turned. It cannot see a change above the data
+folder (a Nix profile switch) or a symlinked file's target edited in place;
+the next change of any shell setting reads it again.
 
 `ShellThemeFile.sectionOf(tokens)` writes compiled tokens as a `shell` section,
 to turn a plugin's theme into a file. A field added to a token class needs its
