@@ -26,6 +26,10 @@ abstract interface class ShellThemeFields {
     T? current,
     T Function(ShellThemeFields fields, T? current) read,
   );
+
+  /// Refuses the section, saying [why], unless the fields just read are
+  /// right together.
+  void check(bool right, String why);
 }
 
 /// Reads fields from decoded JSON. Throws a [FormatException] that names the
@@ -103,6 +107,11 @@ class ShellThemeReader implements ShellThemeFields {
       (fields) => read(fields, current),
     );
   }
+
+  @override
+  void check(bool right, String why) {
+    if (!right) throw FormatException('$_path: $why');
+  }
 }
 
 /// Records every field's current value as JSON.
@@ -140,6 +149,9 @@ class ShellThemeWriter implements ShellThemeFields {
     }
     return object<T>(key, current, read);
   }
+
+  @override
+  void check(bool right, String why) {}
 }
 
 /// One kind of value: how it looks in a file, both ways.

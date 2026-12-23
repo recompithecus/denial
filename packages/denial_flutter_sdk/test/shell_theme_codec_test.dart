@@ -270,6 +270,65 @@ void main() {
     range('home.drawer.tileMaxWidth', [24, 10000], [0, 23]);
   });
 
+  test('a spring settles, whichever of its values a file gives', () {
+    Map<String, Object?> spring(Map<String, num> values) => {
+      'motion': {'spring': values},
+    };
+    void settles(Map<String, num> values) => _read(spring(values));
+    void never(Map<String, num> values) => expect(
+      () => _read(spring(values)),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          startsWith('shell.motion.spring'),
+        ),
+      ),
+      reason: '$values',
+    );
+
+    settles({'stiffness': 10000, 'damping': 1000});
+    never({'stiffness': 10000.1});
+    never({'damping': 1000.1});
+    // Under critical damping the rate is c / 2.
+    settles({'stiffness': 520, 'damping': 2});
+    never({'stiffness': 520, 'damping': 1.99});
+    // Critical, at the least rate.
+    settles({'stiffness': 1, 'damping': 2});
+    // Over it: one per second at stiffness = damping - 1.
+    settles({'stiffness': 99, 'damping': 100});
+    never({'stiffness': 98.9, 'damping': 100});
+    settles({'stiffness': 999, 'damping': 1000});
+    never({'stiffness': 998.999, 'damping': 1000});
+    settles({'stiffness': 900, 'damping': 901});
+    never({'stiffness': 900, 'damping': 902});
+    settles({'stiffness': 59, 'damping': 60});
+    never({'stiffness': 58, 'damping': 60});
+    // One value alone goes with Denial's other: 520 and 44.
+    settles({'damping': 521});
+    never({'damping': 522});
+    never({'damping': 1.9});
+    settles({'stiffness': 43});
+    never({'stiffness': 42.9});
+    // A heavier thing settles slower: c / 2m.
+    settles({'mass': 10, 'damping': 20});
+    never({'mass': 10, 'damping': 19.9});
+    settles({'mass': 2, 'stiffness': 98, 'damping': 100});
+    never({'mass': 2, 'stiffness': 97.9, 'damping': 100});
+    // Every spring the shell has itself passes.
+    for (final own in [
+      Motion.gentle,
+      Motion.snappy,
+      Motion.iconReturn,
+      Motion.bouncy,
+    ]) {
+      settles({
+        'mass': own.mass,
+        'stiffness': own.stiffness,
+        'damping': own.damping,
+      });
+    }
+  });
 
   test('a whole number may be written 90 or 90.0', () {
     final tokens = _read(
@@ -284,6 +343,19 @@ void main() {
     expect(tokens.home.drawer.minColumns, 5);
   });
 
+  test('every colour field keeps its alpha', () {
+    // Each of the shell's colours is a Color, which holds one.
+    final fields = fieldsOf(ShellDesignTokens.denial);
+    final colours = [
+      for (final MapEntry(:key, :value) in fields.entries)
+        if (value is Color) key,
+    ];
+    expect(colours, isNotEmpty);
+    for (final path in colours) {
+      final read = _read(_with({}, path, '#80123456'));
+      expect(fieldsOf(read)[path], const Color(0x80123456), reason: path);
+    }
+  });
 
   test('an optional object without a part it needs is refused', () {
     expect(

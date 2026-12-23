@@ -59,6 +59,9 @@ class RecordingFields implements ShellThemeFields {
     }
     return object<T>(key, current, read);
   }
+
+  @override
+  void check(bool right, String why) {}
 }
 
 /// Every field of [tokens] but its id, by path.

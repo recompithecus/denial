@@ -56,9 +56,20 @@ BoxShadow _shadow(ShellThemeFields f, BoxShadow d) => BoxShadow(
   spreadRadius: f.field('spreadRadius', d.spreadRadius, As.signed),
 );
 
-SpringDescription _spring(ShellThemeFields f, SpringDescription d) =>
-    SpringDescription(
-      mass: f.field('mass', d.mass, As.ratio),
-      stiffness: f.field('stiffness', d.stiffness, As.stiffness),
-      damping: f.field('damping', d.damping, As.damping),
-    );
+SpringDescription _spring(ShellThemeFields f, SpringDescription d) {
+  final spring = SpringDescription(
+    mass: f.field('mass', d.mass, As.ratio),
+    stiffness: f.field('stiffness', d.stiffness, As.stiffness),
+    damping: f.field('damping', d.damping, As.damping),
+  );
+  // It settles: its slowest part dies away by at least 1 per second, or it
+  // keeps the screen redrawing. For mass 1, damping >= 2 and stiffness >=
+  // damping - 1. The pair, so a file that gives one value is checked with
+  // Denial's other.
+  final SpringDescription(:mass, :stiffness, :damping) = spring;
+  f.check(
+    damping >= 2 * mass && stiffness >= damping - mass,
+    'the spring never settles: its slowest decay is under 1 per second',
+  );
+  return spring;
+}
