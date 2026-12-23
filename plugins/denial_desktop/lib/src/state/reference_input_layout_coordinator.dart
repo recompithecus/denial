@@ -151,6 +151,7 @@ class ReferenceInputLayoutCoordinator {
           shortcuts: shortcuts,
           shape: keyboardShape,
           stripOverHalves: stripOverHalves,
+          appScale: appScale,
         ).top,
       );
       _publishInputLayout(
