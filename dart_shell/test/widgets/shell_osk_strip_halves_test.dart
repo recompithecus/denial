@@ -28,7 +28,7 @@ double _panelHeight(Size view, {required bool halves}) =>
     ReferenceShellMetrics.edgePanelHeight(
       view,
       shortcuts: false,
-      split: true,
+      shape: (split: true, height: 1.0),
       stripOverHalves: halves,
     ) -
     ReferenceShellMetrics.oskHandleHeight;
@@ -111,16 +111,31 @@ void main() {
         final between = ReferenceShellMetrics.edgePanelHeight(
           view,
           shortcuts: false,
-          split: true,
+          shape: (split: true, height: 1.0),
         );
         final halves = ReferenceShellMetrics.edgePanelHeight(
           view,
           shortcuts: false,
-          split: true,
+          shape: (split: true, height: 1.0),
           stripOverHalves: true,
         );
         expect(halves - between, ReferenceShellMetrics.oskHalvesStripHeight);
         expect(ReferenceShellMetrics.oskHalvesStripHeight, 40);
+      });
+
+      test('osk.height sizes the keys; the strip keeps its height', () {
+        double height(double keys, {required bool halves}) =>
+            ReferenceShellMetrics.edgePanelHeight(
+              view,
+              shortcuts: false,
+              shape: (split: true, height: keys),
+              stripOverHalves: halves,
+            );
+        expect(height(1.2, halves: false), greaterThan(height(1, halves: false)));
+        expect(
+          height(1.2, halves: true) - height(1.2, halves: false),
+          closeTo(ReferenceShellMetrics.oskHalvesStripHeight, 0.01),
+        );
       });
 
       testWidgets('the keys keep their size and move down by the strip', (
@@ -257,7 +272,7 @@ void main() {
       ReferenceShellMetrics.edgePanelHeight(
         _wide.view,
         shortcuts: false,
-        split: true,
+        shape: (split: true, height: 1.0),
       ),
       274,
     );

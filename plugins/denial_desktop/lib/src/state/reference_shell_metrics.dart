@@ -2,6 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+/// The user's choices the keyboard's size follows. [split]: a keyboard wide
+/// enough for it splits (`osk.split`). [height]: its keys' height against the
+/// tuned one (`osk.height`).
+typedef OskShape = ({bool split, double height});
+
 class ReferenceShellMetrics {
   const ReferenceShellMetrics._();
 
@@ -142,14 +147,14 @@ class ReferenceShellMetrics {
   static bool oskShortcutsAtSides(Size viewSize, {required bool split}) =>
       viewSize.width > viewSize.height && !oskSplit(viewSize, split: split);
 
-  /// [shortcuts]: a portrait keyboard shows its row of shortcut keys.
-  /// [split]: a wide keyboard splits, as in [oskSplit].
+  /// [shortcuts]: a portrait keyboard shows its row of shortcut keys. Only the
+  /// keys follow the [shape]'s height; handle, strip and shortcut row stay.
   /// [stripOverHalves]: a split keyboard has its suggestions along its top
   /// edge, over the halves (layout C).
   static double edgePanelHeight(
     Size viewSize, {
     required bool shortcuts,
-    required bool split,
+    required OskShape shape,
     bool stripOverHalves = false,
   }) {
     if (viewSize.height <= 0.0) {
@@ -163,18 +168,19 @@ class ReferenceShellMetrics {
     final share = landscape ? 0.40 : 0.30;
     final keys = (viewSize.height * share).clamp(0.0, edgePanelKeysMaxHeight);
     final double body;
-    if (oskSplit(viewSize, split: split)) {
+    if (oskSplit(viewSize, split: shape.split)) {
       body =
-          math.min(keys + oskSuggestionStripHeight, oskSplitKeysMaxHeight) +
+          math.min(keys + oskSuggestionStripHeight, oskSplitKeysMaxHeight) *
+              shape.height +
           (stripOverHalves ? oskHalvesStripHeight : 0.0);
     } else {
       final row = shortcuts && !landscape ? oskShortcutRowExtent : 0.0;
-      body = keys + row + oskSuggestionStripHeight;
+      body = keys * shape.height + row + oskSuggestionStripHeight;
     }
     return math
         .max(
           body + oskHandleHeight,
-          viewSize.shortestSide * oskShortestSideShare,
+          viewSize.shortestSide * oskShortestSideShare * shape.height,
         )
         .clamp(0.0, viewSize.height)
         .toDouble();
@@ -184,14 +190,14 @@ class ReferenceShellMetrics {
     Size viewSize,
     double progress, {
     required bool shortcuts,
-    required bool split,
+    required OskShape shape,
     bool stripOverHalves = false,
   }) {
     final height =
         edgePanelHeight(
           viewSize,
           shortcuts: shortcuts,
-          split: split,
+          shape: shape,
           stripOverHalves: stripOverHalves,
         ) *
         progress.clamp(0.0, 1.0);
@@ -201,14 +207,14 @@ class ReferenceShellMetrics {
   static Rect edgePanelScrollStripRect(
     Size viewSize, {
     required bool shortcuts,
-    required bool split,
+    required OskShape shape,
     bool stripOverHalves = false,
   }) {
     final width = edgePanelScrollStripWidth.clamp(0.0, viewSize.width);
     final panelHeight = edgePanelHeight(
       viewSize,
       shortcuts: shortcuts,
-      split: split,
+      shape: shape,
       stripOverHalves: stripOverHalves,
     );
     return Rect.fromLTWH(
@@ -224,14 +230,14 @@ class ReferenceShellMetrics {
     required double progress,
     required bool scrollStripVisible,
     required bool shortcuts,
-    required bool split,
+    required OskShape shape,
     bool stripOverHalves = false,
   }) {
     final panel = edgePanelRect(
       viewSize,
       progress,
       shortcuts: shortcuts,
-      split: split,
+      shape: shape,
       stripOverHalves: stripOverHalves,
     );
     return <Rect>[
@@ -244,7 +250,7 @@ class ReferenceShellMetrics {
         edgePanelScrollStripRect(
           viewSize,
           shortcuts: shortcuts,
-          split: split,
+          shape: shape,
           stripOverHalves: stripOverHalves,
         ),
     ];
@@ -288,14 +294,14 @@ class ReferenceShellMetrics {
     double keyboardProgress, {
     bool stripOverHalves = false,
     required bool shortcuts,
-    required bool split,
+    required OskShape shape,
   }) {
     final bottom = edgePanelRect(
       viewSize,
       keyboardProgress,
       stripOverHalves: stripOverHalves,
       shortcuts: shortcuts,
-      split: split,
+      shape: shape,
     ).top;
     final top = statusBarHeight.clamp(0.0, bottom).toDouble();
     return Rect.fromLTWH(

@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/osk_strip_halves.dart';
@@ -45,7 +45,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
         (state) => (state.edgePanelVisible, state.oskShortcuts),
       ),
     );
-    final split = ref.watch(oskSplitProvider);
+    final shape = ref.watch(oskShapeProvider);
     final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
     final edgePanelDrag = ref
         .read(referenceShellProvider.notifier)
@@ -86,7 +86,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     keyboard,
                     stripOverHalves: stripOverHalves,
                     shortcuts: shortcuts,
-                    split: split,
+                    shape: shape,
                   );
                   return TweenAnimationBuilder<double>(
                     key: ValueKey<String>(
