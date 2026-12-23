@@ -430,7 +430,7 @@ void main() {
     // The key's letter and the balloon's.
     expect(find.text('g'), findsNWidgets(2));
     await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(ShellMotionScale.longestEcho);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(find.text('g'), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
