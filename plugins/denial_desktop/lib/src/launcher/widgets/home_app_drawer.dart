@@ -22,6 +22,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../state/osk_shape.dart';
 import '../../state/osk_strip_halves.dart';
+import '../../state/osk_app_scale.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
 import '../../widgets/edge_panel_layer.dart' show KeyboardRide;
@@ -380,6 +381,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
             ),
             shape: ref.watch(oskShapeProvider),
             stripOverHalves: ref.watch(oskStripOverHalvesProvider),
+            appScale: ref.watch(oskAppScaleProvider),
           )
         : 0.0;
     final barClearance = padding.bottom + _barClearance;
