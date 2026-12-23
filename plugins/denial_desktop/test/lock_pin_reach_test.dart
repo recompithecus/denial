@@ -53,6 +53,8 @@ final List<(List<String>, List<num>)> _numbers = () {
   );
   final found = <(List<String>, List<num>)>[];
   void visit(Object? json, List<String> path) {
+    // A spring is taken as a pair, and never moves the pad.
+    if (path.last == 'spring') return;
     if (json is Map<String, Object?>) {
       json.forEach((key, value) => visit(value, [...path, key]));
     } else if (json is num) {
