@@ -1,5 +1,6 @@
 // Theme files on a real file system: which file gives a theme, what a bad
 // one does, and that the shell follows a change without reading in between.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -119,6 +120,44 @@ void main() {
     expect(await files.read('quiet'), isNull);
     expect(log, hasLength(1));
   });
+
+  test('whatever goes wrong while reading refuses and keeps the last good '
+      'theme', () async {
+    String nested(int depth) => '${'[' * depth}${']' * depth}';
+    String raw(String shell, [String apps = '{}']) =>
+        '{"format":1,"id":"quiet","shell":$shell,"apps":$apps}';
+    final bad = {
+      'an endless number': raw('{"radii":{"base":1e999}}'),
+      'an endless number in an unknown field': raw('{"glow":1e999}'),
+      'lists 60000 deep': raw('{"glow":${nested(60000)}}'),
+      'lists 60000 deep in a known field': raw('{"radii":${nested(60000)}}'),
+    };
+    for (final MapEntry(key: name, value: text) in bad.entries) {
+      log.clear();
+      files = ShellThemeFiles([home.path]);
+      file().writeAsStringSync(text);
+      expect(await files.read('quiet'), isNull, reason: name);
+      expect(await files.read('quiet'), isNull, reason: name);
+      expect(log, hasLength(1), reason: name);
+
+      file().writeAsStringSync(_file(shell: _base(6)));
+      final good = await files.read('quiet');
+      file().writeAsStringSync(text);
+      expect(identical(await files.read('quiet'), good), isTrue, reason: name);
+      expect(good, isNotNull);
+      expect(log, hasLength(2), reason: name);
+      expect(log.join().length, lessThan(600), reason: name);
+    }
+    // The apps' section is not looked at, however wrong.
+    log.clear();
+    for (final apps in ['1e999', '{"x":${nested(60000)}}']) {
+      file().writeAsStringSync(raw('{"radii":{"base":7}}', apps));
+      expect((await files.read('quiet'))?.radii.base, 7);
+    }
+    expect(log, isEmpty);
+  });
+
+
 
   test('only a theme\'s id opens a file, and never denial', () async {
     file('denial').writeAsStringSync(_file(id: 'denial', shell: _base(3)));
@@ -283,6 +322,9 @@ void main() {
       await changed();
       expect((await files.read('quiet'))?.radii.base, 7);
     });
+
+
+
 
     test('a profile switched above the folder is found by arming', () async {
       for (final (name, base) in [('one', 6), ('two', 7)]) {

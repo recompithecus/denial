@@ -203,7 +203,7 @@ void main() {
       'radii.nestedShare': [0, -0.5, 11],
       'states.veil': [-0.1, 1.1],
       'states.opaqueTiers': ['yes', 1],
-      'motion.quick': [-1, 90.5, '90', 1000000],
+      'motion.quick': [-1, 90.5, '90', 1000000, double.infinity],
       'motion.spring.stiffness': [0, -3],
       'type.touch.body.size': [0, -14],
       'type.touch.body.weight': [0, 1001, 400.5, 'bold'],
@@ -239,6 +239,10 @@ void main() {
       }
     });
   });
+
+
+
+
 
   test('an optional object without a part it needs is refused', () {
     expect(

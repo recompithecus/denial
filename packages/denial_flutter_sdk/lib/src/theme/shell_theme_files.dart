@@ -32,7 +32,7 @@ class ShellThemeFiles {
     final String text;
     try {
       text = await _readText(path);
-    } on Exception catch (error) {
+    } catch (error) {
       return _refuse(id, path, '$error', error);
     }
     final last = _versions[id];
@@ -54,8 +54,10 @@ class ShellThemeFiles {
         debugPrint('Theme file $path: unknown ${unknown.join(', ')}');
       }
       return tokens;
-    } on FormatException catch (error) {
-      return _refuse(id, path, text, error.message);
+    } catch (error) {
+      // Whatever goes wrong: a deeply nested file overflows the stack and an
+      // endless number cannot be written back, and neither is an Exception.
+      return _refuse(id, path, text, error);
     }
   }
 
@@ -64,10 +66,15 @@ class ShellThemeFiles {
     String id,
     String path,
     String content,
-    Object reason,
+    Object error,
   ) {
     final last = _versions[id];
     if (last?.content != content) {
+      final reason = switch (error) {
+        FormatException(:final message) => message,
+        FileSystemException() => '$error',
+        _ => 'it cannot be read (${error.runtimeType})',
+      };
       debugPrint(
         'Theme file $path refused: $reason'
         '${last?.tokens == null ? '' : '; keeping its last good version'}',
