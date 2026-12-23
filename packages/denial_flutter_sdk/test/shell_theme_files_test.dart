@@ -323,7 +323,69 @@ void main() {
       expect((await files.read('quiet'))?.radii.base, 7);
     });
 
+    test('denial/ renamed away and made again', () async {
+      file().writeAsStringSync(_file());
+      await follow([home.path]).arm();
+      for (final away in ['one', 'two']) {
+        home.parent.renameSync('${root.path}/$away');
+        await changed();
+        home.createSync(recursive: true);
+        file().writeAsStringSync(_file(shell: _base(6)));
+        await changed();
+        // The folder made again is the one followed, not the one moved.
+        file(
+          'quiet',
+          Directory('${root.path}/$away/themes'),
+        ).writeAsStringSync(_file(shell: _base(7)));
+        await quiet();
+        file().writeAsStringSync(_file(shell: _base(8)));
+        await changed();
+      }
+      // Away and back between two looks.
+      home.parent.renameSync('${root.path}/three');
+      home.createSync(recursive: true);
+      await changed();
+      file().writeAsStringSync(_file(shell: _base(9)));
+      await changed();
+    });
 
+    test('a link to the themes folder, or above it, turned', () async {
+      for (final name in ['a', 'b']) {
+        final folder = Directory('${root.path}/$name/themes')
+          ..createSync(recursive: true);
+        file('quiet', folder).writeAsStringSync(_file());
+      }
+      final data = Directory('${root.path}/data')..createSync();
+      void turn(String link, String target) => Link('${data.path}/.tmp')
+        ..createSync(target)
+        ..renameSync(link);
+
+      final denial = '${data.path}/denial';
+      turn(denial, '${root.path}/a');
+      await follow(['$denial/themes']).arm();
+      turn(denial, '${root.path}/b');
+      await changed();
+      file(
+        'quiet',
+        Directory('${root.path}/b/themes'),
+      ).writeAsStringSync(_file(shell: _base(6)));
+      await changed();
+
+      watch.cancel();
+      Link(denial).deleteSync();
+      Directory(denial).createSync();
+      final themes = '$denial/themes';
+      turn(themes, '${root.path}/a/themes');
+      changes = 0;
+      await follow([themes]).arm();
+      turn(themes, '${root.path}/b/themes');
+      await changed();
+      file(
+        'quiet',
+        Directory('${root.path}/b/themes'),
+      ).writeAsStringSync(_file(shell: _base(7)));
+      await changed();
+    });
 
     test('a folder that cannot be watched is logged once and left', () async {
       file().writeAsStringSync(_file());
