@@ -233,12 +233,8 @@ void main() {
           'layer, and moves nothing', (tester) async {
         final board = OskBoard(tester, _asama);
         const change = Duration(milliseconds: 200);
-        Future<void> show(ShellKeyboardShape shape) => board.show(
-          shapeTokens(shape),
-          editor: oskEditor,
-          shortcuts: true,
-          change: change,
-        );
+        Future<void> show(ShellKeyboardShape shape) =>
+            board.show(shapeTokens(shape), editor: oskEditor, change: change);
 
         await show(from);
         final panel = tester.getRect(find.byType(ShellOskPanel));
@@ -282,7 +278,12 @@ void main() {
         expect(board.takeSent(), ['{']);
         // A held Ctrl holds.
         await board.tap('Letters');
-        await board.tap('Control');
+        final hold = await tester.startGesture(
+          board.rectOf('Numbers and symbols').center,
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        await hold.up();
+        await tester.pump();
         await show(to);
         await tester.pump(change);
         await board.type('c');
