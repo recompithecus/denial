@@ -966,7 +966,8 @@ and not measured; with GLES there is no such path.
     },
     "states": { "opaqueTiers": true, "inFlowOutlines": false },
     "motion": { "quick": 150 },
-    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null }
+    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null },
+    "components": { "keyboard": "flat" }
   }
 }
 ```
@@ -1023,6 +1024,11 @@ to its shape, or takes `context.floatingShadow()` in a `ShellSurfaceDecoration`.
 `components` picks the shape of a whole part of the shell, each from a list the
 shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
 one strip in the theme's ground whose parts move into a menu as it narrows.
+`keyboard` is the on-screen keyboard: `outlined`, Denial's own, or `flat`, caps
+without outlines in two tiers of fill, with line icons and a balloon joined to
+the held key, which takes its type, weights, corners and timing from the theme. Both have the same
+keys in the same places and are as tall; the input deck's keyboard is always
+Denial's.
 `glyphs` is `plate`, a disc under the glyph that leads a row, or `bare`.
 
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0

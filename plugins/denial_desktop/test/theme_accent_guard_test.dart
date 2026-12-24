@@ -33,14 +33,14 @@ const _on = <String, String>{
       'the glyph of a joined network',
   'denial_desktop/lib/src/widgets/notification_center.dart':
       'the button of a quiet mode',
+  'denial_desktop/lib/src/widgets/osk/osk_sheet_look.dart':
+      'the glyph or word of a flat key that is on: Shift, Ctrl, Alt, Super',
   'denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart':
       'the glyph of a tile',
 };
 
 /// Files that still read the accent by its colour, and why.
 const _raw = <String, String>{
-  'denial_desktop/lib/src/widgets/osk/osk_sheet_look.dart':
-      'Shift\'s arrow; the keyboard has a look of its own',
   'denial_desktop/lib/src/widgets/osk/shell_osk_panel.dart':
       'the keyboard as Denial draws it',
 };
