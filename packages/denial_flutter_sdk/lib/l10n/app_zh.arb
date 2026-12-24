@@ -1827,5 +1827,8 @@
   "selectionActionCut": "剪切",
   "selectionActionPaste": "粘贴",
   "selectionActionSelectAll": "全选",
-  "selectionActionDismiss": "关闭选择操作"
+  "selectionActionDismiss": "关闭选择操作",
+  "systemBarMore": "更多",
+  "systemBarPowerSettings": "电源设置",
+  "systemBarWorkspacePosition": "{active} / {total}"
 }

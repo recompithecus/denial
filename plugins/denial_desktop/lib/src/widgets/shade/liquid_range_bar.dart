@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 
 import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
     show HapticsService, hapticsServiceProvider;
@@ -254,13 +255,11 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
             ? colors.hairlineSoft
             : colors.hairlineSoft.withValues(alpha: 0),
       ),
-      fill: dim(states.accentFills ? theme.accent : colors.textSecondary),
+      fill: dim(theme.level),
       ink: dim(colors.panelText),
-      inkOnFill: dim(
-        states.accentFills
-            ? theme.accentPalette.onPrimary
-            : colors.panelBackground.withValues(alpha: 1),
-      ),
+      inkOnFill: dim(theme.onLevel),
+      weight: context.textWeight(FontWeight.w600),
+      family: theme.paintedFontFamily,
     );
     String read(double value) =>
         widget.valueText?.call(value) ?? '${(value * 100).round()}%';
@@ -306,6 +305,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
                           colors: palette,
                           radius: radius,
                           icon: widget.icon,
+                          icons: ShellIconScope.of(context),
                           belowIcon: widget.detent?.belowIcon,
                           readout: widget.readout,
                           iconSize: 24 * widget.iconScale,
@@ -436,6 +436,8 @@ class _LiquidBarColors {
     required this.fill,
     required this.ink,
     required this.inkOnFill,
+    required this.weight,
+    required this.family,
   });
 
   final Color track;
@@ -443,6 +445,8 @@ class _LiquidBarColors {
   final Color fill;
   final Color ink;
   final Color inkOnFill;
+  final FontWeight weight;
+  final String? family;
 
   @override
   bool operator ==(Object other) =>
@@ -451,10 +455,13 @@ class _LiquidBarColors {
       other.rim == rim &&
       other.fill == fill &&
       other.ink == ink &&
-      other.inkOnFill == inkOnFill;
+      other.inkOnFill == inkOnFill &&
+      other.weight == weight &&
+      other.family == family;
 
   @override
-  int get hashCode => Object.hash(track, rim, fill, ink, inkOnFill);
+  int get hashCode =>
+      Object.hash(track, rim, fill, ink, inkOnFill, weight, family);
 }
 
 class _LiquidBarMotion extends ChangeNotifier {

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -34,10 +35,9 @@ class WallpaperSearchField extends StatelessWidget {
         decoration: BoxDecoration(
           color: theme.panelColor(context.shellColors.panelBackground),
           borderRadius: BorderRadius.circular(theme.nestedPanelRadius),
-          border: Border.all(
-            color: focusNode.hasFocus
-                ? accent.primary
-                : context.shellColors.hairline,
+          border: context.shellTheme.flowBorder(
+            focused: focusNode.hasFocus,
+            own: context.shellColors.hairline,
           ),
         ),
         child: SizedBox(
@@ -46,7 +46,7 @@ class WallpaperSearchField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   Icons.search_rounded,
                   size: 23,
                   color: context.shellColors.textSecondary,
@@ -79,7 +79,7 @@ class WallpaperSearchField extends StatelessWidget {
                           onEditingComplete: () {},
                           onSubmitted: (_) => onSubmit(),
                           style: ShellText.base.copyWith(fontSize: 15),
-                          cursorColor: accent.primary,
+                          cursorColor: context.shellTheme.caret,
                           backgroundCursorColor:
                               context.shellColors.textSecondary,
                           selectionColor: accent.selection,
@@ -94,7 +94,7 @@ class WallpaperSearchField extends StatelessWidget {
                     onTap: onClear,
                     child: SizedBox.square(
                       dimension: 34,
-                      child: Icon(
+                      child: ShellIcon(
                         Icons.close_rounded,
                         size: 20,
                         color: context.shellColors.textSecondary,
@@ -127,21 +127,21 @@ class WallpaperStatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.panelColor(context.shellColors.panelBackground),
         borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-        border: Border.all(color: context.shellColors.hairline),
+        border: context.floatingBorder,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: context.shellColors.textSecondary),
+            ShellIcon(icon, size: 18, color: context.shellColors.textSecondary),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: context.shellColors.textSecondary,
                 ),
               ),
@@ -164,7 +164,7 @@ class WallpaperFolderHint extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ExcludeSemantics(
-          child: Icon(
+          child: ShellIcon(
             Icons.folder_outlined,
             size: 16,
             color: context.shellColors.textTertiary,
@@ -209,7 +209,11 @@ class WallpaperNetworkWarning extends StatelessWidget {
           child: Row(
             children: [
               ExcludeSemantics(
-                child: Icon(Icons.cloud_off_rounded, size: 18, color: warning),
+                child: ShellIcon(
+                  Icons.cloud_off_rounded,
+                  size: 18,
+                  color: warning,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -283,13 +287,17 @@ class _WallpaperRetryButtonState extends State<_WallpaperRetryButton> {
               shape: BoxShape.circle,
               border: Border.all(
                 color: _focused
-                    ? ShellTheme.of(context).accent
+                    ? context.shellTheme.focusLine
                     : widget.color.withValues(alpha: 0.28),
               ),
             ),
             child: SizedBox.square(
               dimension: 34,
-              child: Icon(Icons.refresh_rounded, size: 19, color: widget.color),
+              child: ShellIcon(
+                Icons.refresh_rounded,
+                size: 19,
+                color: widget.color,
+              ),
             ),
           ),
         ),
@@ -310,16 +318,15 @@ class WallpaperEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final l10n = context.l10n;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (loading)
-            CircularProgressIndicator(color: accent.primary)
+            CircularProgressIndicator(color: context.shellTheme.tint)
           else
-            Icon(
+            ShellIcon(
               Icons.image_search_rounded,
               size: 52,
               color: context.shellColors.textTertiary,
@@ -329,7 +336,7 @@ class WallpaperEmptyState extends StatelessWidget {
             error == null
                 ? l10n.wallpaperNoneFound
                 : l10n.wallpaperServiceUnavailable,
-            style: ShellText.cardTitle.copyWith(
+            style: context.textRoles.cardTitle.copyWith(
               color: context.shellColors.textSecondary,
               fontSize: 15,
             ),

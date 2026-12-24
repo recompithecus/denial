@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/applications.dart' show HomeGridLayout;
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,6 +22,11 @@ class HomeDrawerMetrics {
       theme.tokens.home.drawer,
     );
   }
+
+  /// The drawer is a dark sheet in every appearance, as home is: it takes
+  /// the theme's dark colours.
+  static ShellColorScheme colorsOf(BuildContext context) =>
+      context.shellTokens.colors.dark;
 
   final ShellSpace _space;
   final ShellDrawerTokens _drawer;
@@ -119,13 +125,19 @@ class HomeDrawerMetrics {
   /// An own tile's name; null with home's tiles.
   TextStyle? get label => _drawer.label;
 
+  /// The narrowest an own tile gets, however many columns a theme asks for.
+  static const double _leastTile = 24;
+
   /// The columns for a grid [width] wide: home's [homeColumns], or as many
   /// own tiles as fit.
   int columnsFor(double width, int homeColumns) {
     final max = _drawer.tileMaxWidth;
     if (!ownTiles || max == null) return homeColumns;
-    final fit = ((width + columnGap) / (max + columnGap)).floor();
-    return math.max(_drawer.minColumns, fit);
+    int columns(double tile) =>
+        ((width + columnGap) / (tile + columnGap)).floor();
+    return math
+        .max(_drawer.minColumns, columns(math.max(max, _leastTile)))
+        .clamp(1, math.max(1, columns(_leastTile)));
   }
 
   /// A tile's height, with or without the name under its icon.

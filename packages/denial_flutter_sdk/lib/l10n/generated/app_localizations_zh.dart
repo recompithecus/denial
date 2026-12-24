@@ -2864,6 +2864,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWorkspaceSwitchingVertical => '垂直';
 
   @override
+  String get systemBarMore => '更多';
+
+  @override
+  String get systemBarPowerSettings => '电源设置';
+
+  @override
+  String systemBarWorkspacePosition(int active, int total) {
+    return '$active / $total';
+  }
+
+  @override
   String workspaceLabel(int workspace) {
     return 'Workspace $workspace';
   }

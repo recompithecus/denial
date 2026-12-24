@@ -21,8 +21,10 @@ import '../state/phone_desk.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/theme.dart';
+import 'package:denial_flutter_sdk/themes.dart' show shellThemeFileProvider;
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import '../widgets/fingerprint_mark.dart';
@@ -122,11 +124,14 @@ class DenialShell extends ConsumerWidget {
     final accent = ref.watch(
       shellAccentProvider.select((accent) => accent.color),
     );
-    final light = appearance.transparencyMode == ShellTransparencyMode.glass
+    final tokens = watchShellDesignTokens(ref);
+    final transparency =
+        tokens.surfaces?.transparencyMode ?? appearance.transparencyMode;
+    final light = transparency == ShellTransparencyMode.glass
         ? appearance.glass.appearance == ShellGlassAppearance.light
         : appearance.colorSchemePreference.effectiveBrightness ==
               Brightness.light;
-    final colors = light ? ShellColorScheme.light : ShellColorScheme.dark;
+    final colors = light ? tokens.colors.light : tokens.colors.dark;
     // deniald sets it where translucent windows are too heavy for the memory.
     final opaqueWindows =
         !appearance.windowTransparencyAccepted &&
@@ -150,7 +155,7 @@ class DenialShell extends ConsumerWidget {
           ? 1
           : appearance.unfocusedWindowOpacity,
       liquidAnimations: appearance.liquidAnimations,
-      tokens: ref.watch(shellThemeCatalogProvider).resolve(appearance.theme),
+      tokens: tokens,
     );
     final scene = effectivePresentation == ReferenceShellProfile.mobile
         ? _PhoneDeskScene(
@@ -197,26 +202,30 @@ class DenialShell extends ConsumerWidget {
           : const [],
       pairingSurfaceBuilder: pairingSurfaceBuilder,
       onLocked: onLocked,
-      child: AnimatedShellTheme(
-        data: theme,
-        duration: Motion.scaled(const Duration(milliseconds: 200)),
-        child: DenialLocalizationScope(
-          locale: presentation.locale,
-          twentyFourHourClock: presentation.twentyFourHourClock,
-          child: LowBatteryNotificationBinding(
-            child: NetworkSignInNotificationBinding(
-              child: _ShellEnvironment(
-                profile: effectivePresentation,
-                child: ShellSettingsPagesBinding(
-                  pages: settingsPages,
-                  child: ShellWindowRulesBinding(
-                    rules: windowRules,
-                    child: DesktopBenchmarkBinding(
-                      // Over everything, the lock screen and cursor included,
-                      // while the session ends.
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [content, const SessionEndingScreen()],
+      // The theme's icons come in the same frame as the rest of it.
+      child: ShellIconScope(
+        family: ref.watch(shellThemeFileProvider).icons,
+        child: AnimatedShellTheme(
+          data: theme,
+          duration: Motion.scaled(const Duration(milliseconds: 200)),
+          child: DenialLocalizationScope(
+            locale: presentation.locale,
+            twentyFourHourClock: presentation.twentyFourHourClock,
+            child: LowBatteryNotificationBinding(
+              child: NetworkSignInNotificationBinding(
+                child: _ShellEnvironment(
+                  profile: effectivePresentation,
+                  child: ShellSettingsPagesBinding(
+                    pages: settingsPages,
+                    child: ShellWindowRulesBinding(
+                      rules: windowRules,
+                      child: DesktopBenchmarkBinding(
+                        // Over everything, the lock screen and cursor included,
+                        // while the session ends.
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [content, const SessionEndingScreen()],
+                        ),
                       ),
                     ),
                   ),

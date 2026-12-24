@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -119,7 +121,7 @@ class HomePageEditor extends StatelessWidget {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                ShellIcon(
                                   Icons.add_rounded,
                                   size: look.addGlyph,
                                   color: ShellMediaColors.lightForeground,
@@ -127,7 +129,7 @@ class HomePageEditor extends StatelessWidget {
                                 SizedBox(height: look.addGap),
                                 Text(
                                   l10n.homeEditorAddPage,
-                                  style: ShellText.cardTitle.copyWith(
+                                  style: context.textRoles.cardTitle.copyWith(
                                     color: ShellMediaColors.lightForeground,
                                   ),
                                 ),
@@ -230,7 +232,6 @@ class _HomePageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final look = context.shellTokens.home.editor;
     final radius = context.shellTheme.borderRadius(look.cardRadius);
     final removeOverhang = overhangOf(context);
@@ -258,7 +259,7 @@ class _HomePageCard extends StatelessWidget {
                   borderRadius: radius,
                   border: Border.all(
                     color: current
-                        ? accent.primary
+                        ? context.shellTheme.focusLine
                         : ShellMediaColors.lightForeground.withValues(
                             alpha: look.cardBorder,
                           ),
@@ -290,9 +291,11 @@ class _HomePageCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: context.shellColors.surfaceContainerHighest,
                       shape: BoxShape.circle,
-                      border: Border.all(color: context.shellColors.hairline),
+                      border: context.shellTheme.flowBorder(
+                        own: context.shellColors.hairline,
+                      ),
                     ),
-                    child: Icon(
+                    child: ShellIcon(
                       Icons.remove_rounded,
                       size: look.removeGlyph,
                       color: context.shellColors.panelText,
@@ -340,7 +343,6 @@ class _HomeEditorSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
     final l10n = context.l10n;
     final look = theme.tokens.home.editor;
     final radius = BorderRadius.circular(look.islandRadius);
@@ -351,95 +353,98 @@ class _HomeEditorSettings extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: look.islandMaxWidth),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: look.islandMargin),
-          child: ShellBackdropBlur(
-            separateChild: true,
-            blur: theme.effectivePanelOpacity < 1.0,
+          child: ShellFloating(
             borderRadius: radius,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.panelColor(context.shellColors.panelBackground),
-                borderRadius: radius,
-                border: Border.all(color: context.shellColors.hairline),
-              ),
-              child: SingleChildScrollView(
-                // A short screen scrolls the switches; the cards keep room.
-                child: Padding(
-                  padding: look.islandPadding,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _HomeEditorSwitch(
-                        icon: Icons.apps_rounded,
-                        label: l10n.homeEditorDrawer,
-                        detail: l10n.homeEditorDrawerDetail,
-                        value: drawer,
-                        onChanged: onDrawer,
-                      ),
-                      // Without the drawer every app is on home.
-                      if (drawer)
+            child: ShellBackdropBlur(
+              separateChild: true,
+              blur: theme.effectivePanelOpacity < 1.0,
+              borderRadius: radius,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.panelColor(context.shellColors.panelBackground),
+                  borderRadius: radius,
+                  border: context.floatingBorder,
+                ),
+                child: SingleChildScrollView(
+                  // A short screen scrolls the switches; the cards keep room.
+                  child: Padding(
+                    padding: look.islandPadding,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         _HomeEditorSwitch(
-                          icon: Icons.add_to_home_screen_rounded,
-                          label: l10n.homeEditorNewApps,
-                          detail: l10n.homeEditorNewAppsDetail,
-                          value: newAppsOnHome,
-                          onChanged: onNewAppsOnHome,
+                          icon: Icons.apps_rounded,
+                          label: l10n.homeEditorDrawer,
+                          detail: l10n.homeEditorDrawerDetail,
+                          value: drawer,
+                          onChanged: onDrawer,
                         ),
-                      if (drawer)
+                        // Without the drawer every app is on home.
+                        if (drawer)
+                          _HomeEditorSwitch(
+                            icon: Icons.add_to_home_screen_rounded,
+                            label: l10n.homeEditorNewApps,
+                            detail: l10n.homeEditorNewAppsDetail,
+                            value: newAppsOnHome,
+                            onChanged: onNewAppsOnHome,
+                          ),
+                        if (drawer)
+                          _HomeEditorSwitch(
+                            icon: Icons.keyboard_rounded,
+                            label: l10n.homeEditorDrawerKeyboard,
+                            detail: l10n.homeEditorDrawerKeyboardDetail,
+                            value: keyboardOnOpen,
+                            onChanged: onKeyboardOnOpen,
+                          ),
+                        if (drawer)
+                          _HomeEditorSwitch(
+                            icon: Icons.label_outline_rounded,
+                            label: l10n.homeEditorDrawerNames,
+                            detail: l10n.homeEditorDrawerNamesDetail,
+                            value: showLabels,
+                            onChanged: onShowLabels,
+                          ),
                         _HomeEditorSwitch(
-                          icon: Icons.keyboard_rounded,
-                          label: l10n.homeEditorDrawerKeyboard,
-                          detail: l10n.homeEditorDrawerKeyboardDetail,
-                          value: keyboardOnOpen,
-                          onChanged: onKeyboardOnOpen,
+                          icon: Icons.dock_rounded,
+                          label: l10n.homeEditorSharedRow,
+                          detail: l10n.homeEditorSharedRowDetail,
+                          value: sharedBottomRow,
+                          onChanged: onSharedBottomRow,
                         ),
-                      if (drawer)
-                        _HomeEditorSwitch(
-                          icon: Icons.label_outline_rounded,
-                          label: l10n.homeEditorDrawerNames,
-                          detail: l10n.homeEditorDrawerNamesDetail,
-                          value: showLabels,
-                          onChanged: onShowLabels,
+                        _HomeEditorAction(
+                          icon: Icons.widgets_rounded,
+                          label: l10n.homeEditorWidgets,
+                          detail: l10n.homeEditorWidgetsDetail,
+                          onTap: onOpenWidgets,
                         ),
-                      _HomeEditorSwitch(
-                        icon: Icons.dock_rounded,
-                        label: l10n.homeEditorSharedRow,
-                        detail: l10n.homeEditorSharedRowDetail,
-                        value: sharedBottomRow,
-                        onChanged: onSharedBottomRow,
-                      ),
-                      _HomeEditorAction(
-                        icon: Icons.widgets_rounded,
-                        label: l10n.homeEditorWidgets,
-                        detail: l10n.homeEditorWidgetsDetail,
-                        onTap: onOpenWidgets,
-                      ),
-                      SizedBox(height: look.doneGap),
-                      Semantics(
-                        button: true,
-                        label: l10n.homeEditorDone,
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onDone,
-                          child: Container(
-                            height: look.doneHeight,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: accent.primary,
-                              borderRadius: BorderRadius.circular(
-                                look.doneHeight / 2,
+                        SizedBox(height: look.doneGap),
+                        Semantics(
+                          button: true,
+                          label: l10n.homeEditorDone,
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onDone,
+                            child: Container(
+                              height: look.doneHeight,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: context.shellTheme.action,
+                                borderRadius: BorderRadius.circular(
+                                  look.doneHeight / 2,
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              l10n.homeEditorDone,
-                              style: ShellText.cardTitle.copyWith(
-                                color: accent.onPrimary,
+                              child: Text(
+                                l10n.homeEditorDone,
+                                style: context.textRoles.cardTitle.copyWith(
+                                  color: context.shellTheme.onAction,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -486,19 +491,12 @@ class _HomeEditorSwitch extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: look.rowPadding),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: value ? accent.container : colors.chip,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: look.rowPlate,
-                  child: Icon(
-                    icon,
-                    size: look.rowGlyph,
-                    color: value ? accent.onContainer : colors.panelText,
-                  ),
-                ),
+              ShellGlyphPlate(
+                size: look.rowPlate,
+                glyph: look.rowGlyph,
+                icon: icon,
+                fill: value ? accent.container : colors.chip,
+                ink: value ? accent.onContainer : colors.panelText,
               ),
               SizedBox(width: look.rowGap),
               Expanded(
@@ -507,7 +505,7 @@ class _HomeEditorSwitch extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: ShellText.cardTitle.copyWith(
+                      style: context.textRoles.cardTitle.copyWith(
                         color: colors.panelText,
                       ),
                     ),
@@ -530,17 +528,19 @@ class _HomeEditorSwitch extends StatelessWidget {
                 padding: EdgeInsets.all(look.switchPadding),
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 decoration: BoxDecoration(
-                  color: value ? accent.primary : colors.chip,
+                  color: value ? context.shellTheme.onMark : colors.chip,
                   borderRadius: BorderRadius.circular(
                     look.switchSize.height / 2,
                   ),
                   border: Border.all(
-                    color: value ? accent.primary : colors.hairline,
+                    color: value ? context.shellTheme.onMark : colors.hairline,
                   ),
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: value ? accent.onPrimary : colors.panelText,
+                    color: value
+                        ? context.shellTheme.onMarkInk
+                        : colors.panelText,
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox.square(dimension: look.knob),
@@ -583,19 +583,12 @@ class _HomeEditorAction extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: look.rowPadding),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.chip,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: look.rowPlate,
-                  child: Icon(
-                    icon,
-                    size: look.rowGlyph,
-                    color: colors.panelText,
-                  ),
-                ),
+              ShellGlyphPlate(
+                size: look.rowPlate,
+                glyph: look.rowGlyph,
+                icon: icon,
+                fill: colors.chip,
+                ink: colors.panelText,
               ),
               SizedBox(width: look.rowGap),
               Expanded(
@@ -604,7 +597,7 @@ class _HomeEditorAction extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: ShellText.cardTitle.copyWith(
+                      style: context.textRoles.cardTitle.copyWith(
                         color: colors.panelText,
                       ),
                     ),
@@ -619,7 +612,7 @@ class _HomeEditorAction extends StatelessWidget {
                 ),
               ),
               SizedBox(width: look.rowGap),
-              Icon(
+              ShellIcon(
                 Icons.chevron_right_rounded,
                 size: look.chevron,
                 color: colors.textSecondary,

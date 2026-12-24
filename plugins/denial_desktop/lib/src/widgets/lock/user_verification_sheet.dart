@@ -44,8 +44,8 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
   );
   late final Animation<double> _shown = CurvedAnimation(
     parent: _reveal,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
+    curve: Motion.standard,
+    reverseCurve: Motion.leave,
   );
   late final Animation<Offset> _rise = _shown.drive(_pinStageRise);
   late final AnimationController _shake = MotionController(
@@ -335,88 +335,90 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
         pointerPolicy: ShellPointerPolicy.fullScene,
         keyboardPolicy: ShellKeyboardPolicy.capture,
         compositorPolicy: ShellCompositorPolicy.exclusive,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // The app behind stays visible, dimmed, and takes no touches.
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _folded ? _cancel : () {},
-              child: _usePassword || _folded
-                  ? IgnorePointer(
-                      child: CustomPaint(
-                        painter: _PinStageScrimPainter(
-                          reveal: _shown,
-                          color: ShellMediaColors.darkness.withValues(
-                            alpha: _folded ? 0.24 : 0.42,
+        child: ShellTrustedControls(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // The app behind stays visible, dimmed, and takes no touches.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _folded ? _cancel : () {},
+                child: _usePassword || _folded
+                    ? IgnorePointer(
+                        child: CustomPaint(
+                          painter: _PinStageScrimPainter(
+                            reveal: _shown,
+                            color: ShellMediaColors.darkness.withValues(
+                              alpha: _folded ? 0.24 : 0.42,
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : null,
-            ),
-            if (_folded)
-              _UserVerificationFingerprintLink(
-                reveal: _shown,
-                focusNode: _keys,
-                onKeyEvent: _handleFoldedKey,
-                label: _usePassword ? l10n.lockUsePassword : l10n.lockUsePin,
-                onPressed: _choose,
-              )
-            else if (_usePassword)
-              _UserVerificationPasswordPanel(
-                reveal: _shown,
-                rise: _rise,
-                title: title,
-                message: message,
-                error: _wrong || waiting,
-                controller: _password,
-                focusNode: _field,
-                enabled: _acceptsInput,
-                onSubmit: _submitPassword,
-                onCancel: _cancel,
-                onUsePin: request.pinAllowed ? () => _switch(false) : null,
-              )
-            else
-              _PinStageFrame(
-                reveal: _shown,
-                interactive: _open,
-                rise: _rise,
-                focusNode: _keys,
-                onKeyEvent: _handleKey,
-                icon: Icons.lock_rounded,
-                title: title,
-                shakeOffset: _shakeOffset,
-                length: request.pinLength,
-                filled: _filled,
-                error: _wrong,
-                message: message,
-                messageColor: messageColor,
-                enabled: _acceptsInput,
-                onDigit: _press,
-                trailing: (keySize) => _busy
-                    ? SizedBox.square(dimension: keySize)
-                    : _filled == 0
-                    ? _PinTextKey(
-                        size: keySize,
-                        label: l10n.commonCancel,
-                        onPressed: _cancel,
-                      )
-                    : _PinIconKey(
-                        size: keySize,
-                        icon: Icons.backspace_outlined,
-                        label: l10n.lockPinDelete,
-                        onPressed: _delete,
-                        onLongPress: _clear,
-                      ),
-                link: request.passwordAllowed
-                    ? _PinLink(
-                        label: l10n.lockUsePassword,
-                        onPressed: () => _switch(true),
                       )
                     : null,
               ),
-          ],
+              if (_folded)
+                _UserVerificationFingerprintLink(
+                  reveal: _shown,
+                  focusNode: _keys,
+                  onKeyEvent: _handleFoldedKey,
+                  label: _usePassword ? l10n.lockUsePassword : l10n.lockUsePin,
+                  onPressed: _choose,
+                )
+              else if (_usePassword)
+                _UserVerificationPasswordPanel(
+                  reveal: _shown,
+                  rise: _rise,
+                  title: title,
+                  message: message,
+                  error: _wrong || waiting,
+                  controller: _password,
+                  focusNode: _field,
+                  enabled: _acceptsInput,
+                  onSubmit: _submitPassword,
+                  onCancel: _cancel,
+                  onUsePin: request.pinAllowed ? () => _switch(false) : null,
+                )
+              else
+                _PinStageFrame(
+                  reveal: _shown,
+                  interactive: _open,
+                  rise: _rise,
+                  focusNode: _keys,
+                  onKeyEvent: _handleKey,
+                  icon: Icons.lock_rounded,
+                  title: title,
+                  shakeOffset: _shakeOffset,
+                  length: request.pinLength,
+                  filled: _filled,
+                  error: _wrong,
+                  message: message,
+                  messageColor: messageColor,
+                  enabled: _acceptsInput,
+                  onDigit: _press,
+                  trailing: (keySize) => _busy
+                      ? SizedBox.square(dimension: keySize)
+                      : _filled == 0
+                      ? _PinTextKey(
+                          size: keySize,
+                          label: l10n.commonCancel,
+                          onPressed: _cancel,
+                        )
+                      : _PinIconKey(
+                          size: keySize,
+                          icon: Icons.backspace_outlined,
+                          label: l10n.lockPinDelete,
+                          onPressed: _delete,
+                          onLongPress: _clear,
+                        ),
+                  link: request.passwordAllowed
+                      ? _PinLink(
+                          label: l10n.lockUsePassword,
+                          onPressed: () => _switch(true),
+                        )
+                      : null,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -539,143 +541,155 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
             child: CompositedTranslation(
               translation: rise,
               devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-              child: FadeSnapshot(
-                opacity: reveal,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: context.shellColors.surfaceContainerLow,
-                      borderRadius: context.shellTheme.borderRadius(24),
-                      border: Border.all(color: context.shellColors.hairline),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: ShellText.base.copyWith(
-                                    fontSize: 21,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                              ),
-                              _MobileLockCancelButton(
-                                label: l10n.commonCancel,
-                                onPressed: onCancel,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              message,
-                              style: ShellText.base.copyWith(
-                                color: error
-                                    ? context.shellColors.performanceBad
-                                    : context.shellColors.textSecondary,
-                                fontSize: 13,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Semantics(
-                            label: l10n.lockPasswordObscured,
-                            textField: true,
-                            obscured: true,
-                            child: TextFieldTapRegion(
-                              child: AnimatedBuilder(
-                                animation: focusNode,
-                                builder: (context, child) => DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: context.shellColors.background
-                                        .withValues(alpha: 0.72),
-                                    borderRadius: context.shellTheme
-                                        .borderRadius(14),
-                                    border: Border.all(
-                                      color: focusNode.hasFocus
-                                          ? accent.primary
-                                          : context.shellColors.hairline,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                // Outside the snapshot, which is no larger than the sheet.
+                child: ShellFloating(
+                  borderRadius: _sheetCorners(context),
+                  opacity: reveal,
+                  child: FadeSnapshot(
+                    opacity: reveal,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.shellTheme.veiled(
+                          context.shellColors.surfaceContainerLow,
+                        ),
+                        borderRadius: _sheetCorners(context),
+                        border: context.floatingBorder,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    style: ShellText.base.copyWith(
+                                      fontSize: 21,
+                                      height: 1.15,
+                                      fontWeight: context.nameWeight(
+                                        FontWeight.w600,
+                                      ),
+                                      letterSpacing: -0.3,
                                     ),
                                   ),
-                                  child: child,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    15,
-                                    5,
-                                    6,
-                                    5,
+                                _MobileLockCancelButton(
+                                  label: l10n.commonCancel,
+                                  onPressed: onCancel,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                message,
+                                style: ShellText.base.copyWith(
+                                  color: error
+                                      ? context.shellColors.performanceBad
+                                      : context.shellColors.textSecondary,
+                                  fontSize: 13,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Semantics(
+                              label: l10n.lockPasswordObscured,
+                              textField: true,
+                              obscured: true,
+                              child: TextFieldTapRegion(
+                                child: AnimatedBuilder(
+                                  animation: focusNode,
+                                  builder: (context, child) => DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: context.shellColors.background
+                                          .withValues(alpha: 0.72),
+                                      borderRadius: context.shellTheme
+                                          .borderRadius(14),
+                                      border: context.shellTheme.flowBorder(
+                                        focused: focusNode.hasFocus,
+                                        own: context.shellColors.hairline,
+                                      ),
+                                    ),
+                                    child: child,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: KeyboardOnTap(
-                                          focusNode: focusNode,
-                                          child: EditableText(
-                                            controller: controller,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      15,
+                                      5,
+                                      6,
+                                      5,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: KeyboardOnTap(
                                             focusNode: focusNode,
-                                            autofocus: true,
-                                            readOnly: !enabled,
-                                            style: context.shellTheme.text.base
-                                                .copyWith(
-                                                  fontSize: 17,
-                                                  letterSpacing: 2.2,
+                                            child: EditableText(
+                                              controller: controller,
+                                              focusNode: focusNode,
+                                              autofocus: true,
+                                              readOnly: !enabled,
+                                              style: context
+                                                  .shellTheme
+                                                  .text
+                                                  .base
+                                                  .copyWith(
+                                                    fontSize: 17,
+                                                    letterSpacing: 2.2,
+                                                  ),
+                                              cursorColor:
+                                                  context.shellTheme.caret,
+                                              backgroundCursorColor: context
+                                                  .shellColors
+                                                  .textTertiary,
+                                              selectionColor: accent.selection,
+                                              obscureText: true,
+                                              obscuringCharacter: '•',
+                                              autocorrect: false,
+                                              enableSuggestions: false,
+                                              enableInteractiveSelection: false,
+                                              keyboardType:
+                                                  TextInputType.visiblePassword,
+                                              textInputAction:
+                                                  TextInputAction.done,
+                                              inputFormatters: [
+                                                LengthLimitingTextInputFormatter(
+                                                  1024,
                                                 ),
-                                            cursorColor: accent.primary,
-                                            backgroundCursorColor: context
-                                                .shellColors
-                                                .textTertiary,
-                                            selectionColor: accent.selection,
-                                            obscureText: true,
-                                            obscuringCharacter: '•',
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            enableInteractiveSelection: false,
-                                            keyboardType:
-                                                TextInputType.visiblePassword,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            inputFormatters: [
-                                              LengthLimitingTextInputFormatter(
-                                                1024,
-                                              ),
-                                            ],
-                                            onSubmitted: (_) => onSubmit(),
+                                              ],
+                                              onSubmitted: (_) => onSubmit(),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _MobileLockSubmitButton(
-                                        label: l10n.userVerificationConfirm,
-                                        onPressed: onSubmit,
-                                      ),
-                                    ],
+                                        const SizedBox(width: 8),
+                                        _MobileLockSubmitButton(
+                                          label: l10n.userVerificationConfirm,
+                                          onPressed: onSubmit,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (onUsePin case final onUsePin?) ...[
-                            const SizedBox(height: 8),
-                            Center(
-                              child: _PinLink(
-                                label: l10n.lockUsePin,
-                                onPressed: onUsePin,
+                            if (onUsePin case final onUsePin?) ...[
+                              const SizedBox(height: 8),
+                              Center(
+                                child: _PinLink(
+                                  label: l10n.lockUsePin,
+                                  onPressed: onUsePin,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),

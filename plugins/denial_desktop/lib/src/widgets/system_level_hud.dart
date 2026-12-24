@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
@@ -149,25 +151,31 @@ class _SystemLevelHudCard extends StatelessWidget {
     final percent = (level * 100).round();
     final theme = ShellTheme.of(context);
 
-    return ClipRect(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: visible ? 1 : 0),
-        duration: duration,
-        curve: visible
-            ? Motion.md3EmphasizedDecelerate
-            : Motion.md3EmphasizedAccelerate,
-        onEnd: visible ? null : onDismissed,
-        builder: (context, progress, child) => FractionalTranslation(
+    final shadows = context.floatingShadow();
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: visible ? 1 : 0),
+      duration: duration,
+      curve: visible
+          ? Motion.md3EmphasizedDecelerate
+          : Motion.md3EmphasizedAccelerate,
+      onEnd: visible ? null : onDismissed,
+      // Hides the card while it slides in from below its place.
+      builder: (context, progress, child) => ClipRect(
+        clipper: ShellShadowRoom(shadows, progress),
+        child: FractionalTranslation(
           translation: Offset(0, 1 - progress),
           child: child,
         ),
-        child: Semantics(
-          container: true,
-          role: .status,
-          hidden: !visible,
-          label: semanticLabel,
-          value: context.l10n.percentValue(percent),
-          child: RepaintBoundary(
+      ),
+      child: Semantics(
+        container: true,
+        role: .status,
+        hidden: !visible,
+        label: semanticLabel,
+        value: context.l10n.percentValue(percent),
+        child: RepaintBoundary(
+          child: ShellFloating(
+            borderRadius: BorderRadius.circular(theme.panelRadius),
             child: ShellBackdropBlur(
               separateChild: true,
               blur: theme.effectivePanelOpacity < 1.0,
@@ -179,7 +187,7 @@ class _SystemLevelHudCard extends StatelessWidget {
                     context.shellColors.panelBackgroundBottom,
                   ),
                   borderRadius: BorderRadius.circular(theme.panelRadius),
-                  border: Border.all(color: context.shellColors.hairline),
+                  border: context.floatingBorder,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -188,7 +196,11 @@ class _SystemLevelHudCard extends StatelessWidget {
                       _LimitPulse(
                         revision: revision,
                         active: limitReached,
-                        child: Icon(icon, size: 22, color: theme.accent),
+                        child: ShellIcon(
+                          icon,
+                          size: 22,
+                          color: context.shellTheme.tint,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -198,7 +210,7 @@ class _SystemLevelHudCard extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Text(title, style: ShellText.cardTitle),
+                                Text(title, style: context.textRoles.cardTitle),
                                 const SizedBox(width: 8),
                                 if (detail case final detail?)
                                   Expanded(
@@ -217,7 +229,9 @@ class _SystemLevelHudCard extends StatelessWidget {
                                 Text(
                                   context.l10n.percentCompact(percent),
                                   style: ShellText.base.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: context.textWeight(
+                                      FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -300,7 +314,7 @@ class _LevelProgress extends StatelessWidget {
               FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: value.clamp(0.0, 1.0).toDouble(),
-                child: ColoredBox(color: ShellTheme.of(context).accent),
+                child: ColoredBox(color: context.shellTheme.meter),
               ),
             ],
           ),

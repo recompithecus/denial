@@ -117,7 +117,6 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
   @override
   Widget build(BuildContext context) {
     final network = widget.network;
-    final accent = ShellTheme.of(context).accent;
     final l10n = context.l10n;
     final enabled =
         widget.activationEnabled && (network.connectable || network.connected);
@@ -194,17 +193,17 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainer,
               borderRadius: context.shellTheme.borderRadius(16),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   _strengthIcon(network.strength),
                   size: 23,
                   color: network.connected
-                      ? context.shellTheme.accentPalette.onContainer
+                      ? context.shellTheme.onGlyph(
+                          context.shellTheme.accentPalette.onContainer,
+                        )
                       : enabled
                       ? context.shellColors.textPrimary
                       : context.shellColors.glyphInactive,
@@ -219,7 +218,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                         network.ssid,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ShellText.cardTitle.copyWith(
+                        style: context.textRoles.cardTitle.copyWith(
                           color: network.connected
                               ? context.shellTheme.accentPalette.onContainer
                               : null,
@@ -238,14 +237,14 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                                     .onContainerSecondary
                               : context.shellColors.textTertiary,
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: context.textWeight(FontWeight.w600),
                         ),
                       ),
                     ],
                   ),
                 ),
                 if (network.security != WifiSecurity.open)
-                  Icon(
+                  ShellIcon(
                     network.security == WifiSecurity.enterprise
                         ? Icons.business_rounded
                         : Icons.lock_rounded,
@@ -269,11 +268,11 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                     dimension: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent,
+                      color: context.shellTheme.tint,
                     ),
                   )
                 else
-                  Icon(
+                  ShellIcon(
                     network.connected
                         ? Icons.link_off_rounded
                         : Icons.chevron_right_rounded,

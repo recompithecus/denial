@@ -93,7 +93,10 @@ class _ShellThemeResolution {
       ShellSurfaceTier.tier1 => colors.surfaceContainer,
       ShellSurfaceTier.tier2 => colors.surfaceContainerHighest,
     };
-    if (theme.tokens.states.opaqueTiers) return color.withValues(alpha: 1);
+    if (theme.tokens.states.opaqueTiers ||
+        theme.tokens.surfaces == ShellSurfaces.opaque) {
+      return color.withValues(alpha: 1);
+    }
     return tier == ShellSurfaceTier.ground
         ? panelColor(color)
         : cardColor(color);
@@ -105,7 +108,16 @@ class _ShellThemeResolution {
 
   late final ShellAccentPalette accentPalette =
       theme._resolvedAccentPalette ??
-      ShellAccentPalette._fromGenerated(generatedColorScheme, theme.colors);
+      switch (ShellAccentPalette._fromGenerated(
+        generatedColorScheme,
+        theme.colors,
+      )) {
+        final palette when theme.tokens.states.accentFills => palette,
+        final palette => palette._withoutFills(
+          theme.colors,
+          theme.tokens.states,
+        ),
+      };
 
   static const int _materialStrengthSteps = 32;
   final Map<

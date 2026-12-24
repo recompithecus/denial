@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -206,7 +207,7 @@ class _HomeResizeFrameState extends ConsumerState<HomeResizeFrame>
             ? Rect.lerp(
                 widget.gridToLocal(released),
                 span,
-                Curves.easeOutCubic.transform(_settle.value),
+                Motion.standard.transform(_settle.value),
               )!
             : span;
         final radius = context.shellTheme.scaledRadius(18);
@@ -223,7 +224,7 @@ class _HomeResizeFrameState extends ConsumerState<HomeResizeFrame>
                   AnimatedPositioned.fromRect(
                     rect: span,
                     duration: Motion.scaled(const Duration(milliseconds: 140)),
-                    curve: Curves.easeOutCubic,
+                    curve: Motion.standard,
                     child: IgnorePointer(
                       child: FadeTransition(
                         opacity: _fillOpacity,
@@ -327,13 +328,18 @@ class _WidgetFrameActions extends ConsumerWidget {
     return Positioned.fromRect(
       rect: barRect,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.94),
+        decoration: ShellSurfaceDecoration(
+          color: context.shellTheme.veiled(
+            colors.surfaceContainerHighest,
+            0.94,
+          ),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: colors.hairline),
-          boxShadow: const [
-            BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
-          ],
+          border: context.floatingBorder,
+          boxShadow: context.floatingShadow(
+            own: const [
+              BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
+            ],
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -387,7 +393,7 @@ class _ActionPillButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: colors.panelText),
+              ShellIcon(icon, size: 17, color: colors.panelText),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -397,7 +403,7 @@ class _ActionPillButton extends StatelessWidget {
                   style: ShellText.base.copyWith(
                     color: colors.panelText,
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.nameWeight(FontWeight.w600),
                   ),
                 ),
               ),

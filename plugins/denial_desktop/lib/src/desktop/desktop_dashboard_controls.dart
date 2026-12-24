@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -77,7 +78,7 @@ class _DashboardIconButtonState extends State<DashboardIconButton> {
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
               border: _focused
-                  ? Border.all(color: accent.primary, width: 1.5)
+                  ? Border.all(color: context.shellTheme.focusLine, width: 1.5)
                   : null,
             ),
             child: widget.busy
@@ -85,10 +86,10 @@ class _DashboardIconButtonState extends State<DashboardIconButton> {
                     padding: const EdgeInsets.all(9),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent.primary,
+                      color: context.shellTheme.tint,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: widget.enabled
@@ -112,12 +113,13 @@ class DashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShellSurfaceDecoration(
         color: context.shellTheme.cardColor(
           context.shellColors.surfaceContainerLow,
         ),
         borderRadius: context.shellTheme.borderRadius(20),
-        border: Border.all(color: context.shellColors.hairlineSoft),
+        boxShadow: context.shellTheme.flowShadow(ShellDensity.of(context)),
+        border: context.shellTheme.flowBorder(),
       ),
       child: Padding(padding: const EdgeInsets.all(16), child: child),
     );

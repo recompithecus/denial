@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'backdrop_blur_level.dart';
+import '../icons/shell_engine_fonts.dart' show isEngineFont;
 import 'shell_accent_rule.dart';
 import 'glass_configuration.dart';
+import 'motion.dart';
 import 'shell_color_scheme.dart';
 import 'shell_density.dart';
 import 'shell_design_tokens.dart';
@@ -29,7 +31,7 @@ class ShellThemeData {
     this.windowCornerRadiusScale = ShellRoundness.normal,
     this.panelOpacity = ShellOpacity.panel,
     this.cardOpacity = ShellOpacity.card,
-    this.transparencyMode = ShellTransparencyMode.blur,
+    this._transparencyMode = ShellTransparencyMode.blur,
     this.backdropBlurLevel = ShellBackdropBlurLevel.fast,
     this.backdropBlurOpacityThreshold = 0.2,
     this.glass = const ShellGlassConfiguration(),
@@ -64,7 +66,7 @@ class ShellThemeData {
   final double windowCornerRadiusScale;
   final double panelOpacity;
   final double cardOpacity;
-  final ShellTransparencyMode transparencyMode;
+  final ShellTransparencyMode _transparencyMode;
   final ShellBackdropBlurLevel backdropBlurLevel;
   final double backdropBlurOpacityThreshold;
   final ShellGlassConfiguration glass;
@@ -84,8 +86,30 @@ class ShellThemeData {
   static final Expando<_ShellThemeResolution> _resolutionCache =
       Expando<_ShellThemeResolution>('ShellThemeData resolution');
 
+  static final Expando<ShellThemeData> _trustedCache = Expando<ShellThemeData>(
+    'ShellThemeData trusted',
+  );
+
+  /// This theme for a [ShellTrustedControls]: no font of a package's file in
+  /// it. The same instance when its theme brings none.
+  ShellThemeData get trusted {
+    final plain = tokens.withoutPackageFonts ?? tokens.withoutEngineFont();
+    if (identical(plain, tokens) && !isEngineFont(fontFamily)) return this;
+    return _trustedCache[this] ??= copyWith(
+      tokens: plain,
+      fontFamily: isEngineFont(fontFamily) ? '' : fontFamily,
+      // Midway between two themes the accent is not one of either's.
+      accentPalette: _resolvedAccentPalette,
+      generatedColorScheme: _resolvedGeneratedColorScheme,
+    );
+  }
+
   _ShellThemeResolution get _resolution =>
       _resolutionCache[this] ??= _ShellThemeResolution(this);
+
+  /// What surfaces are made of: the theme's, when it says, else the user's.
+  ShellTransparencyMode get transparencyMode =>
+      tokens.surfaces?.transparencyMode ?? _transparencyMode;
 
   double get backdropBlurSigma => backdropBlurLevel.sigma;
 
@@ -178,6 +202,11 @@ class ShellThemeData {
   String get effectiveFontFamily =>
       fontFamily.isEmpty ? tokens.fontFamily : fontFamily;
 
+  /// [effectiveFontFamily] for text that a painter draws, which inherits
+  /// none; null for the system's.
+  String? get paintedFontFamily =>
+      effectiveFontFamily.isEmpty ? null : effectiveFontFamily;
+
   /// The theme's type steps for [density].
   ShellTypeSteps type(ShellDensity density) => tokens.type.of(density);
 
@@ -186,6 +215,7 @@ class ShellThemeData {
 
   /// How far a highlight stands in from its row for [density].
   double highlightInset(ShellDensity density) =>
+      tokens.states.highlightInset?.of(density) ??
       tokens.space.of(density).unit * tokens.states.highlightShare;
 
   /// The fill of a surface [tier]: opaque when the theme separates tiers by
@@ -210,7 +240,7 @@ class ShellThemeData {
       : cardOpacity.clamp(ShellOpacity.minimumCard, 1.0).toDouble();
 
   bool get _opaqueWithoutBlur =>
-      tokens.states.opaqueTiers &&
+      (tokens.states.opaqueTiers || tokens.surfaces == ShellSurfaces.opaque) &&
       transparencyMode == ShellTransparencyMode.off;
 
   Color panelColor(Color color) => _resolution.panelColor(color);
@@ -251,8 +281,12 @@ class ShellThemeData {
     double? unfocusedWindowOpacity,
     bool? liquidAnimations,
     ShellDesignTokens? tokens,
+    ShellAccentPalette? accentPalette,
+    ColorScheme? generatedColorScheme,
   }) {
     return ShellThemeData(
+      resolvedAccentPalette: accentPalette,
+      resolvedGeneratedColorScheme: generatedColorScheme,
       tokens: tokens ?? this.tokens,
       colors: colors ?? this.colors,
       accent: accent ?? accentSeed,
@@ -262,7 +296,7 @@ class ShellThemeData {
           windowCornerRadiusScale ?? this.windowCornerRadiusScale,
       panelOpacity: panelOpacity ?? this.panelOpacity,
       cardOpacity: cardOpacity ?? this.cardOpacity,
-      transparencyMode: transparencyMode ?? this.transparencyMode,
+      transparencyMode: transparencyMode ?? _transparencyMode,
       backdropBlurLevel: backdropBlurLevel ?? this.backdropBlurLevel,
       backdropBlurOpacityThreshold:
           backdropBlurOpacityThreshold ?? this.backdropBlurOpacityThreshold,
@@ -334,8 +368,8 @@ class ShellThemeData {
       panelOpacity: blend(first.panelOpacity, second.panelOpacity),
       cardOpacity: blend(first.cardOpacity, second.cardOpacity),
       transparencyMode: t < 0.5
-          ? first.transparencyMode
-          : second.transparencyMode,
+          ? first._transparencyMode
+          : second._transparencyMode,
       backdropBlurLevel: t < 0.5
           ? first.backdropBlurLevel
           : second.backdropBlurLevel,
@@ -375,7 +409,7 @@ class ShellThemeData {
         other.windowCornerRadiusScale == windowCornerRadiusScale &&
         other.panelOpacity == panelOpacity &&
         other.cardOpacity == cardOpacity &&
-        other.transparencyMode == transparencyMode &&
+        other._transparencyMode == _transparencyMode &&
         other.backdropBlurLevel == backdropBlurLevel &&
         other.backdropBlurOpacityThreshold == backdropBlurOpacityThreshold &&
         other.glass == glass &&
@@ -396,7 +430,7 @@ class ShellThemeData {
     windowCornerRadiusScale,
     panelOpacity,
     cardOpacity,
-    transparencyMode,
+    _transparencyMode,
     backdropBlurLevel,
     backdropBlurOpacityThreshold,
     glass,
@@ -467,6 +501,18 @@ class ShellDefaultTextStyle extends StatelessWidget {
 class _AnimatedShellThemeState
     extends AnimatedWidgetBaseState<AnimatedShellTheme> {
   _ShellThemeDataTween? _theme;
+
+  @override
+  void initState() {
+    super.initState();
+    Motion.useCurves(widget.data.tokens.motion.curves);
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedShellTheme oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    Motion.useCurves(widget.data.tokens.motion.curves);
+  }
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {

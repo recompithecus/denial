@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -88,7 +89,6 @@ class _DashboardAudioDeviceDropdownState
             : state.error != null
             ? l10n.desktopAudioOutputDevicesUnavailable
             : l10n.desktopNoAudioOutputDevices);
-    final accent = ShellTheme.of(context).accentPalette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -138,11 +138,11 @@ class _DashboardAudioDeviceDropdownState
                 expanded: _expanded,
                 child: Row(
                   children: <Widget>[
-                    Icon(
+                    ShellIcon(
                       Icons.speaker_rounded,
                       size: 18,
                       color: enabled
-                          ? accent.primary
+                          ? context.shellTheme.tint
                           : context.shellColors.glyphInactive,
                     ),
                     const SizedBox(width: 9),
@@ -165,18 +165,18 @@ class _DashboardAudioDeviceDropdownState
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: accent.primary,
+                          color: context.shellTheme.tint,
                         ),
                       )
                     else
                       AnimatedRotation(
                         turns: _expanded ? 0.5 : 0,
                         duration: Motion.tile,
-                        child: Icon(
+                        child: ShellIcon(
                           Icons.expand_more_rounded,
                           size: 19,
                           color: enabled
-                              ? accent.primary
+                              ? context.shellTheme.tint
                               : context.shellColors.glyphInactive,
                         ),
                       ),
@@ -307,17 +307,18 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
           child: AnimatedContainer(
             duration: Motion.tile,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
+            decoration: context.shellTheme.highlightFill(
+              ShellDensity.of(context),
               color: widget.device.active
                   ? accent.container
                   : _highlighted
                   ? context.shellColors.surfaceContainerHigh
                   : ShellMediaColors.transparentDark,
-              borderRadius: context.shellTheme.borderRadius(8),
+              radius: context.shellTheme.scaledRadius(8),
             ),
             child: Row(
               children: <Widget>[
-                Icon(
+                ShellIcon(
                   available ? Icons.speaker_rounded : Icons.link_off_rounded,
                   size: 18,
                   color: widget.device.active
@@ -342,7 +343,7 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
+                ShellIcon(
                   widget.device.active
                       ? Icons.check_rounded
                       : available
@@ -395,11 +396,7 @@ class DashboardAudioExpansionButtonSurface extends StatelessWidget {
             ? context.shellColors.surfaceContainerHighest
             : context.shellColors.surfaceContainerHigh,
         borderRadius: context.shellTheme.borderRadius(12),
-        border: Border.all(
-          color: focused || expanded
-              ? ShellTheme.of(context).accentPalette.primary
-              : context.shellColors.hairlineSoft,
-        ),
+        border: context.shellTheme.flowBorder(focused: focused || expanded),
       ),
       child: child,
     );
@@ -420,7 +417,7 @@ class DashboardAudioExpansionCard extends StatelessWidget {
           context.shellColors.surfaceContainerHighest,
         ),
         borderRadius: context.shellTheme.borderRadius(12),
-        border: Border.all(color: context.shellColors.hairlineSoft),
+        border: context.shellTheme.flowBorder(),
       ),
       child: ClipRRect(
         borderRadius: context.shellTheme.borderRadius(11),

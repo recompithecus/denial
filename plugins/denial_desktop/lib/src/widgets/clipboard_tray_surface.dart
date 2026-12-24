@@ -33,77 +33,82 @@ class _ClipboardTraySurface extends ConsumerWidget {
     final horizontal = !_isVerticalEdge(edge);
 
     return RepaintBoundary(
-      child: ShellBackdropBlur(
-        separateChild: true,
-        blur: shellTheme.effectivePanelOpacity < 1.0,
+      child: ShellFloating(
         borderRadius: radius,
-        child: Material(
-          color: ShellMediaColors.transparentDark,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border(
-                left: edge == ClipboardTrayEdge.right
-                    ? BorderSide(color: accent.outline)
-                    : BorderSide.none,
-                right: edge == ClipboardTrayEdge.left
-                    ? BorderSide(color: accent.outline)
-                    : BorderSide.none,
-                top: edge == ClipboardTrayEdge.bottom
-                    ? BorderSide(color: accent.outline)
-                    : BorderSide.none,
-                bottom: edge == ClipboardTrayEdge.top
-                    ? BorderSide(color: accent.outline)
-                    : BorderSide.none,
+        child: ShellBackdropBlur(
+          separateChild: true,
+          blur: shellTheme.effectivePanelOpacity < 1.0,
+          borderRadius: radius,
+          child: Material(
+            color: ShellMediaColors.transparentDark,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border(
+                  left: edge == ClipboardTrayEdge.right
+                      ? BorderSide(color: accent.outline)
+                      : BorderSide.none,
+                  right: edge == ClipboardTrayEdge.left
+                      ? BorderSide(color: accent.outline)
+                      : BorderSide.none,
+                  top: edge == ClipboardTrayEdge.bottom
+                      ? BorderSide(color: accent.outline)
+                      : BorderSide.none,
+                  bottom: edge == ClipboardTrayEdge.top
+                      ? BorderSide(color: accent.outline)
+                      : BorderSide.none,
+                ),
+                gradient: LinearGradient(
+                  begin: _gradientBegin(edge),
+                  end: _gradientEnd(edge),
+                  colors: [
+                    shellTheme.panelColor(
+                      Color.alphaBlend(
+                        shellTheme.wash(0.14),
+                        shellTheme.tokens.states.accentFills
+                            ? context.shellColors.surfaceContainerLow
+                            : context.shellColors.panelBackground,
+                      ),
+                    ),
+                    shellTheme.panelColor(
+                      context.shellColors.panelBackgroundBottom,
+                    ),
+                  ],
+                ),
               ),
-              gradient: LinearGradient(
-                begin: _gradientBegin(edge),
-                end: _gradientEnd(edge),
-                colors: [
-                  shellTheme.panelColor(
-                    Color.alphaBlend(
-                      accent.primary.withValues(alpha: 0.14),
-                      context.shellColors.surfaceContainerLow,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: _clipboardTrayContentPadding(edge),
+                      child: _ClipboardHistoryBody(
+                        horizontal: horizontal,
+                        state: history,
+                        draggedEntryId: draggedEntryId,
+                        onActivate: (entry) async {
+                          if (await controller.activate(entry.id)) {
+                            onClose();
+                          }
+                        },
+                        onDelete: (entry) => controller.delete(entry.id),
+                        onSetPinned: (entry, pinned) =>
+                            controller.setPinned(entry.id, pinned: pinned),
+                        onClearAll: controller.clear,
+                        onEntryDragStart: onEntryDragStart,
+                        onEntryDragUpdate: onEntryDragUpdate,
+                        onEntryDragEnd: onEntryDragEnd,
+                        onRetry: controller.refresh,
+                      ),
                     ),
                   ),
-                  shellTheme.panelColor(
-                    context.shellColors.panelBackgroundBottom,
+                  _ClipboardTrayDragRegion(
+                    edge: edge,
+                    onDragStart: onDragStart,
+                    onDragUpdate: onDragUpdate,
+                    onDragEnd: onDragEnd,
                   ),
                 ],
               ),
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: _clipboardTrayContentPadding(edge),
-                    child: _ClipboardHistoryBody(
-                      horizontal: horizontal,
-                      state: history,
-                      draggedEntryId: draggedEntryId,
-                      onActivate: (entry) async {
-                        if (await controller.activate(entry.id)) {
-                          onClose();
-                        }
-                      },
-                      onDelete: (entry) => controller.delete(entry.id),
-                      onSetPinned: (entry, pinned) =>
-                          controller.setPinned(entry.id, pinned: pinned),
-                      onClearAll: controller.clear,
-                      onEntryDragStart: onEntryDragStart,
-                      onEntryDragUpdate: onEntryDragUpdate,
-                      onEntryDragEnd: onEntryDragEnd,
-                      onRetry: controller.refresh,
-                    ),
-                  ),
-                ),
-                _ClipboardTrayDragRegion(
-                  edge: edge,
-                  onDragStart: onDragStart,
-                  onDragUpdate: onDragUpdate,
-                  onDragEnd: onDragEnd,
-                ),
-              ],
             ),
           ),
         ),
@@ -332,7 +337,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
         backgroundColor: context.shellColors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
           borderRadius: context.shellTheme.borderRadius(12),
-          side: BorderSide(color: context.shellColors.hairlineSoft),
+          side: context.shellTheme.flowSide(),
         ),
       ),
       icon: clearing
@@ -340,7 +345,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Icon(Icons.clear_all_rounded, size: 18),
+          : ShellIcon(Icons.clear_all_rounded, size: 18),
       label: Text(label),
     );
   }

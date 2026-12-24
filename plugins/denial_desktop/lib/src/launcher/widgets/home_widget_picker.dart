@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -97,104 +99,115 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                     horizontal: 18,
                     vertical: 24,
                   ),
-                  child: ShellBackdropBlur(
-                    separateChild: true,
-                    blur: theme.effectivePanelOpacity < 1.0,
+                  child: ShellFloating(
                     borderRadius: radius,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: theme.panelColor(colors.panelBackground),
-                        borderRadius: radius,
-                        border: Border.all(color: colors.hairline),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(22, 18, 14, 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    l10n.homeWidgetPickerTitle,
-                                    style: ShellText.cardTitle.copyWith(
-                                      color: colors.panelText,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                ),
-                                _HeaderIconButton(
-                                  icon: Icons.refresh_rounded,
-                                  label: l10n.homeWidgetPickerRefresh,
-                                  onTap: () => ref
-                                      .read(homeWidgetsControllerProvider)
-                                      .refreshCatalog(),
-                                ),
-                                const SizedBox(width: 6),
-                                ShellCloseControl(
-                                  label: l10n.homeEditorDone,
-                                  onPressed: widget.onClose,
-                                  mark: _HeaderIconButton(
-                                    icon: Icons.close_rounded,
-                                    label: l10n.homeEditorDone,
-                                    onTap: widget.onClose,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: colors.hairline),
-                          Flexible(
-                            child:
-                                sortedGroupNames.isEmpty &&
-                                    launchableEmptyProviders.isEmpty
-                                ? Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                      vertical: 48,
-                                    ),
+                    child: ShellBackdropBlur(
+                      separateChild: true,
+                      blur: theme.effectivePanelOpacity < 1.0,
+                      borderRadius: radius,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.panelColor(colors.panelBackground),
+                          borderRadius: radius,
+                          border: context.floatingBorder,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                22,
+                                18,
+                                14,
+                                12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
                                     child: Text(
-                                      catalogAsync.isLoading
-                                          ? l10n.commonLoading
-                                          : l10n.homeWidgetPickerEmpty,
-                                      style: ShellText.base.copyWith(
-                                        color: colors.textSecondary,
-                                      ),
+                                      l10n.homeWidgetPickerTitle,
+                                      style: context.textRoles.cardTitle
+                                          .copyWith(
+                                            color: colors.panelText,
+                                            fontSize: 18,
+                                          ),
                                     ),
-                                  )
-                                : ListView(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      20,
-                                      14,
-                                      20,
-                                      22,
-                                    ),
-                                    shrinkWrap: true,
-                                    children: [
-                                      for (final group in sortedGroupNames) ...[
-                                        _AppWidgetGroup(
-                                          appName: group,
-                                          entries: groups[group]!,
-                                          geometry: widget.geometry,
-                                          previewRevisions:
-                                              catalogState?.previewRevisions ??
-                                              const <String, int>{},
-                                          failedPreviews:
-                                              catalogState?.failedPreviews ??
-                                              const <String>{},
-                                          onSelect: widget.onSelect,
-                                        ),
-                                        const SizedBox(height: 18),
-                                      ],
-                                      for (final provider
-                                          in launchableEmptyProviders)
-                                        _StoppedProviderCard(
-                                          provider: provider,
-                                        ),
-                                    ],
                                   ),
-                          ),
-                        ],
+                                  _HeaderIconButton(
+                                    icon: Icons.refresh_rounded,
+                                    label: l10n.homeWidgetPickerRefresh,
+                                    onTap: () => ref
+                                        .read(homeWidgetsControllerProvider)
+                                        .refreshCatalog(),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ShellCloseControl(
+                                    label: l10n.homeEditorDone,
+                                    onPressed: widget.onClose,
+                                    mark: _HeaderIconButton(
+                                      icon: Icons.close_rounded,
+                                      label: l10n.homeEditorDone,
+                                      onTap: widget.onClose,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Divider(height: 1, color: colors.hairline),
+                            Flexible(
+                              child:
+                                  sortedGroupNames.isEmpty &&
+                                      launchableEmptyProviders.isEmpty
+                                  ? Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 48,
+                                      ),
+                                      child: Text(
+                                        catalogAsync.isLoading
+                                            ? l10n.commonLoading
+                                            : l10n.homeWidgetPickerEmpty,
+                                        style: ShellText.base.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    )
+                                  : ListView(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        20,
+                                        14,
+                                        20,
+                                        22,
+                                      ),
+                                      shrinkWrap: true,
+                                      children: [
+                                        for (final group
+                                            in sortedGroupNames) ...[
+                                          _AppWidgetGroup(
+                                            appName: group,
+                                            entries: groups[group]!,
+                                            geometry: widget.geometry,
+                                            previewRevisions:
+                                                catalogState
+                                                    ?.previewRevisions ??
+                                                const <String, int>{},
+                                            failedPreviews:
+                                                catalogState?.failedPreviews ??
+                                                const <String>{},
+                                            onSelect: widget.onSelect,
+                                          ),
+                                          const SizedBox(height: 18),
+                                        ],
+                                        for (final provider
+                                            in launchableEmptyProviders)
+                                          _StoppedProviderCard(
+                                            provider: provider,
+                                          ),
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -233,7 +246,7 @@ class _HeaderIconButton extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(color: colors.chip, shape: BoxShape.circle),
-          child: Icon(icon, size: 20, color: colors.panelText),
+          child: ShellIcon(icon, size: 20, color: colors.panelText),
         ),
       ),
     );
@@ -277,7 +290,7 @@ class _AppWidgetGroup extends StatelessWidget {
                   width: 24,
                   height: 24,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Icon(
+                  errorBuilder: (_, _, _) => ShellIcon(
                     Icons.widgets_rounded,
                     size: 20,
                     color: colors.textSecondary,
@@ -291,7 +304,7 @@ class _AppWidgetGroup extends StatelessWidget {
                 appName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: colors.panelText,
                   fontSize: 15,
                 ),
@@ -427,7 +440,7 @@ class _WidgetPickerCardState extends ConsumerState<_WidgetPickerCard> {
         decoration: BoxDecoration(
           color: colors.chip.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: colors.hairline),
+          border: context.shellTheme.flowBorder(own: colors.hairline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,7 +474,7 @@ class _WidgetPickerCardState extends ConsumerState<_WidgetPickerCard> {
                     widget.entry.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(
+                    style: context.textRoles.cardTitle.copyWith(
                       color: colors.panelText,
                       fontSize: 13,
                     ),
@@ -473,7 +486,7 @@ class _WidgetPickerCardState extends ConsumerState<_WidgetPickerCard> {
                   style: ShellText.base.copyWith(
                     color: colors.textSecondary,
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.textWeight(FontWeight.w600),
                   ),
                 ),
               ],
@@ -513,7 +526,7 @@ class _PreviewFallbackIcon extends StatelessWidget {
           width: 40,
           height: 40,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Icon(
+          errorBuilder: (_, _, _) => ShellIcon(
             Icons.widgets_rounded,
             size: 32,
             color: colors.textSecondary,
@@ -521,7 +534,11 @@ class _PreviewFallbackIcon extends StatelessWidget {
         ),
       );
     }
-    return Icon(Icons.widgets_rounded, size: 32, color: colors.textSecondary);
+    return ShellIcon(
+      Icons.widgets_rounded,
+      size: 32,
+      color: colors.textSecondary,
+    );
   }
 }
 
@@ -564,11 +581,15 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
           decoration: BoxDecoration(
             color: colors.chip.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.hairline),
+            border: context.shellTheme.flowBorder(own: colors.hairline),
           ),
           child: Row(
             children: [
-              Icon(Icons.widgets_rounded, size: 24, color: colors.panelText),
+              ShellIcon(
+                Icons.widgets_rounded,
+                size: 24,
+                color: colors.panelText,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -576,7 +597,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
                   children: [
                     Text(
                       widget.provider.providerId,
-                      style: ShellText.cardTitle.copyWith(
+                      style: context.textRoles.cardTitle.copyWith(
                         color: colors.panelText,
                         fontSize: 14,
                       ),
@@ -593,7 +614,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
                   ],
                 ),
               ),
-              Icon(
+              ShellIcon(
                 Icons.play_arrow_rounded,
                 size: 22,
                 color: colors.textSecondary,

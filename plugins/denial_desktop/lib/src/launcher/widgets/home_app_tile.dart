@@ -94,7 +94,7 @@ class HomeAppTile extends StatelessWidget {
                             duration: Motion.scaled(
                               const Duration(milliseconds: 160),
                             ),
-                            curve: Curves.easeOutCubic,
+                            curve: Motion.standard,
                             child: HomeItemIcon(item: item),
                           )
                         : HomeItemIcon(item: item),
@@ -138,9 +138,8 @@ class HomeTileLabelScope extends InheritedWidget {
 
   final TextStyle style;
 
-  static TextStyle? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<HomeTileLabelScope>()
-      ?.style;
+  static TextStyle? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomeTileLabelScope>()?.style;
 
   @override
   bool updateShouldNotify(HomeTileLabelScope oldWidget) =>

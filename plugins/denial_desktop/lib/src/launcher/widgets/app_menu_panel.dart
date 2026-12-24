@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -219,7 +221,7 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     }
     return SizedBox(
       width: metrics.icon,
-      child: Icon(
+      child: ShellIcon(
         _glyph,
         size: metrics.glyph,
         color: widget.armed
@@ -265,7 +267,9 @@ class _AppMenuRowState extends State<_AppMenuRow> {
               fit: StackFit.expand,
               children: [
                 Padding(
-                  padding: EdgeInsets.all(metrics.highlightInset),
+                  padding: EdgeInsets.all(
+                    metrics.highlightInset(context.shellTheme),
+                  ),
                   child: AnimatedContainer(
                     duration: duration,
                     curve: Motion.standard,
@@ -273,6 +277,7 @@ class _AppMenuRowState extends State<_AppMenuRow> {
                       color: fill,
                       borderRadius: BorderRadius.circular(
                         metrics.highlightRadius(
+                          context.shellTheme,
                           context.shellTheme.scaledRadius(metrics.baseRadius),
                         ),
                       ),

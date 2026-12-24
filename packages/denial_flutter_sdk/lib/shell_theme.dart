@@ -8,8 +8,18 @@ export 'src/theme/shell_theme.dart'
         ShellThemeData,
         liquidMotionReducedOf;
 export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
-export 'src/theme/shell_density.dart' show ShellDensity, ShellDensityScope;
+export 'src/theme/shell_component_tokens.dart'
+    show
+        ShellComponentTokens,
+        ShellGlyphShape,
+        ShellKeyboardShape,
+        ShellTopBarShape;
+export 'src/theme/shell_curve_scale.dart' show ShellCurveScale;
+export 'src/theme/shell_density.dart'
+    show ShellByInput, ShellDensity, ShellDensityScope;
 export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
+export 'src/theme/shell_elevation_tokens.dart'
+    show ShellElevationShadow, ShellElevationTokens, ShellHairline;
 export 'src/theme/shell_home_tokens.dart'
     show
         ShellDrawerTokens,
@@ -21,7 +31,10 @@ export 'src/theme/shell_home_tokens.dart'
 export 'src/theme/shell_lock_tokens.dart'
     show ShellLockCentredFace, ShellLockGlyphPlacement, ShellLockTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
+export 'src/theme/shell_built_in_icon.dart' show ShellBuiltInIcon;
+export 'src/theme/shell_trusted_controls.dart' show ShellTrustedControls;
 export 'src/theme/shell_closing_tokens.dart' show ShellClosingTokens;
+export 'src/theme/shell_color_tokens.dart' show ShellColorTokens;
 export 'src/theme/shell_notification_tokens.dart'
     show
         ShellNotificationActionStyle,
@@ -36,7 +49,23 @@ export 'src/theme/shell_press_state.dart' show ShellPressState;
 export 'src/theme/shell_shade_tokens.dart' show ShellShadeTokens;
 export 'src/theme/shell_space_scale.dart' show ShellSpace, ShellSpaceScale;
 export 'src/theme/shell_state_style.dart'
-    show ShellStateStyle, ShellSurfaceTier;
+    show ShellStateStyle, ShellSurfaceTier, ShellSurfaces;
+export 'src/theme/shell_surface_shadow.dart'
+    show
+        ShellShadowFade,
+        ShellShadowRoom,
+        ShellSurfaceDecoration,
+        ShellSurfaceShadow,
+        paintSurfaceShadows,
+        shadowReach;
 export 'src/theme/shell_theme_catalog.dart' show ShellThemeCatalog;
+export 'src/theme/shell_theme_elevation.dart'
+    show
+        ShellElevationBuildContext,
+        ShellFloating,
+        ShellPillBorder,
+        ShellThemeElevation;
+export 'src/theme/shell_theme_roles.dart'
+    show ShellGlyphPlate, ShellRolesBuildContext, ShellThemeRoles;
 export 'src/theme/shell_type_scale.dart'
     show ShellTextRoles, ShellTypeScale, ShellTypeStep, ShellTypeSteps;

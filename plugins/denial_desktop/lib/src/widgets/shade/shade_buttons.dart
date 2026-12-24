@@ -22,7 +22,6 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     final shade = context.shellTokens.shade;
     return Semantics(
       button: true,
@@ -56,13 +55,15 @@ class _TileDetailsButtonState extends State<_TileDetailsButton> {
               borderRadius: context.shellTheme.borderRadius(
                 shade.detailsRadius,
               ),
-              border: _focused ? Border.all(color: accent) : null,
+              border: _focused
+                  ? Border.all(color: context.shellTheme.focusLine)
+                  : null,
             ),
             child: SizedBox.square(
               dimension: widget.expanded == null
                   ? shade.detailsSize
                   : shade.detailsExpandSize,
-              child: Icon(
+              child: ShellIcon(
                 switch (widget.expanded) {
                   null => Icons.chevron_right_rounded,
                   true => Icons.expand_less_rounded,
@@ -139,12 +140,12 @@ class _ShadeActionsState extends State<ShadeActions>
     if (raw <= 0.0) return (0.0, _exitScale);
     if (raw >= 1.0) return (1.0, 1.0);
     if (entering) {
-      final opacity = Curves.easeOutCubic.transform(raw);
+      final opacity = Motion.standard.transform(raw);
       final scale =
           _exitScale + (1.0 - _exitScale) * Curves.easeOutBack.transform(raw);
       return (opacity, scale);
     }
-    final exit = Curves.easeInCubic.transform(1.0 - raw);
+    final exit = Motion.leave.transform(1.0 - raw);
     return (1.0 - exit, 1.0 - (1.0 - _exitScale) * exit);
   }
 
@@ -229,13 +230,16 @@ class _ShadeActionsState extends State<ShadeActions>
                     onPressed: widget.onEdit,
                   ),
                   SizedBox(width: shade.actionGap),
-                  _animatedButton(
-                    raw: powerRaw,
-                    entering: !toEdit,
-                    interactive: normalInteractive,
-                    label: l10n.desktopOpenPowerControls,
-                    icon: Icons.power_settings_new_rounded,
-                    onPressed: widget.onOpenPower,
+                  // A blank icon here would hide the way to switch off.
+                  ShellTrustedControls(
+                    child: _animatedButton(
+                      raw: powerRaw,
+                      entering: !toEdit,
+                      interactive: normalInteractive,
+                      label: l10n.desktopOpenPowerControls,
+                      icon: Icons.power_settings_new_rounded,
+                      onPressed: widget.onOpenPower,
+                    ),
                   ),
                 ],
               ),
@@ -283,7 +287,6 @@ class _RoundButtonState extends State<_RoundButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
     final shade = theme.tokens.shade;
     final states = theme.tokens.states;
     final radius = theme.borderRadius(shade.roundButtonRadius);
@@ -293,7 +296,7 @@ class _RoundButtonState extends State<_RoundButton> {
     // button a tier up, in ink.
     final filled = widget.primary && states.accentFills;
     final fillColor = filled
-        ? accent.primary
+        ? context.shellTheme.action
         : widget.primary
         ? theme.surface(ShellSurfaceTier.tier2)
         : states.opaqueTiers
@@ -301,14 +304,16 @@ class _RoundButtonState extends State<_RoundButton> {
         : theme.cardColor(context.shellColors.chip);
     final borderColor = _focused
         ? (states.accentFills
-              ? accent.primary
+              ? context.shellTheme.focusLine
               : context.shellColors.textSecondary)
         : widget.primary ||
               !states.inFlowOutlines ||
               theme.transparencyMode == ShellTransparencyMode.glass
         ? null
         : context.shellColors.hairlineSoft;
-    final iconColor = filled ? accent.onPrimary : context.shellColors.panelText;
+    final iconColor = filled
+        ? context.shellTheme.onAction
+        : context.shellColors.panelText;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: fade(fillColor),
@@ -320,7 +325,7 @@ class _RoundButtonState extends State<_RoundButton> {
       child: SizedBox(
         width: shade.roundButtonSize,
         height: shade.roundButtonSize,
-        child: Icon(
+        child: ShellIcon(
           widget.icon,
           color: fade(iconColor),
           size:

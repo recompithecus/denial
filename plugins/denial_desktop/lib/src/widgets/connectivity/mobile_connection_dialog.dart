@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoButton, CupertinoSwitch;
 import 'package:material_ui/material_ui.dart'
@@ -76,7 +77,7 @@ class MobileConnectionDialog extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: theme.accent,
+                  color: theme.tint,
                 ),
               ),
             ),
@@ -84,7 +85,7 @@ class MobileConnectionDialog extends StatelessWidget {
             label: title,
             child: CupertinoSwitch(
               value: powered,
-              activeTrackColor: theme.accentPalette.primary,
+              activeTrackColor: theme.onMark,
               inactiveTrackColor: colors.panelText.withValues(alpha: 0.24),
               onChanged: onToggle == null ? null : (_) => onToggle!(),
             ),
@@ -166,16 +167,21 @@ class ShadeDialogFrame extends StatelessWidget {
       child: SafeArea(
         minimum: const EdgeInsets.all(inset),
         child: Center(
-          child: Container(
-            width: width,
-            height: height,
-            decoration: BoxDecoration(
-              color: panel.withValues(alpha: panel.a.clamp(0.65, 1.0)),
-              borderRadius: radius,
-              border: Border.all(color: context.shellColors.hairlineSoft),
+          child: ShellFloating(
+            borderRadius: radius,
+            child: Container(
+              width: width,
+              height: height,
+              decoration: BoxDecoration(
+                color: panel.withValues(alpha: panel.a.clamp(0.65, 1.0)),
+                borderRadius: radius,
+                border: Border.all(color: context.shellColors.hairlineSoft),
+              ),
+              padding: const EdgeInsets.all(inset),
+              child: FocusTraversalGroup(
+                child: LayoutBuilder(builder: builder),
+              ),
             ),
-            padding: const EdgeInsets.all(inset),
-            child: FocusTraversalGroup(child: LayoutBuilder(builder: builder)),
           ),
         ),
       ),
@@ -226,7 +232,7 @@ class ShadeDialogMoreSettings extends StatelessWidget {
           context.l10n.quickSettingsMoreSettings,
           style: ShellText.base.copyWith(
             fontSize: 18,
-            fontWeight: FontWeight.w600,
+            fontWeight: context.nameWeight(FontWeight.w600),
             color: colors.panelText,
           ),
         ),
@@ -260,14 +266,14 @@ class ConnectionScan extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: context.shellTheme.accent,
+                color: context.shellTheme.tint,
               ),
             )
-          : Icon(
+          : ShellIcon(
               stop ? Icons.stop_rounded : Icons.refresh_rounded,
               size: 20,
               color: stop
-                  ? context.shellTheme.accent
+                  ? context.shellTheme.tint
                   : context.shellColors.textSecondary,
             ),
     ),
@@ -393,14 +399,14 @@ class ConnectionEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: context.shellColors.textTertiary),
+            ShellIcon(icon, size: 36, color: context.shellColors.textTertiary),
             const SizedBox(height: 10),
             Text(
               title,
               textAlign: TextAlign.center,
               style: mobile
-                  ? ShellText.cardTitle.copyWith(fontSize: 18)
-                  : ShellText.cardTitle,
+                  ? context.textRoles.cardTitle.copyWith(fontSize: 18)
+                  : context.textRoles.cardTitle,
             ),
             const SizedBox(height: 5),
             Text(
@@ -433,7 +439,7 @@ Widget connectionLoading(BuildContext context) {
       dimension: 25,
       child: CircularProgressIndicator(
         strokeWidth: 2,
-        color: context.shellTheme.accent,
+        color: context.shellTheme.tint,
       ),
     ),
   );

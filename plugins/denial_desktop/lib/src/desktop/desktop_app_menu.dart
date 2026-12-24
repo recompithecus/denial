@@ -227,7 +227,7 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
                 explicitChildNodes: true,
                 label: context.l10n.homeAppMenuSemantics(widget.name),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: ShellSurfaceDecoration(
                     borderRadius: shape,
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -237,8 +237,11 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
                         theme.panelColor(colors.panelBackgroundBottom),
                       ],
                     ),
-                    border: Border.all(color: colors.hairline),
-                    boxShadow: metrics.shadow,
+                    border: theme.floatingBorder(metrics.density),
+                    boxShadow: theme.floatingShadow(
+                      metrics.density,
+                      own: metrics.shadow,
+                    ),
                   ),
                   child: ClipRRect(
                     borderRadius: shape,

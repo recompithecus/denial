@@ -251,7 +251,7 @@ class _HistoryButton extends StatelessWidget {
             dimension: metrics.visual(
               MobileNotificationMetrics.of(context).detailsExtent,
             ),
-            child: Icon(
+            child: ShellIcon(
               icon,
               color: context.shellColors.textSecondary,
               size: metrics.visual(

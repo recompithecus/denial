@@ -88,20 +88,12 @@ class _LockAuthenticationPanel extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: accent.subtle,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox(
-                              width: 42,
-                              height: 42,
-                              child: Icon(
-                                Icons.lock_outline_rounded,
-                                size: 21,
-                                color: accent.primary,
-                              ),
-                            ),
+                          ShellGlyphPlate(
+                            size: 42,
+                            glyph: 21,
+                            icon: Icons.lock_outline_rounded,
+                            fill: accent.subtle,
+                            ink: context.shellTheme.tint,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -110,7 +102,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                               children: [
                                 Text(
                                   l10n.lockUnlockDenial,
-                                  style: ShellText.statusClock.copyWith(
+                                  style: context.textRoles.statusClock.copyWith(
                                     fontSize: 20,
                                   ),
                                 ),
@@ -122,7 +114,9 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                   style: ShellText.base.copyWith(
                                     color: context.shellColors.textTertiary,
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: context.textWeight(
+                                      FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -142,12 +136,14 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                         .withValues(alpha: 0.14)
                                   : accent.subtle,
                               borderRadius: context.shellTheme.borderRadius(14),
-                              border: Border.all(
-                                color: error
-                                    ? context.shellColors.performanceBad
-                                          .withValues(alpha: 0.40)
-                                    : accent.outline,
-                              ),
+                              border: error
+                                  ? Border.all(
+                                      color: context.shellColors.performanceBad
+                                          .withValues(alpha: 0.40),
+                                    )
+                                  : context.shellTheme.flowBorder(
+                                      own: accent.outline,
+                                    ),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -158,7 +154,10 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                 message,
                                 style: ShellText.base.copyWith(
                                   color: error
-                                      ? context.shellColors.performanceBad
+                                      ? context.shellTheme.badOnTint(
+                                          0.14,
+                                          context.shellColors.panelBackground,
+                                        )
                                       : context.shellColors.textSecondary,
                                   fontSize: 13,
                                   height: 1.25,
@@ -178,7 +177,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                             style: ShellText.base.copyWith(
                               color: context.shellColors.performanceWarning,
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: context.textWeight(FontWeight.w700),
                             ),
                           ),
                         ),
@@ -197,10 +196,9 @@ class _LockAuthenticationPanel extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: context.shellColors.surfaceContainerHigh,
                               borderRadius: context.shellTheme.borderRadius(16),
-                              border: Border.all(
-                                color: focusNode.hasFocus
-                                    ? accent.primary
-                                    : context.shellColors.hairline,
+                              border: context.shellTheme.flowBorder(
+                                focused: focusNode.hasFocus,
+                                own: context.shellColors.hairline,
                               ),
                             ),
                             child: Padding(
@@ -221,7 +219,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                         ? 2.5
                                         : 0,
                                   ),
-                                  cursorColor: accent.primary,
+                                  cursorColor: context.shellTheme.caret,
                                   backgroundCursorColor:
                                       context.shellColors.textTertiary,
                                   selectionColor: accent.selection,
@@ -372,202 +370,220 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                 maxWidth: 480,
                 maxHeight: math.max(210.0, size.height * 0.58),
               ),
-              child: DecoratedBox(
-                key: const ValueKey<String>('mobile-lock-authentication-panel'),
-                decoration: BoxDecoration(
-                  color: context.shellColors.surfaceContainerLow,
-                  borderRadius: context.shellTheme.borderRadius(24),
-                  border: Border.all(color: context.shellColors.hairline),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                  child: FocusTraversalGroup(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.lockUnlockDenial,
-                                style: ShellText.base.copyWith(
-                                  fontSize: 23,
-                                  height: 1.1,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.35,
+              child: ShellFloating(
+                borderRadius: _sheetCorners(context),
+                child: DecoratedBox(
+                  key: const ValueKey<String>(
+                    'mobile-lock-authentication-panel',
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.shellTheme.veiled(
+                      context.shellColors.surfaceContainerLow,
+                    ),
+                    borderRadius: _sheetCorners(context),
+                    border: context.floatingBorder,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                    child: FocusTraversalGroup(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l10n.lockUnlockDenial,
+                                  style: ShellText.base.copyWith(
+                                    fontSize: 23,
+                                    height: 1.1,
+                                    fontWeight: context.nameWeight(
+                                      FontWeight.w600,
+                                    ),
+                                    letterSpacing: -0.35,
+                                  ),
                                 ),
                               ),
-                            ),
-                            _MobileLockCancelButton(
-                              label: l10n.commonCancel,
-                              onPressed: onCancel,
+                              _MobileLockCancelButton(
+                                label: l10n.commonCancel,
+                                onPressed: onCancel,
+                              ),
+                            ],
+                          ),
+                          if (!state.available) ...[
+                            const SizedBox(height: 7),
+                            Text(
+                              l10n.lockAuthenticationUnavailable,
+                              style: ShellText.base.copyWith(
+                                color: context.shellColors.textTertiary,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
-                        ),
-                        if (!state.available) ...[
-                          const SizedBox(height: 7),
-                          Text(
-                            l10n.lockAuthenticationUnavailable,
-                            style: ShellText.base.copyWith(
-                              color: context.shellColors.textTertiary,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                        if (message != null && message.isNotEmpty) ...[
-                          const SizedBox(height: 13),
-                          Semantics(
-                            liveRegion: true,
-                            label: message,
-                            child: Text(
-                              message,
-                              style: ShellText.base.copyWith(
-                                color: error
-                                    ? context.shellColors.performanceBad
-                                    : context.shellColors.textSecondary,
-                                fontSize: 13,
-                                height: 1.3,
-                                fontWeight: error
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (state.rateLimited) ...[
-                          const SizedBox(height: 10),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              l10n.lockRetryInSeconds(cooldownSeconds),
-                              style: ShellText.base.copyWith(
-                                color: context.shellColors.performanceWarning,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (canRespond) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            (promptLabel == null ||
-                                    promptLabel.isEmpty ||
-                                    error)
-                                ? l10n.lockAuthenticationResponse
-                                : promptLabel,
-                            style: ShellText.base.copyWith(
-                              color: context.shellColors.textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Semantics(
-                            label: prompt!.obscure
-                                ? l10n.lockPasswordObscured
-                                : l10n.lockAuthenticationResponse,
-                            textField: true,
-                            obscured: prompt.obscure,
-                            child: TextFieldTapRegion(
-                              child: AnimatedBuilder(
-                                animation: focusNode,
-                                builder: (context, child) => DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: context.shellColors.background
-                                        .withValues(alpha: 0.72),
-                                    borderRadius: context.shellTheme
-                                        .borderRadius(14),
-                                    border: Border.all(
-                                      color: focusNode.hasFocus
-                                          ? accent.primary
-                                          : context.shellColors.hairline,
-                                    ),
-                                  ),
-                                  child: child,
+                          if (message != null && message.isNotEmpty) ...[
+                            const SizedBox(height: 13),
+                            Semantics(
+                              liveRegion: true,
+                              label: message,
+                              child: Text(
+                                message,
+                                style: ShellText.base.copyWith(
+                                  color: error
+                                      ? context.shellTheme.badOnTint(
+                                          0.14,
+                                          context.shellColors.panelBackground,
+                                        )
+                                      : context.shellColors.textSecondary,
+                                  fontSize: 13,
+                                  height: 1.3,
+                                  fontWeight: error
+                                      ? context.textWeight(FontWeight.w600)
+                                      : FontWeight.w400,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    15,
-                                    5,
-                                    6,
-                                    5,
+                              ),
+                            ),
+                          ],
+                          if (state.rateLimited) ...[
+                            const SizedBox(height: 10),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                l10n.lockRetryInSeconds(cooldownSeconds),
+                                style: ShellText.base.copyWith(
+                                  color: context.shellColors.performanceWarning,
+                                  fontSize: 12,
+                                  fontWeight: context.textWeight(
+                                    FontWeight.w600,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: KeyboardOnTap(
-                                          focusNode: focusNode,
-                                          child: EditableText(
-                                            key: const ValueKey<String>(
-                                              'lock-authentication-field',
-                                            ),
-                                            controller: controller,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (canRespond) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              (promptLabel == null ||
+                                      promptLabel.isEmpty ||
+                                      error)
+                                  ? l10n.lockAuthenticationResponse
+                                  : promptLabel,
+                              style: ShellText.base.copyWith(
+                                color: context.shellColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: context.textWeight(FontWeight.w600),
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Semantics(
+                              label: prompt!.obscure
+                                  ? l10n.lockPasswordObscured
+                                  : l10n.lockAuthenticationResponse,
+                              textField: true,
+                              obscured: prompt.obscure,
+                              child: TextFieldTapRegion(
+                                child: AnimatedBuilder(
+                                  animation: focusNode,
+                                  builder: (context, child) => DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: context.shellColors.background
+                                          .withValues(alpha: 0.72),
+                                      borderRadius: context.shellTheme
+                                          .borderRadius(14),
+                                      border: context.shellTheme.flowBorder(
+                                        focused: focusNode.hasFocus,
+                                        own: context.shellColors.hairline,
+                                      ),
+                                    ),
+                                    child: child,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      15,
+                                      5,
+                                      6,
+                                      5,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: KeyboardOnTap(
                                             focusNode: focusNode,
-                                            style: context.shellTheme.text.base
-                                                .copyWith(
-                                                  fontSize: 17,
-                                                  letterSpacing: prompt.obscure
-                                                      ? 2.2
-                                                      : 0,
-                                                ),
-                                            cursorColor: accent.primary,
-                                            backgroundCursorColor: context
-                                                .shellColors
-                                                .textTertiary,
-                                            selectionColor: accent.selection,
-                                            obscureText: prompt.obscure,
-                                            obscuringCharacter: '•',
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            enableInteractiveSelection: false,
-                                            keyboardType:
-                                                TextInputType.visiblePassword,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            inputFormatters: [
-                                              LengthLimitingTextInputFormatter(
-                                                1024,
+                                            child: EditableText(
+                                              key: const ValueKey<String>(
+                                                'lock-authentication-field',
                                               ),
-                                            ],
-                                            onSubmitted: (_) => onSubmit(),
+                                              controller: controller,
+                                              focusNode: focusNode,
+                                              style: context
+                                                  .shellTheme
+                                                  .text
+                                                  .base
+                                                  .copyWith(
+                                                    fontSize: 17,
+                                                    letterSpacing:
+                                                        prompt.obscure
+                                                        ? 2.2
+                                                        : 0,
+                                                  ),
+                                              cursorColor:
+                                                  context.shellTheme.caret,
+                                              backgroundCursorColor: context
+                                                  .shellColors
+                                                  .textTertiary,
+                                              selectionColor: accent.selection,
+                                              obscureText: prompt.obscure,
+                                              obscuringCharacter: '•',
+                                              autocorrect: false,
+                                              enableSuggestions: false,
+                                              enableInteractiveSelection: false,
+                                              keyboardType:
+                                                  TextInputType.visiblePassword,
+                                              textInputAction:
+                                                  TextInputAction.done,
+                                              inputFormatters: [
+                                                LengthLimitingTextInputFormatter(
+                                                  1024,
+                                                ),
+                                              ],
+                                              onSubmitted: (_) => onSubmit(),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _MobileLockSubmitButton(
-                                        label: l10n.lockUnlock,
-                                        onPressed: onSubmit,
-                                      ),
-                                    ],
+                                        const SizedBox(width: 8),
+                                        _MobileLockSubmitButton(
+                                          label: l10n.lockUnlock,
+                                          onPressed: onSubmit,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ] else ...[
-                          const SizedBox(height: 16),
-                          _MobileLockPrimaryButton(
-                            label: state.busy
-                                ? l10n.lockAuthenticating
-                                : state.rateLimited
-                                ? l10n.lockPleaseWait
-                                : l10n.lockTryAgain,
-                            enabled: canBegin,
-                            onPressed: onBegin,
-                          ),
-                        ],
-                        if (onUsePin case final onUsePin?) ...[
-                          const SizedBox(height: 8),
-                          Center(
-                            child: _PinLink(
-                              label: l10n.lockUsePin,
-                              onPressed: onUsePin,
+                          ] else ...[
+                            const SizedBox(height: 16),
+                            _MobileLockPrimaryButton(
+                              label: state.busy
+                                  ? l10n.lockAuthenticating
+                                  : state.rateLimited
+                                  ? l10n.lockPleaseWait
+                                  : l10n.lockTryAgain,
+                              enabled: canBegin,
+                              onPressed: onBegin,
                             ),
-                          ),
+                          ],
+                          if (onUsePin case final onUsePin?) ...[
+                            const SizedBox(height: 8),
+                            Center(
+                              child: _PinLink(
+                                label: l10n.lockUsePin,
+                                onPressed: onUsePin,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -580,11 +596,17 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
   }
 }
 
+/// The corners of the sheet a phone asks for a password on.
+BorderRadius _sheetCorners(BuildContext context) =>
+    context.shellTheme.borderRadius(24);
+
 /// Independent feedback also appears before the password panel is opened.
+/// It stays on the screen, and above the PIN pad while one is up.
 class _LockFingerprintFeedback extends StatelessWidget {
   const _LockFingerprintFeedback({
     required this.visible,
     required this.exhausted,
+    required this.pad,
   });
 
   final bool visible;
@@ -592,73 +614,114 @@ class _LockFingerprintFeedback extends StatelessWidget {
   /// That finger was one too many: the PIN is next.
   final bool exhausted;
 
+  /// The size of the stage a PIN pad shows in, and null without one.
+  final Size? pad;
+
+  /// Under this much room a hint could not be read: it does not show.
+  static const double _leastRoom = 24;
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
-    final look = context.shellTokens.lock;
-    return Positioned(
-      top: look.hintTop,
-      left: 24,
-      right: 24,
-      child: SafeArea(
-        bottom: false,
-        child: IgnorePointer(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : look.hintFade,
-              child: visible
-                  ? Semantics(
-                      key: const ValueKey('fingerprint-rejected'),
-                      liveRegion: true,
-                      child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: look.hintMaxWidth,
-                        ),
-                        padding: look.hintPadding,
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHigh,
-                          borderRadius: context.shellTheme.borderRadius(
-                            look.hintRadius,
-                          ),
-                          border: Border.all(
-                            color: colors.performanceBad.withValues(
-                              alpha: look.hintBorder,
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ExcludeSemantics(
-                              child: Icon(
-                                Icons.fingerprint_rounded,
-                                color: colors.performanceBad,
-                                size: look.hintGlyph,
-                              ),
-                            ),
-                            SizedBox(width: look.hintGap),
-                            Flexible(
-                              child: Text(
-                                exhausted
-                                    ? context.l10n.lockPinAfterFingerprints
-                                    : context.l10n.lockFingerprintNotRecognized,
-                                style: ShellText.base
-                                    .merge(look.hintText)
-                                    .copyWith(color: colors.textPrimary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
+    final pad = this.pad;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final inset = MediaQuery.paddingOf(context);
+            final foot = pad == null
+                ? constraints.maxHeight
+                : _padTop(context, Size(pad.width, constraints.maxHeight));
+            final hintTop = context.shellTokens.lock.hintTop;
+            final top =
+                inset.top +
+                math.min(hintTop, constraints.maxHeight - inset.top - 120);
+            final room = foot - top;
+            if (room < _leastRoom) return const SizedBox.shrink();
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                24 + inset.left,
+                top,
+                24 + inset.right,
+                constraints.maxHeight - foot,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: _PinShrink(
+                  width: math.max(
+                    0,
+                    constraints.maxWidth - 48 - inset.horizontal,
+                  ),
+                  child: _hint(context),
+                ),
+              ),
+            );
+          },
         ),
       ),
+    );
+  }
+
+  /// The top of the pad in a [stage], as high as it can be.
+  static double _padTop(BuildContext context, Size stage) {
+    final fit = _PinFit.of(context, stage, docked: false, link: true);
+    final label = context.l10n.lockUsePassword;
+    return fit.padTop(
+      stage.height,
+      _PinLink.heightOf(context, label, fit.width),
+    );
+  }
+
+  Widget _hint(BuildContext context) {
+    final colors = context.shellColors;
+    final look = context.shellTokens.lock;
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : look.hintFade,
+      child: visible
+          ? Semantics(
+              key: const ValueKey('fingerprint-rejected'),
+              liveRegion: true,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: look.hintMaxWidth),
+                padding: look.hintPadding,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh,
+                  borderRadius: context.shellTheme.borderRadius(
+                    look.hintRadius,
+                  ),
+                  border: Border.all(
+                    color: colors.performanceBad.withValues(
+                      alpha: look.hintBorder,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: ShellIcon(
+                        Icons.fingerprint_rounded,
+                        color: colors.performanceBad,
+                        size: look.hintGlyph,
+                      ),
+                    ),
+                    SizedBox(width: look.hintGap),
+                    Flexible(
+                      child: Text(
+                        exhausted
+                            ? context.l10n.lockPinAfterFingerprints
+                            : context.l10n.lockFingerprintNotRecognized,
+                        style: ShellText.base
+                            .merge(look.hintText)
+                            .copyWith(color: colors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

@@ -44,7 +44,7 @@ class _NotificationActivatorState extends State<_NotificationActivator> {
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
             border: _focused
-                ? Border.all(color: ShellTheme.of(context).accent, width: 1.5)
+                ? Border.all(color: context.shellTheme.focusLine, width: 1.5)
                 : null,
           ),
           child: widget.child,
@@ -117,21 +117,21 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
             : resting,
         borderRadius: radius,
         border: _focused
-            ? Border.all(color: theme.accent)
+            ? Border.all(color: context.shellTheme.focusLine)
             : widget.mobile &&
                   theme.transparencyMode == ShellTransparencyMode.glass
             ? null
-            : Border.all(color: context.shellColors.hairlineSoft),
+            : context.shellTheme.flowBorder(),
       ),
       child: TrimmedEllipsisText(
         widget.label,
         maxLines: 1,
-        style: ShellText.cardTitle.copyWith(
+        style: context.textRoles.cardTitle.copyWith(
           fontSize: widget.fontSize,
           color: widget.textColor,
           fontWeight: widget.textColor != null
               ? MobileNotificationMetrics.of(context).actionWeight
-              : FontWeight.w600,
+              : context.nameWeight(FontWeight.w600),
         ),
       ),
     );
@@ -363,10 +363,10 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
                     widget.visualScale,
               ),
               border: _focused
-                  ? Border.all(color: ShellTheme.of(context).accent)
+                  ? Border.all(color: context.shellTheme.focusLine)
                   : null,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size:
                   MobileNotificationMetrics.of(context).dismissIcon *

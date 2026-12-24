@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
@@ -23,7 +24,7 @@ class WifiStatusIcon extends StatelessWidget {
     final foreground = color ?? context.shellColors.textPrimary;
     // Quarters of the strength, like the cellular bars.
     final bars = (strength.clamp(0, 100) / 25).ceil();
-    return Icon(
+    return ShellIcon(
       !active
           ? Icons.wifi_off_rounded
           : switch (bars) {

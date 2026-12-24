@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -14,7 +16,7 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = ShellTheme.of(context).accentPalette;
-    final fallback = Icon(
+    final fallback = ShellIcon(
       Icons.person_rounded,
       size: size * .65,
       color: accent.onContainer,
@@ -24,6 +26,17 @@ class ProfileAvatar extends StatelessWidget {
         : path != null
         ? FileImage(File(path!))
         : null;
+    if (image == null && context.shellTheme.bareGlyphs) {
+      return ExcludeSemantics(
+        child: ShellGlyphPlate(
+          size: size,
+          glyph: size * .65,
+          icon: Icons.person_rounded,
+          fill: accent.container,
+          ink: accent.onContainer,
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: Container(
         width: size,

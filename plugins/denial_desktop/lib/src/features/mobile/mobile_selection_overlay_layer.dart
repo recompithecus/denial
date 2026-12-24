@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -104,13 +106,13 @@ class _MobileSelectionOverlayLayerState
     )..addListener(_onAnimationTick);
     _fade = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: Motion.standard,
+      reverseCurve: Motion.leave,
     );
     _slide = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: Motion.standard,
+      reverseCurve: Motion.leave,
     );
     _shadeProgress = ref.read(shadeProgressProvider)
       ..addListener(_onShadeProgress);
@@ -665,18 +667,22 @@ class _SelectionOverlayPill extends StatelessWidget {
       child: AnimatedBuilder(
         animation: fade,
         builder: (context, child) {
-          final shadowAlpha = colors.shadowSoft.a * fade.value;
           return DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: ShellSurfaceDecoration(
               borderRadius: radius,
-              boxShadow: shadowAlpha <= 0.001
+              boxShadow: fade.value <= 0.001
                   ? const []
                   : [
-                      BoxShadow(
-                        color: colors.shadowSoft.withValues(alpha: shadowAlpha),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
+                      for (final shadow in context.floatingShadow(
+                        own: [
+                          BoxShadow(
+                            color: colors.shadowSoft,
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ))
+                        shadow.faded(fade.value),
                     ],
             ),
             child: child,
@@ -690,7 +696,7 @@ class _SelectionOverlayPill extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: glass ? null : Border.all(color: colors.hairline),
+              border: glass ? null : context.floatingBorder,
               color: shellTheme.panelColor(colors.panelBackground),
             ),
             child: SingleChildScrollView(
@@ -743,9 +749,7 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
-    final buttonRadius = BorderRadius.circular(
-      (theme.panelRadius - 6).clamp(10.0, 28.0),
-    );
+    final buttonRadius = (theme.panelRadius - 6).clamp(10.0, 28.0);
     return Semantics(
       button: true,
       label: widget.label,
@@ -756,9 +760,12 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
         onTapUp: (_) => _setPressed(false),
         onTap: widget.onTap,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: buttonRadius,
-            color: _pressed ? colors.panelHighlight : null,
+          decoration: theme.highlightFill(
+            ShellDensity.of(context),
+            color: _pressed
+                ? colors.panelHighlight
+                : ShellMediaColors.transparentDark,
+            radius: buttonRadius,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
@@ -767,13 +774,13 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(widget.icon, size: 21, color: colors.panelText),
+                  ShellIcon(widget.icon, size: 21, color: colors.panelText),
                   const SizedBox(width: 8),
                   Text(
                     widget.label,
                     maxLines: 1,
                     softWrap: false,
-                    style: ShellText.cardTitle.copyWith(
+                    style: context.textRoles.cardTitle.copyWith(
                       color: colors.panelText,
                       fontSize: 18,
                       fontWeight: FontWeight.w500,

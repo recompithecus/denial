@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
 
@@ -79,6 +80,10 @@ part 'lock_ambient_picture.dart';
 part 'lock_auth_buttons.dart';
 part 'lock_authentication_panels.dart';
 part 'lock_notifications.dart';
+part 'lock_pin_dots.dart';
+part 'lock_pin_fit.dart';
+part 'lock_pin_frame.dart';
+part 'lock_pin_keys.dart';
 part 'lock_pin_pad.dart';
 part 'lock_pin_stage.dart';
 part 'lock_notes_drag.dart';
@@ -255,7 +260,7 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
     final dark = active && !widget.ambientOnly && !_painted;
     final fade = widget.ambientOnly || dark ? _reveal : _ambient;
     if (!active) {
-      fade.animateBack(0.0, curve: Curves.easeOutCubic);
+      fade.animateBack(0.0, curve: Motion.standard);
       return;
     }
     final look = _chooseLook();
@@ -272,7 +277,7 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
       _ambient.value = 1.0;
       _reveal.value = 0.0;
     }
-    fade.animateTo(1.0, curve: Curves.easeInOutCubic).then((_) async {
+    fade.animateTo(1.0, curve: Motion.travel).then((_) async {
       // If the depth mask cache was still warming (such as on the first lock
       // after a wallpaper change), wait briefly so the panel does not latch
       // the always-on frame without the subject focus.
