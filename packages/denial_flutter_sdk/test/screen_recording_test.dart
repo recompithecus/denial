@@ -14,8 +14,8 @@ void main() {
         '/v/Screen recordings',
       );
       expect(
-        screenRecordingsDirectory({'HOME': '/home/simon'}),
-        '/home/simon/Videos/Screen recordings',
+        screenRecordingsDirectory({'HOME': '/home/user'}),
+        '/home/user/Videos/Screen recordings',
       );
       expect(
         screenRecordingsDirectory({'XDG_VIDEOS_DIR': 'Videos', 'HOME': '/h'}),
