@@ -121,11 +121,14 @@ class _MobilePowerMenu extends ConsumerWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        // One row, or as many as a narrow screen needs.
+                        Wrap(
+                          spacing: 22,
+                          runSpacing: 22,
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            for (final (index, action) in actions.indexed) ...[
-                              if (index > 0) const SizedBox(width: 22),
+                            for (final action in actions)
                               _MobilePowerButton(
                                 action: action,
                                 enabled:
@@ -135,7 +138,6 @@ class _MobilePowerMenu extends ConsumerWidget {
                                 busy: state.busyAction == action,
                                 onPressed: () => _press(ref, action),
                               ),
-                            ],
                           ],
                         ),
                         AnimatedSize(
@@ -277,6 +279,7 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
             const SizedBox(height: 12),
             Text(
               label,
+              textAlign: TextAlign.center,
               style: context.textRoles.cardTitle.copyWith(
                 color: widget.enabled ? colors.panelText : colors.textTertiary,
               ),
