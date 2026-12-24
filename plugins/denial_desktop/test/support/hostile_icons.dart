@@ -57,10 +57,11 @@ List<String> foreignGlyphs(WidgetTester tester, {required bool lines}) {
         matching: find.byType(T),
       ),
     );
-    final line = shellLineIconOf(icon);
-    if (line == null) faults.add('$icon has no line icon');
+    if (lines && !ShellLineIcon.draws(icon)) {
+      faults.add('$icon has no line icon');
+    }
     final right = lines
-        ? under<ShellLineIcon>().singleOrNull?.shape == line &&
+        ? under<ShellLineIcon>().singleOrNull?.icon == icon &&
               under<Icon>().isEmpty
         : under<Icon>().singleOrNull?.icon == icon &&
               under<ShellLineIcon>().isEmpty;

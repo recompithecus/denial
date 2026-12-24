@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:denial_flutter_sdk/shell_icons.dart';
+import 'package:denial_flutter_sdk/src/icons/shell_line_drawings.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +74,7 @@ void main() {
           child: SizedBox.square(
             dimension: button,
             child: const ShellLineIcon(
-              ShellLineGlyph.power,
+              Icons.power_settings_new_rounded,
               size: 32,
               color: Color(0xffffffff),
             ),
@@ -88,6 +89,17 @@ void main() {
       expect(
         tester.getCenter(drawn),
         tester.getCenter(find.byType(Center).first),
+      );
+    }
+  });
+
+  test('every line icon is whole and stands for a meaning of the shell', () {
+    for (final meaning in shellLineShapes.keys) {
+      expect(ShellIconMeanings.shell, contains(meaning));
+      expect(
+        shellLineDrawing(meaning)!.outlines(shellLineStroke),
+        isNotEmpty,
+        reason: meaning,
       );
     }
   });
