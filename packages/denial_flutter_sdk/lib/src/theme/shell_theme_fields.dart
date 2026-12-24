@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../icons/shell_engine_fonts.dart' show isEngineFont;
 import 'shell_density.dart';
 import 'tokens.dart';
 
@@ -491,12 +492,13 @@ class _OpaqueColor extends _Color {
 }
 
 class _Family extends ShellThemeValue<String> {
-  const _Family() : super('a font family');
+  const _Family() : super('a font family, not a name of the shell\'s own');
 
   @override
   bool accepts(Object? json) =>
       json is String &&
       json.length <= maximumShellFontFamilyLength &&
+      !isEngineFont(json) &&
       !json.runes.any((rune) => rune < 0x20 || rune == 0x7f);
   @override
   String read(Object? json) => json! as String;
