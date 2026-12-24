@@ -1966,7 +1966,7 @@ class _RoundButton extends StatelessWidget {
             shape: BoxShape.circle,
             border: theme.flowBorder(),
           ),
-          child: ShellIcon(icon, size: 22, color: colors.textPrimary),
+          child: ShellBuiltInIcon(icon, size: 22, color: colors.textPrimary),
         ),
       ),
     );

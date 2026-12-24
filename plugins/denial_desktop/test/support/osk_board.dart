@@ -68,6 +68,7 @@ class OskBoard {
     Duration change = Duration.zero,
     bool fresh = false,
     ShellColorScheme colors = ShellColorScheme.dark,
+    Widget Function(Widget board)? around,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -106,17 +107,19 @@ class OskBoard {
                         shape: (split: split, height: 1),
                       ) -
                       ReferenceShellMetrics.oskHandleHeight,
-                  child: ShellOskPanel(
-                    layoutName: 'English (US)',
-                    onNextLayout: language ? () => layoutsPassed++ : null,
-                    onSuperChanged: (held) => superHeld = held,
-                    split: split,
-                    shortcuts: shortcuts,
-                    onKey: sent.add,
-                    textInputState: editor,
-                    predictions: predictions.stream,
-                    onPredict: asked.add,
-                    onSwipe: swiped.add,
+                  child: (around ?? (board) => board)(
+                    ShellOskPanel(
+                      layoutName: 'English (US)',
+                      onNextLayout: language ? () => layoutsPassed++ : null,
+                      onSuperChanged: (held) => superHeld = held,
+                      split: split,
+                      shortcuts: shortcuts,
+                      onKey: sent.add,
+                      textInputState: editor,
+                      predictions: predictions.stream,
+                      onPredict: asked.add,
+                      onSwipe: swiped.add,
+                    ),
                   ),
                 ),
               ),

@@ -1,5 +1,3 @@
-import 'package:denial_flutter_sdk/shell_icons.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -2899,7 +2897,8 @@ class _OskKeyCap extends StatelessWidget {
           fontSize: fontSize,
         );
       }
-      return ShellIcon(icon, color: color, size: iconSize);
+      // Drawn here is Denial's own shape: its Material glyphs.
+      return ShellBuiltInIcon(icon, color: color, size: iconSize, lines: false);
     }
 
     final unpressedContentColor = isLabeledSpace
@@ -3660,10 +3659,11 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ShellIcon(
+                ShellBuiltInIcon(
                   Icons.content_paste_rounded,
                   size: widget.narrow ? 20 : 22,
                   color: colors.panelText,
+                  lines: style != null,
                 ),
                 const SizedBox(width: 9),
                 Flexible(
@@ -3728,7 +3728,12 @@ class _CandidateStrip extends StatelessWidget {
       child: SizedBox(
         width: narrow ? 32 : 44,
         child: style == null
-            ? ShellIcon(icon, size: 26, color: colors.textSecondary)
+            ? ShellBuiltInIcon(
+                icon,
+                size: 26,
+                color: colors.textSecondary,
+                lines: false,
+              )
             : Center(
                 child: OskGlyph(
                   forward ? OskGlyphShape.right : OskGlyphShape.left,
@@ -3840,12 +3845,13 @@ class _ShortcutsToggle extends StatelessWidget {
                       color: shown ? accent.container : null,
                       borderRadius: context.shellTheme.borderRadius(12),
                     ),
-                    child: ShellIcon(
+                    child: ShellBuiltInIcon(
                       Icons.terminal_rounded,
                       size: 24,
                       color: shown
                           ? accent.onContainer
                           : context.shellColors.textSecondary,
+                      lines: false,
                     ),
                   ),
           ),

@@ -5,11 +5,15 @@
 //
 //   dart packages/denial_flutter_sdk/tool/shell_icons.dart [--check] [REPO]
 //
+// In the folders of the lock and the keyboard it becomes `ShellBuiltInIcon(`:
+// no theme draws a control that unlocks, types or confirms who someone is.
+//
 // It leaves for a person, and says so with exit code 1: an `Icons.x` that no
 // line of shell_icon_meanings.dart gives a meaning, a glyph painted by hand,
-// and a place in [twins] that upstream has moved. --check changes nothing
-// and also fails on what it would change; test/shell_icons_tool_test.dart
-// runs it so.
+// a place in [twins] that upstream has moved, and an icon that a theme draws
+// on the lock or the keyboard and [informs] does not name. --check changes
+// nothing and also fails on what it would change;
+// test/shell_icons_tool_test.dart runs it so.
 import 'dart:io';
 
 /// Where the shell draws icons.
@@ -23,6 +27,10 @@ const roots = [
 /// The icons' own files.
 const _own = 'packages/denial_flutter_sdk/lib/src/icons/';
 const _table = '${_own}shell_icon_meanings.dart';
+
+/// The control that no theme draws: its `Icon(` is the point of it.
+const _control =
+    'packages/denial_flutter_sdk/lib/src/theme/shell_built_in_icon.dart';
 const _import = "import 'package:denial_flutter_sdk/shell_icons.dart';";
 
 /// Files that read a glyph out of its font and ask the theme first.
@@ -69,6 +77,39 @@ const List<Twin> twins = [
   ),
 ];
 
+/// Where the controls are that unlock, type or confirm who someone is. A
+/// theme package never draws those: an icon here is a `ShellBuiltInIcon`,
+/// unless it only informs beside words, and is named in [informs].
+const builtIn = ['$_src/widgets/lock/', '$_src/widgets/osk/'];
+
+/// The icons there that a theme may draw: how many in a file, and what.
+const informs = <String, (int, String)>{
+  '$_src/widgets/lock/lock_authentication_panels.dart': (
+    2,
+    'the lock beside "Unlock Denial", the finger beside "Not recognized"',
+  ),
+  '$_src/widgets/lock/lock_pin_frame.dart': (
+    1,
+    'the lock or SIM over the title',
+  ),
+  '$_src/widgets/lock/lock_screen_background.dart': (
+    2,
+    'the load, and the lock in the status row',
+  ),
+  '$_src/widgets/lock/lock_screen_editor.dart': (
+    3,
+    'the editor of the lock, which the owner opens from inside',
+  ),
+  '$_src/widgets/lock/lock_screen_live_parts.dart': (
+    1,
+    'the person over "Welcome back"',
+  ),
+};
+
+final _themed = RegExp(
+  r'(?<![\w.$])(?:ShellIcon|ShellMeaningIcon|ShellGlyphPlate|ShellIconScope)'
+  r'(?=[(.])',
+);
 final _bare = RegExp(r'(?<![\w.$])Icon(?=\()');
 final _named = RegExp(r'(?<![\w.$])Icons\.(\w+)');
 final _part = RegExp(r"^part of '([^']+)';", multiLine: true);
@@ -127,7 +168,7 @@ Outcome run(Directory repo) {
       for (final entry in Directory(path(root)).listSync(recursive: true))
         if (entry is File && entry.path.endsWith('.dart'))
           entry.path.substring(repo.path.length + 1): entry.readAsStringSync(),
-  }..removeWhere((name, _) => name.startsWith(_own));
+  }..removeWhere((name, _) => name.startsWith(_own) || name == _control);
   final after = {...before};
   final libraries = <String>{};
 
@@ -165,13 +206,28 @@ Outcome run(Directory repo) {
     if (code.contains('.codePoint') && !_painters.contains(name)) {
       left.add('$name: paints a glyph by hand; ask the theme for it first');
     }
+    final own = builtIn.any(name.startsWith);
+    if (own) {
+      final themed = _themed.allMatches(code).length;
+      final (most, _) = informs[name] ?? (0, '');
+      if (themed > most) {
+        left.add(
+          '$name: a theme draws $themed icons and may draw $most; one of a '
+          'control is a ShellBuiltInIcon, one that informs is in `informs`',
+        );
+      }
+    }
     final bare = _bare.allMatches(code).toList();
     if (bare.isEmpty) continue;
     for (final match in bare.reversed) {
-      source = source.replaceRange(match.start, match.end, 'ShellIcon');
+      source = source.replaceRange(
+        match.start,
+        match.end,
+        own ? 'ShellBuiltInIcon' : 'ShellIcon',
+      );
     }
     after[name] = source;
-    libraries.add(library(name));
+    if (!own) libraries.add(library(name));
   }
 
   for (final name in libraries) {

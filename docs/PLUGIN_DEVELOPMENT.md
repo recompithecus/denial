@@ -938,7 +938,16 @@ comes. `icons.stroke` gives the stroke, 0.5 to 4 of the 24, 2 without it. An ico
 the theme lacks is Denial's own. A family that has under four fifths of what the
 shell draws is left out whole, with a line in the log.
 
-Draw an icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
+A theme never draws the controls someone needs to unlock, to type or to confirm
+who they are: the keys of the PIN and SIM pads and of the keyboard, what acts on
+the keyboard's strip, the buttons that send or show a password, and the way back
+or out of these. A file can be blank, faint or another icon's drawing, and the
+way in must not depend on it. Those are Denial's own: its Material glyph, or its
+line icon where the theme has `components.glyphs: bare` or, on the keyboard,
+`components.keyboard: flat`. Files with those names still draw the same icon
+elsewhere. Use `ShellBuiltInIcon(Icons.x)` for such a control, also in a plugin.
+
+Draw any other icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
 `Icons.x` its meaning in `shell_icon_meanings.dart`. After a merge,
 `dart packages/denial_flutter_sdk/tool/shell_icons.dart` does the first and names
 what is left of the second. A theme's icons are drawn as text, and so should
