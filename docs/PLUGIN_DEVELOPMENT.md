@@ -941,9 +941,11 @@ shell draws is left out whole, with a line in the log.
 Draw an icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
 `Icons.x` its meaning in `shell_icon_meanings.dart`. After a merge,
 `dart packages/denial_flutter_sdk/tool/shell_icons.dart` does the first and names
-what is left of the second. Do not stroke a path where the shell draws every
-frame: Denial composes text and filled shapes straight to the screen, and takes a
-frame with a stroke in it the long way round. A theme's icons are drawn as text.
+what is left of the second. A theme's icons are drawn as text, and so should
+a glyph of your own be, or as filled shapes. With Vulkan, Denial composes those
+straight to the screen and rasterizes a slice first that strokes a path or blurs
+a shadow by more than 24 device pixels. That is read from the engine's source
+and not measured; with GLES there is no such path.
 
 ```json
 {

@@ -5,9 +5,10 @@ import 'dart:ui' show Offset;
 /// A TrueType font of icons: outline [i] of [glyphs] is the character
 /// [first] + i, drawn over the whole em square, its top on the line's top.
 ///
-/// The shell draws a theme's icons as text, as it draws its own. Denial
-/// composes text, and filled shapes, straight to the screen, and takes a
-/// frame that strokes a path the long way round.
+/// The shell draws a theme's icons as text, as it draws its own. With Vulkan
+/// the engine composes text and filled shapes straight to the screen, and
+/// rasterizes a slice that strokes a path first; so its source says, and no
+/// device has measured it yet. With GLES there is no such path.
 abstract final class ShellIconFont {
   /// The first character: a private one.
   static const int first = 0xe000;
