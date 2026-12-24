@@ -105,55 +105,57 @@ class PinKeypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _PinInk(
-      color: ink,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Four rows of keys and the dots fill the height at most.
-          final keySize = math
-              .min(constraints.maxWidth * 0.25, constraints.maxHeight * 0.19)
-              .clamp(48.0, 92.0)
-              .toDouble();
-          final look = context.shellTokens.lock;
-          // The keys first, then the gaps a theme sets, then the dots.
-          final spare = constraints.maxHeight - keySize * 4.3;
-          final rowGap = math.min(
-            keySize * look.rowGap,
-            math.max(0.0, spare - math.min(look.dot, keySize * 0.5)) / 3,
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PinShrink(
-                height: math.max(0, spare - 3 * rowGap),
-                child: _PinDots(length: length, filled: filled, error: error),
-              ),
-              SizedBox(height: keySize * 0.3),
-              _PinPad(
-                keySize: keySize,
-                columnGap: math.min(
-                  keySize * look.columnGap,
-                  math.max(0, constraints.maxWidth - 3 * keySize) / 2,
+    return ShellTrustedControls(
+      child: _PinInk(
+        color: ink,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Four rows of keys and the dots fill the height at most.
+            final keySize = math
+                .min(constraints.maxWidth * 0.25, constraints.maxHeight * 0.19)
+                .clamp(48.0, 92.0)
+                .toDouble();
+            final look = context.shellTokens.lock;
+            // The keys first, then the gaps a theme sets, then the dots.
+            final spare = constraints.maxHeight - keySize * 4.3;
+            final rowGap = math.min(
+              keySize * look.rowGap,
+              math.max(0.0, spare - math.min(look.dot, keySize * 0.5)) / 3,
+            );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _PinShrink(
+                  height: math.max(0, spare - 3 * rowGap),
+                  child: _PinDots(length: length, filled: filled, error: error),
                 ),
-                rowGap: rowGap,
-                reveal: kAlwaysCompleteAnimation,
-                glass: false,
-                enabled: enabled,
-                onDigit: onDigit,
-                leading: SizedBox.square(dimension: keySize),
-                trailing: filled == 0
-                    ? SizedBox.square(dimension: keySize)
-                    : _PinIconKey(
-                        size: keySize,
-                        icon: Icons.backspace_outlined,
-                        label: deleteLabel,
-                        onPressed: onDelete,
-                        onLongPress: onClear,
-                      ),
-              ),
-            ],
-          );
-        },
+                SizedBox(height: keySize * 0.3),
+                _PinPad(
+                  keySize: keySize,
+                  columnGap: math.min(
+                    keySize * look.columnGap,
+                    math.max(0, constraints.maxWidth - 3 * keySize) / 2,
+                  ),
+                  rowGap: rowGap,
+                  reveal: kAlwaysCompleteAnimation,
+                  glass: false,
+                  enabled: enabled,
+                  onDigit: onDigit,
+                  leading: SizedBox.square(dimension: keySize),
+                  trailing: filled == 0
+                      ? SizedBox.square(dimension: keySize)
+                      : _PinIconKey(
+                          size: keySize,
+                          icon: Icons.backspace_outlined,
+                          label: deleteLabel,
+                          onPressed: onDelete,
+                          onLongPress: onClear,
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

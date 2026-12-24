@@ -136,6 +136,24 @@ void main() {
     expect(log, isEmpty);
   });
 
+  test('a change of nothing but an opacity is another family', () async {
+    String part(num opacity) =>
+        '<svg viewBox="0 0 24 24"><path d="M1 1h2" opacity="$opacity"/></svg>';
+    final folder = family('faint', svg: part(0.4));
+    final families = ShellIconFamilies();
+    final before = (await families.read(folder))!;
+    expect(before.glyph('search')!.parts.single.opacity, 0.4);
+    File('$folder/icons/search.svg').writeAsStringSync(part(0.75));
+    final after = (await families.read(folder))!;
+    expect(after.glyph('search')!.parts.single.opacity, 0.75);
+    expect(after.glyph('close')!.parts.single.opacity, 0.4);
+    // The outlines are the same, so the engine keeps its one font.
+    expect(after.glyph('search')!.font, before.glyph('search')!.font);
+    // Written again without a change, it is the same family.
+    File('$folder/icons/search.svg').writeAsStringSync(part(0.75));
+    expect(identical(await families.read(folder), after), isTrue);
+  });
+
   test('a bad file is left out alone, and half a pair with its half', () async {
     final folder = family('parts');
     File('$folder/icons/search.svg').writeAsStringSync('<svg>');

@@ -31,7 +31,9 @@ void showPowerSessionSurface(WidgetRef ref) {
         pointerPolicy: ShellPointerPolicy.fullScene,
         keyboardPolicy: ShellKeyboardPolicy.capture,
         dismissPolicy: ShellDismissPolicy.outsideTapAndEscape,
-        builder: (_, handle) => PowerSessionSurface(onClose: handle.close),
+        builder: (_, handle) => ShellTrustedControls(
+          child: PowerSessionSurface(onClose: handle.close),
+        ),
       );
 }
 
