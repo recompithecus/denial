@@ -1992,7 +1992,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 micWidth: narrow
                     ? OskHalvesSlots.micWidth
                     : _SuggestionStrip._toggleWidth,
-                wordSize: _SheetStyle.of(context).suggestionSize,
+                wordSize: _flatKeys(context)
+                    ? _SheetStyle.of(context).suggestionSize
+                    : narrow
+                    ? 22
+                    : 25,
               ),
         deck: deck,
         shortcuts: shortcuts,
@@ -2024,46 +2028,46 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     required bool narrow,
   }) {
     return candidates.composing
-          ? _CandidateStrip(
-              panel: candidates,
-              onSelected: (index) {
-                widget.onKeyDown?.call();
-                widget.onCandidate?.call(index);
-              },
-              onPage: (forward) {
-                widget.onKeyDown?.call();
-                widget.onCandidatePage?.call(forward);
-              },
+        ? _CandidateStrip(
+            panel: candidates,
+            onSelected: (index) {
+              widget.onKeyDown?.call();
+              widget.onCandidate?.call(index);
+            },
+            onPage: (forward) {
+              widget.onKeyDown?.call();
+              widget.onCandidatePage?.call(forward);
+            },
+            shortcuts: shortcuts,
+            onShortcuts: _toggleShortcuts,
+            narrow: narrow,
+            sheet: !deck,
+          )
+        : shortcuts == true
+        ? _StripKeysBar(
+            geometry: _geometry,
+            ctrlArmed: _ctrlArmed,
+            altArmed: _altArmed,
+            onDown: () => widget.onKeyDown?.call(),
+            onKey: _commit,
+            onShortcuts: _toggleShortcuts,
+            dictation: dictation,
+          )
+        : ValueListenableBuilder<_StripSuggestions>(
+            valueListenable: suggestions,
+            builder: (context, stripState, _) => _SuggestionStrip(
+              words: stripState.words,
+              autoCommit: stripState.autoCommit,
+              onSelected: _pickSuggestion,
               shortcuts: shortcuts,
               onShortcuts: _toggleShortcuts,
               narrow: narrow,
               sheet: !deck,
-            )
-          : shortcuts == true
-          ? _StripKeysBar(
-              geometry: _geometry,
-              ctrlArmed: _ctrlArmed,
-              altArmed: _altArmed,
-              onDown: () => widget.onKeyDown?.call(),
-              onKey: _commit,
-              onShortcuts: _toggleShortcuts,
               dictation: dictation,
-            )
-          : ValueListenableBuilder<_StripSuggestions>(
-              valueListenable: suggestions,
-              builder: (context, stripState, _) => _SuggestionStrip(
-                words: stripState.words,
-                autoCommit: stripState.autoCommit,
-                onSelected: _pickSuggestion,
-                shortcuts: shortcuts,
-                onShortcuts: _toggleShortcuts,
-                narrow: narrow,
-                sheet: !deck,
-                dictation: dictation,
-                clipboardPreview: widget.clipboardPreview,
-                onPasteClipboard: widget.onPasteClipboard,
-              ),
-            );
+              clipboardPreview: widget.clipboardPreview,
+              onPasteClipboard: widget.onPasteClipboard,
+            ),
+          );
   }
 
   /// [strip], dragged down to close the keyboard.
@@ -2111,36 +2115,36 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
           mic: dictation?.available ?? false,
         );
         return _candidates.value.composing
-          ? Padding(
-              padding: EdgeInsets.only(
-                left: slots.words.left,
-                right: geometry.size.width - slots.words.right,
-              ),
-              child: _buildStrip(
-                suggestions,
-                height: height,
-                deck: false,
-                shortcuts: null,
-                narrow: false,
-              ),
-            )
-          : _stripDrag(
-              SizedBox(
-                height: height,
-                child: _halvesWithDictation(
-                  slots,
-                  ValueListenableBuilder<_StripSuggestions>(
-                    valueListenable: suggestions,
-                    builder: (context, stripState, _) => OskHalvesStrip(
-                      slots: slots,
-                      words: stripState.words,
-                      autoCommit: stripState.autoCommit,
-                      onSelected: _pickSuggestion,
+            ? Padding(
+                padding: EdgeInsets.only(
+                  left: slots.words.left,
+                  right: geometry.size.width - slots.words.right,
+                ),
+                child: _buildStrip(
+                  suggestions,
+                  height: height,
+                  deck: false,
+                  shortcuts: null,
+                  narrow: false,
+                ),
+              )
+            : _stripDrag(
+                SizedBox(
+                  height: height,
+                  child: _halvesWithDictation(
+                    slots,
+                    ValueListenableBuilder<_StripSuggestions>(
+                      valueListenable: suggestions,
+                      builder: (context, stripState, _) => OskHalvesStrip(
+                        slots: slots,
+                        words: stripState.words,
+                        autoCommit: stripState.autoCommit,
+                        onSelected: _pickSuggestion,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
+              );
       },
     );
   }
@@ -2772,10 +2776,7 @@ class _OskGeometry {
     // The rows stand a wing gap clear of the side blocks at least.
     final keysWidth = sides == null
         ? inner
-        : math.min(
-            sides.keys,
-            inner - leftBlock - block - 2 * wingGap(keyGap),
-          );
+        : math.min(sides.keys, inner - leftBlock - block - 2 * wingGap(keyGap));
     final keysLeft = sides == null
         ? padding.left
         : padding.left +
@@ -3838,60 +3839,60 @@ class _SuggestionStrip extends StatelessWidget {
         if (dictation.middle != null)
           Expanded(child: dictation.middle!)
         else
-        for (var index = 0; index < slots.length; index++) ...[
-          if (index > 0)
-            flat
-                ? _sheetDivider(
-                    context,
-                    shown: slots[index] != null && slots[index - 1] != null,
-                    lowered: !narrow,
-                  )
-                : divider,
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: slots[index] == null || onSelected == null
-                  ? null
-                  : () => onSelected!(slots[index]!),
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    6,
-                    flat && !narrow ? 6 : 0,
-                    6,
-                    0,
-                  ),
-                  child: _fit(
-                    Text(
-                      slots[index] ?? '',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: narrow ? null : TextOverflow.ellipsis,
-                      style: ShellText.cardTitle.copyWith(
-                        color: context.shellColors.panelText,
-                        // The letter keys' label size, or smaller than
-                        // the flat shape's letters.
-                        fontSize: flat
-                            ? _SheetStyle.of(context).suggestionSize
-                            : narrow
-                            ? 22
-                            : 25,
-                        fontWeight: index == 1 && autoCommit
-                            ? (flat
-                                  ? _SheetStyle.of(context).medium
-                                  : FontWeight.w600)
-                            : flat
-                            ? _SheetStyle.of(context).regular
-                            : FontWeight.w400,
-                        height: 1,
+          for (var index = 0; index < slots.length; index++) ...[
+            if (index > 0)
+              flat
+                  ? _sheetDivider(
+                      context,
+                      shown: slots[index] != null && slots[index - 1] != null,
+                      lowered: !narrow,
+                    )
+                  : divider,
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: slots[index] == null || onSelected == null
+                    ? null
+                    : () => onSelected!(slots[index]!),
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      6,
+                      flat && !narrow ? 6 : 0,
+                      6,
+                      0,
+                    ),
+                    child: _fit(
+                      Text(
+                        slots[index] ?? '',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: narrow ? null : TextOverflow.ellipsis,
+                        style: ShellText.cardTitle.copyWith(
+                          color: context.shellColors.panelText,
+                          // The letter keys' label size, or smaller than
+                          // the flat shape's letters.
+                          fontSize: flat
+                              ? _SheetStyle.of(context).suggestionSize
+                              : narrow
+                              ? 22
+                              : 25,
+                          fontWeight: index == 1 && autoCommit
+                              ? (flat
+                                    ? _SheetStyle.of(context).medium
+                                    : FontWeight.w600)
+                              : flat
+                              ? _SheetStyle.of(context).regular
+                              : FontWeight.w400,
+                          height: 1,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
         if (dictation.end != null)
           dictation.end!
         else if (shortcuts != null)
@@ -4146,7 +4147,6 @@ class _ShortcutsToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.shellTheme.accentPalette;
     return Semantics(
       button: true,
       toggled: shown,
@@ -4159,24 +4159,37 @@ class _ShortcutsToggle extends StatelessWidget {
           child: Center(
             child: sheet && _flatKeys(context)
                 ? _SheetShortcutsFace(shown: shown)
-                : Container(
-                    width: 44,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: shown ? accent.container : null,
-                      borderRadius: context.shellTheme.borderRadius(12),
-                    ),
-                    child: ShellBuiltInIcon(
-                      Icons.terminal_rounded,
-                      size: 24,
-                      color: shown
-                          ? accent.onContainer
-                          : context.shellColors.textSecondary,
-                      lines: false,
-                    ),
-                  ),
+                : _SlotFace(Icons.terminal_rounded, shown: shown),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A strip slot's face in Denial's own shape, filled with the accent while
+/// what it toggles is on (the terminal row, the mic).
+class _SlotFace extends StatelessWidget {
+  const _SlotFace(this.icon, {required this.shown});
+
+  final IconData icon;
+  final bool shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.shellTheme.accentPalette;
+    return Container(
+      width: 44,
+      height: 40,
+      decoration: BoxDecoration(
+        color: shown ? accent.container : null,
+        borderRadius: context.shellTheme.borderRadius(12),
+      ),
+      child: ShellBuiltInIcon(
+        icon,
+        size: 24,
+        color: shown ? accent.onContainer : context.shellColors.textSecondary,
+        lines: false,
       ),
     );
   }
