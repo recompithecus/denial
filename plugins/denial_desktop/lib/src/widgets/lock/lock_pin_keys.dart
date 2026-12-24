@@ -209,7 +209,7 @@ class _PinIconKey extends StatelessWidget {
           pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
-          child: ShellIcon(
+          child: ShellBuiltInIcon(
             icon,
             size: size * look.keyGlyphShare.clamp(0.25, 0.8),
             color: ink,

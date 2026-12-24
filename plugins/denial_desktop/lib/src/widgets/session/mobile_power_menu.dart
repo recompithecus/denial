@@ -35,7 +35,9 @@ void showMobilePowerMenu(WidgetRef ref) {
         pointerPolicy: ShellPointerPolicy.fullScene,
         keyboardPolicy: ShellKeyboardPolicy.capture,
         dismissPolicy: ShellDismissPolicy.outsideTapAndEscape,
-        builder: (_, handle) => _MobilePowerMenu(onClose: handle.close),
+        builder: (_, handle) => ShellTrustedControls(
+          child: _MobilePowerMenu(onClose: handle.close),
+        ),
       );
 }
 
@@ -214,7 +216,7 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
         ? (colors.tileOff, colors.textTertiary)
         : widget.armed
         ? powerOff
-              ? (colors.performanceBad, const Color(0xFFFFFFFF))
+              ? (colors.performanceBad, context.shellTheme.onBad)
               : (context.shellTheme.action, context.shellTheme.onAction)
         : powerOff
         ? (colors.performanceBad.withValues(alpha: 0.18), colors.performanceBad)

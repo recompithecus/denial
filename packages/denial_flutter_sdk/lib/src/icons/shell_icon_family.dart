@@ -95,12 +95,18 @@ class ShellIconFamilies {
       return last.family;
     }
     ShellIconFamily? family;
-    if (made case (:final glyphs, :final stroke, :final font, :final key)) {
-      var name = _fonts[key];
+    if (made case (
+      :final glyphs,
+      :final stroke,
+      :final font,
+      :final digest,
+      key: _,
+    )) {
+      var name = _fonts[digest];
       if (name == null) {
         name = 'theme-icons-${_fonts.length}';
         await loadFontFromList(font, fontFamily: name);
-        _fonts[key] = name;
+        _fonts[digest] = name;
       }
       var next = ShellIconFont.first;
       family = ShellIconFamily._({
@@ -120,6 +126,12 @@ typedef _Made = ({
   Map<String, List<double>> glyphs,
   double stroke,
   Uint8List font,
+
+  /// The outlines alone: the font of two families that differ in no more
+  /// than their opacities is the same.
+  String digest,
+
+  /// All that is drawn.
   String key,
 });
 
@@ -223,13 +235,19 @@ typedef _Made = ({
     );
   }
   final font = ShellIconFont.of(outlines);
+  final digest = '${sha256.convert(font)}';
+  final names = [
+    for (final MapEntry(key: name, value: opacities) in glyphs.entries)
+      '$name ${opacities.join(' ')}',
+  ];
   return (
     next: '$looks',
     made: (
       glyphs: glyphs,
       stroke: stroke,
       font: font,
-      key: '$stroke ${sha256.convert(font)} ${glyphs.keys.join(' ')}',
+      digest: digest,
+      key: '$stroke $digest ${names.join('\n')}',
     ),
     said: said,
   );

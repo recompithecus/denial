@@ -292,9 +292,11 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
                                           child:
                                               _displayedDetail ==
                                                   _DashboardDetail.power
-                                              ? PowerSessionContent(
-                                                  embedded: true,
-                                                  onClose: _closeDetail,
+                                              ? ShellTrustedControls(
+                                                  child: PowerSessionContent(
+                                                    embedded: true,
+                                                    onClose: _closeDetail,
+                                                  ),
                                                 )
                                               : _DashboardNotificationCard(
                                                   active:
@@ -460,13 +462,16 @@ class _DashboardHeader extends ConsumerWidget {
           onTap: onOpenSettings,
         ),
         const SizedBox(width: 7),
-        DashboardIconButton(
-          key: powerButtonKey,
-          focusNode: powerFocusNode,
-          active: powerOpen,
-          semanticLabel: l10n.desktopOpenPowerControls,
-          icon: Icons.power_settings_new_rounded,
-          onTap: onTogglePower,
+        // A blank icon here would hide the way to switch off.
+        ShellTrustedControls(
+          child: DashboardIconButton(
+            key: powerButtonKey,
+            focusNode: powerFocusNode,
+            active: powerOpen,
+            semanticLabel: l10n.desktopOpenPowerControls,
+            icon: Icons.power_settings_new_rounded,
+            onTap: onTogglePower,
+          ),
         ),
       ],
     );

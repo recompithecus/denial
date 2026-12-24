@@ -43,6 +43,7 @@ class ShellDesignTokens {
     this.notifications = ShellNotificationTokens.denial,
     this.recents = ShellRecentsTokens.denial,
     this.components = ShellComponentTokens.denial,
+    this.withoutPackageFonts,
   });
 
   /// The id of Denial's own look: the theme used when the setting names
@@ -95,8 +96,25 @@ class ShellDesignTokens {
   /// The shapes of whole parts, each one of the shell's kinds.
   final ShellComponentTokens components;
 
+  /// This theme as a file without fonts beside it gives it, where its package
+  /// brings some: each family it names is the system's to find. Null when it
+  /// brings none. Read it through [ShellThemeData.trusted].
+  final ShellDesignTokens? withoutPackageFonts;
+
   /// This theme with its surfaces made of [surfaces].
-  ShellDesignTokens withSurfaces(ShellSurfaces surfaces) => ShellDesignTokens(
+  ShellDesignTokens withSurfaces(ShellSurfaces surfaces) => _with(
+    surfaces: surfaces,
+    withoutPackageFonts: withoutPackageFonts?.withSurfaces(surfaces),
+  );
+
+  /// This theme with [plain] as its [withoutPackageFonts].
+  ShellDesignTokens besides(ShellDesignTokens plain) =>
+      _with(surfaces: surfaces, withoutPackageFonts: plain);
+
+  ShellDesignTokens _with({
+    required ShellSurfaces? surfaces,
+    required ShellDesignTokens? withoutPackageFonts,
+  }) => ShellDesignTokens(
     id: id,
     fontFamily: fontFamily,
     colors: colors,
@@ -115,5 +133,6 @@ class ShellDesignTokens {
     notifications: notifications,
     recents: recents,
     components: components,
+    withoutPackageFonts: withoutPackageFonts,
   );
 }
