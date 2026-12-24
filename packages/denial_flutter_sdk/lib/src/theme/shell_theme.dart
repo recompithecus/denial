@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'backdrop_blur_level.dart';
+import '../icons/shell_engine_fonts.dart' show isEngineFont;
 import 'shell_accent_rule.dart';
 import 'glass_configuration.dart';
 import 'motion.dart';
@@ -92,10 +93,11 @@ class ShellThemeData {
   /// This theme for a [ShellTrustedControls]: no font of a package's file in
   /// it. The same instance when its theme brings none.
   ShellThemeData get trusted {
-    final plain = tokens.withoutPackageFonts;
-    if (plain == null) return this;
+    final plain = tokens.withoutPackageFonts ?? tokens.withoutEngineFont();
+    if (identical(plain, tokens) && !isEngineFont(fontFamily)) return this;
     return _trustedCache[this] ??= copyWith(
       tokens: plain,
+      fontFamily: isEngineFont(fontFamily) ? '' : fontFamily,
       // Midway between two themes the accent is not one of either's.
       accentPalette: _resolvedAccentPalette,
       generatedColorScheme: _resolvedGeneratedColorScheme,

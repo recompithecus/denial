@@ -21,8 +21,9 @@ class ShellLineIcon extends StatelessWidget {
   final Color color;
 
   static ShellIconDrawing? _drawing(IconData icon) {
-    final meaning = ShellIconMeanings.of(icon)?.meaning;
-    return meaning == null ? null : shellLineDrawing(meaning);
+    final entry = ShellIconMeanings.of(icon);
+    if (entry == null) return null;
+    return shellLineDrawing(entry.on ? '${entry.meaning}.on' : entry.meaning);
   }
 
   /// Whether there is one; without, [icon] is its Material glyph in every

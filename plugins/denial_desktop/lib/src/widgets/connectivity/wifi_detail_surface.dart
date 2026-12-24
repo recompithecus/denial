@@ -27,7 +27,9 @@ import 'package:denial_desktop/src/widgets/shell_closing.dart';
 part 'wifi_detail_controls.dart';
 part 'wifi_network_list.dart';
 
-class WifiDetailSurface extends ConsumerStatefulWidget {
+/// Whom the device lets in and what it joins: all of it is for
+/// [ShellTrustedControls], its errors and permission notices too.
+class WifiDetailSurface extends StatelessWidget {
   const WifiDetailSurface({
     required this.onClose,
     this.quickSettings = false,
@@ -38,10 +40,22 @@ class WifiDetailSurface extends ConsumerStatefulWidget {
   final bool quickSettings;
 
   @override
-  ConsumerState<WifiDetailSurface> createState() => _WifiDetailSurfaceState();
+  Widget build(BuildContext context) => ShellTrustedControls(
+    child: _WifiDetail(onClose: onClose, quickSettings: quickSettings),
+  );
 }
 
-class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
+class _WifiDetail extends ConsumerStatefulWidget {
+  const _WifiDetail({required this.onClose, this.quickSettings = false});
+
+  final VoidCallback onClose;
+  final bool quickSettings;
+
+  @override
+  ConsumerState<_WifiDetail> createState() => _WifiDetailState();
+}
+
+class _WifiDetailState extends ConsumerState<_WifiDetail> {
   final TextEditingController _passwordController = TextEditingController();
   final FocusNode _passwordFocus = FocusNode(debugLabel: 'wifi-password');
   WifiNetwork? _credentialNetwork;
