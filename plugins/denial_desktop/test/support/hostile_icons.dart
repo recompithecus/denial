@@ -37,10 +37,12 @@ Future<ShellIconFamily> readHostile(WidgetTester tester, String name) async {
   return family!;
 }
 
-/// Every built-in icon on the screen, by where it is.
+/// Every built-in icon on the screen, by where it is; the lock's face has
+/// one more, which slides off as its pad comes up.
 Map<Rect, ShellBuiltInIcon> builtInIcons() => {
   for (final element in find.byType(ShellBuiltInIcon).evaluate())
-    _rectOf(element): element.widget as ShellBuiltInIcon,
+    if (_rectOf(element).top >= 0)
+      _rectOf(element): element.widget as ShellBuiltInIcon,
 };
 
 /// What [icons] draw that is not their own glyph: the Material one, or with
@@ -55,7 +57,7 @@ List<String> foreignGlyphs(WidgetTester tester, {required bool lines}) {
         matching: find.byType(T),
       ),
     );
-    final line = ShellBuiltInIcon.lineOf(icon);
+    final line = shellLineIconOf(icon);
     if (line == null) faults.add('$icon has no line icon');
     final right = lines
         ? under<ShellLineIcon>().singleOrNull?.shape == line &&

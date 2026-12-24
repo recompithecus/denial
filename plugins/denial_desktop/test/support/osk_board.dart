@@ -69,6 +69,7 @@ class OskBoard {
     bool fresh = false,
     ShellColorScheme colors = ShellColorScheme.dark,
     Widget Function(Widget board)? around,
+    DenialInputMethodPanel panel = DenialInputMethodPanel.empty,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -117,6 +118,7 @@ class OskBoard {
                       onKey: sent.add,
                       textInputState: editor,
                       predictions: predictions.stream,
+                      inputMethodPanel: panel,
                       onPredict: asked.add,
                       onSwipe: swiped.add,
                     ),

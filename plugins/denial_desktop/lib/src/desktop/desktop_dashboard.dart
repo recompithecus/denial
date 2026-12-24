@@ -292,9 +292,11 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
                                           child:
                                               _displayedDetail ==
                                                   _DashboardDetail.power
-                                              ? PowerSessionContent(
-                                                  embedded: true,
-                                                  onClose: _closeDetail,
+                                              ? ShellTrustedControls(
+                                                  child: PowerSessionContent(
+                                                    embedded: true,
+                                                    onClose: _closeDetail,
+                                                  ),
                                                 )
                                               : _DashboardNotificationCard(
                                                   active:

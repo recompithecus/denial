@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_fonts.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_watch.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart' show ShellThemeData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -157,6 +158,38 @@ void main() {
     // Without the font, the family is the system's to find.
     fonts().deleteSync(recursive: true);
     expect((await files.read('quiet'))?.fontFamily, 'Roboto Flex');
+  });
+
+  test('a package gives its theme without its fonts too', () async {
+    mono.copySync('${fonts().path}/mono.ttf');
+    package().writeAsStringSync(_theme(3, family: 'JetBrains Mono'));
+    final tokens = (await files.read('quiet'))!;
+    final plain = tokens.withoutPackageFonts!;
+    expect(ShellThemeFonts.isPackages(tokens.fontFamily), isTrue);
+    expect(plain.fontFamily, 'JetBrains Mono');
+    expect(plain.type.roles.base.fontFamily, 'JetBrains Mono');
+    expect(plain.type.roles.base.fontFamilyFallback, [
+      'JetBrains Mono',
+      'Somewhere Else',
+    ]);
+    expect(plain.radii.base, 3);
+    final theme = ShellThemeData(tokens: tokens);
+    expect(theme.trusted.effectiveFontFamily, 'JetBrains Mono');
+    expect(identical(theme.trusted, theme.trusted), isTrue);
+    // The user's own font goes before the theme's, there as elsewhere.
+    expect(
+      theme.copyWith(fontFamily: 'Mine').trusted.effectiveFontFamily,
+      'Mine',
+    );
+
+    // No file can write the engine's name for a package's font: this one
+    // differs each time the shell starts.
+    expect(tokens.fontFamily, isNot('theme-font-0'));
+    expect(ShellThemeFonts.isPackages('theme-font-0'), isFalse);
+
+    // Without fonts there is nothing to leave out.
+    fonts().deleteSync(recursive: true);
+    expect((await files.read('quiet'))!.withoutPackageFonts, isNull);
   });
 
   test('a bad font is skipped, and the theme stands', () async {

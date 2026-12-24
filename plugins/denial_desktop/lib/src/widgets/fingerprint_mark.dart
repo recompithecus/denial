@@ -1,4 +1,4 @@
-import 'package:denial_flutter_sdk/shell_icons.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart' show ShellBuiltInIcon;
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,7 +129,7 @@ class _FingerprintMarkState extends ConsumerState<FingerprintMark>
                   child: FadeTransition(
                     opacity: _present,
                     child: RepaintBoundary(
-                      child: ShellIcon(
+                      child: ShellBuiltInIcon(
                         Icons.lock_rounded,
                         size: _lockIconSize,
                         color: ShellMediaColors.lightForeground.withValues(

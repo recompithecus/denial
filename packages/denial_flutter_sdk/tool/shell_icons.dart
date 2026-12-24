@@ -80,9 +80,14 @@ const List<Twin> twins = [
 /// Where the controls are that unlock, type or confirm who someone is. A
 /// theme package never draws those: an icon here is a `ShellBuiltInIcon`,
 /// unless it only informs beside words, and is named in [informs].
-const builtIn = ['$_src/widgets/lock/', '$_src/widgets/osk/'];
+const builtIn = [
+  '$_src/widgets/lock/',
+  '$_src/widgets/osk/',
+  '$_src/widgets/fingerprint_mark.dart',
+];
 
-/// The icons there that a theme may draw: how many in a file, and what.
+/// The icons there that are no control's: how many in a file, and what. On a
+/// surface under `ShellTrustedControls` they are Denial's own all the same.
 const informs = <String, (int, String)>{
   '$_src/widgets/lock/lock_authentication_panels.dart': (
     2,
@@ -92,10 +97,7 @@ const informs = <String, (int, String)>{
     1,
     'the lock or SIM over the title',
   ),
-  '$_src/widgets/lock/lock_screen_background.dart': (
-    2,
-    'the load, and the lock in the status row',
-  ),
+  '$_src/widgets/lock/lock_screen_background.dart': (1, 'the load'),
   '$_src/widgets/lock/lock_screen_editor.dart': (
     3,
     'the editor of the lock, which the owner opens from inside',

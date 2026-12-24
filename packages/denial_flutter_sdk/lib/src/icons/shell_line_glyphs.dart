@@ -25,6 +25,15 @@ enum ShellLineGlyph {
   paste,
   unlock,
   spaceBar,
+  lock,
+  sim,
+  shield,
+  power,
+  restart,
+  refresh,
+  logout,
+  sleep,
+  hibernate,
 }
 
 class ShellLineIcon extends StatelessWidget {
@@ -83,6 +92,15 @@ Path _line(List<(double, double)> points, {bool close = false}) {
   if (close) path.close();
   return path;
 }
+
+/// Part of the circle the turning icons share, clockwise from [start], in
+/// radians, for [sweep].
+Path _turn(double start, double sweep) => Path()
+  ..addArc(
+    Rect.fromCircle(center: const Offset(12, 12.5), radius: 7.5),
+    start,
+    sweep,
+  );
 
 /// Shift's arrow, its stem from [top] down to [bottom].
 Path _shiftArrow(double top, double shoulder, double bottom) => _line([
@@ -226,6 +244,83 @@ List<(Path, bool)> shellLineGlyphPaths(ShellLineGlyph shape) => switch (shape) {
       ),
       false,
     ),
+  ],
+  ShellLineGlyph.lock => [
+    (
+      Path()
+        ..addRRect(RRect.fromLTRBR(5, 11, 19, 20.5, const Radius.circular(2))),
+      false,
+    ),
+    (
+      Path()
+        ..moveTo(8, 11)
+        ..lineTo(8, 7.5)
+        ..arcToPoint(const Offset(16, 7.5), radius: const Radius.circular(4))
+        ..lineTo(16, 11),
+      false,
+    ),
+  ],
+  ShellLineGlyph.sim => [
+    (
+      _line([
+        (6, 9), (11, 3.5), (18, 3.5), (18, 20.5), (6, 20.5), //
+      ], close: true),
+      false,
+    ),
+    (Path()..addRect(const Rect.fromLTRB(9, 12, 15, 17)), false),
+  ],
+  ShellLineGlyph.shield => [
+    (
+      Path()
+        ..moveTo(12, 3.5)
+        ..lineTo(19, 6)
+        ..lineTo(19, 11.5)
+        ..quadraticBezierTo(19, 17.5, 12, 20.5)
+        ..quadraticBezierTo(5, 17.5, 5, 11.5)
+        ..lineTo(5, 6)
+        ..close(),
+      false,
+    ),
+  ],
+  ShellLineGlyph.power => [
+    (_line([(12, 3.5), (12, 11.5)]), false),
+    (_turn(-0.95, 5.05), false),
+  ],
+  ShellLineGlyph.restart => [
+    (_turn(-1.0, 5.1), false),
+    (_line([(12.6, 2), (16, 5.6), (11.6, 7.8)]), false),
+  ],
+  ShellLineGlyph.refresh => [
+    (_turn(0.35, 5.2), false),
+    (_line([(19.5, 4), (19.5, 9), (14.5, 9)]), false),
+  ],
+  ShellLineGlyph.logout => [
+    (_line([(10, 4), (4.5, 4), (4.5, 20), (10, 20)]), false),
+    (_line([(9.5, 12), (20, 12)]), false),
+    (_line([(15.5, 7.5), (20, 12), (15.5, 16.5)]), false),
+  ],
+  ShellLineGlyph.sleep => [
+    (
+      Path()
+        ..moveTo(19.5, 14.5)
+        ..arcToPoint(
+          const Offset(9.5, 4.5),
+          radius: const Radius.circular(8),
+          largeArc: true,
+        )
+        ..arcToPoint(
+          const Offset(19.5, 14.5),
+          radius: const Radius.circular(8),
+          clockwise: false,
+        )
+        ..close(),
+      false,
+    ),
+  ],
+  ShellLineGlyph.hibernate => [
+    (_line([(12, 3.5), (12, 20.5)]), false),
+    (_line([(4.6, 7.75), (19.4, 16.25)]), false),
+    (_line([(4.6, 16.25), (19.4, 7.75)]), false),
   ],
   ShellLineGlyph.unlock => [
     (

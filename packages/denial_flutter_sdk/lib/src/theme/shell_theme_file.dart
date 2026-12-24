@@ -111,18 +111,26 @@ abstract final class ShellThemeFile {
     List<String> unknown, {
     ShellSurfaces? surfaces,
     Map<String, String> families = const {},
-  }) => ShellThemeReader.readObject(
-    section,
-    'shell',
-    unknown,
-    (fields) => shellDesignTokens(
-      fields,
-      ShellDesignTokens.denial,
-      id: id,
-      surfaces: surfaces,
-    ),
-    families: families,
-  );
+  }) {
+    ShellDesignTokens read(
+      Map<String, String> families,
+      List<String> unknown,
+    ) => ShellThemeReader.readObject(
+      section,
+      'shell',
+      unknown,
+      (fields) => shellDesignTokens(
+        fields,
+        ShellDesignTokens.denial,
+        id: id,
+        surfaces: surfaces,
+      ),
+      families: families,
+    );
+    final tokens = read(families, unknown);
+    // The same section once more, with nothing of the package's in it.
+    return families.isEmpty ? tokens : tokens.besides(read(const {}, []));
+  }
 
   /// The theme file, as JSON, that reads back as [tokens]. Those say nothing
   /// of icons: [iconStroke] is the stroke of the ones beside the file.

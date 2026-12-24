@@ -44,7 +44,10 @@ class ConnectionPrompt extends StatelessWidget {
   final VoidCallback? onSubmit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ShellTrustedControls(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
     final grid = QuickTileDialogGrid.maybeOf(context);

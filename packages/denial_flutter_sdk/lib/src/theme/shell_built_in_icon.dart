@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../icons/shell_line_glyphs.dart';
+import '../icons/shell_line_icons.dart';
 import 'shell_theme.dart';
 import 'shell_theme_roles.dart';
 
@@ -29,36 +29,11 @@ class ShellBuiltInIcon extends StatelessWidget {
   /// Whether to draw the line icon; null follows the theme's glyphs.
   final bool? lines;
 
-  /// The line icon for [icon], or null: then the Material glyph is drawn in
-  /// every theme.
-  static ShellLineGlyph? lineOf(IconData icon) => _lines[icon];
-
-  static final Map<IconData, ShellLineGlyph> _lines = {
-    Icons.backspace_outlined: ShellLineGlyph.backspace,
-    Icons.backspace_rounded: ShellLineGlyph.backspace,
-    Icons.check_rounded: ShellLineGlyph.check,
-    Icons.close_rounded: ShellLineGlyph.close,
-    Icons.arrow_forward_rounded: ShellLineGlyph.forward,
-    Icons.arrow_back_rounded: ShellLineGlyph.back,
-    Icons.search_rounded: ShellLineGlyph.search,
-    Icons.send_rounded: ShellLineGlyph.send,
-    Icons.keyboard_tab_rounded: ShellLineGlyph.next,
-    Icons.keyboard_return_rounded: ShellLineGlyph.enter,
-    Icons.keyboard_capslock_rounded: ShellLineGlyph.capsLock,
-    Icons.keyboard_arrow_up_rounded: ShellLineGlyph.up,
-    Icons.keyboard_arrow_down_rounded: ShellLineGlyph.down,
-    Icons.keyboard_arrow_left_rounded: ShellLineGlyph.left,
-    Icons.keyboard_arrow_right_rounded: ShellLineGlyph.right,
-    Icons.language_rounded: ShellLineGlyph.language,
-    Icons.space_bar_rounded: ShellLineGlyph.spaceBar,
-    Icons.terminal_rounded: ShellLineGlyph.terminal,
-    Icons.content_paste_rounded: ShellLineGlyph.paste,
-    Icons.lock_open_rounded: ShellLineGlyph.unlock,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final line = lines ?? context.shellTheme.bareGlyphs ? lineOf(icon) : null;
+    final line = lines ?? context.shellTheme.bareGlyphs
+        ? shellLineIconOf(icon)
+        : null;
     return line == null
         ? Icon(icon, size: size, color: color)
         : ShellLineIcon(line, size: size, color: color);
