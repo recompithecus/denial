@@ -132,26 +132,49 @@ Color shellFadedInk(
   return read(ink) ? ink : _strongest(grounds);
 }
 
-/// The fill that marks the one chosen, or the one that is on, over [ground]:
-/// [own] where it can be told from the ground and [ink] can be read on it,
-/// else a veil of the ink, as light as shows. A theme may set the veil to
-/// nothing, or the fill to the ground's own colour, and no share of an ink
-/// says how far it is from the ground: that depends on both.
-Color shellMarkOn(Color own, {required Color ground, required Color ink}) {
-  final under = ground.withValues(alpha: 1);
-  bool shows(Color fill) {
-    final drawn = Color.alphaBlend(fill, under);
-    return shellContrast(drawn, under) >= 1.2 &&
-        shellDrawnContrast(ink, drawn) >= 3;
-  }
+/// How the one chosen, or the one that is on, is drawn.
+typedef ShellMark = ({Color fill, Color ink});
 
-  if (shows(own)) return own;
+/// The mark of the one chosen, or the one that is on, over [ground]: [own]
+/// with [ink] on it where it is 1.2:1 from the ground and the ink 3:1 from
+/// it. A theme may set a veil to nothing, or the fill to the ground's own
+/// colour, and no share of an ink says how far it is from the ground. Then:
+///
+/// * nothing more, where the ink can be told from the one it has at [rest];
+/// * a veil of the ink, as light as shows;
+/// * and where none leaves the ink at 3:1, the two change places: the ink is
+///   the fill, and the ground's colour is written on it.
+ShellMark shellMarkOn(
+  Color own, {
+  required Color ground,
+  required Color ink,
+  Color? rest,
+}) {
+  final under = ground.withValues(alpha: 1);
+  bool read(Color fill) =>
+      shellDrawnContrast(ink, Color.alphaBlend(fill, under)) >= 3;
+  bool shows(Color fill) =>
+      shellContrast(Color.alphaBlend(fill, under), under) >= 1.2 && read(fill);
+
+  if (shows(own)) return (fill: own, ink: ink);
+  if (rest != null && _apart(ink, rest) && read(own)) {
+    return (fill: own, ink: ink);
+  }
   for (var share = 0.16; share < 0.6; share += 0.02) {
     final veil = ink.withValues(alpha: share);
-    if (shows(veil)) return veil;
+    if (shows(veil)) return (fill: veil, ink: ink);
   }
-  return own;
+  final whole = Color.alphaBlend(ink, under);
+  return (
+    fill: shellContrast(whole, under) >= 3 ? whole : _strongest([under]),
+    ink: under,
+  );
 }
+
+/// Whether two inks can be told from each other, in tone or in hue: an
+/// accent beside a grey as light as it is.
+bool _apart(Color a, Color b) =>
+    (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() >= 0.2;
 
 /// Whether each of [inks] can be read all the way from [top] to [bottom]: one
 /// that is read on both may still be the colour of the middle.

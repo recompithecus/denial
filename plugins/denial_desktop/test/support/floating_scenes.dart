@@ -85,13 +85,19 @@ class _Level extends SystemLevelHudController {
 }
 
 class SceneWifi extends NetworkConnectivityController {
+  SceneWifi({this.on = true, this.joined = true});
+
+  /// The radio, and whether the first network is the one in use.
+  final bool on;
+  final bool joined;
+
   @override
   NetworkConnectivityState build() => NetworkConnectivityState(
     snapshot: NetworkSnapshot(
       serviceAvailable: true,
       wifiDeviceAvailable: true,
       wirelessHardwareEnabled: true,
-      wirelessEnabled: true,
+      wirelessEnabled: on,
       status: NetworkConnectivityStatus.online,
       networks: [
         for (final (index, name) in ['Harbour', 'Harbour 5G', 'Cafe'].indexed)
@@ -104,7 +110,7 @@ class SceneWifi extends NetworkConnectivityController {
             devicePath: '/device',
             networkPath: '/network/$index',
             savedNetworkPath: index == 0 ? '/saved' : null,
-            connected: index == 0,
+            connected: joined && index == 0,
             available: true,
           ),
       ],
@@ -124,12 +130,18 @@ class SceneWifi extends NetworkConnectivityController {
 
 /// Two devices, the first connected.
 class SceneBluetooth extends BluetoothController {
+  SceneBluetooth({this.on = true, this.joined = true});
+
+  /// The radio, and whether the first device is connected.
+  final bool on;
+  final bool joined;
+
   @override
   BluetoothState build() => BluetoothState(
     serviceAvailable: true,
     available: true,
     adapterName: 'phone',
-    powered: true,
+    powered: on,
     discovering: false,
     pairable: true,
     devices: [
@@ -140,7 +152,7 @@ class SceneBluetooth extends BluetoothController {
           address: '00:00:00:00:00:0$index',
           name: name,
           icon: 'audio-headset',
-          connected: index == 0,
+          connected: joined && index == 0,
           paired: true,
           trusted: true,
           blocked: false,

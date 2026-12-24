@@ -19,51 +19,6 @@ import 'support/surface_scenes.dart';
 import 'support/painted_ink.dart';
 import 'support/protected_scenes.dart';
 
-/// The pixels of [rect] on the board.
-Future<List<Color>> _look(WidgetTester tester, Rect rect) async {
-  final board = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(surfaceBoard),
-  );
-  final at = rect.shift(-board.localToGlobal(Offset.zero));
-  return (await tester.runAsync(() async {
-    final image = await board.toImage();
-    final pixels = (await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    ))!;
-    final colors = [
-      for (var y = at.top.ceil(); y < at.bottom.floor(); y++)
-        for (var x = at.left.ceil(); x < at.right.floor(); x++)
-          Color.fromARGB(
-            255,
-            pixels.getUint8((y * image.width + x) * 4),
-            pixels.getUint8((y * image.width + x) * 4 + 1),
-            pixels.getUint8((y * image.width + x) * 4 + 2),
-          ),
-    ];
-    image.dispose();
-    return colors;
-  }))!;
-}
-
-/// Whether [key], now on, looks as it did while it was [off]: no point of it
-/// has changed enough to see, in tone or in hue.
-Future<bool> _sameAs(
-  WidgetTester tester,
-  OskBoard board,
-  String key,
-  List<Color> off,
-) async {
-  final on = await _look(tester, board.rectOf(key));
-  for (var at = 0; at < off.length && at < on.length; at++) {
-    final apart =
-        (on[at].r - off[at].r).abs() +
-        (on[at].g - off[at].g).abs() +
-        (on[at].b - off[at].b).abs();
-    if (apart >= 0.2) return false;
-  }
-  return true;
-}
-
 /// The accents over a held letter: what is wrong when the picked one cannot
 /// be told from the others.
 Future<String?> _picked(WidgetTester tester) async {
@@ -242,18 +197,10 @@ void main() {
         bool there(String key) => board.drawn.any((cap) => cap.label == key);
         final held = ['Control', 'Alt', 'Super'].where(there).toList();
         expect(held, isNotEmpty);
-        final off = {
-          for (final key in held) key: await _look(tester, board.rectOf(key)),
-        };
         for (final key in [...held, 'Shift']) {
           await board.tap(key);
         }
         expect(board.drawn.where((cap) => cap.on), isNotEmpty);
-        faults.addAll([
-          for (final key in held)
-            if (await _sameAs(tester, board, key, off[key]!))
-              '$package: $key looks the same on and off',
-        ]);
         await board.rest();
         faults.addAll([
           for (final fault in await unreadInks(

@@ -187,7 +187,7 @@ class _QuickTileState extends State<QuickTile>
     );
     // Without accent fills a tile that is on keeps the ink of one that is
     // off; only its glyph takes the accent.
-    final on = states.accentFills
+    var on = states.accentFills
         ? _TileInk(
             foreground: context.shellTheme.onAction,
             secondary: theme.fadedInk(theme.onAction, 0.78, [theme.action]),
@@ -198,6 +198,22 @@ class _QuickTileState extends State<QuickTile>
             glyph: theme.accentInk,
           );
     final pressable = states.pressTier && widget.enabled;
+    final ground = Color.alphaBlend(under.last, under.first);
+    final own = states.accentFills
+        ? theme.action
+        : theme.surface(ShellSurfaceTier.tier2);
+    // Where someone allows or connects, a tile that is on is never like one
+    // that is off, whatever its words say.
+    final mark = theme.isChecked
+        ? theme.markOn(own, ground: ground, ink: on.glyph, rest: off.glyph)
+        : (fill: own, ink: on.glyph);
+    _onFill = mark.fill == own ? own : Color.alphaBlend(mark.fill, ground);
+    if (_onFill != own) {
+      on = _TileInk(
+        foreground: theme.inkOn(mark.ink, [_onFill]),
+        secondary: theme.inkOn(mark.ink, [_onFill]),
+      );
+    }
     final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
 
     return Semantics(
@@ -259,6 +275,9 @@ class _QuickTileState extends State<QuickTile>
       ),
     );
   }
+
+  /// The fill of the tile while it is on.
+  Color _onFill = const Color(0x00000000);
 
   /// The fill of the tile while it is off.
   Color _offFill(BuildContext context) {
@@ -398,9 +417,7 @@ class _QuickTileState extends State<QuickTile>
         : context.shellColors.textSecondary;
     final colors = _TileSurfaceColors(
       off: _offFill(context),
-      on: states.accentFills
-          ? context.shellTheme.action
-          : theme.surface(ShellSurfaceTier.tier2),
+      on: _onFill,
       offBorder: _focused
           ? focus
           : outlined

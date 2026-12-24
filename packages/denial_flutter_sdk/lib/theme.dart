@@ -32,6 +32,7 @@ export 'src/theme/motion.dart'
 export 'src/theme/shell_accent_rule.dart'
     show
         ShellAccentRule,
+        ShellMark,
         shellAccentInk,
         shellContrast,
         shellDrawnContrast,

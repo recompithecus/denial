@@ -965,8 +965,9 @@ needs lies between a floor and a limit. For a control on a surface whose icons
 and fonts are the theme's, such as a menu's row, use `ShellCheckedControls`, or
 read `context.checkedTheme`. An ink that is to be fainter goes through
 `fadedInk`, never through `withValues`: that would undo the check.
-The fill of what is chosen or on goes through `markOn`: a theme's veil may be
-nothing, and its fill the ground's own colour.
+What is chosen or on goes through `markOn`, which gives its fill and its ink: a
+theme's veil may be nothing, and its fill the ground's own colour. Where no fill
+shows and leaves the ink readable, the two change places.
 The line icons are in `shell_line_drawings.dart`: an icon new to one of these
 surfaces needs its drawing there, or its Material glyph stands among them.
 

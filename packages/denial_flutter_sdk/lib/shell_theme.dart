@@ -10,6 +10,7 @@ export 'src/theme/shell_theme.dart'
 export 'src/theme/shell_accent_rule.dart'
     show
         ShellAccentRule,
+        ShellMark,
         shellAccentInk,
         shellContrast,
         shellDrawnContrast,

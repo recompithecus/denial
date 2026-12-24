@@ -38,57 +38,44 @@ class _SheetKeyCap extends StatelessWidget {
       onTap: cap.onActivate,
       child: ValueListenableBuilder<bool>(
         valueListenable: cap.pressed,
-        builder: (context, pressed, _) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: _fill(
-              context,
-              letterTier != pressed ? style.tier2 : style.tier1,
-              on: selected,
-              rest: letterTier ? colors.panelText : colors.textSecondary,
+        builder: (context, pressed, _) {
+          final tier = letterTier != pressed ? style.tier2 : style.tier1;
+          final rest = letterTier || pressed
+              ? colors.panelText
+              : colors.textSecondary;
+          final (:fill, :ink) = selected
+              ? context.shellTheme.markOn(
+                  tier,
+                  ground: tier,
+                  ink: _SheetStyle.accentOf(context),
+                  rest: rest,
+                )
+              : (fill: tier, ink: rest);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill == tier
+                  ? tier
+                  : Color.alphaBlend(fill, tier.withValues(alpha: 1)),
+              borderRadius: style.keyRadius,
+              // A darker lower edge: a cap that presses.
+              boxShadow: const [
+                BoxShadow(color: ShellMediaColors.shadow, offset: Offset(0, 1)),
+              ],
             ),
-            borderRadius: style.keyRadius,
-            // A darker lower edge: a cap that presses.
-            boxShadow: const [
-              BoxShadow(color: ShellMediaColors.shadow, offset: Offset(0, 1)),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Center(
-              child: _content(
-                context,
-                style,
-                constraints.biggest,
-                selected
-                    ? _SheetStyle.accentOf(context)
-                    : letterTier || pressed
-                    ? colors.panelText
-                    : colors.textSecondary,
-                pressed: pressed,
+            child: LayoutBuilder(
+              builder: (context, constraints) => Center(
+                child: _content(
+                  context,
+                  style,
+                  constraints.biggest,
+                  ink,
+                  pressed: pressed,
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
-    );
-  }
-
-  /// The cap's fill: [tier], and a mark on it when the key is [on] in an
-  /// accent that cannot be told from the ink it has at [rest].
-  static Color _fill(
-    BuildContext context,
-    Color tier, {
-    required bool on,
-    required Color rest,
-  }) {
-    final accent = _SheetStyle.accentOf(context);
-    final apart =
-        (accent.r - rest.r).abs() +
-        (accent.g - rest.g).abs() +
-        (accent.b - rest.b).abs();
-    if (!on || context.shellTheme.isPlain || apart >= 0.25) return tier;
-    return Color.alphaBlend(
-      context.shellTheme.markOn(tier, ground: tier, ink: accent),
-      tier.withValues(alpha: 1),
     );
   }
 
@@ -454,6 +441,12 @@ class _Balloon extends StatelessWidget {
       fontWeight: style.medium,
       height: 1,
     );
+    final mark = context.shellTheme.markOn(
+      colors.panelText.withValues(alpha: style.veil),
+      ground: style.tier2,
+      ink: colors.panelText,
+    );
+    bool picked(int index) => choices != null && index == bubble.selected;
     return Row(
       children: [
         for (var index = 0; index < labels.length; index++)
@@ -461,19 +454,17 @@ class _Balloon extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
               decoration: BoxDecoration(
-                color: choices != null && index == bubble.selected
-                    ? context.shellTheme.markOn(
-                        colors.panelText.withValues(alpha: style.veil),
-                        ground: style.tier2,
-                        ink: colors.panelText,
-                      )
-                    : null,
+                color: picked(index) ? mark.fill : null,
                 borderRadius: style.keyRadius,
               ),
               alignment: Alignment.center,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(labels[index], softWrap: false, style: word),
+                child: Text(
+                  labels[index],
+                  softWrap: false,
+                  style: picked(index) ? word.copyWith(color: mark.ink) : word,
+                ),
               ),
             ),
           ),
@@ -507,26 +498,24 @@ class _SheetShortcutsFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
+    final style = _SheetStyle.of(context);
+    final mark = context.shellTheme.markOn(
+      colors.panelText.withValues(alpha: style.veil),
+      ground: colors.panelBackground,
+      ink: colors.panelText,
+    );
     return Container(
       width: 40,
       height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: shown
-            ? context.shellTheme.markOn(
-                colors.panelText.withValues(
-                  alpha: _SheetStyle.of(context).veil,
-                ),
-                ground: colors.panelBackground,
-                ink: colors.panelText,
-              )
-            : null,
-        borderRadius: _SheetStyle.of(context).keyRadius,
+        color: shown ? mark.fill : null,
+        borderRadius: style.keyRadius,
       ),
       child: OskGlyph(
         OskGlyphShape.terminal,
         size: OskLook.iconSize,
-        color: shown ? colors.panelText : colors.textSecondary,
+        color: shown ? mark.ink : colors.textSecondary,
       ),
     );
   }

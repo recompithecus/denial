@@ -151,6 +151,15 @@ final protectedPackages = <String, (Map<String, Object?>, Color?)>{
     {...packageScheme('#000000', '#757575', second: '#666666')},
     const Color(0xffffffff),
   ),
+  // flat-modifier: a reviewer's. No fill is 1.2:1 from black and leaves this
+  // ink at 3:1.
+  'an accent that is the second ink': (
+    {
+      ...packageScheme('#000000', '#757575', second: '#5c5c5c'),
+      'accent': {'contrast': 1},
+    },
+    const Color(0xff5c5c5c),
+  ),
   // connection-target: a reviewer's.
   'no room for the details': (
     {
@@ -460,6 +469,7 @@ final protectedSurfaces =
 /// The keyboard in its host's scope, in [shape] whatever the theme's is.
 SurfaceScene keyboardScene(
   ShellKeyboardShape shape, {
+  bool shortcuts = true,
   String? clipboard,
   DenialInputMethodPanel candidates = DenialInputMethodPanel.empty,
 }) => (
@@ -490,7 +500,7 @@ SurfaceScene keyboardScene(
                     layoutName: 'English (US)',
                     onNextLayout: () {},
                     split: false,
-                    shortcuts: true,
+                    shortcuts: shortcuts,
                     onShortcutsChanged: (_) {},
                     clipboardPreview: clipboard,
                     onPasteClipboard: clipboard == null ? null : () {},

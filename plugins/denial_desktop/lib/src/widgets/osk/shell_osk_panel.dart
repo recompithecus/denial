@@ -2821,25 +2821,23 @@ class _OskKeyCap extends StatelessWidget {
         ? surface(colors.surfaceContainer)
         : surface(colors.surfaceContainerHigh);
     // On, a key can be told from what it is while it is off.
+    final mark = theme.markOn(
+      accentPalette.container,
+      ground: restBackground,
+      ink: accentPalette.onContainer,
+    );
     final baseBackground = highlighted
-        ? Color.alphaBlend(
-            theme.markOn(
-              accentPalette.container,
-              ground: restBackground,
-              ink: accentPalette.onContainer,
-            ),
-            restBackground,
-          )
+        ? Color.alphaBlend(mark.fill, restBackground)
         : restBackground;
     final pressedBackground = Color.lerp(
       baseBackground,
-      highlighted
-          ? accentPalette.onContainer
-          : (deck ? accentPalette.container : accent),
+      highlighted ? mark.ink : (deck ? accentPalette.container : accent),
       deck ? 0.85 : 0.4,
     )!;
     Color foregroundFor(bool isPressed) {
-      final ink = highlighted || (deck && isPressed)
+      final ink = highlighted
+          ? mark.ink
+          : deck && isPressed
           ? accentPalette.onContainer
           : control == null || isPressed
           ? colors.panelText
@@ -3093,7 +3091,7 @@ class _KeyPopup extends StatelessWidget {
     final picked = theme.markOn(
       theme.accentPalette.container,
       ground: ground,
-      ink: context.shellColors.panelText,
+      ink: theme.accentPalette.onContainer,
     );
     return Positioned(
       left: bubble.left(width),
@@ -3123,7 +3121,7 @@ class _KeyPopup extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: choices != null && index == bubble.selected
-                            ? picked
+                            ? picked.fill
                             : null,
                         borderRadius: context.shellTheme.borderRadius(10),
                       ),
@@ -3132,12 +3130,7 @@ class _KeyPopup extends StatelessWidget {
                           labels[index],
                           softWrap: false,
                           style: choices != null && index == bubble.selected
-                              ? style.copyWith(
-                                  color: theme.inkOn(
-                                    theme.accentPalette.onContainer,
-                                    [ground, picked],
-                                  ),
-                                )
+                              ? style.copyWith(color: picked.ink)
                               : style,
                         ),
                       ),
@@ -3743,6 +3736,14 @@ class _CandidateStrip extends StatelessWidget {
     final candidates = panel.candidates;
     final shortcuts = this.shortcuts;
     final style = sheet && _flatKeys(context) ? _SheetStyle.of(context) : null;
+    // The candidate a space types is told by its weight alone, and a theme
+    // may have only one.
+    var picked = style?.medium ?? FontWeight.w600;
+    var rest = style?.regular ?? FontWeight.w400;
+    if (picked.value <= rest.value) {
+      picked = FontWeight.w600;
+      rest = FontWeight.w400;
+    }
     Widget arrow(IconData icon, bool forward) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onPage(forward),
@@ -3805,9 +3806,7 @@ class _CandidateStrip extends StatelessWidget {
                     style: ShellText.cardTitle.copyWith(
                       color: colors.panelText,
                       fontSize: style?.suggestionSize ?? 22,
-                      fontWeight: index == panel.cursor
-                          ? style?.medium ?? FontWeight.w600
-                          : style?.regular ?? FontWeight.w400,
+                      fontWeight: index == panel.cursor ? picked : rest,
                       height: 1,
                     ),
                   ),
@@ -3847,6 +3846,11 @@ class _ShortcutsToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.shellTheme.accentPalette;
+    final mark = context.shellTheme.markOn(
+      accent.container,
+      ground: context.shellColors.panelBackground,
+      ink: accent.onContainer,
+    );
     return Semantics(
       button: true,
       toggled: shown,
@@ -3863,14 +3867,14 @@ class _ShortcutsToggle extends StatelessWidget {
                     width: 44,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: shown ? accent.container : null,
+                      color: shown ? mark.fill : null,
                       borderRadius: context.shellTheme.borderRadius(12),
                     ),
                     child: ShellBuiltInIcon(
                       Icons.terminal_rounded,
                       size: 24,
                       color: shown
-                          ? accent.onContainer
+                          ? mark.ink
                           : context.shellColors.textSecondary,
                       lines: false,
                     ),

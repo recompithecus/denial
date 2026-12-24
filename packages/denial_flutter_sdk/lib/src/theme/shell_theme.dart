@@ -242,10 +242,16 @@ class ShellThemeData {
       ? ink.withValues(alpha: ink.a * share)
       : shellFadedInk(ink, share, grounds, least: least);
 
-  /// The fill of the one chosen, or of what is on, over [ground]
+  /// How the one chosen, or what is on, is drawn over [ground]
   /// ([shellMarkOn]).
-  Color markOn(Color own, {required Color ground, required Color ink}) =>
-      _plain ? own : shellMarkOn(own, ground: ground, ink: ink);
+  ShellMark markOn(
+    Color own, {
+    required Color ground,
+    required Color ink,
+    Color? rest,
+  }) => _plain
+      ? (fill: own, ink: ink)
+      : shellMarkOn(own, ground: ground, ink: ink, rest: rest);
 
   /// Whether this is Denial without a theme.
   bool get isPlain => _plain;
