@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// The contract's own example (denial-redact-contract.md, section 2).
 const String found =
     '{"v":1,"command":"check","status":"found","context":"screenshot",'
-    '"path":"/home/simon/Pictures/Screenshots/Screenshot-1797.png",'
+    '"path":"/home/user/Pictures/Screenshots/Screenshot-1797.png",'
     '"width":1224,"height":2720,"count":3,"title":"3 private details",'
     '"kinds_text":"Email, phone number and card number","finds":['
     '{"kind":"email","label":"Email","boxes":[{"x":181.2,"y":820.4,"w":402.0,"h":41.5}]},'
@@ -100,8 +100,8 @@ void main() {
         '/c/denial/settings.json',
       );
       expect(
-        PrivateDetailsSwitch.settingsPath({'HOME': '/home/simon'}),
-        '/home/simon/.config/denial/settings.json',
+        PrivateDetailsSwitch.settingsPath({'HOME': '/home/user'}),
+        '/home/user/.config/denial/settings.json',
       );
       expect(PrivateDetailsSwitch.settingsPath({}), isNull);
     });
