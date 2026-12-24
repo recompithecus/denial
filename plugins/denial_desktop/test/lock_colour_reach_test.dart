@@ -26,7 +26,14 @@ const _surfaces = [
   'chip',
   'launchSurface',
 ];
-const _inks = ['textPrimary', 'panelText', 'textSecondary'];
+const _inks = [
+  'textPrimary',
+  'panelText',
+  'textSecondary',
+  'textTertiary',
+  'performanceWarning',
+  'performanceBad',
+];
 
 final _colors =
     ShellThemeFile.sectionOf(

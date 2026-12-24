@@ -154,7 +154,9 @@ void main() {
         declared['ShellDesignTokens']!
           ..remove('id')
           // Beside the section: the apps read it too.
-          ..remove('surfaces'),
+          ..remove('surfaces')
+          // Made from the same section.
+          ..remove('withoutPackageFonts'),
       ),
     );
     // Every class was reached: a new token class joins ShellDesignTokens.
@@ -548,6 +550,10 @@ void main() {
     refused('dark', {'textPrimary': '#343a45'}, 'textPrimary');
     refused('light', {'panelText': '#dcdce6'}, 'panelText');
     refused('dark', {'textSecondary': '#5a5f6b'}, 'textSecondary');
+    // What a wrong PIN, a wait and a refusal are said in.
+    refused('dark', {'textTertiary': '#5a5f6b'}, 'textTertiary');
+    refused('light', {'performanceWarning': '#ffd166'}, 'performanceWarning');
+    refused('dark', {'performanceBad': '#5a1f1f'}, 'performanceBad');
     refused('dark', {'chip': '#f4eff4'}, 'chip');
     refused('light', {'panelBackgroundBottom': '#202020'}, 'BackgroundBottom');
     // A see-through surface has the wallpaper behind its text.
@@ -561,6 +567,9 @@ void main() {
       'textPrimary': primary,
       'panelText': primary,
       'textSecondary': secondary,
+      'textTertiary': secondary,
+      'performanceWarning': secondary,
+      'performanceBad': secondary,
     };
     _read(colors('light', onWhite('#767676', '#949494')));
     refused('light', onWhite('#777777', '#949494'), 'under 4.5');
