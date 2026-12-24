@@ -500,7 +500,21 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
   Widget _menuRow(_Row row) {
     final l10n = context.l10n;
     final colors = context.shellColors;
-    return _MenuRow(
+    final glyph = switch (row) {
+      _Row.appInfo => Icons.info_outline_rounded,
+      _Row.removeFromFolder => Icons.folder_off_rounded,
+      _Row.removeFromHome => Icons.remove_circle_outline_rounded,
+      _Row.store => Icons.storefront_outlined,
+      _Row.website => Icons.open_in_new,
+      _Row.hide => Icons.visibility_off_outlined,
+      _Row.uninstall => Icons.delete_outline_rounded,
+    };
+    final ink = row == _Row.uninstall && _armed
+        ? AppMenuStyle.destructive
+        : colors.panelText;
+    // What removes something at the first tap, or asks for the second.
+    final removes = row == _Row.removeFromHome || row == _Row.uninstall;
+    final shown = _MenuRow(
       label: switch (row) {
         _Row.appInfo => l10n.homeAppMenuAppInfo,
         _Row.removeFromFolder => l10n.homeAppMenuRemoveFromFolder,
@@ -511,24 +525,14 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
         _Row.uninstall when _armed => l10n.homeAppMenuTapToUninstall,
         _Row.uninstall => l10n.homeAppMenuUninstall,
       },
-      icon: ShellIcon(
-        switch (row) {
-          _Row.appInfo => Icons.info_outline_rounded,
-          _Row.removeFromFolder => Icons.folder_off_rounded,
-          _Row.removeFromHome => Icons.remove_circle_outline_rounded,
-          _Row.store => Icons.storefront_outlined,
-          _Row.website => Icons.open_in_new,
-          _Row.hide => Icons.visibility_off_outlined,
-          _Row.uninstall => Icons.delete_outline_rounded,
-        },
-        size: _look.glyph,
-        color: row == _Row.uninstall && _armed
-            ? AppMenuStyle.destructive
-            : colors.panelText,
-      ),
+      icon: removes
+          ? ShellBuiltInIcon(glyph, size: _look.glyph, color: ink)
+          : ShellIcon(glyph, size: _look.glyph, color: ink),
       height: _rowHeight,
       onTap: () => _choose(row),
     );
+    // "Tap to uninstall" is a question: no font of a theme's asks it.
+    return row == _Row.uninstall ? ShellTrustedControls(child: shown) : shown;
   }
 }
 
@@ -632,7 +636,11 @@ class _MenuRowState extends State<_MenuRow> {
             ShellDensity.of(context),
             // Controls inside an island take the foreground at 8 %.
             color: _pressed
-                ? colors.panelText.withValues(alpha: look.press)
+                ? context.shellTheme.tintUnder(
+                    colors.panelText.withValues(alpha: look.press),
+                    [colors.panelText],
+                    colors.panelBackground,
+                  )
                 : colors.panelText.withValues(alpha: 0),
             radius: context.shellTheme.scaledRadius(look.rowRadius),
           ),

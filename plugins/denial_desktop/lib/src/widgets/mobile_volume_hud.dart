@@ -214,6 +214,7 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
     _motion.height = rest.height;
     final theme = ShellTheme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
     final colors = _VolumeColors(
       // Smoke lets the screen through; an opaque theme's panel does not.
       smoke: theme.opaque
@@ -226,8 +227,10 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
           : dark
           ? const Color(0x24FFFFFF)
           : const Color(0x1F000000),
-      fill: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
-      ink: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
+      fill: ink,
+      ink: !theme.opaque
+          ? ink
+          : theme.inkOn(ink, [theme.surface(ShellSurfaceTier.ground)]),
       inkOnFill: dark ? const Color(0xFF111114) : const Color(0xFFF5F5F7),
       shadow: const Color(0x59000000),
       weight: context.textWeight(FontWeight.w600),

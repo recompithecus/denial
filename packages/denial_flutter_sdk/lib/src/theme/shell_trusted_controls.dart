@@ -23,6 +23,11 @@ class ShellTrustedControls extends StatelessWidget {
 
   final Widget child;
 
+  /// [style] as text below the scope has it, for one that measures the text
+  /// before it is built.
+  static TextStyle textOf(BuildContext context, TextStyle style) =>
+      _own(style, context.shellTheme.trusted.text.base);
+
   @override
   Widget build(BuildContext context) {
     final theme = context.shellTheme.trusted;

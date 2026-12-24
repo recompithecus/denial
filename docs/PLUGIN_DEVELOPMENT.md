@@ -956,6 +956,8 @@ phone is locked is Denial's too.
 Put such a surface of your own under `ShellTrustedControls`, the whole of it: a
 style read above it is not covered. `ShellBuiltInIcon(Icons.x)` is one icon by the
 same rule, for a control on a surface that is otherwise the theme's.
+It is also the icon of whatever deletes or removes something at a single tap: a
+blank one there clears what someone meant to keep. The icons' script lists them.
 The line icons are in `shell_line_drawings.dart`: an icon new to one of these
 surfaces needs its drawing there, or its Material glyph stands among them.
 
@@ -1010,7 +1012,17 @@ together, for the user picks which one shows. Text must be readable or the file
 is refused: `textPrimary` and `panelText` at least 4.5:1, and `textSecondary`,
 `textTertiary`, `performanceWarning` and `performanceBad` at least 3:1, on every
 surface with text, each at least 90 % opaque. The last three say what is wrong on
-the lock, in prompts and in the power menus.
+the lock, in prompts and in the power menus. That holds on the plain
+surfaces only: over a tint, a veil or a fill in a status colour, take the ink from
+`shellInkOn(own, fills)`, which judges both as they are painted.
+
+A theme also sets fills in its own ink (`states.veil`, `states.hover`,
+`shade.dialogTileFill`), slider tracks and, with `suggests`, the accent. Whatever
+stands on one takes `context.shellTheme.inkOn(own, fills)`: its own ink while that
+reaches 3:1, else the stronger of white and black. Where the fill lies under other
+widgets' content, `tintUnder` keeps it no stronger than their inks can bear.
+`accentInk` is the accent to write or draw with; `fills_test.dart` holds the
+surfaces that take a password or an answer to all of it.
 
 `surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
 apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`

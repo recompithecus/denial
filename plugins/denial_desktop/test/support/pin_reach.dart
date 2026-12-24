@@ -26,9 +26,10 @@ const pinSizes = <String, Size>{
 const leastKey = 48.0;
 
 class _Locked extends AuthenticationController {
-  _Locked({this.rejected = false, this.password = false});
+  _Locked({this.rejected = false, this.password = false, this.wrong});
   final bool rejected;
   final bool password;
+  final String? wrong;
   @override
   AuthenticationState build() {
     super.build();
@@ -48,8 +49,8 @@ class _Locked extends AuthenticationController {
               message: 'Password',
             )
           : null,
-      resultMessage: null,
-      resultIsError: false,
+      resultMessage: wrong,
+      resultIsError: wrong != null,
       fingerprintRejected: rejected,
       fingerprintAfterTyped: true,
       pinLength: password ? 0 : 12,
@@ -67,12 +68,13 @@ class _Battery extends BatteryController {
 
 /// The phone's lock with [notes], opened by a swipe up from its pill, as a
 /// thumb does; with [sim], the SIM's pad, which opens by itself, and with
-/// [password], the password's panel in place of a pad. [inset] is
+/// [password], the password's panel in place of a pad, saying [wrong]. [inset] is
 /// what the screen keeps for its camera and corners.
 SurfaceScene pinScene({
   bool sim = false,
   bool rejected = false,
   bool password = false,
+  String? wrong,
   Color wallpaper = const Color(0xff000000),
   int notes = 0,
   EdgeInsets inset = EdgeInsets.zero,
@@ -82,7 +84,7 @@ SurfaceScene pinScene({
     // Its notifications; the lock's state is this scene's own.
     ...lockOfScene('pin', surfaceApps(notes)).overrides().skip(1),
     authenticationProvider.overrideWith(
-      () => _Locked(rejected: rejected, password: password),
+      () => _Locked(rejected: rejected, password: password, wrong: wrong),
     ),
     referenceShellProfileProvider.overrideWithValue(
       ReferenceShellProfile.mobile,

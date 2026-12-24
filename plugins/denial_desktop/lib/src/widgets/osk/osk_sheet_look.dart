@@ -572,18 +572,7 @@ class _SheetStyle {
 
   /// The accent of a key that is on, moved in tone where it would not show
   /// on the caps: a Shift nobody sees is a password nobody can type.
-  static Color accentOf(BuildContext context) {
-    final theme = context.shellTheme;
-    final accent = theme.onMark;
-    final cap = theme.colors.surfaceContainerHighest.withValues(alpha: 1);
-    return shellContrast(accent, cap) >= _onContrast
-        ? accent
-        : const ShellAccentRule(contrast: _onContrast)
-              .accent(accent, theme.colors);
-  }
-
-  /// What a glyph needs to be told from its ground (WCAG 1.4.11).
-  static const double _onContrast = 3;
+  static Color accentOf(BuildContext context) => context.shellTheme.accentInk;
 
   /// A label in [step], large enough to read and, in the reader's text size,
   /// no taller than [line].

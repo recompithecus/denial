@@ -157,7 +157,13 @@ class _AppUndoBarState extends State<AppUndoBar>
                   child: Text(
                     context.l10n.homeAppMenuUndo,
                     style: style.copyWith(
-                      color: context.shellTheme.onMark,
+                      color: theme.inkOn(theme.accentInk, [
+                        colors.panelBackground,
+                        if (_pressed)
+                          colors.panelText.withValues(
+                            alpha: theme.tokens.states.veil,
+                          ),
+                      ]),
                       fontWeight: theme.tokens.type.medium,
                     ),
                   ),

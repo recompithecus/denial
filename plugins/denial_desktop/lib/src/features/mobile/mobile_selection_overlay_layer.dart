@@ -750,6 +750,10 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
     final buttonRadius = (theme.panelRadius - 6).clamp(10.0, 28.0);
+    final ink = theme.inkOn(colors.panelText, [
+      colors.panelBackground,
+      if (_pressed) colors.panelHighlight,
+    ]);
     return Semantics(
       button: true,
       label: widget.label,
@@ -774,14 +778,14 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ShellIcon(widget.icon, size: 21, color: colors.panelText),
+                  ShellIcon(widget.icon, size: 21, color: ink),
                   const SizedBox(width: 8),
                   Text(
                     widget.label,
                     maxLines: 1,
                     softWrap: false,
                     style: context.textRoles.cardTitle.copyWith(
-                      color: colors.panelText,
+                      color: ink,
                       fontSize: 18,
                       fontWeight: FontWeight.w500,
                       height: 1.0,

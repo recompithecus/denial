@@ -206,7 +206,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                         )
                       : enabled
                       ? context.shellColors.textPrimary
-                      : context.shellColors.glyphInactive,
+                      : context.shellTheme.inactiveInk,
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -256,6 +256,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                 if (widget.onForget != null) ...[
                   const SizedBox(width: 7),
                   _WifiInlineButton(
+                    on: network.connected,
                     label: l10n.wifiForgetNetwork(network.ssid),
                     icon: Icons.delete_outline_rounded,
                     enabled: !widget.busy,
@@ -268,7 +269,11 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                     dimension: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: context.shellTheme.tint,
+                      color: !network.connected
+                          ? context.shellTheme.tint
+                          : context.shellTheme.inkOn(context.shellTheme.tint, [
+                              context.shellTheme.accentPalette.container,
+                            ]),
                     ),
                   )
                 else

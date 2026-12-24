@@ -302,7 +302,7 @@ class _AppVolumeRowState extends State<_AppVolumeRow> {
                       child: RangeBar(
                         value: widget.stream.level,
                         activeColor: widget.stream.muted
-                            ? context.shellColors.glyphInactive
+                            ? context.shellTheme.inactiveInk
                             : context.shellTheme.level,
                         inactiveColor: context.shellColors.volumeTrack,
                         onChanged: widget.onChanged,

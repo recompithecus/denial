@@ -7,7 +7,14 @@ export 'src/theme/shell_theme.dart'
         ShellThemeBuildContext,
         ShellThemeData,
         liquidMotionReducedOf;
-export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
+export 'src/theme/shell_accent_rule.dart'
+    show
+        ShellAccentRule,
+        shellAccentInk,
+        shellContrast,
+        shellDrawnContrast,
+        shellInkOn,
+        shellTintUnder;
 export 'src/theme/shell_component_tokens.dart'
     show
         ShellComponentTokens,

@@ -93,7 +93,9 @@ class AppMenuPanel extends StatelessWidget {
         final painter = TextPainter(
           text: TextSpan(
             text: labelOf(l10n, option, armed: armed, metrics: metrics),
-            style: style,
+            style: option.kind == AppMenuOptionKind.uninstall
+                ? ShellTrustedControls.textOf(context, style)
+                : style,
           ),
           textDirection: Directionality.of(context),
           textScaler: scaler,
@@ -136,24 +138,30 @@ class AppMenuPanel extends StatelessWidget {
           ),
         );
       }
-      children.add(
-        _AppMenuRow(
-          key: ValueKey(option),
-          option: option,
-          label: labelOf(
-            l10n,
-            option,
-            armed: armed && option.destructive,
-            metrics: metrics,
-          ),
-          metrics: metrics,
+      final row = _AppMenuRow(
+        option: option,
+        label: labelOf(
+          l10n,
+          option,
           armed: armed && option.destructive,
-          focused: focused == index,
-          appIconPath: appIconPath,
-          onTap: () => onChoose(option),
-          onHover: onFocus == null
-              ? null
-              : (hovered) => onFocus!(hovered ? index : null),
+          metrics: metrics,
+        ),
+        metrics: metrics,
+        armed: armed && option.destructive,
+        focused: focused == index,
+        appIconPath: appIconPath,
+        onTap: () => onChoose(option),
+        onHover: onFocus == null
+            ? null
+            : (hovered) => onFocus!(hovered ? index : null),
+      );
+      // "Tap to uninstall" is a question: no font of a theme's asks it.
+      children.add(
+        KeyedSubtree(
+          key: ValueKey(option),
+          child: option.kind == AppMenuOptionKind.uninstall
+              ? ShellTrustedControls(child: row)
+              : row,
         ),
       );
     }
@@ -170,7 +178,6 @@ class AppMenuPanel extends StatelessWidget {
 
 class _AppMenuRow extends StatefulWidget {
   const _AppMenuRow({
-    super.key,
     required this.option,
     required this.label,
     required this.metrics,
@@ -219,17 +226,19 @@ class _AppMenuRowState extends State<_AppMenuRow> {
         child: LauncherIcon(iconPath: action.iconPath ?? widget.appIconPath),
       );
     }
+    final ink = widget.armed
+        ? const Color(0xffffffff)
+        : context.shellTheme.inkOn(context.shellColors.textSecondary, _under);
     return SizedBox(
       width: metrics.icon,
-      child: ShellIcon(
-        _glyph,
-        size: metrics.glyph,
-        color: widget.armed
-            ? const Color(0xffffffff)
-            : context.shellColors.textSecondary,
-      ),
+      child: widget.option.kind == AppMenuOptionKind.uninstall
+          ? ShellBuiltInIcon(_glyph, size: metrics.glyph, color: ink)
+          : ShellIcon(_glyph, size: metrics.glyph, color: ink),
     );
   }
+
+  /// What the row's label and glyph lie on.
+  List<Color> _under = const [];
 
   @override
   Widget build(BuildContext context) {
@@ -248,7 +257,11 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMenuStyle.arm;
-    final style = AppMenuPanel.labelStyle(context, metrics);
+    _under = [context.shellColors.panelBackground, fill];
+    final label = AppMenuPanel.labelStyle(context, metrics);
+    final style = label.copyWith(
+      color: context.shellTheme.inkOn(label.color!, _under),
+    );
     return Semantics(
       button: true,
       label: widget.label,

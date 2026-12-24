@@ -85,7 +85,7 @@ class MobileConnectionDialog extends StatelessWidget {
             label: title,
             child: CupertinoSwitch(
               value: powered,
-              activeTrackColor: theme.onMark,
+              activeTrackColor: theme.accentInk,
               inactiveTrackColor: colors.panelText.withValues(alpha: 0.24),
               onChanged: onToggle == null ? null : (_) => onToggle!(),
             ),

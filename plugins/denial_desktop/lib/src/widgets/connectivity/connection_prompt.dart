@@ -128,7 +128,11 @@ class ConnectionPrompt extends StatelessWidget {
                       : theme.text.base,
                   cursorColor: context.shellTheme.caret,
                   backgroundCursorColor: colors.textSecondary,
-                  selectionColor: theme.accentPalette.container,
+                  selectionColor: theme.selectionOn(
+                    theme.accentPalette.container,
+                    ink: colors.textPrimary,
+                    field: colors.panelBackground,
+                  ),
                 ),
               ),
             ),

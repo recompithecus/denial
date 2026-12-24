@@ -132,13 +132,19 @@ class DenialShell extends ConsumerWidget {
         : appearance.colorSchemePreference.effectiveBrightness ==
               Brightness.light;
     final colors = light ? tokens.colors.light : tokens.colors.dark;
+    // A theme's file may suggest an accent and leave the rest Denial's.
+    final suggested =
+        appearance.accentSource == ShellAccentSource.theme &&
+        ref.watch(shellThemeFileProvider.select((file) => file.accent != null));
     // deniald sets it where translucent windows are too heavy for the memory.
     final opaqueWindows =
         !appearance.windowTransparencyAccepted &&
         ref.watch(startupEnvironmentProvider).flag('DENIAL_OPAQUE_WINDOWS');
     final theme = ShellThemeData(
       colors: colors,
-      accent: accent,
+      accent: identical(tokens, ShellDesignTokens.denial) && suggested
+          ? shellAccentInk(accent, colors)
+          : accent,
       fontFamily: appearance.fontFamily,
       cornerRadiusScale: appearance.interfaceCornerRadiusScale,
       windowCornerRadiusScale: appearance.windowCornerRadiusScale,

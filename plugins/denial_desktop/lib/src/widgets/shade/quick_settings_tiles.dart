@@ -140,9 +140,13 @@ class _QuickTileState extends State<QuickTile>
     final theme = ShellTheme.of(context);
     final states = theme.tokens.states;
     _press.minimum = theme.tokens.motion.pressHold;
+    final under = [
+      theme.panelColor(theme.colors.panelBackground),
+      _offFill(context),
+    ];
     final off = _TileInk(
-      foreground: context.shellColors.panelText,
-      secondary: context.shellColors.textTertiary,
+      foreground: theme.inkOn(theme.colors.panelText, under),
+      secondary: theme.inkOn(theme.colors.textTertiary, under),
     );
     // Without accent fills a tile that is on keeps the ink of one that is
     // off; only its glyph takes the accent.
@@ -152,9 +156,9 @@ class _QuickTileState extends State<QuickTile>
             secondary: context.shellTheme.onAction.withValues(alpha: 0.78),
           )
         : _TileInk(
-            foreground: off.foreground,
-            secondary: off.secondary,
-            glyph: context.shellTheme.onMark,
+            foreground: theme.colors.panelText,
+            secondary: theme.colors.textTertiary,
+            glyph: theme.accentInk,
           );
     final pressable = states.pressTier && widget.enabled;
     final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
@@ -217,6 +221,20 @@ class _QuickTileState extends State<QuickTile>
         ),
       ),
     );
+  }
+
+  /// The fill of the tile while it is off.
+  Color _offFill(BuildContext context) {
+    final theme = context.shellTheme;
+    return _press.value
+        ? theme.surface(ShellSurfaceTier.tier2)
+        : QuickTileDialogGrid.maybeOf(context) != null
+        ? theme.colors.panelText.withValues(
+            alpha: theme.tokens.shade.dialogTileFill,
+          )
+        : theme.tokens.states.opaqueTiers
+        ? theme.surface(ShellSurfaceTier.tier1)
+        : theme.cardColor(theme.colors.tileOff);
   }
 
   /// The line under the name, unless the theme leaves out a word that
@@ -342,15 +360,7 @@ class _QuickTileState extends State<QuickTile>
         ? context.shellTheme.focusLine
         : context.shellColors.textSecondary;
     final colors = _TileSurfaceColors(
-      off: _press.value
-          ? theme.surface(ShellSurfaceTier.tier2)
-          : inDialog
-          ? context.shellColors.panelText.withValues(
-              alpha: theme.tokens.shade.dialogTileFill,
-            )
-          : states.opaqueTiers
-          ? theme.surface(ShellSurfaceTier.tier1)
-          : theme.cardColor(context.shellColors.tileOff),
+      off: _offFill(context),
       on: states.accentFills
           ? context.shellTheme.action
           : theme.surface(ShellSurfaceTier.tier2),

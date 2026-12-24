@@ -124,13 +124,15 @@ class _PinDigitKey extends StatelessWidget {
       builder: (context, press) => CustomPaint(
         painter: _PinKeyFillPainter(
           press: press,
-          rest: foreground.withValues(
-            alpha: glass
-                ? 0
-                : _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
-          ),
-          pressed: foreground.withValues(
-            alpha: _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
+          rest: glass
+              ? foreground.withValues(alpha: 0)
+              : _PinInk.fill(
+                  context,
+                  _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
+                ),
+          pressed: _PinInk.fill(
+            context,
+            _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
           ),
         ),
         // Its label stays inside the key, the digit the larger part of it.
@@ -206,7 +208,7 @@ class _PinIconKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
+          pressed: _PinInk.fill(context, _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
           child: ShellBuiltInIcon(
@@ -244,7 +246,7 @@ class _PinTextKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
+          pressed: _PinInk.fill(context, _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
           child: Text(
