@@ -24,8 +24,7 @@ import 'package:test/test.dart';
 }
 
 wire.ShellActionObjectBuilder _saved({
-  String path =
-      '/home/simon/Pictures/Screenshots/Screenshot-1765900000-120.png',
+  String path = '/home/user/Pictures/Screenshots/Screenshot-1765900000-120.png',
   double width = 200.25,
   double scale = 3,
   int pixelWidth = 601,
@@ -55,7 +54,7 @@ void main() {
     final saved = event! as DenialScreenshotSaved;
     expect(
       saved.path,
-      '/home/simon/Pictures/Screenshots/Screenshot-1765900000-120.png',
+      '/home/user/Pictures/Screenshots/Screenshot-1765900000-120.png',
     );
     expect(
       [saved.left, saved.top, saved.width, saved.height],

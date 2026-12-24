@@ -21,7 +21,7 @@ fn bridge() -> WireBridge {
 
 fn region() -> SavedScreenshot {
     SavedScreenshot {
-        path: "/home/simon/Pictures/Screenshots/Screenshot-1765900000-120.png".into(),
+        path: "/home/user/Pictures/Screenshots/Screenshot-1765900000-120.png".into(),
         rect: (12.5, 40.0, 200.25, 120.0),
         scale: 3.0,
         pixel_width: 601,
@@ -47,7 +47,7 @@ fn saved_screenshot_reaches_the_shell_with_its_file_and_clipboard_item() {
     let screenshot = action.screenshot().unwrap();
     assert_eq!(
         screenshot.path(),
-        Some("/home/simon/Pictures/Screenshots/Screenshot-1765900000-120.png")
+        Some("/home/user/Pictures/Screenshots/Screenshot-1765900000-120.png")
     );
     let rect = screenshot.rect().unwrap();
     assert_eq!(
