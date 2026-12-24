@@ -90,7 +90,7 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
         theme.transparencyMode == ShellTransparencyMode.glass &&
         theme.effectivePanelOpacity < 1.0;
     final radius = theme.borderRadius(
-      MobileNotificationMetrics.actionRadius * widget.visualScale,
+      MobileNotificationMetrics.of(context).actionRadius * widget.visualScale,
     );
     final resting = context.shellColors.surfaceContainerHighest;
     final button = AnimatedContainer(
@@ -100,11 +100,12 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
       curve: Motion.standard,
       constraints: BoxConstraints(
         minWidth:
-            MobileNotificationMetrics.actionMinimumWidth * widget.visualScale,
+            MobileNotificationMetrics.of(context).actionMinimumWidth *
+            widget.visualScale,
       ),
       padding: EdgeInsets.symmetric(
         horizontal:
-            MobileNotificationMetrics.actionHorizontalInset *
+            MobileNotificationMetrics.of(context).actionHorizontalInset *
             widget.visualScale,
       ),
       alignment: Alignment.center,
@@ -129,7 +130,7 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
           fontSize: widget.fontSize,
           color: widget.textColor,
           fontWeight: widget.textColor != null
-              ? FontWeight.w700
+              ? MobileNotificationMetrics.of(context).actionWeight
               : FontWeight.w600,
         ),
       ),
@@ -299,12 +300,16 @@ class _NotificationIconButton extends StatefulWidget {
     required this.icon,
     required this.onPressed,
     this.visualScale = 1,
+    this.tertiary = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final double visualScale;
+
+  /// The third ink, for a cross that should not draw the eye.
+  final bool tertiary;
 
   @override
   State<_NotificationIconButton> createState() =>
@@ -343,15 +348,19 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : Motion.pill,
-            width: MobileNotificationMetrics.dismissExtent * widget.visualScale,
+            width:
+                MobileNotificationMetrics.of(context).dismissExtent *
+                widget.visualScale,
             height:
-                MobileNotificationMetrics.dismissExtent * widget.visualScale,
+                MobileNotificationMetrics.of(context).dismissExtent *
+                widget.visualScale,
             decoration: BoxDecoration(
               color: _hovered || _focused
                   ? context.shellColors.surfaceContainerHighest
                   : ShellMediaColors.transparentDark,
               borderRadius: context.shellTheme.borderRadius(
-                MobileNotificationMetrics.dismissRadius * widget.visualScale,
+                MobileNotificationMetrics.of(context).dismissRadius *
+                    widget.visualScale,
               ),
               border: _focused
                   ? Border.all(color: ShellTheme.of(context).accent)
@@ -359,8 +368,12 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
             ),
             child: Icon(
               widget.icon,
-              size: MobileNotificationMetrics.dismissIcon * widget.visualScale,
-              color: context.shellColors.textSecondary,
+              size:
+                  MobileNotificationMetrics.of(context).dismissIcon *
+                  widget.visualScale,
+              color: widget.tertiary
+                  ? context.shellColors.textTertiary
+                  : context.shellColors.textSecondary,
             ),
           ),
         ),
