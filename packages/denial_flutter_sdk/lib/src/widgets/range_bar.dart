@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -214,7 +215,7 @@ class _RangeBarState extends State<RangeBar> {
                             right: 15,
                             top: 0,
                             bottom: 0,
-                            child: Icon(
+                            child: ShellIcon(
                               widget.icon,
                               color: clamped > 0.72
                                   ? context.shellTheme.onLevel
@@ -356,7 +357,7 @@ class _VerticalRangeBarState extends State<VerticalRangeBar> {
                         left: 0,
                         right: 0,
                         bottom: 10,
-                        child: Icon(
+                        child: ShellIcon(
                           widget.icon,
                           size: 24 * widget.iconScale,
                           color: value >= 0.18

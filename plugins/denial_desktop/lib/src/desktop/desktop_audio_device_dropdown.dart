@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -137,7 +138,7 @@ class _DashboardAudioDeviceDropdownState
                 expanded: _expanded,
                 child: Row(
                   children: <Widget>[
-                    Icon(
+                    ShellIcon(
                       Icons.speaker_rounded,
                       size: 18,
                       color: enabled
@@ -171,7 +172,7 @@ class _DashboardAudioDeviceDropdownState
                       AnimatedRotation(
                         turns: _expanded ? 0.5 : 0,
                         duration: Motion.tile,
-                        child: Icon(
+                        child: ShellIcon(
                           Icons.expand_more_rounded,
                           size: 19,
                           color: enabled
@@ -317,7 +318,7 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
             ),
             child: Row(
               children: <Widget>[
-                Icon(
+                ShellIcon(
                   available ? Icons.speaker_rounded : Icons.link_off_rounded,
                   size: 18,
                   color: widget.device.active
@@ -342,7 +343,7 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
+                ShellIcon(
                   widget.device.active
                       ? Icons.check_rounded
                       : available

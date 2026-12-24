@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async' show unawaited;
 
 import 'package:denial_flutter_sdk/effects.dart';
@@ -204,7 +206,7 @@ class _QuickSettingsMediaTileState
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
+                                        ShellIcon(
                                           Icons.music_note_rounded,
                                           size: 25 * visualScale,
                                           color: colors.textTertiary.withValues(
@@ -373,7 +375,7 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
         ),
       ),
       child: Center(
-        child: Icon(
+        child: ShellIcon(
           Icons.music_note_rounded,
           color: const Color(0x40FFFFFF),
           size: 42 * widget.visualScale,
@@ -494,7 +496,7 @@ class _MediaTransportButtonState extends State<_MediaTransportButton> {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Icon(widget.icon, color: iconColor, size: iconSize),
+                child: ShellIcon(widget.icon, color: iconColor, size: iconSize),
               ),
             ),
           ),

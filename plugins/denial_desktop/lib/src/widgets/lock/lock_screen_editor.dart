@@ -317,7 +317,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                   ),
                 ),
                 const Spacer(),
-                const Icon(
+                const ShellIcon(
                   Icons.dialpad_rounded,
                   size: 56,
                   color: ShellMediaColors.lightForeground,
@@ -337,7 +337,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                 ),
                 const SizedBox(height: 10),
                 _LockEditorButton(
-                  icon: Icons.restart_alt_rounded,
+                  icon: ShellIcons.reset,
                   label: l10n.lockEditorReset,
                   onPressed: _reset,
                 ),
@@ -377,7 +377,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            const ShellIcon(
               Icons.screen_rotation_rounded,
               size: 48,
               color: ShellMediaColors.lightForeground,
@@ -447,7 +447,7 @@ class _LockEditorButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 20, color: foreground),
+                ShellIcon(icon, size: 20, color: foreground),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(

@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -117,7 +119,7 @@ class _StripMediaMenuState extends ConsumerState<StripMediaMenu> {
                     playback: playback,
                     fallback: ColoredBox(
                       color: look.theme.surface(ShellSurfaceTier.tier2),
-                      child: Icon(
+                      child: ShellIcon(
                         Icons.music_note_outlined,
                         size: look.glyph,
                         color: look.colors.textSecondary,

@@ -52,7 +52,7 @@ class _WifiNotice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           children: [
-            Icon(
+            ShellIcon(
               icon,
               size: 16,
               color: context.shellTheme.accentPalette.onMutedContainer,
@@ -102,7 +102,7 @@ class _WifiSignInNotice extends StatelessWidget {
         padding: const EdgeInsets.only(left: 10, top: 7, bottom: 7),
         child: Row(
           children: [
-            Icon(
+            ShellIcon(
               Icons.login_rounded,
               size: 16,
               color: palette.onMutedContainer,
@@ -152,7 +152,7 @@ class _WifiErrorNotice extends StatelessWidget {
         padding: const EdgeInsets.only(left: 10, top: 7, bottom: 7),
         child: Row(
           children: [
-            Icon(
+            ShellIcon(
               Icons.error_outline_rounded,
               size: 17,
               color: context.shellColors.performanceBad,
@@ -271,7 +271,7 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
                       color: context.shellTheme.tint,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: widget.enabled
@@ -350,7 +350,7 @@ class _WifiInlineButtonState extends State<_WifiInlineButton> {
                   ? Border.all(color: context.shellTheme.focusLine)
                   : null,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: 17,
               color: widget.enabled

@@ -6,13 +6,14 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../icons/shell_icon_family.dart';
 import 'shell_design_tokens.dart';
 import 'shell_state_style.dart' show ShellSurfaces;
 import 'shell_theme_file.dart';
 import 'shell_theme_fonts.dart';
 
 /// The themes in [folders], each a package `<id>/theme.json` with its fonts
-/// beside it, or a single file `<id>.json`. The first folder that has either
+/// and icons beside it, or a single file `<id>.json`. The first folder that has either
 /// for an id gives that theme; the package goes before the file.
 class ShellThemeFiles {
   ShellThemeFiles(this.folders);
@@ -23,6 +24,12 @@ class ShellThemeFiles {
   /// `shell` section in use since, which a refused version leaves alone.
   final Map<String, _Version> _versions = {};
   final ShellThemeFonts _fonts = ShellThemeFonts();
+
+  final ShellIconFamilies _icons = ShellIconFamilies();
+
+  /// The icons the theme [id] brings, as last [read], whether or not its
+  /// file has a section for the shell.
+  ShellIconFamily? iconsOf(String id) => _versions[id]?.icons;
 
   /// The accent the theme [id] suggests, as last [read].
   Color? accentOf(String id) => _versions[id]?.accent;
@@ -49,13 +56,17 @@ class ShellThemeFiles {
     } catch (error) {
       return _refuse(id, path, '$error', error);
     }
+    final icons = package == null ? null : await _icons.read(package);
     final last = _versions[id];
     // Before the tokens: they name the fonts as the engine has them.
     final families = package == null
         ? const <String, String>{}
         : await _fonts.load(p.join(package, 'fonts'));
-    if (last?.content == text && identical(last?.families, families)) {
-      return last?.tokens;
+    if (last != null &&
+        last.content == text &&
+        identical(last.families, families)) {
+      if (!last.refused) _versions[id] = _withIcons(last, icons);
+      return last.tokens;
     }
     try {
       final unknown = <String>[];
@@ -82,6 +93,8 @@ class ShellThemeFiles {
         tokens: tokens,
         surfaces: parts.surfaces,
         accent: parts.accent,
+        icons: icons,
+        refused: false,
       );
       if (unknown.isNotEmpty) {
         debugPrint('Theme file $path: unknown ${unknown.join(', ')}');
@@ -119,6 +132,8 @@ class ShellThemeFiles {
         tokens: last?.tokens,
         surfaces: last?.surfaces,
         accent: last?.accent,
+        icons: last?.icons,
+        refused: true,
       );
     }
     return last?.tokens;
@@ -164,4 +179,17 @@ typedef _Version = ({
   ShellDesignTokens? tokens,
   ShellSurfaces? surfaces,
   Color? accent,
+  ShellIconFamily? icons,
+  bool refused,
 });
+
+_Version _withIcons(_Version version, ShellIconFamily? icons) => (
+  content: version.content,
+  section: version.section,
+  families: version.families,
+  tokens: version.tokens,
+  surfaces: version.surfaces,
+  accent: version.accent,
+  icons: icons,
+  refused: false,
+);

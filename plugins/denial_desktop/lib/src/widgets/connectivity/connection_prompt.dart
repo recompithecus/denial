@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -56,7 +57,7 @@ class ConnectionPrompt extends StatelessWidget {
         Row(
           children: [
             if (message != null || mobile) ...[
-              Icon(
+              ShellIcon(
                 message == null ? Icons.lock_rounded : Icons.security_rounded,
                 size: mobile ? 26 : 19,
                 color: context.shellTheme.tint,

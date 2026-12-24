@@ -268,7 +268,7 @@ class _DesktopPerformanceMetric extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: context.shellColors.textTertiary),
+            ShellIcon(icon, size: 15, color: context.shellColors.textTertiary),
             const SizedBox(width: 7),
             Text(
               l10n.lockPerformanceMetric(label, value),
@@ -448,7 +448,7 @@ class _LockGlyph extends StatelessWidget {
       width: area.width,
       top: top(context, look),
       child: Center(
-        child: Icon(
+        child: ShellIcon(
           Icons.lock_rounded,
           size: look.glyph,
           color: ShellMediaColors.lightForeground,

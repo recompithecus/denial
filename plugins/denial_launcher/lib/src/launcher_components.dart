@@ -93,7 +93,7 @@ class _DesktopAppSearchField extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 13),
                 child: Row(
                   children: [
-                    Icon(
+                    ShellIcon(
                       Icons.search_rounded,
                       size: 20,
                       color: context.shellColors.textSecondary,
@@ -153,7 +153,7 @@ class _DesktopAppSearchField extends StatelessWidget {
                             onTap: onClear,
                             child: SizedBox.square(
                               dimension: 28,
-                              child: Icon(
+                              child: ShellIcon(
                                 Icons.close_rounded,
                                 size: 18,
                                 color: context.shellColors.textSecondary,
@@ -201,7 +201,7 @@ class _DesktopAppSearchEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          ShellIcon(
             Icons.search_off_rounded,
             size: 34,
             color: context.shellColors.textTertiary,

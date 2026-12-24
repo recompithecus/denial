@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -98,7 +99,7 @@ class _WallpaperDarknessControlState extends State<WallpaperDarknessControl> {
           ),
           child: Row(
             children: [
-              Icon(
+              ShellIcon(
                 Icons.dark_mode_rounded,
                 size: 20,
                 color: context.shellTheme.tint,

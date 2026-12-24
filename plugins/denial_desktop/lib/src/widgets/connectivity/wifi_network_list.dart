@@ -197,7 +197,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
             ),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   _strengthIcon(network.strength),
                   size: 23,
                   color: network.connected
@@ -244,7 +244,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                   ),
                 ),
                 if (network.security != WifiSecurity.open)
-                  Icon(
+                  ShellIcon(
                     network.security == WifiSecurity.enterprise
                         ? Icons.business_rounded
                         : Icons.lock_rounded,
@@ -272,7 +272,7 @@ class _WifiNetworkRowState extends State<_WifiNetworkRow> {
                     ),
                   )
                 else
-                  Icon(
+                  ShellIcon(
                     network.connected
                         ? Icons.link_off_rounded
                         : Icons.chevron_right_rounded,

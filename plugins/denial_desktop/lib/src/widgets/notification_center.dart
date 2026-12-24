@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -428,7 +429,7 @@ class _DoNotDisturbNotice extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
           child: Row(
             children: [
-              Icon(
+              ShellIcon(
                 Icons.notifications_off_rounded,
                 size: 16,
                 color: context.shellTheme.accentPalette.onMutedContainer,
@@ -463,7 +464,7 @@ class _NotificationEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            ShellIcon(
               Icons.notifications_none_rounded,
               size: 34,
               color: context.shellColors.textTertiary,
@@ -601,7 +602,7 @@ class _CenterIconButtonState extends State<_CenterIconButton> {
               borderRadius: context.shellTheme.borderRadius(12),
               border: context.shellTheme.flowBorder(focused: _focused),
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: 18,
               color: widget.enabled

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -45,7 +46,7 @@ class WallpaperSearchField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   Icons.search_rounded,
                   size: 23,
                   color: context.shellColors.textSecondary,
@@ -93,7 +94,7 @@ class WallpaperSearchField extends StatelessWidget {
                     onTap: onClear,
                     child: SizedBox.square(
                       dimension: 34,
-                      child: Icon(
+                      child: ShellIcon(
                         Icons.close_rounded,
                         size: 20,
                         color: context.shellColors.textSecondary,
@@ -133,7 +134,7 @@ class WallpaperStatusChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: context.shellColors.textSecondary),
+            ShellIcon(icon, size: 18, color: context.shellColors.textSecondary),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -163,7 +164,7 @@ class WallpaperFolderHint extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ExcludeSemantics(
-          child: Icon(
+          child: ShellIcon(
             Icons.folder_outlined,
             size: 16,
             color: context.shellColors.textTertiary,
@@ -208,7 +209,11 @@ class WallpaperNetworkWarning extends StatelessWidget {
           child: Row(
             children: [
               ExcludeSemantics(
-                child: Icon(Icons.cloud_off_rounded, size: 18, color: warning),
+                child: ShellIcon(
+                  Icons.cloud_off_rounded,
+                  size: 18,
+                  color: warning,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -288,7 +293,11 @@ class _WallpaperRetryButtonState extends State<_WallpaperRetryButton> {
             ),
             child: SizedBox.square(
               dimension: 34,
-              child: Icon(Icons.refresh_rounded, size: 19, color: widget.color),
+              child: ShellIcon(
+                Icons.refresh_rounded,
+                size: 19,
+                color: widget.color,
+              ),
             ),
           ),
         ),
@@ -317,7 +326,7 @@ class WallpaperEmptyState extends StatelessWidget {
           if (loading)
             CircularProgressIndicator(color: context.shellTheme.tint)
           else
-            Icon(
+            ShellIcon(
               Icons.image_search_rounded,
               size: 52,
               color: context.shellColors.textTertiary,

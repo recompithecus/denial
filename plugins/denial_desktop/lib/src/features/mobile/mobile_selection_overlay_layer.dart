@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -766,7 +768,7 @@ class _OverlayActionButtonState extends State<_OverlayActionButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(widget.icon, size: 21, color: colors.panelText),
+                  ShellIcon(widget.icon, size: 21, color: colors.panelText),
                   const SizedBox(width: 8),
                   Text(
                     widget.label,

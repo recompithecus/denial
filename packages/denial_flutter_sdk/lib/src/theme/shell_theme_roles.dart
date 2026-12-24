@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/widgets.dart';
 
 import 'shell_component_tokens.dart';
@@ -157,7 +158,7 @@ class ShellGlyphPlate extends StatelessWidget {
     if (theme.bareGlyphs) {
       return SizedBox.square(
         dimension: size,
-        child: Icon(
+        child: ShellIcon(
           icon,
           size: glyph,
           color: !enabled
@@ -177,7 +178,7 @@ class ShellGlyphPlate extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: size,
-        child: Icon(icon, size: glyph, color: ink),
+        child: ShellIcon(icon, size: glyph, color: ink),
       ),
     );
   }

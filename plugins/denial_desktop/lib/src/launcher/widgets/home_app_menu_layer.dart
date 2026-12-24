@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -509,7 +511,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
         _Row.uninstall when _armed => l10n.homeAppMenuTapToUninstall,
         _Row.uninstall => l10n.homeAppMenuUninstall,
       },
-      icon: Icon(
+      icon: ShellIcon(
         switch (row) {
           _Row.appInfo => Icons.info_outline_rounded,
           _Row.removeFromFolder => Icons.folder_off_rounded,

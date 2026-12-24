@@ -11,10 +11,11 @@ import 'shell_theme_fields.dart';
 ///
 /// ```json
 /// {"format": 1, "id": "quiet", "name": "Quiet", "surfaces": "opaque",
-///  "suggests": {"accent": "#c7b7fa"}, "shell": {}, "apps": {}}
+///  "icons": {"stroke": 1.75}, "suggests": {"accent": "#c7b7fa"}, "shell": {}, "apps": {}}
 /// ```
 ///
-/// `surfaces` and `suggests` are the shell's and the apps' alike. `shell` holds [ShellDesignTokens]' fields by their own names; one left
+/// `surfaces`, `icons` and `suggests` are the shell's and the apps' alike.
+/// `shell` holds [ShellDesignTokens]' fields by their own names; one left
 /// out is Denial's. `apps` is the apps' and is not looked at.
 abstract final class ShellThemeFile {
   static const int format = 1;
@@ -49,11 +50,26 @@ abstract final class ShellThemeFile {
       );
     }
     const known = {
-      'format', 'id', 'name', 'surfaces', 'suggests', 'shell', 'apps', //
+      'format',
+      'id',
+      'name',
+      'surfaces',
+      'icons',
+      'suggests',
+      'shell',
+      'apps',
     };
     unknown.addAll(
       json.keys.where((key) => !known.contains(key)).map(themeQuote),
     );
+    // Their own reader reads them, and refuses them alone.
+    if (json['icons'] case final Map<String, Object?> icons) {
+      unknown.addAll(
+        icons.keys
+            .where((key) => key != 'stroke')
+            .map((key) => 'icons.${themeQuote(key)}'),
+      );
+    }
     final shell = json['shell'];
     if (json.containsKey('shell') && shell is! Map<String, Object?>) {
       throw FormatException(
@@ -108,15 +124,18 @@ abstract final class ShellThemeFile {
     families: families,
   );
 
-  /// The theme file, as JSON, that reads back as [tokens].
+  /// The theme file, as JSON, that reads back as [tokens]. Those say nothing
+  /// of icons: [iconStroke] is the stroke of the ones beside the file.
   static Map<String, Object?> fileOf(
     ShellDesignTokens tokens, {
     String? name,
+    double? iconStroke,
   }) => {
     'format': format,
     'id': tokens.id,
     'name': ?name,
     'surfaces': ?tokens.surfaces?.name,
+    if (iconStroke != null) 'icons': {'stroke': iconStroke},
     'shell': sectionOf(tokens),
   };
 

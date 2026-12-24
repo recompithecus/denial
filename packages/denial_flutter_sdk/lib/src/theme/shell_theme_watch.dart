@@ -8,7 +8,7 @@ import 'shell_theme_fonts.dart';
 
 /// Follows the theme [id] in [folders], each `<data dir>/denial/themes`,
 /// which need not exist yet: its single file, its package's `theme.json`
-/// and its package's fonts.
+/// and its package's fonts and icons.
 ///
 /// It watches the themes folder and the two above it, up to the data
 /// folder, and the package's folders below, so it sees a file replaced,
@@ -27,6 +27,9 @@ class ShellThemeWatch {
   final void Function() onChanged;
 
   static const Duration _burst = Duration(milliseconds: 50);
+
+  /// Icons are many files: wait until they have all come.
+  static const Duration _icons = Duration(milliseconds: 150);
 
   /// Where the theme's files are awaited now, and the one watch on each
   /// real folder of them: two data folders can be links to one.
@@ -87,7 +90,7 @@ class ShellThemeWatch {
             if (place.target != target) continue;
             for (final name in names.where(place.awaits)) {
               _forget(p.join(place.folder, name));
-              _changed();
+              _changed(name.endsWith('.svg') ? _icons : _burst);
             }
           }
         },
@@ -124,10 +127,10 @@ class ShellThemeWatch {
       p.basename(event.destination!),
   };
 
-  void _changed() {
+  void _changed([Duration quiet = _burst]) {
     if (_cancelled) return;
     _timer?.cancel();
-    _timer = Timer(_burst, onChanged);
+    _timer = Timer(quiet, onChanged);
   }
 
   /// The folders to watch for the theme in [themes]: from the data folder
@@ -141,11 +144,13 @@ class ShellThemeWatch {
       (data, [p.basename(denial)]),
       (denial, [p.basename(themes)]),
       (themes, [id, '$id.json']),
-      (package, ['theme.json', 'fonts']),
+      (package, ['theme.json', 'fonts', 'icons']),
       (p.join(package, 'fonts'), const <String>[]),
+      (p.join(package, 'icons'), const <String>[]),
     ]) {
       final place = await _placeAt(folder, awaited);
-      if (place == null) break;
+      // A package may have either folder without the other.
+      if (place == null) continue;
       places.add(place);
     }
     var at = data;
@@ -169,7 +174,7 @@ class ShellThemeWatch {
 }
 
 /// A folder on the way to a theme, what it resolves to, and the names that
-/// matter in it: any font's when it lists none.
+/// matter in it: any font's or icon's when it lists none.
 class _Place {
   const _Place(this.folder, this.target, this._awaited);
 
@@ -177,6 +182,7 @@ class _Place {
   final String target;
   final List<String> _awaited;
 
-  bool awaits(String name) =>
-      _awaited.isEmpty ? ShellThemeFonts.isFont(name) : _awaited.contains(name);
+  bool awaits(String name) => _awaited.isEmpty
+      ? ShellThemeFonts.isFont(name) || name.endsWith('.svg')
+      : _awaited.contains(name);
 }

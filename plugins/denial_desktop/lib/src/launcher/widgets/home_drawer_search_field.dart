@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show ShellMouseCursors;
@@ -156,10 +157,19 @@ class _Glyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = HomeDrawerMetrics.of(context).glyph;
     return ExcludeSemantics(
-      child: CustomPaint(
-        size: Size.square(HomeDrawerMetrics.of(context).glyph),
-        painter: _GlyphPainter(shape, color),
+      child: ShellMeaningIcon(
+        switch (shape) {
+          _GlyphShape.search => 'search',
+          _GlyphShape.clear => 'close',
+        },
+        size: size,
+        color: color,
+        orElse: CustomPaint(
+          size: Size.square(size),
+          painter: _GlyphPainter(shape, color),
+        ),
       ),
     );
   }

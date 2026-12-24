@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
@@ -250,7 +252,7 @@ class _QuickTileState extends State<QuickTile>
                           color: ink.foreground,
                         ),
                       )
-                    : Icon(
+                    : ShellIcon(
                         widget.icon,
                         color: ink.glyph,
                         size: shade.wideGlyph * visualScale,
@@ -312,7 +314,7 @@ class _QuickTileState extends State<QuickTile>
                   color: ink.foreground,
                 ),
               )
-            : Icon(
+            : ShellIcon(
                 widget.icon,
                 color: ink.glyph,
                 size: shade.smallGlyph * visualScale,

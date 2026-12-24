@@ -565,7 +565,7 @@ class _MediaCardButton extends StatelessWidget {
                   : null,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: ShellIcon(
               icon,
               color: color,
               size: visual(
@@ -632,7 +632,7 @@ class _MediaCardArtworkFallback extends StatelessWidget {
     return ColoredBox(
       color: context.shellTheme.wash(0.18),
       child: Center(
-        child: Icon(
+        child: ShellIcon(
           Icons.music_note_rounded,
           color: context.shellTheme.tint,
           size: size * 0.45,

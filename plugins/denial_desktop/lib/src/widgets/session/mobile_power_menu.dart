@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart'
@@ -260,7 +262,11 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
                           color: foreground,
                         ),
                       )
-                    : Icon(_icon(widget.action), size: 32, color: foreground),
+                    : ShellIcon(
+                        _icon(widget.action),
+                        size: 32,
+                        color: foreground,
+                      ),
               ),
             ),
             const SizedBox(height: 12),
@@ -278,7 +284,7 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
 
   static IconData _icon(SessionPowerAction action) => switch (action) {
     SessionPowerAction.lock => Icons.lock_rounded,
-    SessionPowerAction.restartDenial => Icons.refresh_rounded,
+    SessionPowerAction.restartDenial => ShellIcons.restartShell,
     SessionPowerAction.reboot => Icons.restart_alt_rounded,
     _ => Icons.power_settings_new_rounded,
   };

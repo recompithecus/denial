@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -53,7 +55,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
+              ShellIcon(
                 Icons.tune_rounded,
                 size: 21,
                 color: context.shellTheme.tint,
@@ -126,7 +128,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               children: [
                 _PowerModeOption(
                   semanticLabel: l10n.desktopPboSilent,
-                  icon: Icons.bedtime_rounded,
+                  icon: ShellIcons.powerQuiet,
                   selected: modes.pboProfile == DesktopPboProfile.silent,
                   busy:
                       modes.pboChanging &&
@@ -372,7 +374,7 @@ class _PowerModeOptionState extends State<_PowerModeOption> {
                       color: context.shellTheme.tint,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: !widget.enabled

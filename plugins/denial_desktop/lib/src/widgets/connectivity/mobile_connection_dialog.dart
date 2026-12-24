@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoButton, CupertinoSwitch;
 import 'package:material_ui/material_ui.dart'
@@ -268,7 +269,7 @@ class ConnectionScan extends StatelessWidget {
                 color: context.shellTheme.tint,
               ),
             )
-          : Icon(
+          : ShellIcon(
               stop ? Icons.stop_rounded : Icons.refresh_rounded,
               size: 20,
               color: stop
@@ -398,7 +399,7 @@ class ConnectionEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: context.shellColors.textTertiary),
+            ShellIcon(icon, size: 36, color: context.shellColors.textTertiary),
             const SizedBox(height: 10),
             Text(
               title,

@@ -71,7 +71,7 @@ class _BluetoothErrorNotice extends StatelessWidget {
         padding: const EdgeInsets.only(left: 10, top: 7, bottom: 7),
         child: Row(
           children: [
-            Icon(
+            ShellIcon(
               Icons.error_outline_rounded,
               size: 17,
               color: context.shellColors.performanceBad,
@@ -178,7 +178,7 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
                       color: context.shellTheme.tint,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: widget.enabled
@@ -257,7 +257,7 @@ class _BluetoothInlineButtonState extends State<_BluetoothInlineButton> {
                   ? Border.all(color: context.shellTheme.focusLine)
                   : null,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: 17,
               color: widget.enabled

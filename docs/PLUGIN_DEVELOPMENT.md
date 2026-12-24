@@ -928,12 +928,32 @@ as `theme.json` and up to eight `.ttf` or `.otf` files, 8 MiB each, in
 the fonts by their own family names; nothing else in the shell finds them. A
 font that cannot be used is skipped with a line in the log.
 
+Icons of its own are SVG files in the same folder's `icons/`, one for each
+meaning: `icons/search.svg`, and `icons/pin.on.svg` beside `icons/pin.svg` for
+the few that can be on. `packages/denial_flutter_sdk/theme_icons/meanings.json`
+lists every name and what it says. A file is drawn on a 24 grid with plain
+shapes only (`path`, `circle`, `ellipse`, `rect`, `line`, `polyline`,
+`polygon`), no colour and no group or transform; an icon from Lucide works as it
+comes. `icons.stroke` gives the stroke, 0.5 to 4 of the 24, 2 without it. An icon
+the theme lacks is Denial's own. A family that has under four fifths of what the
+shell draws is left out whole, with a line in the log.
+
+Draw an icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
+`Icons.x` its meaning in `shell_icon_meanings.dart`. After a merge,
+`dart packages/denial_flutter_sdk/tool/shell_icons.dart` does the first and names
+what is left of the second. A theme's icons are drawn as text, and so should
+a glyph of your own be, or as filled shapes. With Vulkan, Denial composes those
+straight to the screen and rasterizes a slice first that strokes a path or blurs
+a shadow by more than 24 device pixels. That is read from the engine's source
+and not measured; with GLES there is no such path.
+
 ```json
 {
   "format": 1,
   "id": "quiet",
   "name": "Quiet",
   "surfaces": "opaque",
+  "icons": { "stroke": 1.75 },
   "suggests": { "accent": "#a9bfd8" },
   "shell": {
     "fontFamily": "Inter",

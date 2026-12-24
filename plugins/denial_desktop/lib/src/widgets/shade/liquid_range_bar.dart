@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
 import '../liquid/liquid.dart';
@@ -231,6 +232,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
                           colors: palette,
                           radius: radius,
                           icon: widget.icon,
+                          themed: ShellIconScope.of(context)?.of(widget.icon),
                           iconSize: 24 * widget.iconScale,
                           textDirection: Directionality.of(context),
                         ),
@@ -536,6 +538,7 @@ class _LiquidBarPainter extends CustomPainter {
     required this.colors,
     required this.radius,
     required this.icon,
+    required this.themed,
     required this.iconSize,
     required this.textDirection,
   }) : super(repaint: motion);
@@ -544,12 +547,15 @@ class _LiquidBarPainter extends CustomPainter {
   final _LiquidBarColors colors;
   final double radius;
   final IconData icon;
+
+  /// What the theme draws for [icon], if it does.
+  final ShellIconGlyph? themed;
   final double iconSize;
   final TextDirection textDirection;
 
-  /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
-  /// paint time so they do not thrash this cache.
-  static final Map<(String, double, int, FontWeight, String?), TextPainter>
+  /// Laid-out glyphs by text, font, size, base ink and weight; fades modulate
+  /// opacity at paint time so they do not thrash this cache.
+  static final Map<(String, String?, double, int, FontWeight?), TextPainter>
   _glyphs = {};
 
   @override
@@ -605,11 +611,19 @@ class _LiquidBarPainter extends CustomPainter {
         );
       }
       final ink = onFill ? colors.inkOnFill : colors.ink;
-      final iconPainter = _text(glyph, iconSize, ink, icon: icon);
-      iconPainter.paint(
-        canvas,
-        iconCentre - Offset(iconPainter.width, iconPainter.height) / 2,
-      );
+      final iconPainters = switch (themed) {
+        null => [_text(glyph, iconSize, ink, icon: icon)],
+        final themed => [
+          for (final (index, part) in themed.parts.indexed)
+            _laid(part.character, themed.style(index, iconSize, ink)),
+        ],
+      };
+      for (final painter in iconPainters) {
+        painter.paint(
+          canvas,
+          iconCentre - Offset(painter.width, painter.height) / 2,
+        );
+      }
       if (grabbed > 0.02) {
         // Quantize fade alpha to keep the glyph cache bounded while avoiding
         // saveLayer-overlap direct-draw fallbacks.
@@ -628,20 +642,10 @@ class _LiquidBarPainter extends CustomPainter {
     }
   }
 
-  TextPainter _text(String text, double size, Color color, {IconData? icon}) {
-    final key = (text, size, color.toARGB32(), colors.weight, colors.family);
-    final cached = _glyphs[key];
-    if (cached != null) return cached;
-    if (_glyphs.length >= 96) {
-      for (final painter in _glyphs.values) {
-        painter.dispose();
-      }
-      _glyphs.clear();
-    }
-    return _glyphs[key] = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
+  TextPainter _text(String text, double size, Color color, {IconData? icon}) =>
+      _laid(
+        text,
+        TextStyle(
           fontSize: size,
           color: color,
           fontFamily: icon == null ? colors.family : icon.fontFamily,
@@ -652,7 +656,26 @@ class _LiquidBarPainter extends CustomPainter {
               : null,
           height: icon == null ? null : 1,
         ),
-      ),
+      );
+
+  TextPainter _laid(String text, TextStyle style) {
+    final key = (
+      text,
+      style.fontFamily,
+      style.fontSize!,
+      style.color!.toARGB32(),
+      style.fontWeight,
+    );
+    final cached = _glyphs[key];
+    if (cached != null) return cached;
+    if (_glyphs.length >= 96) {
+      for (final painter in _glyphs.values) {
+        painter.dispose();
+      }
+      _glyphs.clear();
+    }
+    return _glyphs[key] = TextPainter(
+      text: TextSpan(text: text, style: style),
       textDirection: textDirection,
     )..layout();
   }
@@ -663,6 +686,7 @@ class _LiquidBarPainter extends CustomPainter {
       oldDelegate.colors != colors ||
       oldDelegate.radius != radius ||
       oldDelegate.icon != icon ||
+      oldDelegate.themed != themed ||
       oldDelegate.iconSize != iconSize ||
       oldDelegate.textDirection != textDirection;
 }

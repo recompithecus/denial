@@ -687,7 +687,7 @@ class _LockFingerprintFeedback extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ExcludeSemantics(
-                      child: Icon(
+                      child: ShellIcon(
                         Icons.fingerprint_rounded,
                         color: colors.performanceBad,
                         size: look.hintGlyph,

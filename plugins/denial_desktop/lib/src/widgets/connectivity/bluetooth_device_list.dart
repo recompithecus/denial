@@ -291,7 +291,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
             ),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   _deviceIcon(device.icon),
                   size: 23,
                   color: device.connected
@@ -372,7 +372,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     ),
                   )
                 else
-                  Icon(
+                  ShellIcon(
                     device.connected
                         ? Icons.link_off_rounded
                         : Icons.chevron_right_rounded,

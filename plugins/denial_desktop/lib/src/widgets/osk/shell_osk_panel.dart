@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -2851,7 +2853,7 @@ class _OskKeyCap extends StatelessWidget {
           fontSize: fontSize,
         );
       }
-      return Icon(icon, color: color, size: iconSize);
+      return ShellIcon(icon, color: color, size: iconSize);
     }
 
     final unpressedContentColor = isLabeledSpace
@@ -3596,7 +3598,7 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                ShellIcon(
                   Icons.content_paste_rounded,
                   size: widget.narrow ? 20 : 22,
                   color: colors.panelText,
@@ -3660,7 +3662,7 @@ class _CandidateStrip extends StatelessWidget {
       onTap: () => onPage(forward),
       child: SizedBox(
         width: narrow ? 32 : 44,
-        child: Icon(icon, size: 26, color: colors.textSecondary),
+        child: ShellIcon(icon, size: 26, color: colors.textSecondary),
       ),
     );
     return Row(
@@ -3764,7 +3766,7 @@ class _ShortcutsToggle extends StatelessWidget {
                       color: shown ? accent.container : null,
                       borderRadius: context.shellTheme.borderRadius(12),
                     ),
-                    child: Icon(
+                    child: ShellIcon(
                       Icons.terminal_rounded,
                       size: 24,
                       color: shown

@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/effects.dart';
@@ -309,7 +311,7 @@ class StripMenuRow extends StatelessWidget {
     final row = StripMenuRowFace(
       leading: glyph == null
           ? null
-          : Icon(glyph, size: look.glyph, color: colors.textSecondary),
+          : ShellIcon(glyph, size: look.glyph, color: colors.textSecondary),
       name: name,
       style: (readout ? look.text : look.option).copyWith(
         color: quiet || (readout && value != null) ? colors.textTertiary : null,
@@ -321,7 +323,7 @@ class StripMenuRow extends StatelessWidget {
           : SizedBox(
               width: look.glyph,
               child: picked!
-                  ? Icon(
+                  ? ShellIcon(
                       Icons.check_outlined,
                       size: look.glyph,
                       color: colors.textPrimary,

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -392,7 +393,7 @@ class _ActionPillButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: colors.panelText),
+              ShellIcon(icon, size: 17, color: colors.panelText),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(

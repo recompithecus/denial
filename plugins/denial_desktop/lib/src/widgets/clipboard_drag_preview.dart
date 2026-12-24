@@ -59,7 +59,7 @@ class _PreviewFallback extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: context.shellColors.textTertiary),
+          ShellIcon(icon, color: context.shellColors.textTertiary),
           const SizedBox(height: 6),
           Text(
             label,

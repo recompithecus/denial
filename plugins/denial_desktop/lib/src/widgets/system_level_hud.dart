@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
@@ -194,7 +196,7 @@ class _SystemLevelHudCard extends StatelessWidget {
                       _LimitPulse(
                         revision: revision,
                         active: limitReached,
-                        child: Icon(
+                        child: ShellIcon(
                           icon,
                           size: 22,
                           color: context.shellTheme.tint,

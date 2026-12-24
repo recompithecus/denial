@@ -345,7 +345,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Icon(Icons.clear_all_rounded, size: 18),
+          : ShellIcon(Icons.clear_all_rounded, size: 18),
       label: Text(label),
     );
   }

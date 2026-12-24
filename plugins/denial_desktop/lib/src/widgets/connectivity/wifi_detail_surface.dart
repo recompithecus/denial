@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart'
@@ -244,7 +246,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                       children: [
                         Row(
                           children: [
-                            Icon(
+                            ShellIcon(
                               Icons.wifi_rounded,
                               size: 23,
                               color: context.shellTheme.tint,

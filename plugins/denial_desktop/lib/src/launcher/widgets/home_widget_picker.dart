@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -244,7 +246,7 @@ class _HeaderIconButton extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(color: colors.chip, shape: BoxShape.circle),
-          child: Icon(icon, size: 20, color: colors.panelText),
+          child: ShellIcon(icon, size: 20, color: colors.panelText),
         ),
       ),
     );
@@ -288,7 +290,7 @@ class _AppWidgetGroup extends StatelessWidget {
                   width: 24,
                   height: 24,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Icon(
+                  errorBuilder: (_, _, _) => ShellIcon(
                     Icons.widgets_rounded,
                     size: 20,
                     color: colors.textSecondary,
@@ -524,7 +526,7 @@ class _PreviewFallbackIcon extends StatelessWidget {
           width: 40,
           height: 40,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Icon(
+          errorBuilder: (_, _, _) => ShellIcon(
             Icons.widgets_rounded,
             size: 32,
             color: colors.textSecondary,
@@ -532,7 +534,11 @@ class _PreviewFallbackIcon extends StatelessWidget {
         ),
       );
     }
-    return Icon(Icons.widgets_rounded, size: 32, color: colors.textSecondary);
+    return ShellIcon(
+      Icons.widgets_rounded,
+      size: 32,
+      color: colors.textSecondary,
+    );
   }
 }
 
@@ -579,7 +585,11 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
           ),
           child: Row(
             children: [
-              Icon(Icons.widgets_rounded, size: 24, color: colors.panelText),
+              ShellIcon(
+                Icons.widgets_rounded,
+                size: 24,
+                color: colors.panelText,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -604,7 +614,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
                   ],
                 ),
               ),
-              Icon(
+              ShellIcon(
                 Icons.play_arrow_rounded,
                 size: 22,
                 color: colors.textSecondary,
