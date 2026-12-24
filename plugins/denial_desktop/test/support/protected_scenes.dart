@@ -226,12 +226,22 @@ class _Details implements DesktopAppDetailsReader {
       );
 }
 
+/// No store to ask: the real ones are programs of the host's, which may be
+/// there and answer after the menu is up.
+class NoStores extends AppStorePages {
+  const NoStores();
+
+  @override
+  Future<AppStorePage?> find(DesktopAppInstaller? installer) async => null;
+}
+
 /// [scene] with every app one that can be uninstalled.
 SurfaceScene removable(SurfaceScene scene) => (
   name: scene.name,
   overrides: () => [
     ...scene.overrides(),
     desktopAppDetailsReaderProvider.overrideWithValue(_Details()),
+    appStorePagesProvider.overrideWithValue(const NoStores()),
   ],
   build: scene.build,
   then: scene.then,

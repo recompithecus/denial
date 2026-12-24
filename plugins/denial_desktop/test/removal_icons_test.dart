@@ -15,6 +15,7 @@ import 'support/flow_scenes.dart';
 import 'support/floating_scenes.dart';
 import 'support/hostile_font.dart';
 import 'support/hostile_icons.dart';
+import 'support/protected_scenes.dart' show NoStores;
 import 'support/surface_scenes.dart';
 
 const _phone = Size(608, 1344);
@@ -170,6 +171,7 @@ void main() {
           overrides: () => [
             ...scene.overrides(),
             desktopAppDetailsReaderProvider.overrideWithValue(_Details()),
+            appStorePagesProvider.overrideWithValue(const NoStores()),
           ],
           then: scene.then,
           build: scene.build,
