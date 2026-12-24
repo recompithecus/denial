@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -81,7 +83,7 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: colors.hairlineSoft),
+          border: context.shellTheme.flowBorder(),
         ),
         child: ColoredBox(
           color: thumbnail.fit == ScreenshotThumbnailFit.fill
@@ -101,7 +103,7 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
                     child: bytes.isEmpty
                         ? ColoredBox(
                             color: colors.surfaceContainer,
-                            child: Icon(
+                            child: ShellIcon(
                               Icons.videocam_rounded,
                               size: ScreenshotPreviewMetrics.rowIcon,
                               color: colors.textSecondary,
@@ -251,7 +253,7 @@ class ScreenshotPreviewRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(
+          ShellIcon(
             icon,
             size: ScreenshotPreviewMetrics.rowIcon,
             color: colors.textSecondary,
@@ -369,9 +371,13 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
                   widthFactor: 1,
                   child: Text(
                     l10n.screenshotPreviewUndo,
-                    style: ShellText.cardTitle.copyWith(
+                    // The one Undo is the accent's, where a theme keeps the
+                    // accent for such things.
+                    style: context.textRoles.cardTitle.copyWith(
                       fontSize: ShellText.base.fontSize,
-                      color: colors.panelText,
+                      color: context.shellTokens.states.accentFills
+                          ? colors.panelText
+                          : context.shellTheme.onMark,
                     ),
                   ),
                 ),

@@ -22,8 +22,8 @@ BoxDecoration screenshotPreviewDecoration(
 }) {
   final theme = ShellTheme.of(context);
   final radius = BorderRadius.circular(theme.panelRadius);
-  if (!bannerGlassBlurs(theme)) return opaqueCardDecoration(theme, radius);
-  if (mobile) return mobileCardDecoration(context, radius);
+  if (!bannerGlassBlurs(theme)) return opaqueCardDecoration(context, radius);
+  if (mobile) return mobileCardDecoration(context, radius, floating: true);
   final colors = theme.colors;
   return BoxDecoration(
     gradient: theme.panelGradient(
@@ -31,7 +31,7 @@ BoxDecoration screenshotPreviewDecoration(
       colors.panelBackgroundBottom,
     ),
     borderRadius: radius,
-    border: Border.all(color: colors.hairline),
+    border: context.floatingBorder,
   );
 }
 
@@ -64,23 +64,28 @@ class ScreenshotPreviewSurface extends StatelessWidget {
         context,
         surface: surface,
         radius: radius,
+        floating: true,
         fade: fade,
       );
     }
-    return ShellBackdropBlur(
-      separateChild: true,
-      blur: theme.effectivePanelOpacity < 1.0,
+    return ShellFloating(
       borderRadius: radius,
-      opacity: fade,
-      child: surface,
+      opacity: fade ?? kAlwaysCompleteAnimation,
+      child: ShellBackdropBlur(
+        separateChild: true,
+        blur: theme.effectivePanelOpacity < 1.0,
+        borderRadius: radius,
+        opacity: fade,
+        child: surface,
+      ),
     );
   }
 }
 
 /// A card's fill that nothing behind shows through: the panel's colours at
 /// full opacity, with the hairline.
-BoxDecoration opaqueCardDecoration(ShellThemeData theme, BorderRadius radius) {
-  final colors = theme.colors;
+BoxDecoration opaqueCardDecoration(BuildContext context, BorderRadius radius) {
+  final colors = context.shellColors;
   return BoxDecoration(
     gradient: LinearGradient(
       begin: Alignment.topCenter,
@@ -91,6 +96,6 @@ BoxDecoration opaqueCardDecoration(ShellThemeData theme, BorderRadius radius) {
       ],
     ),
     borderRadius: radius,
-    border: Border.all(color: colors.hairline),
+    border: context.floatingBorder,
   );
 }
