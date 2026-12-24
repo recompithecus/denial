@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'shell_icon_family.dart';
-import 'shell_line_icons.dart';
+import 'shell_line_icon.dart';
 
 /// The theme's icons for what is below; without one, or with none in it,
 /// [ShellIcon] is Flutter's [Icon].
@@ -16,7 +16,7 @@ class ShellIconScope extends InheritedWidget {
   final ShellIconFamily? family;
 
   /// Whether an icon the [family] does not draw is Denial's own line icon,
-  /// where there is one ([shellLineIconOf]), rather than its Material glyph.
+  /// where there is one ([ShellLineIcon.draws]), rather than its Material glyph.
   final bool lines;
 
   static ShellIconFamily? of(BuildContext context) =>
@@ -52,15 +52,14 @@ class ShellIcon extends StatelessWidget {
     final icon = this.icon;
     final glyph = icon == null ? null : ShellIconScope.of(context)?.of(icon);
     if (glyph == null) {
-      final line = icon != null && ShellIconScope._linesOf(context)
-          ? shellLineIconOf(icon)
-          : null;
-      if (line != null) {
+      if (icon != null &&
+          ShellIconScope._linesOf(context) &&
+          ShellLineIcon.draws(icon)) {
         final theme = IconTheme.of(context);
         return Semantics(
           label: semanticLabel,
           child: ShellLineIcon(
-            line,
+            icon,
             size: size ?? theme.size ?? kDefaultFontSize,
             color: color ?? theme.color!,
           ),
