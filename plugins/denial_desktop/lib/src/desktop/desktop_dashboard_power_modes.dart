@@ -378,7 +378,7 @@ class _PowerModeOptionState extends State<_PowerModeOption> {
                     widget.icon,
                     size: 18,
                     color: !widget.enabled
-                        ? context.shellColors.glyphInactive
+                        ? context.shellTheme.inactiveInk
                         : widget.selected
                         ? selectedForeground
                         : context.shellColors.textSecondary,

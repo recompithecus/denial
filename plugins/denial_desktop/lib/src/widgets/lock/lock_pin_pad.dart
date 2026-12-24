@@ -64,16 +64,34 @@ class _PinStageScrimPainter extends CustomPainter {
 /// The keys' and dots' ink: light over the lock screen's darkened backdrop
 /// unless a [PinKeypad] names its own.
 class _PinInk extends InheritedWidget {
-  const _PinInk({required this.color, required super.child});
+  const _PinInk({
+    required this.color,
+    required this.surface,
+    required super.child,
+  });
 
   final Color color;
+
+  /// What the pad lies on.
+  final Color surface;
 
   static Color of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PinInk>()?.color ??
       ShellMediaColors.lightForeground;
 
+  /// A key's fill, the keys' ink at [alpha], no stronger than its label can
+  /// be read on.
+  static Color fill(BuildContext context, double alpha) {
+    final pad = context.dependOnInheritedWidgetOfExactType<_PinInk>();
+    final ink = of(context);
+    return context.shellTheme.tintUnder(ink.withValues(alpha: alpha), [
+      ink,
+    ], pad?.surface ?? ShellMediaColors.darkness);
+  }
+
   @override
-  bool updateShouldNotify(_PinInk oldWidget) => color != oldWidget.color;
+  bool updateShouldNotify(_PinInk oldWidget) =>
+      color != oldWidget.color || surface != oldWidget.surface;
 }
 
 /// The lock screen's PIN dots and keypad for another place that takes a
@@ -108,6 +126,7 @@ class PinKeypad extends StatelessWidget {
     return ShellTrustedControls(
       child: _PinInk(
         color: ink,
+        surface: context.shellColors.background,
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Four rows of keys and the dots fill the height at most.

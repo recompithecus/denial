@@ -60,6 +60,13 @@ class StripLook {
   /// A menu's corners.
   double get radius => theme.baseRadius(density);
 
+  /// Ink at [alpha], under a part whose own inks it leaves readable.
+  Color _tint(double alpha) => theme.tintUnder(
+    colors.textPrimary.withValues(alpha: alpha),
+    [colors.textPrimary, colors.textSecondary],
+    colors.panelBackground,
+  );
+
   /// The pill behind a part or an option in state: pressed, picked or open,
   /// under a pointer. The keyboard's focus is lit as a press is and has a
   /// line in the second ink, never the accent: it is not a state that is on.
@@ -71,11 +78,11 @@ class StripLook {
   }) {
     final states = theme.tokens.states;
     final color = pressed
-        ? colors.textPrimary.withValues(alpha: states.veil)
+        ? _tint(states.veil)
         : selected
         ? theme.surface(ShellSurfaceTier.tier2)
         : hovered || focused
-        ? colors.textPrimary.withValues(alpha: states.hover)
+        ? _tint(states.hover)
         : null;
     if (color == null) return null;
     return theme.highlightFill(

@@ -301,7 +301,12 @@ class _NotificationIconButton extends StatefulWidget {
     required this.onPressed,
     this.visualScale = 1,
     this.tertiary = false,
+    this.removes = false,
   });
+
+  /// Whether a tap deletes or removes something at once: then no theme draws
+  /// the icon.
+  final bool removes;
 
   final String label;
   final IconData icon;
@@ -322,6 +327,11 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final glyph =
+        MobileNotificationMetrics.of(context).dismissIcon * widget.visualScale;
+    final ink = widget.tertiary
+        ? context.shellColors.textTertiary
+        : context.shellColors.textSecondary;
     return Semantics(
       button: true,
       label: widget.label,
@@ -366,15 +376,9 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
                   ? Border.all(color: context.shellTheme.focusLine)
                   : null,
             ),
-            child: ShellIcon(
-              widget.icon,
-              size:
-                  MobileNotificationMetrics.of(context).dismissIcon *
-                  widget.visualScale,
-              color: widget.tertiary
-                  ? context.shellColors.textTertiary
-                  : context.shellColors.textSecondary,
-            ),
+            child: widget.removes
+                ? ShellBuiltInIcon(widget.icon, size: glyph, color: ink)
+                : ShellIcon(widget.icon, size: glyph, color: ink),
           ),
         ),
       ),

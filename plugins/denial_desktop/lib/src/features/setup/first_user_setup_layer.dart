@@ -1471,10 +1471,12 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
+    final fill = colors.performanceBad.withValues(alpha: 0.16);
+    Color ink(Color own) => shellInkOn(own, [colors.background, fill]);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: colors.performanceBad.withValues(alpha: 0.16),
+        color: fill,
         borderRadius: theme.borderRadius(14),
         border: Border.all(color: colors.performanceBad.withValues(alpha: 0.4)),
       ),
@@ -1484,14 +1486,14 @@ class _Notice extends StatelessWidget {
           ShellIcon(
             Icons.error_outline_rounded,
             size: 20,
-            color: colors.performanceBad,
+            color: ink(colors.performanceBad),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: ShellText.base.copyWith(
-                color: colors.textPrimary,
+                color: ink(colors.textPrimary),
                 fontSize: 14,
                 height: 1.35,
               ),
@@ -1766,7 +1768,11 @@ class _SetupFieldState extends State<_SetupField> {
                               ),
                               cursorColor: context.shellTheme.caret,
                               backgroundCursorColor: colors.textSecondary,
-                              selectionColor: theme.accentPalette.container,
+                              selectionColor: theme.selectionOn(
+                                theme.accentPalette.container,
+                                ink: colors.textPrimary,
+                                field: colors.chip,
+                              ),
                             ),
                           ),
                         ],

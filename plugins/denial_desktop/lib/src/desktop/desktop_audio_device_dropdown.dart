@@ -143,7 +143,7 @@ class _DashboardAudioDeviceDropdownState
                       size: 18,
                       color: enabled
                           ? context.shellTheme.tint
-                          : context.shellColors.glyphInactive,
+                          : context.shellTheme.inactiveInk,
                     ),
                     const SizedBox(width: 9),
                     Expanded(
@@ -177,7 +177,7 @@ class _DashboardAudioDeviceDropdownState
                           size: 19,
                           color: enabled
                               ? context.shellTheme.tint
-                              : context.shellColors.glyphInactive,
+                              : context.shellTheme.inactiveInk,
                         ),
                       ),
                   ],
@@ -325,7 +325,7 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
                       ? accent.onContainer
                       : available
                       ? context.shellColors.textSecondary
-                      : context.shellColors.glyphInactive,
+                      : context.shellTheme.inactiveInk,
                 ),
                 const SizedBox(width: 9),
                 Expanded(
@@ -352,7 +352,7 @@ class _AudioDeviceOptionState extends State<_AudioDeviceOption> {
                   size: 18,
                   color: widget.device.active
                       ? accent.onContainer
-                      : context.shellColors.glyphInactive,
+                      : context.shellTheme.inactiveInk,
                 ),
               ],
             ),

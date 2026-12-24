@@ -782,30 +782,39 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       );
     }
     final accent = ShellTheme.of(context).accentPalette;
+    Color fill(Set<WidgetState> states) =>
+        states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)
+        ? accent.subtle
+        : ShellMediaColors.transparentDark;
+    Color ink(Set<WidgetState> states, Color own) => context.shellTheme.inkOn(
+      own,
+      [context.shellColors.panelBackgroundBottom, fill(states)],
+    );
     return ButtonStyle(
       foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
         if (states.contains(WidgetState.disabled)) {
           return context.shellColors.textTertiary;
         }
-        return destructive
-            ? context.shellColors.performanceBad
-            : context.shellColors.textPrimary;
+        return ink(
+          states,
+          destructive
+              ? context.shellColors.performanceBad
+              : context.shellColors.textPrimary,
+        );
       }),
       iconColor: WidgetStateProperty.resolveWith<Color>((states) {
         if (states.contains(WidgetState.disabled)) {
           return context.shellColors.textTertiary;
         }
-        return destructive
-            ? context.shellColors.performanceBad
-            : context.shellColors.textSecondary;
+        return ink(
+          states,
+          destructive
+              ? context.shellColors.performanceBad
+              : context.shellColors.textSecondary,
+        );
       }),
-      backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.focused)) {
-          return accent.subtle;
-        }
-        return ShellMediaColors.transparentDark;
-      }),
+      backgroundColor: WidgetStateProperty.resolveWith<Color>(fill),
       overlayColor: WidgetStatePropertyAll<Color>(
         ShellMediaColors.transparentDark,
       ),

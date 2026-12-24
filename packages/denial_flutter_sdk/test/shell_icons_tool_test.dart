@@ -53,6 +53,27 @@ void main() {
         Directory('${repo.path}/$root').createSync(recursive: true);
       }
       write(table, "(Icons.close, 'close', false), (Icons.add, 'add', false)");
+      void more(String file, String source) {
+        final path = File('${repo.path}/$file');
+        write(
+          file,
+          '${path.existsSync() ? path.readAsStringSync() : "import 'package:a/a.dart';\n"}$source\n',
+        );
+      }
+
+      for (final (:file, :before, :icon, :flag) in tool.removals) {
+        more(
+          file,
+          'final x = ${before}Icons.$icon,${flag ? ' removes: true,' : ''}',
+        );
+        write(
+          table,
+          '${File('${repo.path}/$table').readAsStringSync()} (Icons.$icon, )',
+        );
+      }
+      for (final (:file, :words) in tool.removers) {
+        more(file, 'final y = $words');
+      }
       for (final (:file, :before, :icon, twin: _) in tool.twins) {
         final path = File('${repo.path}/$file');
         final source = path.existsSync()
@@ -139,6 +160,27 @@ final c = 'Icon( in a string' "\\"Icon(";
       ]) {
         write(keys, 'final a = $themed;');
         expect(apply(), [contains('may draw 0')], reason: themed);
+      }
+    });
+
+    test('what removes something at one tap keeps its own icon', () {
+      expect(apply(), isEmpty);
+      for (final (:file, before: _, :icon, :flag) in tool.removals) {
+        final source = read(file);
+        write(
+          file,
+          flag
+              ? source.replaceFirst(' removes: true,', '')
+              : source.replaceFirst('ShellBuiltInIcon(', 'ShellIcon('),
+        );
+        expect(apply(), [contains('Icons.$icon removes')], reason: file);
+        write(file, source);
+      }
+      for (final (:file, :words) in tool.removers) {
+        final source = read(file);
+        write(file, source.replaceFirst(words, words.split(' ').first));
+        expect(apply(), [contains('no longer says')], reason: file);
+        write(file, source);
       }
     });
 

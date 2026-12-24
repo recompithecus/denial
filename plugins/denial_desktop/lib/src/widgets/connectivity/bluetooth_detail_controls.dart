@@ -187,7 +187,7 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
                                   context.shellTheme.accentPalette.onContainer,
                                 )
                               : context.shellColors.textSecondary
-                        : context.shellColors.glyphInactive,
+                        : context.shellTheme.inactiveInk,
                   ),
           ),
         ),
@@ -202,12 +202,16 @@ class _BluetoothInlineButton extends StatefulWidget {
     required this.icon,
     required this.onPressed,
     this.enabled = true,
+    this.on = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final bool enabled;
+
+  /// On the row of what is connected, in the fill of that.
+  final bool on;
 
   @override
   State<_BluetoothInlineButton> createState() => _BluetoothInlineButtonState();
@@ -261,8 +265,13 @@ class _BluetoothInlineButtonState extends State<_BluetoothInlineButton> {
               widget.icon,
               size: 17,
               color: widget.enabled
-                  ? context.shellColors.textSecondary
-                  : context.shellColors.glyphInactive,
+                  ? !widget.on
+                        ? context.shellColors.textSecondary
+                        : context.shellTheme.inkOn(
+                            context.shellColors.textSecondary,
+                            [context.shellTheme.accentPalette.container],
+                          )
+                  : context.shellTheme.inactiveInk,
             ),
           ),
         ),

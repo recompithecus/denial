@@ -102,6 +102,25 @@ class _ShellThemeResolution {
         : cardColor(color);
   }
 
+  late final Color accentInk = shellAccentInk(
+    accentPalette.primary,
+    theme.colors,
+  );
+
+  /// The ink of what is off or cannot be used now. Fainter than text may be,
+  /// and never fainter than Denial's own.
+  late final Color inactiveInk =
+      theme.colors.textSurfaces.values.every(
+        (surface) =>
+            shellDrawnContrast(
+              theme.colors.glyphInactive,
+              surface.withValues(alpha: 1),
+            ) >=
+            2.3,
+      )
+      ? theme.colors.glyphInactive
+      : theme.colors.textTertiary;
+
   late final ColorScheme generatedColorScheme =
       theme._resolvedGeneratedColorScheme ??
       _accentColorScheme(theme.accentSeed, theme.colors, theme.tokens.accent);

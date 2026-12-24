@@ -200,7 +200,11 @@ typedef _Made = ({
       if (file.size > ShellIconDrawing.maximumBytes) {
         throw const FormatException('larger than 64 KiB');
       }
-      return ShellIconDrawing.read(File(file.path).readAsBytesSync());
+      final drawing = ShellIconDrawing.read(File(file.path).readAsBytesSync());
+      if (!drawing.isSeen(stroke)) {
+        throw const FormatException('it draws nothing, or too faintly');
+      }
+      return drawing;
     } on FormatException catch (error) {
       said.add('Theme icon $icons/$name.svg skipped: ${error.message}');
     } on FileSystemException catch (error) {

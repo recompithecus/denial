@@ -357,6 +357,7 @@ class _WidgetFrameActions extends ConsumerWidget {
             Expanded(
               child: _ActionPillButton(
                 icon: Icons.delete_outline_rounded,
+                removes: true,
                 label: l10n.homeWidgetRemove,
                 onTap: () => interactions.removeWidget(item),
               ),
@@ -373,7 +374,12 @@ class _ActionPillButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.removes = false,
   });
+
+  /// Whether a tap deletes or removes something at once: then no theme draws
+  /// the icon.
+  final bool removes;
 
   final IconData icon;
   final String label;
@@ -393,7 +399,9 @@ class _ActionPillButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ShellIcon(icon, size: 17, color: colors.panelText),
+              removes
+                  ? ShellBuiltInIcon(icon, size: 17, color: colors.panelText)
+                  : ShellIcon(icon, size: 17, color: colors.panelText),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(

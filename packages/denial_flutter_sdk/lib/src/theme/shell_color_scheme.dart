@@ -160,6 +160,22 @@ class ShellColorScheme {
   final Color performanceBad;
   final Color glyphInactive;
 
+  /// Every surface that text and icons are drawn on, by name: a theme file's
+  /// inks are held to these.
+  Map<String, Color> get textSurfaces => {
+    'background': background,
+    'surfaceContainerLow': surfaceContainerLow,
+    'surfaceContainer': surfaceContainer,
+    'surfaceContainerHigh': surfaceContainerHigh,
+    'surfaceContainerHighest': surfaceContainerHighest,
+    'panelBackground': panelBackground,
+    'panelBackgroundBottom': panelBackgroundBottom,
+    'tileOff': tileOff,
+    'tileIcon': tileIcon,
+    'chip': chip,
+    'launchSurface': launchSurface,
+  };
+
   static ShellColorScheme lerp(
     ShellColorScheme first,
     ShellColorScheme second,
