@@ -194,7 +194,11 @@ class HomeDrawerSearchBar extends StatelessWidget {
                   cursorColor: theme.caret,
                   backgroundCursorColor:
                       ShellMediaColors.lightForegroundSecondary,
-                  selectionColor: theme.accentPalette.selection,
+                  selectionColor: theme.selectionOn(
+                    theme.accentPalette.selection,
+                    ink: theme.colors.textPrimary,
+                    field: theme.colors.surfaceContainerHigh,
+                  ),
                   inputFormatters: _inputFormatters,
                 ),
               ),

@@ -243,20 +243,19 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     final available = widget.value != null;
     Color dim(Color color) =>
         available ? color : color.withValues(alpha: color.a * 0.45);
+    final track = states.opaqueTiers
+        ? theme.surface(ShellSurfaceTier.tier1)
+        : theme.cardColor(widget.trackColor);
     // A theme that keeps the accent for what is on fills the bar in ink.
     final palette = _LiquidBarColors(
-      track: dim(
-        states.opaqueTiers
-            ? theme.surface(ShellSurfaceTier.tier1)
-            : theme.cardColor(widget.trackColor),
-      ),
+      track: dim(track),
       rim: dim(
         states.inFlowOutlines
             ? colors.hairlineSoft
             : colors.hairlineSoft.withValues(alpha: 0),
       ),
       fill: dim(theme.level),
-      ink: dim(colors.panelText),
+      ink: dim(theme.inkOn(colors.panelText, [colors.panelBackground, track])),
       inkOnFill: dim(theme.onLevel),
       weight: context.textWeight(FontWeight.w600),
       family: theme.paintedFontFamily,

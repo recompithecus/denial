@@ -64,6 +64,21 @@ class _MobileLockSubmitButton extends StatelessWidget {
   }
 }
 
+/// The phone's password field on its sheet, for the lock and for an app: the
+/// ground showing a little of the sheet, and what is written on the two.
+Color _fieldFill(BuildContext context) =>
+    context.shellColors.background.withValues(alpha: 0.72);
+Color _fieldInk(BuildContext context, Color own) => context.shellTheme.inkOn(
+  own,
+  [context.shellColors.surfaceContainerLow, _fieldFill(context)],
+);
+
+/// The ink of a primary button that cannot be pressed yet, over [sheet]:
+/// faint, and never gone.
+Color _waitingInk(BuildContext context, Color own, Color sheet) => context
+    .shellTheme
+    .inkOn(own, [sheet, context.shellTheme.accentPalette.subtle], least: 1.8);
+
 class _MobileLockPrimaryButton extends StatelessWidget {
   const _MobileLockPrimaryButton({
     required this.label,
@@ -98,7 +113,11 @@ class _MobileLockPrimaryButton extends StatelessWidget {
               style: ShellText.base.copyWith(
                 color: enabled
                     ? context.shellTheme.onAction
-                    : context.shellColors.textTertiary,
+                    : _waitingInk(
+                        context,
+                        context.shellColors.textTertiary,
+                        context.shellColors.surfaceContainerLow,
+                      ),
                 fontWeight: context.nameWeight(FontWeight.w700),
               ),
             ),
@@ -139,6 +158,12 @@ class _LockActionButtonState extends State<_LockActionButton> {
         ? (widget.primary
               ? context.shellTheme.onAction
               : context.shellColors.textPrimary)
+        : widget.primary
+        ? _waitingInk(
+            context,
+            context.shellColors.textTertiary.withValues(alpha: 0.55),
+            context.shellTheme.panelColor(context.shellColors.panelBackground),
+          )
         : context.shellColors.textTertiary.withValues(alpha: 0.55);
     return Semantics(
       button: true,

@@ -241,6 +241,7 @@ class _AppGroupHead extends StatelessWidget {
             child: _NotificationIconButton(
               label: context.l10n.notificationDismiss,
               icon: Icons.close_rounded,
+              removes: true,
               visualScale: visual(1),
               tertiary: true,
               onPressed: onDismiss,

@@ -280,7 +280,7 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
                                   context.shellTheme.accentPalette.onContainer,
                                 )
                               : context.shellColors.textSecondary
-                        : context.shellColors.glyphInactive,
+                        : context.shellTheme.inactiveInk,
                   ),
           ),
         ),
@@ -295,12 +295,16 @@ class _WifiInlineButton extends StatefulWidget {
     required this.icon,
     required this.onPressed,
     this.enabled = true,
+    this.on = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final bool enabled;
+
+  /// On the row of what is connected, in the fill of that.
+  final bool on;
 
   @override
   State<_WifiInlineButton> createState() => _WifiInlineButtonState();
@@ -354,8 +358,13 @@ class _WifiInlineButtonState extends State<_WifiInlineButton> {
               widget.icon,
               size: 17,
               color: widget.enabled
-                  ? context.shellColors.textSecondary
-                  : context.shellColors.glyphInactive,
+                  ? !widget.on
+                        ? context.shellColors.textSecondary
+                        : context.shellTheme.inkOn(
+                            context.shellColors.textSecondary,
+                            [context.shellTheme.accentPalette.container],
+                          )
+                  : context.shellTheme.inactiveInk,
             ),
           ),
         ),

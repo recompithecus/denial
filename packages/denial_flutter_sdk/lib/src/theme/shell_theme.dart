@@ -150,6 +150,39 @@ class ShellThemeData {
   /// Seed-derived accent roles resolved once for this immutable theme value.
   ShellAccentPalette get accentPalette => _resolution.accentPalette;
 
+  /// Denial without a theme, whose colours are all its own.
+  bool get _plain => identical(tokens, ShellDesignTokens.denial);
+
+  /// The accent where it is written or drawn with, not filled with
+  /// ([shellAccentInk]).
+  Color get accentInk => _plain ? accent : _resolution.accentInk;
+
+  /// The ink of what is off or cannot be used now.
+  Color get inactiveInk =>
+      _plain ? colors.glyphInactive : _resolution.inactiveInk;
+
+  /// [own] where it can be read over [fills], the lowest first, else the
+  /// stronger of white and black ([shellInkOn]). For whatever stands on a
+  /// fill that a theme sets apart from the surfaces its inks are checked on.
+  Color inkOn(Color own, List<Color> fills, {double least = 3}) =>
+      _plain ? own : shellInkOn(own, fills, least: least);
+
+  /// [tint] no stronger than [inks] can be read over ([shellTintUnder]).
+  Color tintUnder(Color tint, List<Color> inks, Color surface) =>
+      _plain ? tint : shellTintUnder(tint, inks, surface);
+
+  /// The fill behind selected text: [own] while [ink] can be read on it over
+  /// [field], else a light veil of the ink. A field draws its text in one
+  /// ink, selected or not.
+  Color selectionOn(Color own, {required Color ink, required Color field}) {
+    if (_plain) return own;
+    final ground = field.withValues(alpha: 1);
+    final fill = Color.alphaBlend(own, ground);
+    return shellDrawnContrast(ink, fill) >= 3
+        ? own
+        : shellTintUnder(ink.withValues(alpha: 0.25), [ink], ground);
+  }
+
   /// The normalized primary role. [accentSeed] is the persisted source color.
   Color get accent => accentPalette.primary;
 

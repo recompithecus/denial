@@ -218,7 +218,12 @@ class _HistoryButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.removes = false,
   });
+
+  /// Whether a tap deletes or removes something at once: then no theme draws
+  /// the icon.
+  final bool removes;
 
   final String label;
   final IconData icon;
@@ -227,6 +232,9 @@ class _HistoryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = MobileUiMetrics.of(context);
+    final glyph = metrics.visual(
+      MobileNotificationMetrics.of(context).detailsIcon,
+    );
     return Semantics(
       button: true,
       label: label,
@@ -251,13 +259,17 @@ class _HistoryButton extends StatelessWidget {
             dimension: metrics.visual(
               MobileNotificationMetrics.of(context).detailsExtent,
             ),
-            child: ShellIcon(
-              icon,
-              color: context.shellColors.textSecondary,
-              size: metrics.visual(
-                MobileNotificationMetrics.of(context).detailsIcon,
-              ),
-            ),
+            child: removes
+                ? ShellBuiltInIcon(
+                    icon,
+                    color: context.shellColors.textSecondary,
+                    size: glyph,
+                  )
+                : ShellIcon(
+                    icon,
+                    color: context.shellColors.textSecondary,
+                    size: glyph,
+                  ),
           ),
         ),
       ),
@@ -281,6 +293,7 @@ class ClearNotificationHistoryButton extends LiveGatedConsumerWidget {
     return _HistoryButton(
       label: context.l10n.notificationsClearAll,
       icon: Icons.clear_all_rounded,
+      removes: true,
       onPressed: ref.read(desktopNotificationsProvider.notifier).clearAll,
     );
   }

@@ -45,7 +45,7 @@ const _raw = <String, String>{
       'the keyboard as Denial draws it',
 };
 
-final _mark = RegExp(r'\.(?:onMark|onMarkInk|onGlyph)\b');
+final _mark = RegExp(r'\.(?:onMark|onMarkInk|onGlyph|accentInk)\b');
 final _colour = RegExp(
   r'(?:[pP]alette|\baccent)\s*\.\s*(?:primary|onPrimary)\b|'
   r'(?:[tT]heme|ShellTheme\.of\(\s*context\s*\))\s*\.\s*accent\b|'

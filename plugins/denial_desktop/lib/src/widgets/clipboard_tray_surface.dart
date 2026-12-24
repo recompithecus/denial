@@ -333,7 +333,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
         minimumSize: const Size(0, 34),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         foregroundColor: context.shellColors.textSecondary,
-        disabledForegroundColor: context.shellColors.glyphInactive,
+        disabledForegroundColor: context.shellTheme.inactiveInk,
         backgroundColor: context.shellColors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
           borderRadius: context.shellTheme.borderRadius(12),
@@ -345,7 +345,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : ShellIcon(Icons.clear_all_rounded, size: 18),
+          : const ShellBuiltInIcon(Icons.clear_all_rounded, size: 18),
       label: Text(label),
     );
   }

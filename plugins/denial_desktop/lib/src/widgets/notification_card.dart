@@ -124,6 +124,7 @@ class NotificationCard extends StatelessWidget {
             child: _NotificationIconButton(
               label: l10n.notificationDismiss,
               icon: Icons.close_rounded,
+              removes: true,
               visualScale: visual(1),
               tertiary: true,
               onPressed: onDismiss!,
@@ -465,6 +466,7 @@ class NotificationCard extends StatelessWidget {
           _NotificationIconButton(
             label: l10n.notificationDismiss,
             icon: Icons.close_rounded,
+            removes: true,
             visualScale: visual(1),
             onPressed: onDismiss!,
           ),

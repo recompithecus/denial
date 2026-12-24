@@ -96,7 +96,7 @@ class _DashboardIconButtonState extends State<DashboardIconButton> {
                         ? widget.active
                               ? accent.onContainer
                               : context.shellColors.textPrimary
-                        : context.shellColors.glyphInactive,
+                        : context.shellTheme.inactiveInk,
                   ),
           ),
         ),

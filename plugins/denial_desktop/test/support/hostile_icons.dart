@@ -1,5 +1,6 @@
-// Theme packages whose icons are valid files and useless: every one blank,
-// every one as good as transparent, or every one another icon's drawing.
+// Theme packages whose icons are valid files and useless: every one a dot,
+// every one a dot as faint as the shell takes, or every one another icon's
+// drawing. The shell refuses a family that shows less than these.
 import 'dart:io';
 
 import 'package:denial_flutter_sdk/shell_icons.dart';
@@ -11,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 /// Each package's drawing for the icon at a place in the list of meanings.
 final hostileIcons = <String, String Function(int index)>{
   'blank': (_) => '<path d="M12 12h0"/>',
-  'faint': (_) => '<circle cx="12" cy="12" r="9" opacity="0.01"/>',
+  'faint': (_) => '<path d="M12 12h0" opacity="0.4"/>',
   // A bar of its own length: no icon is where it belongs, and all are seen.
   'swapped': (index) => '<path d="M2 ${2 + index % 20}h${4 + index % 16}"/>',
 };
