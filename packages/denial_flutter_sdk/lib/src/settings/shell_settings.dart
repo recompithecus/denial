@@ -24,6 +24,7 @@ import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../theme/shell_design_tokens.dart';
+import '../theme/shell_theme_file.dart' show ShellThemeFile;
 
 /// Where the accent comes from: the wallpaper, the colour the user set, or
 /// the one the theme suggests. Without a suggestion it is the user's.
@@ -2855,10 +2856,11 @@ Map<String, Object?> _diffSectionMap(
 String _themeId(Object? value, String fallback) {
   if (value is! String) return fallback;
   final id = value.trim();
+  ShellThemeFile.sayTooLong(id);
   // Kept as written, known to this build or not, so a build or an app that
   // has the theme still finds it.
   if (id.isEmpty ||
-      id.length > 64 ||
+      id.length > ShellThemeFile.longestId ||
       id.runes.any((rune) => rune < 0x20 || rune == 0x7f)) {
     return fallback;
   }

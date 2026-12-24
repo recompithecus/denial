@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_fonts.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_watch.dart';
+import 'package:denial_flutter_sdk/settings.dart' show ShellSettings;
 import 'package:denial_flutter_sdk/shell_theme.dart' show ShellThemeData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,23 @@ void main() {
       expect(await files.read(id), isNull, reason: id);
     }
   });
+
+  test(
+    'an id has at most 64 characters, in the files as in the settings',
+    () async {
+      String chosen(String id) => ShellSettings.fromJson({
+        'appearance': {'theme': id},
+      }).appearance.theme;
+      for (final (length, taken) in [(64, true), (65, false)]) {
+        final id = 'q' * length;
+        File('${home.path}/$id.json').writeAsStringSync(_theme(3, id: id));
+        expect((await files.read(id))?.radii.base, taken ? 3 : null);
+        expect(chosen(id), taken ? id : isNot(id));
+      }
+      // Said once, whoever asks first.
+      expect(log.single, contains('at most 64 characters, and this one 65'));
+    },
+  );
 
   test('a font names its families', () {
     expect(fontFamilies(mono.readAsBytesSync()), contains('JetBrains Mono'));
