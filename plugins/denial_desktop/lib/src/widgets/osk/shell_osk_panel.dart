@@ -3603,7 +3603,6 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
                 ? colors.surfaceContainerHighest
                 : colors.surfaceContainerHigh,
           );
-    final outlined = style == null || theme.tokens.states.inFlowOutlines;
     return Semantics(
       button: true,
       label: widget.semanticLabel,
@@ -3616,13 +3615,11 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            border: outlined
-                ? Border.all(
-                    color: _pressed && style == null
-                        ? theme.accent
-                        : colors.hairlineSoft,
-                  )
-                : null,
+            border: style != null
+                ? theme.flowBorder()
+                : Border.all(
+                    color: _pressed ? theme.accent : colors.hairlineSoft,
+                  ),
             color: fill,
           ),
           child: Padding(

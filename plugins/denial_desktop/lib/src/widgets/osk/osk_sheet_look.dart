@@ -555,7 +555,7 @@ class _SheetStyle {
   /// on the caps: a Shift nobody sees is a password nobody can type.
   static Color accentOf(BuildContext context) {
     final theme = context.shellTheme;
-    final accent = theme.accentPalette.primary;
+    final accent = theme.onMark;
     final cap = theme.colors.surfaceContainerHighest.withValues(alpha: 1);
     return shellContrast(accent, cap) >= _onContrast
         ? accent
