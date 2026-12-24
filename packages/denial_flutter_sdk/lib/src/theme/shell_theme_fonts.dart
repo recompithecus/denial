@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show Random;
 import 'dart:ui' show loadFontFromList;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../icons/shell_engine_fonts.dart';
 import 'shell_theme_fields.dart' show themeQuote;
 
 /// The fonts of a theme package's `fonts` folder.
@@ -26,16 +26,6 @@ class ShellThemeFonts {
   /// What the fonts of each folder looked like when they were loaded.
   final Map<String, ({String seen, Map<String, String> families})> _loaded = {};
   static int _next = 0;
-
-  /// What every name starts with. It differs each time the shell starts: a
-  /// theme file that could write such a name would reach another package's
-  /// font, also where the shell draws none.
-  static final String _prefix =
-      'theme-font-${Random.secure().nextInt(1 << 32).toRadixString(16)}-';
-
-  /// Whether [family] is the engine's name for a font of a package.
-  static bool isPackages(String? family) =>
-      family != null && family.startsWith(_prefix);
 
   /// Loads the fonts in [folder], unless they are the ones loaded last, and
   /// gives the name each family goes by in the engine. A font that cannot
@@ -69,7 +59,7 @@ class ShellThemeFonts {
         // The weights of one family go by one name.
         final alias =
             names.map((name) => families[name]).nonNulls.firstOrNull ??
-            '$_prefix${_next++}';
+            ShellEngineFonts.text(_next++);
         await loadFontFromList(bytes, fontFamily: alias);
         for (final name in names) {
           families[name] = alias;

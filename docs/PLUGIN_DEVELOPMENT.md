@@ -926,6 +926,8 @@ A theme with fonts of its own is a folder, `themes/quiet/`, with the same JSON
 as `theme.json` and up to eight `.ttf` or `.otf` files, 8 MiB each, in
 `fonts/`. Within one themes folder it goes before `quiet.json`. The theme names
 the fonts by their own family names; nothing else in the shell finds them. A
+name that starts with `theme-font-` or `theme-icons-` is the shell's own, and a
+file that gives one is refused. A
 font that cannot be used is skipped with a line in the log.
 
 Icons of its own are SVG files in the same folder's `icons/`, one for each
@@ -941,9 +943,9 @@ shell draws is left out whole, with a line in the log.
 Nothing from a package's files is drawn where someone unlocks, types, proves who
 they are, allows or refuses something, or restarts or switches off: the PIN and
 SIM pads, the password panels, an app's request to confirm who you are, the hint
-after a rejected finger, the keyboard with its popups and candidates, the prompts
-for a pairing or a network, the power menus and the buttons that open them, and
-setup's fields, errors and recovery key. An icon can be blank and a font
+after a rejected finger, the keyboard with its popups and candidates, all of
+Bluetooth's and Wi-Fi's own surfaces, the power menus and the buttons that open
+them, and all of setup. An icon can be blank and a font
 can draw one digit as another, and the shell cannot tell. There the icons are
 Denial's own: Material glyphs, or line icons where the theme has
 `components.glyphs: bare` or, on the keyboard, `components.keyboard: flat`. The

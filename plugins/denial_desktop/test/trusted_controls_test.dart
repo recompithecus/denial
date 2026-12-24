@@ -7,15 +7,21 @@
 import 'dart:io';
 
 import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
+import 'package:denial_desktop/src/state/phone_desk.dart';
+import 'package:denial_desktop/src/state/reference_shell_profile.dart';
+import 'package:denial_desktop/src/widgets/connectivity/bluetooth_detail_surface.dart';
 import 'package:denial_desktop/src/widgets/connectivity/connection_prompt.dart';
 import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/src/icons/shell_line_drawings.dart';
+import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show ShellWallpaper;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -89,8 +95,45 @@ SurfaceScene _prompt({required bool phone}) => (
 final _code = TextEditingController();
 final _focus = FocusNode();
 
-/// Setup is the theme's but for its fields, their errors and its PIN pad.
-const _setup = 'setup\'s password';
+/// The lock's face is the theme's beside these; every other surface is
+/// covered whole.
+const _onTheFace = {
+  'the PIN pad',
+  'the SIM pad',
+  'a rejected finger',
+  'the password',
+  'the desk\'s lock',
+};
+
+/// A device to trust, one to unpair and what went wrong; a network that asks
+/// for a password. On the phone and on the desk.
+class _Bluetooth extends SceneBluetooth {
+  @override
+  BluetoothState build() => super.build().copyWith(error: 'failed');
+}
+
+SurfaceScene _connections(SurfaceScene scene, {required bool desk}) => (
+  name: scene.name,
+  overrides: scene.overrides,
+  build: (size, props) => ProviderScope(
+    overrides: [
+      effectiveShellPresentationProvider.overrideWithValue(
+        desk ? ReferenceShellProfile.desktop : ReferenceShellProfile.mobile,
+      ),
+    ],
+    child: scene.build(size, props),
+  ),
+  then: scene.then,
+);
+
+final SurfaceScene _paired = (
+  name: 'bluetooth',
+  overrides: () => [bluetoothProvider.overrideWith(_Bluetooth.new)],
+  build: (size, props) => BluetoothDetailSurface(onClose: () {}),
+  then: (tester, size, props) async {
+    await tester.pump(const Duration(seconds: 1));
+  },
+);
 
 /// Each surface, and what to do before the theme changes.
 final _surfaces =
@@ -108,7 +151,25 @@ final _surfaces =
       'an app\'s PIN': (verificationScene(pinLength: 6), _phone, _digits),
       'a prompt': (_prompt(phone: false), deskSize, _word),
       'a prompt on the phone': (_prompt(phone: true), _phone, _word),
-      _setup: (
+      'Bluetooth on the phone': (
+        _connections(_paired, desk: false),
+        _phone,
+        null,
+      ),
+      'Bluetooth on the desk': (
+        _connections(_paired, desk: true),
+        deskSize,
+        null,
+      ),
+      for (final it in floatingScenes)
+        if (it.scene.name.startsWith('wifi'))
+          it.scene.name: (it.scene, it.size, null),
+      'setup\'s first page': (
+        flowScenes.firstWhere((it) => it.scene.name == 'setup').scene,
+        _phone,
+        null,
+      ),
+      'setup\'s password': (
         flowScenes.firstWhere((it) => it.scene.name == 'setup').scene,
         _phone,
         _setupPassword,
@@ -238,6 +299,9 @@ final _within = find.descendant(
     (element) => element is RenderObjectElement,
   ),
 );
+final _all = find.byElementPredicate(
+  (element) => element is RenderObjectElement,
+);
 final _buttons = find.descendant(
   of: find.byWidgetPredicate(
     (widget) => widget is Semantics && widget.properties.button == true,
@@ -343,8 +407,9 @@ void main() {
           while (tester.takeException() != null) {}
           expect(_texts(_within), isNotEmpty, reason: when);
           expect(_lies(_within), isEmpty, reason: when);
-          if (name != _setup) {
-            expect(_lies(_buttons), isEmpty, reason: '$when, a button outside');
+          expect(_lies(_buttons), isEmpty, reason: '$when, a button outside');
+          if (!_onTheFace.contains(name)) {
+            expect(_lies(_all), isEmpty, reason: '$when, beside the scope');
           }
           expect(_typed(tester), typed, reason: when);
           // One hand: a Material glyph among the line icons is a drawing
@@ -542,15 +607,61 @@ void main() {
     }
   });
 
-  test('setup shows the recovery key to write down as Denial draws it', () {
-    // Its step needs an account: only the source can be looked at here.
-    final setup = File('lib/src/features/setup/first_user_setup_layer.dart')
-        .readAsStringSync();
-    final key = setup.substring(
-      setup.indexOf('class _RecoveryKey extends'),
-      setup.indexOf("digits.split('-')"),
+  test('setup and the connections are covered from their roots', () {
+    String source(String file) =>
+        File('lib/src/$file').readAsStringSync().replaceAll(RegExp(r'\s'), '');
+    expect(
+      source('features/setup/first_user_setup_layer.dart'),
+      contains('child:ShellTrustedControls(child:_FirstUserSetup('),
     );
-    expect(key, contains('ShellTrustedControls(child: Builder('));
+    for (final (file, detail) in [
+      ('bluetooth_detail_surface.dart', '_BluetoothDetail('),
+      ('wifi_detail_surface.dart', '_WifiDetail('),
+    ]) {
+      expect(
+        source('widgets/connectivity/$file'),
+        contains('=>ShellTrustedControls(child:$detail'),
+      );
+    }
+  });
+
+  test('each icon on a covered surface has a line icon', () {
+    // From the source: no test reaches every state of these. The keyboard
+    // has glyphs of its own, and the lock's face and its editor are the
+    // theme's.
+    final meanings = {
+      for (final line in File(
+        '../../packages/denial_flutter_sdk/lib/src/icons/'
+        'shell_icon_meanings.dart',
+      ).readAsLinesSync())
+        if (RegExp(r"\(Icons\.(\w+), '([\w-]+)', (\w+)\)").firstMatch(line)
+            case final entry?)
+          entry[1]!: '${entry[2]}${entry[3] == 'true' ? '.on' : ''}',
+    };
+    // The shade's tiles are the theme's too.
+    final themed = RegExp(
+      r'^(lock_screen_(background|editor)|data_saver|mobile_data_\w+)\.dart$',
+    );
+    final missing = <String>{};
+    for (final folder in [
+      'features/setup',
+      'widgets/connectivity',
+      'widgets/lock',
+      'widgets/session',
+    ]) {
+      for (final file in Directory('lib/src/$folder').listSync()) {
+        final name = file.uri.pathSegments.last;
+        if (file is! File || themed.hasMatch(name)) continue;
+        for (final icon in RegExp(
+          r'\bIcons\.(\w+)',
+        ).allMatches(file.readAsStringSync())) {
+          if (!shellLineShapes.containsKey(meanings[icon[1]])) {
+            missing.add('$name: ${icon[1]}');
+          }
+        }
+      }
+    }
+    expect(missing, isEmpty);
   });
 
   test('the keyboard is up only through its host, which has the scope', () {
