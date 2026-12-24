@@ -552,6 +552,15 @@
   "@brightnessTitle": {
     "description": "English UI text for brightnessTitle."
   },
+  "brightnessExtraDim": "Extra dim {percent}%",
+  "@brightnessExtraDim": {
+    "description": "What the brightness slider reads below the backlight's lowest level, where software dimming takes over: how far into extra dim it is.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "celsiusUnit": "°C",
   "@celsiusUnit": {
     "description": "English UI text for celsiusUnit."

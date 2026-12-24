@@ -9,7 +9,11 @@ export 'src/theme/shell_theme.dart'
         liquidMotionReducedOf;
 export 'src/theme/shell_accent_rule.dart' show ShellAccentRule, shellContrast;
 export 'src/theme/shell_component_tokens.dart'
-    show ShellComponentTokens, ShellGlyphShape, ShellTopBarShape;
+    show
+        ShellComponentTokens,
+        ShellGlyphShape,
+        ShellKeyboardShape,
+        ShellTopBarShape;
 export 'src/theme/shell_curve_scale.dart' show ShellCurveScale;
 export 'src/theme/shell_density.dart'
     show ShellByInput, ShellDensity, ShellDensityScope;

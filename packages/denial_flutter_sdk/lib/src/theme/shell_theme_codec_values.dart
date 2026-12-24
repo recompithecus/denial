@@ -60,6 +60,11 @@ ShellComponentTokens _componentTokens(
   ShellThemeFields f,
   ShellComponentTokens d,
 ) => ShellComponentTokens(
+  keyboard: f.field(
+    'keyboard',
+    d.keyboard,
+    const Choice(ShellKeyboardShape.values),
+  ),
   topBar: f.field('topBar', d.topBar, const Choice(ShellTopBarShape.values)),
   glyphs: f.field('glyphs', d.glyphs, const Choice(ShellGlyphShape.values)),
 );

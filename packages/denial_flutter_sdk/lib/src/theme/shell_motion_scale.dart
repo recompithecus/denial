@@ -54,6 +54,10 @@ class ShellMotionScale {
     structural: _structural,
   );
 
+  /// The longest a press, or what is joined to a key, shows after the finger
+  /// lifts, whatever a theme gives.
+  static const Duration longestEcho = Duration(seconds: 1);
+
   /// The least time a press shows, however short the tap.
   Duration get pressHold => Motion.scaled(_pressHold);
 

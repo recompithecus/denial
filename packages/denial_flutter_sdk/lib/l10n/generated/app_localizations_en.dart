@@ -399,6 +399,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brightnessTitle => 'Brightness';
 
   @override
+  String brightnessExtraDim(int percent) {
+    return 'Extra dim $percent%';
+  }
+
+  @override
   String get celsiusUnit => '°C';
 
   @override
