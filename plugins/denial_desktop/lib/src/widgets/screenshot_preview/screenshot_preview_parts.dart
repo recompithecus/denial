@@ -23,6 +23,8 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
     required this.widest,
     required this.pixelWidth,
     this.length,
+    this.marks = const [],
+    this.fillMarks = false,
     super.key,
   });
 
@@ -33,6 +35,14 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
   /// A recording's length, written on the lower start corner: it says the
   /// capture is a recording, and how long.
   final Duration? length;
+
+  /// Private details found, as shares of the image: each is outlined in
+  /// white over the pixelation it becomes (Markup's review look).
+  final List<Rect> marks;
+
+  /// The image under [marks] is the capture itself, not the hidden
+  /// preview: each mark is filled so nothing private shows in the card.
+  final bool fillMarks;
   final ScreenshotThumbnail thumbnail;
   final double radius;
 
@@ -120,6 +130,16 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
                                 : FilterQuality.medium,
                           ),
                   ),
+                  if (marks.isNotEmpty)
+                    Positioned.fromRect(
+                      rect: image,
+                      child: CustomPaint(
+                        painter: _FindMarks(
+                          marks,
+                          fill: fillMarks ? colors.surfaceContainer : null,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -163,24 +183,69 @@ class _RecordingLength extends StatelessWidget {
   }
 }
 
+/// The finds' outlines: 2 lp white, outside each box, as Markup's review
+/// draws a proposed redaction.
+class _FindMarks extends CustomPainter {
+  _FindMarks(this.marks, {this.fill});
+
+  final List<Rect> marks;
+  final Color? fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = const Color(0xFFFFFFFF);
+    final fill = this.fill;
+    for (final mark in marks) {
+      final box = Rect.fromLTWH(
+        mark.left * size.width,
+        mark.top * size.height,
+        mark.width * size.width,
+        mark.height * size.height,
+      );
+      if (fill != null) canvas.drawRect(box, Paint()..color = fill);
+      canvas.drawRect(box.inflate(1), outline);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FindMarks old) => old.marks != marks || old.fill != fill;
+}
+
 /// What a finger or a pointer presses on the card: the fill the phone
 /// card's own buttons take, on the corners of a notification's action.
-class _Pressable extends StatefulWidget {
-  const _Pressable({
+class ScreenshotPreviewPressable extends StatefulWidget {
+  const ScreenshotPreviewPressable({
     required this.label,
     required this.onTap,
     required this.child,
+    this.fill,
+    this.pressedFill,
+    this.height = ScreenshotPreviewMetrics.rowHeight,
+    super.key,
   });
 
   final String label;
   final VoidCallback onTap;
   final Widget child;
 
+  /// Its fill at rest; null for none (only pressed or under the pointer).
+  final Color? fill;
+
+  /// Its fill pressed or under the pointer; null for the control tier's.
+  final Color? pressedFill;
+
+  final double height;
+
   @override
-  State<_Pressable> createState() => _PressableState();
+  State<ScreenshotPreviewPressable> createState() =>
+      _ScreenshotPreviewPressableState();
 }
 
-class _PressableState extends State<_Pressable> {
+class _ScreenshotPreviewPressableState
+    extends State<ScreenshotPreviewPressable> {
   bool _pressed = false;
   bool _hovered = false;
 
@@ -203,7 +268,7 @@ class _PressableState extends State<_Pressable> {
           onTapUp: (_) => setState(() => _pressed = false),
           onTap: widget.onTap,
           child: Container(
-            height: ScreenshotPreviewMetrics.rowHeight,
+            height: widget.height,
             constraints: const BoxConstraints(
               minWidth: MobileNotificationMetrics.actionMinimumWidth,
             ),
@@ -212,8 +277,8 @@ class _PressableState extends State<_Pressable> {
             ),
             decoration: BoxDecoration(
               color: _pressed || _hovered
-                  ? colors.surfaceContainerHighest
-                  : null,
+                  ? widget.pressedFill ?? colors.surfaceContainerHighest
+                  : widget.fill,
               borderRadius: theme.borderRadius(
                 MobileNotificationMetrics.actionRadius,
               ),
@@ -248,7 +313,7 @@ class ScreenshotPreviewRow extends StatelessWidget {
           MobileNotificationMetrics.actionHeight,
     );
     final colors = context.shellColors;
-    return _Pressable(
+    return ScreenshotPreviewPressable(
       label: label,
       onTap: onTap,
       child: Row(
@@ -364,23 +429,14 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
             ),
             if (onUndo != null) ...[
               const SizedBox(width: MobileNotificationMetrics.contentGap),
-              _Pressable(
+              ScreenshotPreviewTextButton(
                 label: l10n.screenshotPreviewUndo,
                 onTap: onUndo,
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    l10n.screenshotPreviewUndo,
-                    // The one Undo is the accent's, where a theme keeps the
-                    // accent for such things.
-                    style: context.textRoles.cardTitle.copyWith(
-                      fontSize: ShellText.base.fontSize,
-                      color: context.shellTokens.states.accentFills
-                          ? colors.panelText
-                          : context.shellTheme.onMark,
-                    ),
-                  ),
-                ),
+                // The one Undo is the accent's, where a theme keeps the accent
+                // for such things.
+                color: context.shellTokens.states.accentFills
+                    ? null
+                    : context.shellTheme.onMark,
               ),
             ],
           ],
@@ -388,4 +444,44 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A word to tap on the card: Undo, Not now. Card-title weight, no fill
+/// until pressed.
+class ScreenshotPreviewTextButton extends StatelessWidget {
+  const ScreenshotPreviewTextButton({
+    required this.label,
+    required this.onTap,
+    this.color,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// Its label's ink; null for the panel's.
+  final Color? color;
+
+  /// Its label's look, and the press target around it: a notification
+  /// action's inset and minimum width.
+  static TextStyle style(BuildContext context, Color color) => context
+      .textRoles
+      .cardTitle
+      .copyWith(fontSize: ShellText.base.fontSize, color: color);
+  static const double inset = MobileNotificationMetrics.actionHorizontalInset;
+  static const double minimumWidth =
+      MobileNotificationMetrics.actionMinimumWidth;
+
+  @override
+  Widget build(BuildContext context) => ScreenshotPreviewPressable(
+    label: label,
+    onTap: onTap,
+    child: Center(
+      widthFactor: 1,
+      child: Text(
+        label,
+        style: style(context, color ?? context.shellColors.panelText),
+      ),
+    ),
+  );
 }

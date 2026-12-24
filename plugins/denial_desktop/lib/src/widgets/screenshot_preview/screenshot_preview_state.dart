@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Rect, Size;
 
 import 'markup_editor.dart';
+import 'private_details.dart';
 import 'screenshot_preview_timer.dart';
 
 /// What a capture is: a still, or a recording of the screen.
@@ -22,6 +23,7 @@ class ScreenshotCapture {
     required this.fresh,
     this.kind = CaptureKind.screenshot,
     this.length,
+    this.privateDetails,
   });
 
   /// Tells captures apart, an edit of one included.
@@ -54,6 +56,38 @@ class ScreenshotCapture {
 
   /// Made by deniald for this card, so the editor may overwrite it.
   final bool fresh;
+
+  /// What `denial-redact` found in it, and whether Hide ran; null when
+  /// nothing was found or the check did not run.
+  final PrivateDetails? privateDetails;
+
+  /// How long its card stays: longer with finds to read.
+  Duration get shownFor => privateDetails == null
+      ? ScreenshotPreviewTimer.shown
+      : ScreenshotPreviewTimer.withFinds;
+
+  /// This capture with [details], and the file's [bytes] and clipboard item
+  /// as they are after Hide or Undo. The serial stays: the card does not
+  /// enter again.
+  ScreenshotCapture withDetails(
+    PrivateDetails? details, {
+    required int? clipboardItemId,
+    Uint8List? bytes,
+  }) => ScreenshotCapture(
+    serial: serial,
+    path: path,
+    bytes: bytes ?? this.bytes,
+    shown: shown,
+    scale: scale,
+    pixelSize: pixelSize,
+    clipboardItemId: clipboardItemId,
+    monitorId: monitorId,
+    region: region,
+    fresh: fresh,
+    kind: kind,
+    length: length,
+    privateDetails: details,
+  );
 
   /// The capture after the editor saved [saved] over it or beside it.
   ScreenshotCapture edited(
@@ -226,7 +260,7 @@ abstract final class ScreenshotPreviewMachine {
     Duration now,
   ) => ScreenshotPreviewShown(
     capture,
-    ScreenshotPreviewTimer.start(now),
+    ScreenshotPreviewTimer.start(now, length: capture.shownFor),
     entry: switch (capture.kind) {
       CaptureKind.screenshot => ScreenshotPreviewEntry.captured,
       CaptureKind.recording => ScreenshotPreviewEntry.slid,
@@ -245,6 +279,42 @@ abstract final class ScreenshotPreviewMachine {
           notice,
           until: now + ScreenshotPreviewNoticed.time,
         );
+
+  /// The check found private details in the card's capture: the card
+  /// grows in place and stays [ScreenshotPreviewTimer.withFinds]. A card
+  /// for another capture, or one already grown, stays as it is.
+  static ScreenshotPreviewState found(
+    ScreenshotPreviewState state,
+    int serial,
+    PrivateDetails details,
+    Duration now,
+  ) => switch (state) {
+    ScreenshotPreviewShown(:final capture, :final timer, :final entry)
+        when capture.serial == serial && capture.privateDetails == null =>
+      ScreenshotPreviewShown(
+        capture.withDetails(details, clipboardItemId: capture.clipboardItemId),
+        timer.restart(now, ScreenshotPreviewTimer.withFinds),
+        entry: entry,
+      ),
+    _ => state,
+  };
+
+  /// Hide or its Undo changed the card's capture to [changed] (the same
+  /// serial): its time starts again, so Undo stays in reach.
+  static ScreenshotPreviewState changed(
+    ScreenshotPreviewState state,
+    ScreenshotCapture changed,
+    Duration now,
+  ) => switch (state) {
+    ScreenshotPreviewShown(:final capture, :final timer, :final entry)
+        when capture.serial == changed.serial =>
+      ScreenshotPreviewShown(
+        changed,
+        timer.restart(now, changed.shownFor),
+        entry: entry,
+      ),
+    _ => state,
+  };
 
   /// A finger or the pointer is on the card.
   static ScreenshotPreviewState hold(
@@ -314,7 +384,7 @@ abstract final class ScreenshotPreviewMachine {
   ) => switch (state) {
     ScreenshotPreviewDeleted(:final capture) => ScreenshotPreviewShown(
       capture,
-      ScreenshotPreviewTimer.start(now),
+      ScreenshotPreviewTimer.start(now, length: capture.shownFor),
       entry: ScreenshotPreviewEntry.undone,
     ),
     _ => state,
@@ -354,7 +424,7 @@ abstract final class ScreenshotPreviewMachine {
     }
     return ScreenshotPreviewShown(
       result,
-      ScreenshotPreviewTimer.start(now),
+      ScreenshotPreviewTimer.start(now, length: result.shownFor),
       entry: ScreenshotPreviewEntry.edited,
     );
   }

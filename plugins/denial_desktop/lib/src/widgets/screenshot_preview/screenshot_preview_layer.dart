@@ -10,6 +10,8 @@ import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/surfaces.dart' show ShellScaleViewport;
 
 import '../../state/phone_desk.dart';
+import 'private_details_card.dart';
+import 'private_details_plan.dart';
 import 'screenshot_preview_card.dart';
 import 'screenshot_preview_controller.dart';
 import 'screenshot_preview_parts.dart';
@@ -81,8 +83,9 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
   ) {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.viewPaddingOf(context);
-    final layout = planScreenshotPreview(
-      _thumbnailOf(capture),
+    final layout = _plan(
+      context,
+      capture,
       ScreenshotPreviewPlace.phone(
         output: size,
         safeArea: ScreenshotPreviewInsets(
@@ -123,8 +126,9 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
     final shellScale = display?.shellScaleOf(output.monitorId) ?? 1.0;
     final rect = output.logicalRect;
     final size = rect.size / shellScale;
-    final layout = planScreenshotPreview(
-      _thumbnailOf(capture),
+    final layout = _plan(
+      context,
+      capture,
       deskPreviewPlace(
         placement,
         size,
@@ -197,6 +201,41 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
         : ScreenshotPreviewEntry.captured;
     final thumbnailOnOutput = layout.thumbnailSlot.shift(layout.card.topLeft);
     final editable = controller.editorFor(capture) != null;
+    final VoidCallback? onEdit = editable
+        ? () =>
+              unawaited(controller.edit(share: false, from: thumbnailOnOutput))
+        : null;
+    final VoidCallback? onShare = editable
+        ? () => unawaited(controller.edit(share: true, from: thumbnailOnOutput))
+        : null;
+    void onDelete() => unawaited(controller.delete());
+    final details = capture.privateDetails;
+    final grown = layout.grown;
+    final parts = details != null && grown != null
+        ? privateDetailsParts(
+            grown,
+            details,
+            PrivateDetailsActions(
+              onHide: () => unawaited(controller.hide()),
+              onUndo: () => unawaited(controller.unhide()),
+              onNotNow: controller.dismiss,
+              // Review opens the editor, whose Redact shows the finds.
+              onReview: onEdit,
+              onEdit: onEdit,
+              onShare: onShare,
+              onDelete: onDelete,
+            ),
+          )
+        : [
+            (
+              layout.column,
+              ScreenshotPreviewActions(
+                onEdit: onEdit,
+                onShare: onShare,
+                onDelete: onDelete,
+              ),
+            ),
+          ];
     return Positioned.fromRect(
       rect: layout.card,
       child: ShellInputRegion(
@@ -219,17 +258,8 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
           slides: entry == ScreenshotPreviewEntry.slid,
           output: output,
           leaving: preview is ScreenshotPreviewLeaving,
-          onEdit: editable
-              ? () => unawaited(
-                  controller.edit(share: false, from: thumbnailOnOutput),
-                )
-              : null,
-          onShare: editable
-              ? () => unawaited(
-                  controller.edit(share: true, from: thumbnailOnOutput),
-                )
-              : null,
-          onDelete: () => unawaited(controller.delete()),
+          parts: parts,
+          onEdit: onEdit,
           onHold: controller.hold,
           onRelease: controller.release,
           onSwiped: controller.dismiss,
@@ -255,6 +285,37 @@ class ScreenshotPreviewLayer extends ConsumerWidget {
       ),
     ),
   );
+
+  /// Today's card, or the grown one when private details were found. The
+  /// grown card is planned twice: once for the words' width, then with
+  /// their measured height.
+  static ScreenshotPreviewLayout _plan(
+    BuildContext context,
+    ScreenshotCapture? capture,
+    ScreenshotPreviewPlace place,
+  ) {
+    final details = capture?.privateDetails;
+    if (capture == null || details == null) {
+      return planScreenshotPreview(_thumbnailOf(capture), place);
+    }
+    final scale = capture.scale;
+    final logical =
+        capture.pixelSize / (scale.isFinite && scale > 0 ? scale : 1);
+    final first = planPrivateDetails(logical, place, hidden: details.hidden);
+    final grown = first.grown!;
+    final words = PrivateDetailsWords.measure(
+      context,
+      details,
+      width: grown.words.width,
+      kindsLines: PrivateDetailsWords.kindsLinesFor(top: grown.top),
+    );
+    return planPrivateDetails(
+      logical,
+      place,
+      hidden: details.hidden,
+      wordsHeight: words,
+    );
+  }
 
   /// The edited image fitted to the screen and centred, where the closing
   /// editor showed it, near enough.

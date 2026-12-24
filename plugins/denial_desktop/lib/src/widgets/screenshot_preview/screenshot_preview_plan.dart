@@ -214,6 +214,7 @@ class ScreenshotPreviewLayout {
     required this.side,
     required this.end,
     required this.deleted,
+    this.grown,
   });
 
   /// The card, relative to the output.
@@ -230,6 +231,38 @@ class ScreenshotPreviewLayout {
 
   /// "Screenshot deleted", relative to the output.
   final Rect deleted;
+
+  /// The grown card's parts when private details were found; [column] is
+  /// then unused.
+  final ScreenshotPreviewGrown? grown;
+}
+
+/// The grown card (private details found): where its words and rows go,
+/// relative to the card (`private_details_plan.dart` decides).
+class ScreenshotPreviewGrown {
+  const ScreenshotPreviewGrown({
+    required this.words,
+    required this.rows,
+    required this.hide,
+    required this.top,
+    required this.rowsInGrid,
+  });
+
+  /// The words with Not now (or Undo). Beside the thumbnail it is the
+  /// whole column, and the rows follow the words in it: [rows] is null.
+  /// With [top], the words take the full width above and the rows stand
+  /// beside the thumbnail in [rows].
+  final Rect words;
+  final Rect? rows;
+
+  /// Hide's full-width button under the rest; null once hidden.
+  final Rect? hide;
+
+  /// Narrow: the words go across the top.
+  final bool top;
+
+  /// Short: the three rows go side by side.
+  final bool rowsInGrid;
 }
 
 /// Lays the card out for [thumbnail] at [place].
@@ -247,6 +280,35 @@ ScreenshotPreviewLayout planScreenshotPreview(
         ScreenshotPreviewMetrics.columnEndPadding,
     math.max(thumb.height, ScreenshotPreviewMetrics.columnHeight) + 2 * m,
   );
+  final (:card, :side, :deleted) = anchorScreenshotPreview(place, size);
+  return ScreenshotPreviewLayout(
+    card: card,
+    thumbnail: thumbnail,
+    thumbnailSlot: Rect.fromLTWH(
+      m,
+      (size.height - thumb.height) / 2,
+      thumb.width,
+      thumb.height,
+    ),
+    column: Rect.fromLTWH(
+      m + thumb.width + ScreenshotPreviewMetrics.thumbnailGap,
+      (size.height - ScreenshotPreviewMetrics.columnHeight) / 2,
+      ScreenshotPreviewMetrics.columnWidth,
+      ScreenshotPreviewMetrics.columnHeight,
+    ),
+    side: side,
+    end: place.end,
+    deleted: deleted,
+  );
+}
+
+/// Where a card of [size] sits at [place]: its rect, the side it is anchored
+/// to (a region under it sends it to the other corner) and "Screenshot
+/// deleted" at its bottom corner, all relative to the output.
+({Rect card, ScreenshotPreviewSide side, Rect deleted}) anchorScreenshotPreview(
+  ScreenshotPreviewPlace place,
+  Size size,
+) {
   final margin = place.margin.isFinite
       ? place.margin.clamp(0.0, 128.0).toDouble()
       : 0.0;
@@ -268,23 +330,9 @@ ScreenshotPreviewLayout planScreenshotPreview(
   final deletedTop = place.end == ScreenshotPreviewEnd.bottom
       ? card.bottom - deletedSize.height
       : card.top;
-  return ScreenshotPreviewLayout(
+  return (
     card: card,
-    thumbnail: thumbnail,
-    thumbnailSlot: Rect.fromLTWH(
-      m,
-      (size.height - thumb.height) / 2,
-      thumb.width,
-      thumb.height,
-    ),
-    column: Rect.fromLTWH(
-      m + thumb.width + ScreenshotPreviewMetrics.thumbnailGap,
-      (size.height - ScreenshotPreviewMetrics.columnHeight) / 2,
-      ScreenshotPreviewMetrics.columnWidth,
-      ScreenshotPreviewMetrics.columnHeight,
-    ),
     side: side,
-    end: place.end,
     deleted: Offset(deletedLeft, deletedTop) & deletedSize,
   );
 }
