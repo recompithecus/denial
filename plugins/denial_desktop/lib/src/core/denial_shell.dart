@@ -150,7 +150,7 @@ class DenialShell extends ConsumerWidget {
           ? 1
           : appearance.unfocusedWindowOpacity,
       liquidAnimations: appearance.liquidAnimations,
-      tokens: ref.watch(shellThemeCatalogProvider).resolve(appearance.theme),
+      tokens: watchShellDesignTokens(ref),
     );
     final scene = effectivePresentation == ReferenceShellProfile.mobile
         ? _PhoneDeskScene(

@@ -83,6 +83,19 @@ class RuntimePaths {
     return uniquePaths(paths).map(Directory.new).toList(growable: false);
   }
 
+  /// The folders theme files are read from, the first match for an id first.
+  /// An entry that is not absolute is ignored, as the XDG specification asks.
+  List<String> shellThemeDirs() {
+    final home = environment['XDG_DATA_HOME'] ?? '';
+    final dirs = environment['XDG_DATA_DIRS'] ?? '';
+    return uniquePaths([
+      if (p.isAbsolute(home)) home else p.join(homeDir, '.local', 'share'),
+      ...(dirs.isEmpty ? '/usr/local/share:/usr/share' : dirs)
+          .split(':')
+          .where(p.isAbsolute),
+    ]).map((dir) => p.join(dir, 'denial', 'themes')).toList(growable: false);
+  }
+
   List<String> iconRoots() {
     return uniquePaths([
       dataHome,
