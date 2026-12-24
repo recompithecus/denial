@@ -938,7 +938,24 @@ comes. `icons.stroke` gives the stroke, 0.5 to 4 of the 24, 2 without it. An ico
 the theme lacks is Denial's own. A family that has under four fifths of what the
 shell draws is left out whole, with a line in the log.
 
-Draw an icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
+Nothing from a package's files is drawn where someone unlocks, types, proves who
+they are, allows or refuses something, or restarts or switches off: the PIN and
+SIM pads, the password panels, an app's request to confirm who you are, the hint
+after a rejected finger, the keyboard with its popups and candidates, the prompts
+for a pairing or a network, the power menus and the buttons that open them, and
+setup's fields, errors and recovery key. An icon can be blank and a font
+can draw one digit as another, and the shell cannot tell. There the icons are
+Denial's own: Material glyphs, or line icons where the theme has
+`components.glyphs: bare` or, on the keyboard, `components.keyboard: flat`. The
+text is in the user's font, or in the family the theme names if the system has
+it. Colours, sizes and corners stay the theme's. The lock that says whether the
+phone is locked is Denial's too.
+
+Put such a surface of your own under `ShellTrustedControls`, the whole of it: a
+style read above it is not covered. `ShellBuiltInIcon(Icons.x)` is one icon by the
+same rule, for a control on a surface that is otherwise the theme's.
+
+Draw any other icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
 `Icons.x` its meaning in `shell_icon_meanings.dart`. After a merge,
 `dart packages/denial_flutter_sdk/tool/shell_icons.dart` does the first and names
 what is left of the second. A theme's icons are drawn as text, and so should
@@ -986,8 +1003,10 @@ source is `theme`; choosing a theme never changes that setting.
 
 `colors.light` and `colors.dark` have `ShellColorScheme`'s fields and come
 together, for the user picks which one shows. Text must be readable or the file
-is refused: `textPrimary` and `panelText` at least 4.5:1 and `textSecondary` at
-least 3:1 on every surface with text, each at least 90 % opaque.
+is refused: `textPrimary` and `panelText` at least 4.5:1, and `textSecondary`,
+`textTertiary`, `performanceWarning` and `performanceBad` at least 3:1, on every
+surface with text, each at least 90 % opaque. The last three say what is wrong on
+the lock, in prompts and in the power menus.
 
 `surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
 apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`

@@ -115,6 +115,11 @@ String? shellTextFault(ShellColorScheme colors) {
     ('textPrimary', colors.textPrimary, shellPrimaryContrast),
     ('panelText', colors.panelText, shellPrimaryContrast),
     ('textSecondary', colors.textSecondary, shellSecondaryContrast),
+    // What the lock, the prompts and the power menus say in: a wrong PIN, how
+    // long to wait, why something is off, and what switches the phone off.
+    ('textTertiary', colors.textTertiary, shellSecondaryContrast),
+    ('performanceWarning', colors.performanceWarning, shellSecondaryContrast),
+    ('performanceBad', colors.performanceBad, shellSecondaryContrast),
   ];
   for (final MapEntry(key: name, value: color) in surfaces.entries) {
     if (color.a < shellSurfaceAlpha) {

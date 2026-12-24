@@ -230,13 +230,16 @@ class _ShadeActionsState extends State<ShadeActions>
                     onPressed: widget.onEdit,
                   ),
                   SizedBox(width: shade.actionGap),
-                  _animatedButton(
-                    raw: powerRaw,
-                    entering: !toEdit,
-                    interactive: normalInteractive,
-                    label: l10n.desktopOpenPowerControls,
-                    icon: Icons.power_settings_new_rounded,
-                    onPressed: widget.onOpenPower,
+                  // A blank icon here would hide the way to switch off.
+                  ShellTrustedControls(
+                    child: _animatedButton(
+                      raw: powerRaw,
+                      entering: !toEdit,
+                      interactive: normalInteractive,
+                      label: l10n.desktopOpenPowerControls,
+                      icon: Icons.power_settings_new_rounded,
+                      onPressed: widget.onOpenPower,
+                    ),
                   ),
                 ],
               ),

@@ -113,6 +113,35 @@ final c = 'Icon( in a string' "\\"Icon(";
       expect(read(widget), '$once\nfinal b = ShellIcon(Icons.add);');
     });
 
+    test('the lock and the keyboard keep their own icons', () {
+      const keys =
+          'plugins/denial_desktop/lib/src/widgets/lock/lock_pin_keys.dart';
+      const frame =
+          'plugins/denial_desktop/lib/src/widgets/lock/lock_pin_frame.dart';
+      write(keys, "import 'package:a/a.dart';\nfinal a = Icon(Icons.close);");
+      expect(apply(), isEmpty);
+      expect(
+        read(keys),
+        "import 'package:a/a.dart';\nfinal a = ShellBuiltInIcon(Icons.close);",
+      );
+      expect(tool.run(repo).changed, isEmpty);
+      // One that informs is named, and only as many as that.
+      write(frame, 'final a = ShellIcon(Icons.close);');
+      expect(apply(), isEmpty);
+      write(frame, 'final a = [ShellIcon(Icons.close), ShellIcon(Icons.add)];');
+      expect(apply(), [contains('may draw 1')]);
+      write(frame, '');
+      for (final themed in [
+        'ShellIcon(Icons.close)',
+        "ShellMeaningIcon('close')",
+        'ShellGlyphPlate(icon: Icons.close)',
+        'ShellIconScope.of(context)',
+      ]) {
+        write(keys, 'final a = $themed;');
+        expect(apply(), [contains('may draw 0')], reason: themed);
+      }
+    });
+
     test('it says what it cannot do', () {
       write(
         widget,

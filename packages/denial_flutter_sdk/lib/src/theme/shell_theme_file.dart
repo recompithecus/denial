@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:ui' show Color;
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'shell_design_tokens.dart';
 import 'shell_state_style.dart' show ShellSurfaces;
 import 'shell_theme_codec.dart';
@@ -21,11 +23,28 @@ abstract final class ShellThemeFile {
   static const int format = 1;
   static const int maximumBytes = 1024 * 1024;
 
+  /// The longest id, in a file's name, a folder's and the settings alike.
+  static const int longestId = 64;
+
   static final RegExp _id = RegExp(r'^[a-z0-9][a-z0-9-]*$');
 
   /// Whether a file may give the theme [id].
   static bool isId(String id) =>
-      id != ShellDesignTokens.denialId && _id.hasMatch(id);
+      id != ShellDesignTokens.denialId &&
+      id.length <= longestId &&
+      _id.hasMatch(id);
+
+  /// Says once why the theme [id] is not looked for, when it is too long.
+  static void sayTooLong(String id) {
+    if (id.length > longestId && _tooLong.add(id)) {
+      debugPrint(
+        'Theme ${themeQuote(id)} refused: an id has at most $longestId '
+        'characters, and this one ${id.length}',
+      );
+    }
+  }
+
+  static final Set<String> _tooLong = {};
 
   /// What the file [text] has for the shell under [id]: its `shell` section,
   /// as JSON, or null without one; what it makes surfaces of; and the accent
@@ -48,6 +67,10 @@ abstract final class ShellThemeFile {
       throw FormatException(
         'id ${themeQuote(json['id'])} is not the file name\'s, $id',
       );
+    }
+    if (json['name'] case final name
+        when json.containsKey('name') && name is! String) {
+      throw FormatException('name: expected text, found ${themeQuote(name)}');
     }
     const known = {
       'format',
@@ -111,18 +134,26 @@ abstract final class ShellThemeFile {
     List<String> unknown, {
     ShellSurfaces? surfaces,
     Map<String, String> families = const {},
-  }) => ShellThemeReader.readObject(
-    section,
-    'shell',
-    unknown,
-    (fields) => shellDesignTokens(
-      fields,
-      ShellDesignTokens.denial,
-      id: id,
-      surfaces: surfaces,
-    ),
-    families: families,
-  );
+  }) {
+    ShellDesignTokens read(
+      Map<String, String> families,
+      List<String> unknown,
+    ) => ShellThemeReader.readObject(
+      section,
+      'shell',
+      unknown,
+      (fields) => shellDesignTokens(
+        fields,
+        ShellDesignTokens.denial,
+        id: id,
+        surfaces: surfaces,
+      ),
+      families: families,
+    );
+    final tokens = read(families, unknown);
+    // The same section once more, with nothing of the package's in it.
+    return families.isEmpty ? tokens : tokens.besides(read(const {}, []));
+  }
 
   /// The theme file, as JSON, that reads back as [tokens]. Those say nothing
   /// of icons: [iconStroke] is the stroke of the ones beside the file.
