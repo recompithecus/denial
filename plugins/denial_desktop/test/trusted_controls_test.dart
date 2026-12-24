@@ -564,7 +564,10 @@ void main() {
     expect(panels, ['lib/src/widgets/osk/shell_osk_host.dart']);
     expect(
       File(panels.single).readAsStringSync().replaceAll(RegExp(r'\s'), ''),
-      contains('returnShellTrustedControls(child:ShellOskPanel('),
+      allOf(
+        contains('finalpanel=ShellOskPanel('),
+        contains('returnShellTrustedControls(child:panel);'),
+      ),
     );
   });
 }
