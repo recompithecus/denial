@@ -976,12 +976,34 @@ for `touch` and `pointer`. `motion.curves` has `standard`, `emphasized`,
 `decelerate` and `accelerate`, each the four numbers of a cubic Bézier. Without
 a theme's, every surface and animation keeps its own.
 
+The theme has one shadow for everything that floats. A desktop window's own
+shadow and a dragged icon's are not a theme's yet.
+
+A widget says what a colour stands for, and the theme picks it
+(`ShellThemeRoles` on `context.shellTheme`). Denial draws all of these in the
+accent; a theme with `states.accentFills` false keeps it for what is on:
+
+| Role | For |
+| --- | --- |
+| `onMark`, `onGlyph` | what is on: a switch, a tile's glyph, a joined network |
+| `focusLine`, `chosenInk` | the focus, the one chosen among several |
+| `action`, `onAction` | the one button a surface is there for |
+| `level`, `meter` | the filled part of a slider, of a bar |
+| `tint`, `wash`, `caret` | decoration, a text field's cursor |
+
+`accentPalette.container` and its inks follow by themselves. A row, card or
+button in flow takes its line from `flowBorder`, text its weight from
+`context.nameWeight` or `context.textWeight` and its role from
+`context.textRoles`, and the glyph that leads a row is a `ShellGlyphPlate`. A
+test holds the shell's own code to this, with a named list of what is on.
+
 A widget that floats goes in a `ShellFloating`, outside anything that clips it
 to its shape, or takes `context.floatingShadow()` in a `ShellSurfaceDecoration`.
 
 `components` picks the shape of a whole part of the shell, each from a list the
 shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
 one strip in the theme's ground whose parts move into a menu as it narrows.
+`glyphs` is `plate`, a disc under the glyph that leads a row, or `bare`.
 
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
 to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a

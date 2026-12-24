@@ -311,6 +311,7 @@ BoxDecoration _clipboardNoteDecoration(
   required bool lifted,
 }) {
   final theme = ShellTheme.of(context);
+  final radius = theme.borderRadius(18);
   final raised = highlighted || lifted;
   final tint = entry.active
       ? 0.16
@@ -325,7 +326,7 @@ BoxDecoration _clipboardNoteDecoration(
             ? ShellSurfaceTier.tier2
             : ShellSurfaceTier.tier1,
       ),
-      borderRadius: theme.borderRadius(18),
+      borderRadius: radius,
       border: theme.flowBorder(),
     );
   }
@@ -348,7 +349,7 @@ BoxDecoration _clipboardNoteDecoration(
         ),
       ],
     ),
-    borderRadius: context.shellTheme.borderRadius(18),
+    borderRadius: radius,
     border: Border.all(
       color: context.shellTheme.tint.withValues(
         alpha: entry.active
