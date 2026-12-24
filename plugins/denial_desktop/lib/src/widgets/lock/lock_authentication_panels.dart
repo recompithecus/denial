@@ -88,20 +88,12 @@ class _LockAuthenticationPanel extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: accent.subtle,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox(
-                              width: 42,
-                              height: 42,
-                              child: Icon(
-                                Icons.lock_outline_rounded,
-                                size: 21,
-                                color: accent.primary,
-                              ),
-                            ),
+                          ShellGlyphPlate(
+                            size: 42,
+                            glyph: 21,
+                            icon: Icons.lock_outline_rounded,
+                            fill: accent.subtle,
+                            ink: context.shellTheme.tint,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -110,7 +102,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                               children: [
                                 Text(
                                   l10n.lockUnlockDenial,
-                                  style: ShellText.statusClock.copyWith(
+                                  style: context.textRoles.statusClock.copyWith(
                                     fontSize: 20,
                                   ),
                                 ),
@@ -122,7 +114,9 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                   style: ShellText.base.copyWith(
                                     color: context.shellColors.textTertiary,
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: context.textWeight(
+                                      FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -178,7 +172,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                             style: ShellText.base.copyWith(
                               color: context.shellColors.performanceWarning,
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: context.textWeight(FontWeight.w700),
                             ),
                           ),
                         ),
@@ -197,10 +191,9 @@ class _LockAuthenticationPanel extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: context.shellColors.surfaceContainerHigh,
                               borderRadius: context.shellTheme.borderRadius(16),
-                              border: Border.all(
-                                color: focusNode.hasFocus
-                                    ? accent.primary
-                                    : context.shellColors.hairline,
+                              border: context.shellTheme.flowBorder(
+                                focused: focusNode.hasFocus,
+                                own: context.shellColors.hairline,
                               ),
                             ),
                             child: Padding(
@@ -221,7 +214,7 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                         ? 2.5
                                         : 0,
                                   ),
-                                  cursorColor: accent.primary,
+                                  cursorColor: context.shellTheme.caret,
                                   backgroundCursorColor:
                                       context.shellColors.textTertiary,
                                   selectionColor: accent.selection,
@@ -379,7 +372,9 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                     'mobile-lock-authentication-panel',
                   ),
                   decoration: BoxDecoration(
-                    color: context.shellColors.surfaceContainerLow,
+                    color: context.shellTheme.veiled(
+                      context.shellColors.surfaceContainerLow,
+                    ),
                     borderRadius: _sheetCorners(context),
                     border: context.floatingBorder,
                   ),
@@ -398,7 +393,9 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                   style: ShellText.base.copyWith(
                                     fontSize: 23,
                                     height: 1.1,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: context.nameWeight(
+                                      FontWeight.w600,
+                                    ),
                                     letterSpacing: -0.35,
                                   ),
                                 ),
@@ -433,7 +430,7 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                   fontSize: 13,
                                   height: 1.3,
                                   fontWeight: error
-                                      ? FontWeight.w600
+                                      ? context.textWeight(FontWeight.w600)
                                       : FontWeight.w400,
                                 ),
                               ),
@@ -448,7 +445,9 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                 style: ShellText.base.copyWith(
                                   color: context.shellColors.performanceWarning,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: context.textWeight(
+                                    FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
@@ -464,7 +463,7 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                               style: ShellText.base.copyWith(
                                 color: context.shellColors.textSecondary,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: context.textWeight(FontWeight.w600),
                               ),
                             ),
                             const SizedBox(height: 7),
@@ -483,10 +482,9 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                           .withValues(alpha: 0.72),
                                       borderRadius: context.shellTheme
                                           .borderRadius(14),
-                                      border: Border.all(
-                                        color: focusNode.hasFocus
-                                            ? accent.primary
-                                            : context.shellColors.hairline,
+                                      border: context.shellTheme.flowBorder(
+                                        focused: focusNode.hasFocus,
+                                        own: context.shellColors.hairline,
                                       ),
                                     ),
                                     child: child,
@@ -520,7 +518,8 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                                         ? 2.2
                                                         : 0,
                                                   ),
-                                              cursorColor: accent.primary,
+                                              cursorColor:
+                                                  context.shellTheme.caret,
                                               backgroundCursorColor: context
                                                   .shellColors
                                                   .textTertiary,

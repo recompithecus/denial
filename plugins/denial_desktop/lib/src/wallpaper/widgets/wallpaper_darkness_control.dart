@@ -50,7 +50,6 @@ class _WallpaperDarknessControlState extends State<WallpaperDarknessControl> {
     final value = _value;
     final percentage = (value * 100).round();
     final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
     final l10n = context.l10n;
     return Semantics(
       excludeSemantics: true,
@@ -92,22 +91,30 @@ class _WallpaperDarknessControlState extends State<WallpaperDarknessControl> {
           decoration: BoxDecoration(
             color: theme.panelColor(context.shellColors.panelBackground),
             borderRadius: context.shellTheme.borderRadius(ShellRadii.tile),
-            border: Border.all(
-              color: _focused ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              focused: _focused,
+              own: context.shellColors.hairline,
             ),
           ),
           child: Row(
             children: [
-              Icon(Icons.dark_mode_rounded, size: 20, color: accent.primary),
+              Icon(
+                Icons.dark_mode_rounded,
+                size: 20,
+                color: context.shellTheme.tint,
+              ),
               const SizedBox(width: 8),
-              Text(l10n.wallpaperDarknessShort, style: ShellText.cardTitle),
+              Text(
+                l10n.wallpaperDarknessShort,
+                style: context.textRoles.cardTitle,
+              ),
               const SizedBox(width: 8),
               SizedBox(
                 width: 42,
                 child: Text(
                   l10n.settingsPercent(percentage),
                   textAlign: TextAlign.right,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: context.shellColors.textSecondary,
                   ),
                 ),
@@ -117,7 +124,7 @@ class _WallpaperDarknessControlState extends State<WallpaperDarknessControl> {
                 child: RangeBar(
                   icon: Icons.dark_mode_rounded,
                   value: value,
-                  activeColor: accent.primary,
+                  activeColor: context.shellTheme.level,
                   inactiveColor: context.shellColors.wallpaperEffectTrack,
                   onChanged: widget.onChanged,
                   onChangeEnd: widget.onChangeEnd,

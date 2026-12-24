@@ -92,7 +92,7 @@ class _DesktopWindowCloseAnimationState
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
-    final accent = theme.accent;
+    final accent = theme.tint;
     final colors = context.shellColors;
     final snapshotting =
         widget.effect != DesktopWindowCloseEffect.none &&

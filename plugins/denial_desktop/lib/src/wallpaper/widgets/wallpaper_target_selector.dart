@@ -124,9 +124,10 @@ class _WallpaperTargetButtonState extends State<_WallpaperTargetButton> {
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-              border: Border.all(
-                color: highlighted || selected
-                    ? accent.primary
+              border: context.shellTheme.flowBorder(
+                focused: highlighted,
+                own: selected
+                    ? context.shellTheme.actionLine
                     : context.shellColors.hairline,
               ),
             ),
@@ -134,7 +135,7 @@ class _WallpaperTargetButtonState extends State<_WallpaperTargetButton> {
               widget.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ShellText.cardTitle.copyWith(
+              style: context.textRoles.cardTitle.copyWith(
                 color: selected
                     ? accent.onContainer
                     : context.shellColors.textPrimary,

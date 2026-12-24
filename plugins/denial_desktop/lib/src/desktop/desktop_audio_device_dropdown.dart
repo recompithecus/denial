@@ -88,7 +88,6 @@ class _DashboardAudioDeviceDropdownState
             : state.error != null
             ? l10n.desktopAudioOutputDevicesUnavailable
             : l10n.desktopNoAudioOutputDevices);
-    final accent = ShellTheme.of(context).accentPalette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -142,7 +141,7 @@ class _DashboardAudioDeviceDropdownState
                       Icons.speaker_rounded,
                       size: 18,
                       color: enabled
-                          ? accent.primary
+                          ? context.shellTheme.tint
                           : context.shellColors.glyphInactive,
                     ),
                     const SizedBox(width: 9),
@@ -165,7 +164,7 @@ class _DashboardAudioDeviceDropdownState
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: accent.primary,
+                          color: context.shellTheme.tint,
                         ),
                       )
                     else
@@ -176,7 +175,7 @@ class _DashboardAudioDeviceDropdownState
                           Icons.expand_more_rounded,
                           size: 19,
                           color: enabled
-                              ? accent.primary
+                              ? context.shellTheme.tint
                               : context.shellColors.glyphInactive,
                         ),
                       ),
@@ -396,11 +395,7 @@ class DashboardAudioExpansionButtonSurface extends StatelessWidget {
             ? context.shellColors.surfaceContainerHighest
             : context.shellColors.surfaceContainerHigh,
         borderRadius: context.shellTheme.borderRadius(12),
-        border: Border.all(
-          color: focused || expanded
-              ? ShellTheme.of(context).accentPalette.primary
-              : context.shellColors.hairlineSoft,
-        ),
+        border: context.shellTheme.flowBorder(focused: focused || expanded),
       ),
       child: child,
     );
@@ -421,7 +416,7 @@ class DashboardAudioExpansionCard extends StatelessWidget {
           context.shellColors.surfaceContainerHighest,
         ),
         borderRadius: context.shellTheme.borderRadius(12),
-        border: Border.all(color: context.shellColors.hairlineSoft),
+        border: context.shellTheme.flowBorder(),
       ),
       child: ClipRRect(
         borderRadius: context.shellTheme.borderRadius(11),

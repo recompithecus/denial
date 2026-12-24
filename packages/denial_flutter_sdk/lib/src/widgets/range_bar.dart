@@ -177,7 +177,7 @@ class _RangeBarState extends State<RangeBar> {
                     borderRadius: context.shellTheme.borderRadius(
                       widget.height / 2,
                     ),
-                    border: Border.all(color: context.shellColors.hairlineSoft),
+                    border: context.shellTheme.flowBorder(),
                   ),
                   child: ClipRRect(
                     borderRadius: context.shellTheme.borderRadius(
@@ -217,7 +217,7 @@ class _RangeBarState extends State<RangeBar> {
                             child: Icon(
                               widget.icon,
                               color: clamped > 0.72
-                                  ? context.shellTheme.accentPalette.onPrimary
+                                  ? context.shellTheme.onLevel
                                   : context.shellColors.panelText,
                               size: 25,
                             ),
@@ -340,7 +340,7 @@ class _VerticalRangeBarState extends State<VerticalRangeBar> {
                 decoration: BoxDecoration(
                   color: context.shellTheme.cardColor(widget.inactiveColor),
                   borderRadius: radius,
-                  border: Border.all(color: context.shellColors.hairlineSoft),
+                  border: context.shellTheme.flowBorder(),
                 ),
                 child: ClipRRect(
                   borderRadius: radius,
@@ -360,7 +360,7 @@ class _VerticalRangeBarState extends State<VerticalRangeBar> {
                           widget.icon,
                           size: 24 * widget.iconScale,
                           color: value >= 0.18
-                              ? context.shellTheme.accentPalette.onPrimary
+                              ? context.shellTheme.onLevel
                               : context.shellColors.panelText,
                         ),
                       ),

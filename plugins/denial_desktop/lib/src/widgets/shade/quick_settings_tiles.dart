@@ -136,7 +136,6 @@ class _QuickTileState extends State<QuickTile>
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
     final states = theme.tokens.states;
     _press.minimum = theme.tokens.motion.pressHold;
     final off = _TileInk(
@@ -147,13 +146,13 @@ class _QuickTileState extends State<QuickTile>
     // off; only its glyph takes the accent.
     final on = states.accentFills
         ? _TileInk(
-            foreground: accent.onPrimary,
-            secondary: accent.onPrimary.withValues(alpha: 0.78),
+            foreground: context.shellTheme.onAction,
+            secondary: context.shellTheme.onAction.withValues(alpha: 0.78),
           )
         : _TileInk(
             foreground: off.foreground,
             secondary: off.secondary,
-            glyph: accent.primary,
+            glyph: context.shellTheme.onMark,
           );
     final pressable = states.pressTier && widget.enabled;
     final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
@@ -332,14 +331,13 @@ class _QuickTileState extends State<QuickTile>
     required Widget Function(_TileInk ink) content,
   }) {
     final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
     final glass = theme.transparencyMode == ShellTransparencyMode.glass;
     final inDialog = QuickTileDialogGrid.maybeOf(context) != null;
     final states = theme.tokens.states;
     final outlined = !glass && states.inFlowOutlines;
     // A theme that keeps the accent for what is on rings focus in ink.
     final focus = states.accentFills
-        ? accent.primary
+        ? context.shellTheme.focusLine
         : context.shellColors.textSecondary;
     final colors = _TileSurfaceColors(
       off: _press.value
@@ -352,7 +350,7 @@ class _QuickTileState extends State<QuickTile>
           ? theme.surface(ShellSurfaceTier.tier1)
           : theme.cardColor(context.shellColors.tileOff),
       on: states.accentFills
-          ? accent.primary
+          ? context.shellTheme.action
           : theme.surface(ShellSurfaceTier.tier2),
       offBorder: _focused
           ? focus
@@ -362,7 +360,7 @@ class _QuickTileState extends State<QuickTile>
       onBorder: _focused
           ? focus
           : outlined && states.accentFills
-          ? accent.primary
+          ? context.shellTheme.actionLine
           : null,
       borderWidth: _focused
           ? theme.tokens.shade.focusBorder

@@ -77,7 +77,7 @@ class _DashboardIconButtonState extends State<DashboardIconButton> {
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
               border: _focused
-                  ? Border.all(color: accent.primary, width: 1.5)
+                  ? Border.all(color: context.shellTheme.focusLine, width: 1.5)
                   : null,
             ),
             child: widget.busy
@@ -85,7 +85,7 @@ class _DashboardIconButtonState extends State<DashboardIconButton> {
                     padding: const EdgeInsets.all(9),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent.primary,
+                      color: context.shellTheme.tint,
                     ),
                   )
                 : Icon(
@@ -118,7 +118,7 @@ class DashboardCard extends StatelessWidget {
         ),
         borderRadius: context.shellTheme.borderRadius(20),
         boxShadow: context.shellTheme.flowShadow(ShellDensity.of(context)),
-        border: Border.all(color: context.shellColors.hairlineSoft),
+        border: context.shellTheme.flowBorder(),
       ),
       child: Padding(padding: const EdgeInsets.all(16), child: child),
     );

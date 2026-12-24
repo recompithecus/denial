@@ -265,7 +265,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
             child: Center(
               child: Text(
                 l10n.lockEditorNotifications,
-                style: ShellText.cardTitle.copyWith(color: outline),
+                style: context.textRoles.cardTitle.copyWith(color: outline),
               ),
             ),
           ),
@@ -325,7 +325,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                 const SizedBox(height: 12),
                 Text(
                   l10n.lockEditorPinPad,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: ShellMediaColors.lightForeground,
                   ),
                 ),
@@ -386,7 +386,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
             Text(
               context.l10n.lockEditorPortrait,
               textAlign: TextAlign.center,
-              style: ShellText.cardTitle.copyWith(
+              style: context.textRoles.cardTitle.copyWith(
                 color: ShellMediaColors.lightForeground,
               ),
             ),
@@ -435,8 +435,10 @@ class _LockEditorButton extends StatelessWidget {
                 ? accent.container
                 : context.shellColors.surfaceContainerHigh,
             borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              own: primary
+                  ? context.shellTheme.actionLine
+                  : context.shellColors.hairline,
             ),
           ),
           child: Padding(
@@ -452,7 +454,9 @@ class _LockEditorButton extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(color: foreground),
+                    style: context.textRoles.cardTitle.copyWith(
+                      color: foreground,
+                    ),
                   ),
                 ),
               ],

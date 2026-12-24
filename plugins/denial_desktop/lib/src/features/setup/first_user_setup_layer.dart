@@ -794,7 +794,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
           style: ShellText.base.copyWith(
             color: colors.textPrimary,
             fontSize: welcome ? 38 : 30,
-            fontWeight: FontWeight.w700,
+            fontWeight: context.nameWeight(FontWeight.w700),
             height: 1.12,
             letterSpacing: welcome ? -0.8 : -0.4,
           ),
@@ -965,7 +965,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                   _pinFirst == null ? l10n.setupPin : l10n.setupPinAgain,
                   key: ValueKey(_pinFirst == null),
                   textAlign: TextAlign.center,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: colors.textSecondary,
                     fontSize: 15,
                   ),
@@ -1046,7 +1046,6 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     if (session == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     final colors = context.shellColors;
-    final accent = ShellTheme.of(context).accent;
     final status = session.status;
     final statusText = status == null
         ? null
@@ -1062,7 +1061,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                   ? colors.performanceBad
                   : colors.textPrimary,
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.textWeight(FontWeight.w600),
             ),
           );
     if (session.enrolling || _fingerprintAdded) {
@@ -1106,7 +1105,10 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
             statusText ??
             SizedBox.square(
               dimension: 28,
-              child: CircularProgressIndicator(strokeWidth: 3, color: accent),
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: context.shellTheme.tint,
+              ),
             ),
       );
     }
@@ -1288,7 +1290,7 @@ class _SensorRing extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: context.shellTheme.accent, width: 3),
+            border: Border.all(color: context.shellTheme.focusLine, width: 3),
           ),
         ),
       ),
@@ -1355,7 +1357,6 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     final rest = context.shellColors.textTertiary.withValues(alpha: 0.4);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -1374,9 +1375,9 @@ class _Progress extends StatelessWidget {
               height: 6,
               decoration: BoxDecoration(
                 color: index < current
-                    ? accent.withValues(alpha: 0.55)
+                    ? context.shellTheme.chosenInk.withValues(alpha: 0.55)
                     : index == current
-                    ? accent
+                    ? context.shellTheme.chosenInk
                     : rest,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -1398,14 +1399,13 @@ class _HeroIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final palette = theme.accentPalette;
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: BoxDecoration(
-        color: palette.container,
-        borderRadius: theme.borderRadius(20),
-      ),
-      child: Icon(icon, size: 30, color: palette.onContainer),
+    return ShellGlyphPlate(
+      size: 60,
+      glyph: 30,
+      icon: icon,
+      fill: palette.container,
+      ink: palette.onContainer,
+      borderRadius: theme.borderRadius(20),
     );
   }
 }
@@ -1425,7 +1425,7 @@ class _Caption extends StatelessWidget {
         style: ShellText.base.copyWith(
           color: context.shellColors.textSecondary,
           fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontWeight: context.textWeight(FontWeight.w600),
         ),
       ),
     );
@@ -1451,10 +1451,7 @@ class _Island extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.cardColor(colors.chip),
         borderRadius: radius,
-        border: Border.all(
-          color: focused ? theme.accent : colors.hairlineSoft,
-          width: 1.5,
-        ),
+        border: context.shellTheme.flowBorder(focused: focused, width: 1.5),
       ),
       child: ClipRRect(borderRadius: radius, child: child),
     );
@@ -1517,7 +1514,7 @@ class _RecoveryKey extends StatelessWidget {
     final style = ShellText.base.copyWith(
       color: colors.textPrimary,
       fontSize: 24,
-      fontWeight: FontWeight.w600,
+      fontWeight: context.nameWeight(FontWeight.w600),
       letterSpacing: 2,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -1561,7 +1558,6 @@ class _Starting extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final palette = theme.accentPalette;
     final trimmed = name.trim();
     return Center(
       child: TweenAnimationBuilder<double>(
@@ -1580,21 +1576,17 @@ class _Starting extends StatelessWidget {
               height: 96,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: palette.primary,
+                color: theme.action,
                 shape: BoxShape.circle,
               ),
               child: trimmed.isEmpty
-                  ? Icon(
-                      Icons.person_rounded,
-                      size: 48,
-                      color: palette.onPrimary,
-                    )
+                  ? Icon(Icons.person_rounded, size: 48, color: theme.onAction)
                   : Text(
                       trimmed.characters.first.toUpperCase(),
                       style: ShellText.base.copyWith(
-                        color: palette.onPrimary,
+                        color: theme.onAction,
                         fontSize: 42,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: context.nameWeight(FontWeight.w700),
                       ),
                     ),
             ),
@@ -1605,7 +1597,7 @@ class _Starting extends StatelessWidget {
               style: ShellText.base.copyWith(
                 color: colors.textPrimary,
                 fontSize: 20,
-                fontWeight: FontWeight.w600,
+                fontWeight: context.nameWeight(FontWeight.w600),
               ),
             ),
             const SizedBox(height: 24),
@@ -1613,7 +1605,7 @@ class _Starting extends StatelessWidget {
               dimension: 22,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: theme.accent,
+                color: context.shellTheme.tint,
               ),
             ),
           ],
@@ -1649,23 +1641,17 @@ class _FingerprintRing extends StatelessWidget {
                 value: value,
                 strokeWidth: 6,
                 strokeCap: StrokeCap.round,
-                color: theme.accent,
+                color: context.shellTheme.tint,
                 backgroundColor: context.shellColors.hairline,
               ),
             ),
           ),
-          Container(
-            width: 132,
-            height: 132,
-            decoration: BoxDecoration(
-              color: palette.container,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.fingerprint_rounded,
-              size: 76,
-              color: palette.onContainer,
-            ),
+          ShellGlyphPlate(
+            size: 132,
+            glyph: 76,
+            icon: Icons.fingerprint_rounded,
+            fill: palette.container,
+            ink: palette.onContainer,
           ),
         ],
       ),
@@ -1746,10 +1732,10 @@ class _SetupFieldState extends State<_SetupField> {
                             widget.label,
                             style: ShellText.base.copyWith(
                               color: focused
-                                  ? theme.accent
+                                  ? context.shellTheme.focusLine
                                   : colors.textSecondary,
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: context.textWeight(FontWeight.w600),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1771,7 +1757,7 @@ class _SetupFieldState extends State<_SetupField> {
                                 color: colors.textPrimary,
                                 fontSize: 17,
                               ),
-                              cursorColor: theme.accent,
+                              cursorColor: context.shellTheme.caret,
                               backgroundCursorColor: colors.textSecondary,
                               selectionColor: theme.accentPalette.container,
                             ),
@@ -1835,9 +1821,7 @@ class _ChoiceRow extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: duration,
-          color: selected
-              ? theme.accent.withValues(alpha: 0.10)
-              : const Color(0x00000000),
+          color: selected ? theme.wash(0.10) : const Color(0x00000000),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1858,7 +1842,7 @@ class _ChoiceRow extends StatelessWidget {
                           color: colors.textPrimary,
                           fontSize: 16,
                           fontWeight: selected
-                              ? FontWeight.w600
+                              ? context.nameWeight(FontWeight.w600)
                               : FontWeight.w500,
                         ),
                       ),
@@ -1870,11 +1854,13 @@ class _ChoiceRow extends StatelessWidget {
                       height: 22,
                       decoration: BoxDecoration(
                         color: selected
-                            ? theme.accent
+                            ? theme.action
                             : const Color(0x00000000),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: selected ? theme.accent : colors.textTertiary,
+                          color: selected
+                              ? theme.focusLine
+                              : colors.textTertiary,
                           width: 1.5,
                         ),
                       ),
@@ -1882,7 +1868,7 @@ class _ChoiceRow extends StatelessWidget {
                           ? Icon(
                               Icons.check_rounded,
                               size: 15,
-                              color: theme.accentPalette.onPrimary,
+                              color: theme.onAction,
                             )
                           : null,
                     ),
@@ -1972,7 +1958,7 @@ class _RoundButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.cardColor(colors.chip),
             shape: BoxShape.circle,
-            border: Border.all(color: colors.hairlineSoft),
+            border: theme.flowBorder(),
           ),
           child: Icon(icon, size: 22, color: colors.textPrimary),
         ),
@@ -2003,9 +1989,8 @@ class _SetupButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final palette = theme.accentPalette;
     final enabled = onPressed != null;
-    final foreground = primary ? palette.onPrimary : colors.textPrimary;
+    final foreground = primary ? theme.onAction : colors.textPrimary;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -2036,9 +2021,9 @@ class _SetupButton extends StatelessWidget {
             opacity: enabled || busy ? 1 : 0.4,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: primary ? palette.primary : theme.cardColor(colors.chip),
+                color: primary ? theme.action : theme.cardColor(colors.chip),
                 borderRadius: BorderRadius.circular(height / 2),
-                border: primary ? null : Border.all(color: colors.hairlineSoft),
+                border: primary ? null : theme.flowBorder(),
               ),
               child: SizedBox(
                 height: height,
@@ -2055,10 +2040,10 @@ class _SetupButton extends StatelessWidget {
                           label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: ShellText.cardTitle.copyWith(
+                          style: context.textRoles.cardTitle.copyWith(
                             color: foreground,
                             fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: context.nameWeight(FontWeight.w600),
                           ),
                         ),
                 ),

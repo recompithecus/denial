@@ -24,6 +24,17 @@ class ProfileAvatar extends StatelessWidget {
         : path != null
         ? FileImage(File(path!))
         : null;
+    if (image == null && context.shellTheme.bareGlyphs) {
+      return ExcludeSemantics(
+        child: ShellGlyphPlate(
+          size: size,
+          glyph: size * .65,
+          icon: Icons.person_rounded,
+          fill: accent.container,
+          ink: accent.onContainer,
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: Container(
         width: size,

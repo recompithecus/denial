@@ -69,7 +69,7 @@ class _SessionEndingScreenState extends ConsumerState<SessionEndingScreen>
       dimension: 28,
       child: CircularProgressIndicator(
         strokeWidth: 2.5,
-        color: ShellTheme.of(context).accent,
+        color: context.shellTheme.tint,
       ),
     );
     return FadeTransition(

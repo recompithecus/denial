@@ -51,7 +51,7 @@ class WallpaperPaginationControls extends StatelessWidget {
                 total == null
                     ? l10n.wallpaperPageNumber(page)
                     : l10n.wallpaperPageOfTotal(page, total),
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: context.shellColors.textPrimary,
                 ),
               ),
@@ -131,10 +131,9 @@ class _PageButtonState extends State<_PageButton> {
             decoration: BoxDecoration(
               color: context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-              border: Border.all(
-                color: enabled && _focused
-                    ? ShellTheme.of(context).accent
-                    : context.shellColors.hairline,
+              border: context.shellTheme.flowBorder(
+                focused: enabled && _focused,
+                own: context.shellColors.hairline,
               ),
             ),
             child: SizedBox.square(

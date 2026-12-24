@@ -194,7 +194,11 @@ class _SystemLevelHudCard extends StatelessWidget {
                       _LimitPulse(
                         revision: revision,
                         active: limitReached,
-                        child: Icon(icon, size: 22, color: theme.accent),
+                        child: Icon(
+                          icon,
+                          size: 22,
+                          color: context.shellTheme.tint,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -204,7 +208,7 @@ class _SystemLevelHudCard extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Text(title, style: ShellText.cardTitle),
+                                Text(title, style: context.textRoles.cardTitle),
                                 const SizedBox(width: 8),
                                 if (detail case final detail?)
                                   Expanded(
@@ -223,7 +227,9 @@ class _SystemLevelHudCard extends StatelessWidget {
                                 Text(
                                   context.l10n.percentCompact(percent),
                                   style: ShellText.base.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: context.textWeight(
+                                      FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -306,7 +312,7 @@ class _LevelProgress extends StatelessWidget {
               FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: value.clamp(0.0, 1.0).toDouble(),
-                child: ColoredBox(color: ShellTheme.of(context).accent),
+                child: ColoredBox(color: context.shellTheme.meter),
               ),
             ],
           ),

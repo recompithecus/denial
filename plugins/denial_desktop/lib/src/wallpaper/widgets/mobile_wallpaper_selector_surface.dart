@@ -326,7 +326,10 @@ class _BrowseSurface extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(l10n.wallpaperMobileChoose, style: ShellText.cardTitle),
+                Text(
+                  l10n.wallpaperMobileChoose,
+                  style: context.textRoles.cardTitle,
+                ),
                 const SizedBox(height: 6),
                 WallpaperFolderHint(
                   directory: ref.watch(runtimePathsProvider).wallpaperDirectory,
@@ -531,7 +534,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                 Text(
                   l10n.wallpaperMobilePositionHint,
                   textAlign: TextAlign.center,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: context.shellColors.textSecondary,
                   ),
                 ),
@@ -635,7 +638,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ShellText.cardTitle.copyWith(fontSize: 16),
+                  style: context.textRoles.cardTitle.copyWith(fontSize: 16),
                 ),
               ),
             ),
@@ -695,7 +698,6 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final image = wallpaperCandidateImageProvider(
       candidate,
       cacheHeight: (128 * MediaQuery.devicePixelRatioOf(context)).ceil(),
@@ -721,10 +723,9 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: context.shellColors.surfaceContainerHigh,
                 borderRadius: context.shellTheme.borderRadius(18),
-                border: Border.all(
-                  color: current
-                      ? accent.primary
-                      : context.shellColors.hairline,
+                border: context.shellTheme.flowBorder(
+                  focused: current,
+                  own: context.shellColors.hairline,
                   width: current ? 3 : 1,
                 ),
               ),
@@ -775,7 +776,9 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ShellText.cardTitle.copyWith(fontSize: 12),
+                            style: context.textRoles.cardTitle.copyWith(
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ),
@@ -790,7 +793,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                               value: downloadProgress > 0
                                   ? downloadProgress
                                   : null,
-                              color: accent.primary,
+                              color: context.shellTheme.tint,
                               strokeWidth: 4,
                             ),
                           ),
@@ -836,8 +839,10 @@ class _MobileWallpaperActionButton extends StatelessWidget {
                 ? accent.container
                 : context.shellColors.surfaceContainerHigh,
             borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              own: primary
+                  ? context.shellTheme.actionLine
+                  : context.shellColors.hairline,
             ),
           ),
           child: Padding(
@@ -858,7 +863,7 @@ class _MobileWallpaperActionButton extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(
+                    style: context.textRoles.cardTitle.copyWith(
                       color: primary
                           ? accent.onContainer
                           : context.shellColors.textPrimary,

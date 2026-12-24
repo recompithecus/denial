@@ -247,7 +247,7 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                             Icon(
                               Icons.wifi_rounded,
                               size: 23,
-                              color: theme.accent,
+                              color: context.shellTheme.tint,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -256,9 +256,8 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                                 children: [
                                   Text(
                                     l10n.commonWifi,
-                                    style: ShellText.statusClock.copyWith(
-                                      fontSize: 20,
-                                    ),
+                                    style: context.textRoles.statusClock
+                                        .copyWith(fontSize: 20),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -268,7 +267,9 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                                     style: ShellText.base.copyWith(
                                       color: context.shellColors.textTertiary,
                                       fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: context.textWeight(
+                                        FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],

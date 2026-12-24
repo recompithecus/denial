@@ -108,7 +108,16 @@ class _ShellThemeResolution {
 
   late final ShellAccentPalette accentPalette =
       theme._resolvedAccentPalette ??
-      ShellAccentPalette._fromGenerated(generatedColorScheme, theme.colors);
+      switch (ShellAccentPalette._fromGenerated(
+        generatedColorScheme,
+        theme.colors,
+      )) {
+        final palette when theme.tokens.states.accentFills => palette,
+        final palette => palette._withoutFills(
+          theme.colors,
+          theme.tokens.states,
+        ),
+      };
 
   static const int _materialStrengthSteps = 32;
   final Map<

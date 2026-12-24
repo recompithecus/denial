@@ -70,7 +70,7 @@ class HomeDrawerFoundPill extends StatelessWidget {
     final outset = metrics.foundOutset;
     final fill = Color.lerp(
       MobileUiMetrics.sheetBacking(theme),
-      theme.accent,
+      theme.onMark,
       HomeDrawerMetrics.foundAccentShare,
     )!;
     final radius = theme.tokens.radii.nested(

@@ -262,9 +262,7 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
                                       borderRadius: BorderRadius.circular(
                                         radius,
                                       ),
-                                      border: Border.all(
-                                        color: context.shellColors.hairlineSoft,
-                                      ),
+                                      border: context.shellTheme.flowBorder(),
                                     ),
                                   ),
                                 ),
@@ -538,7 +536,7 @@ class _DashboardVolumeCard extends ConsumerWidget {
                   child: RangeBar(
                     icon: Icons.volume_off_rounded,
                     value: 0,
-                    activeColor: ShellTheme.of(context).accent,
+                    activeColor: context.shellTheme.level,
                     inactiveColor: context.shellColors.volumeTrack,
                     onChanged: (_) {},
                     onChangeEnd: (_) {},
@@ -564,7 +562,7 @@ class _DashboardVolumeCard extends ConsumerWidget {
                     ? Icons.volume_off_rounded
                     : Icons.volume_up_rounded,
                 value: volume,
-                activeColor: ShellTheme.of(context).accent,
+                activeColor: context.shellTheme.level,
                 inactiveColor: context.shellColors.volumeTrack,
                 onChangeStart: controller.beginVolumeInteraction,
                 onChanged: controller.setDashboardVolume,
@@ -594,14 +592,17 @@ class _DashboardBluetoothCard extends ConsumerWidget {
     final bluetooth = ref.watch(bluetoothProvider);
     final controller = ref.read(bluetoothProvider.notifier);
     final l10n = context.l10n;
-    final accent = ShellTheme.of(context).accent;
     return DashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.bluetooth_rounded, size: 21, color: accent),
+              Icon(
+                Icons.bluetooth_rounded,
+                size: 21,
+                color: context.shellTheme.tint,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
