@@ -23,6 +23,7 @@ ShellDrawerTokens _drawerTokens(ShellThemeFields f, ShellDrawerTokens d) =>
         As.weight,
       ),
       emptyText: f.object('emptyText', d.emptyText, _textStyle),
+      recentText: f.object('recentText', d.recentText, _textStyle),
       icon: f.field('icon', d.icon, const Optional(As.length)),
       tileMaxWidth: f.field(
         'tileMaxWidth',

@@ -59,10 +59,12 @@ lib/src/launcher/app_menu_style.dart colour 4
 lib/src/launcher/app_menu_style.dart duration 6
 lib/src/launcher/app_menu_style.dart shadow 3
 lib/src/launcher/home_drag_controller.dart duration 3
+lib/src/launcher/home_drawer_reflow.dart curve 3
 lib/src/launcher/home_surface.dart duration 7
 lib/src/launcher/photos/home_drawer_photo_preview.dart curve 2
 lib/src/launcher/photos/home_drawer_photo_tiles.dart colour 1
 lib/src/launcher/widgets/app_menu_panel.dart colour 2
+lib/src/launcher/widgets/home_app_drawer.dart duration 1
 lib/src/launcher/widgets/home_app_menu_layer.dart curve 2
 lib/src/launcher/widgets/home_app_tile.dart curve 1
 lib/src/launcher/widgets/home_app_tile.dart duration 3

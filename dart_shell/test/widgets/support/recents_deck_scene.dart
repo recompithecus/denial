@@ -3,6 +3,7 @@
 // draw a flat surface: a test has no compositor textures.
 import 'package:denial_desktop/src/state/app_deck.dart';
 import 'package:denial_desktop/src/state/input_deck.dart';
+import 'package:denial_desktop/src/state/mobile_split_state.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
 import 'package:denial_desktop/src/widgets/overview/app_deck_layer.dart';
@@ -186,14 +187,17 @@ Future<AppDeck> pumpRecentsDeck(
                     children: [
                       AppDeckLayer(
                         deck: deck,
-                        windows: windows,
+                        cards: [
+                          for (final window in windows)
+                            MobileDeckCard.single(window),
+                        ],
                         recents: true,
                         showSystemStats: true,
                         onPresentationChanged: (_) {},
                         onCloseRecents: () {},
-                        onLeaveWindow: (_) {},
-                        onDismissWindow: (_) {},
-                        onOpenWindow: (_) {},
+                        onLeaveCard: (_) {},
+                        onDismissCard: (_) {},
+                        onOpenCard: (_, {tappedWindow}) {},
                       ),
                     ],
                   ),

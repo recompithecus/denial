@@ -1,7 +1,7 @@
 // The lock screen's notifications and the swipe that opens the PIN: a drag
 // that starts on the list scrolls it while it has more cards to show that
 // way; any other drag opens the PIN, as before.
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
@@ -131,7 +131,7 @@ Future<void> _pump(
       overrides: [
         referenceShellProvider.overrideWith(_Shell.new),
         launcherSourcesProvider.overrideWithValue(const []),
-        oskSplitProvider.overrideWithValue(false),
+        oskShapeProvider.overrideWithValue((split: false, height: 1.0)),
         effectiveShellPresentationProvider.overrideWithValue(
           ReferenceShellProfile.mobile,
         ),

@@ -62,7 +62,7 @@ class HomeDrawerMetrics {
   /// (sp-m each).
   double get sectionGap => _space.m;
 
-  /// The "nothing found" line above the field (sp-l).
+  /// Around the "nothing found" line, above the field (sp-l).
   double get emptyTop => _space.l;
 
   /// `label-below` (sp-s): the Recent label to its row.
@@ -103,6 +103,9 @@ class HomeDrawerMetrics {
 
   /// The "nothing found" line.
   TextStyle get emptyText => _drawer.emptyText;
+
+  /// The word over the Recent row.
+  TextStyle get recentText => _drawer.recentText;
 
   // The grid ---------------------------------------------------------------
 

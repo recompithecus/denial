@@ -78,6 +78,7 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       showActions:
           _expanded ||
           widget.notification.incomingCall ||
+          widget.notification.ringingAlarm ||
           MobileNotificationMetrics.of(context).actionsAlwaysShown,
       onDismiss: _closes(context) ? widget.onDismiss : null,
       onHide: context.shellTokens.closing.words ? widget.onHide : null,
