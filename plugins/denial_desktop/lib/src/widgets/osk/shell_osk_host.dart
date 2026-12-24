@@ -154,89 +154,84 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
     }
 
     final shape = ref.watch(oskShapeProvider);
-    return ShellTrustedControls(
-      child: ShellOskPanel(
-        presentation: widget.presentation,
-        layout: oskLetterLayout(layout.layout, layout.variant),
-        layoutName: layoutName,
-        onNextLayout: onNextLayout,
-        onLanguageKeyHeld: onLanguageKeyHeld,
-        onKeyDown: vibrate ? haptics.tick : null,
-        onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
-        onLongPress: vibrate ? haptics.heavyClick : null,
-        autocorrect: osk.autocorrect,
-        showKeyPopup: osk.keyPopup,
-        split: shape.split,
-        height: shape.height,
-        onKey: (intent) {
-          if (!intent.ctrl && !intent.alt) widget.onTyped?.call();
-          sendShellOskIntent(activeBridge, intent);
-        },
-        onSuperChanged: (pressed) {
-          shell.noteKeyboardSuper(pressed);
-          if (pressed) {
-            activeBridge.pressKeyboardKey('Super');
-          } else {
-            activeBridge.releaseKeyboardKey('Super');
-          }
-        },
-        shortcuts: widget.shortcuts,
-        onShortcutsChanged: widget.onShortcutsChanged,
-        onStripDragStart: widget.onStripDragStart,
-        onStripDragUpdate: widget.onStripDragUpdate,
-        onStripDragEnd: widget.onStripDragEnd,
-        onStripDragCancel: widget.onStripDragCancel,
-        touchpad: touchpadSettings == null
-            ? null
-            : InputDeckTouchpad(
-                bridge: activeBridge,
-                settings: touchpadSettings,
-              ),
-        stripOverHalves: osk.landscapeStrip == ShellOskLandscapeStrip.halves,
-        // Dictation is off unless the settings turn it on: then the mic
-        // shows when a speech provider is there.
-        speech:
-            osk.dictation && widget.presentation == ShellOskPresentation.sheet
-            ? ref.watch(speechProviderProvider)
-            : null,
-        onDictationSettings: () => launchDenialSettings(ref, page: 'language'),
-        textInputState: activeBridge.currentTextInputState,
-        textInputStates: activeBridge.textInputStates,
-        predictions: activeBridge.textPredictions,
-        onPredict: (word) => activeBridge.requestTextPrediction(
-          serial: word.serial,
-          word: word.word,
-          touchX: word.touchX,
-          touchY: word.touchY,
-          manualCapital: word.manualCapital,
-        ),
-        onSwipe: (swipe) {
-          widget.onTyped?.call();
-          activeBridge.requestSwipePrediction(
-            serial: swipe.serial,
-            x: swipe.x,
-            y: swipe.y,
-            milliseconds: swipe.milliseconds,
-          );
-        },
-        clipboardPreview: clipboardPreview,
-        onPasteClipboard: clipboardPreview == null
-            ? null
-            : () {
-                if (vibrate) haptics.tick();
-                activeBridge.sendKeyboardPaste();
-                setState(() {
-                  _pastedClipboardRevision = clipboardRevision;
-                });
-              },
-        inputMethodPanels: activeBridge.inputMethodPanels,
-        inputMethodPanel: activeBridge.currentInputMethodPanel,
-        onInputMethod: activeBridge.switchInputMethod,
-        onCandidate: activeBridge.selectInputMethodCandidate,
-        onCandidatePage: (forward) =>
-            activeBridge.turnInputMethodPage(forward: forward),
+    final panel = ShellOskPanel(
+      presentation: widget.presentation,
+      layout: oskLetterLayout(layout.layout, layout.variant),
+      layoutName: layoutName,
+      onNextLayout: onNextLayout,
+      onLanguageKeyHeld: onLanguageKeyHeld,
+      onKeyDown: vibrate ? haptics.tick : null,
+      onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
+      onLongPress: vibrate ? haptics.heavyClick : null,
+      autocorrect: osk.autocorrect,
+      showKeyPopup: osk.keyPopup,
+      split: shape.split,
+      height: shape.height,
+      onKey: (intent) {
+        if (!intent.ctrl && !intent.alt) widget.onTyped?.call();
+        sendShellOskIntent(activeBridge, intent);
+      },
+      onSuperChanged: (pressed) {
+        shell.noteKeyboardSuper(pressed);
+        if (pressed) {
+          activeBridge.pressKeyboardKey('Super');
+        } else {
+          activeBridge.releaseKeyboardKey('Super');
+        }
+      },
+      shortcuts: widget.shortcuts,
+      onShortcutsChanged: widget.onShortcutsChanged,
+      onStripDragStart: widget.onStripDragStart,
+      onStripDragUpdate: widget.onStripDragUpdate,
+      onStripDragEnd: widget.onStripDragEnd,
+      onStripDragCancel: widget.onStripDragCancel,
+      touchpad: touchpadSettings == null
+          ? null
+          : InputDeckTouchpad(bridge: activeBridge, settings: touchpadSettings),
+      stripOverHalves: osk.landscapeStrip == ShellOskLandscapeStrip.halves,
+      // Dictation is off unless the settings turn it on: then the mic
+      // shows when a speech provider is there.
+      speech: osk.dictation && widget.presentation == ShellOskPresentation.sheet
+          ? ref.watch(speechProviderProvider)
+          : null,
+      onDictationSettings: () => launchDenialSettings(ref, page: 'language'),
+      textInputState: activeBridge.currentTextInputState,
+      textInputStates: activeBridge.textInputStates,
+      predictions: activeBridge.textPredictions,
+      onPredict: (word) => activeBridge.requestTextPrediction(
+        serial: word.serial,
+        word: word.word,
+        touchX: word.touchX,
+        touchY: word.touchY,
+        manualCapital: word.manualCapital,
       ),
+      onSwipe: (swipe) {
+        widget.onTyped?.call();
+        activeBridge.requestSwipePrediction(
+          serial: swipe.serial,
+          x: swipe.x,
+          y: swipe.y,
+          milliseconds: swipe.milliseconds,
+        );
+      },
+      clipboardPreview: clipboardPreview,
+      onPasteClipboard: clipboardPreview == null
+          ? null
+          : () {
+              if (vibrate) haptics.tick();
+              activeBridge.sendKeyboardPaste();
+              setState(() {
+                _pastedClipboardRevision = clipboardRevision;
+              });
+            },
+      inputMethodPanels: activeBridge.inputMethodPanels,
+      inputMethodPanel: activeBridge.currentInputMethodPanel,
+      onInputMethod: activeBridge.switchInputMethod,
+      onCandidate: activeBridge.selectInputMethodCandidate,
+      onCandidatePage: (forward) =>
+          activeBridge.turnInputMethodPage(forward: forward),
     );
+    return ShellTrustedControls(child: panel);
   }
 }
 
