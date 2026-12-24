@@ -128,7 +128,11 @@ class _StripKeys extends StatefulWidget {
   /// The row slides in this far, after the suggestions have gone: one
   /// structural move, its first fifth (60 of 300 ms) the suggestions'.
   static const slide = 24.0;
-  static const openCurve = Interval(0.2, 1, curve: Cubic(0.05, 0.7, 0.1, 1));
+  static const openCurve = Interval(
+    0.2,
+    1,
+    curve: Motion.md3EmphasizedDecelerate,
+  );
 
   /// The fade at an edge with more keys past it.
   static const fade = 20.0;

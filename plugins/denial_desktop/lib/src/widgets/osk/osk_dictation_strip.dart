@@ -237,7 +237,7 @@ class _DictationMiddle extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (words.isEmpty)
-          _Waveform(levels: dictation.levels, color: colors.textSecondary)
+          _Waveform(levels: dictation.levels, color: context.shellTheme.level)
         else
           _NewestWords(
             span: TextSpan(
@@ -333,7 +333,7 @@ class _LandingPhrase extends StatelessWidget {
         duration: still
             ? Duration.zero
             : context.shellTheme.tokens.motion.quick,
-        curve: const Cubic(0.3, 0, 0.8, 0.15),
+        curve: Motion.md3EmphasizedAccelerate,
         builder: (context, t, child) => Opacity(
           opacity: 1 - t,
           child: Transform.translate(
