@@ -23,6 +23,8 @@ import 'shell_scale.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../theme/shell_design_tokens.dart';
+
 enum ShellAccentSource { wallpaper, custom }
 
 enum DesktopColorSchemePreference {
@@ -343,6 +345,7 @@ class ShellAppearanceSettings {
     this.accentSource = ShellAccentSource.custom,
     this.customAccentColor = const Color(0xff6b3f73),
     this.fontFamily = '',
+    this.theme = ShellDesignTokens.denialId,
     this.windowCornerRadiusScale = 0.5,
     this.interfaceCornerRadiusScale = 1.2,
     this.panelOpacity = 0.5,
@@ -371,6 +374,10 @@ class ShellAppearanceSettings {
   final ShellAccentSource accentSource;
   final Color customAccentColor;
   final String fontFamily;
+
+  /// The id of the shell's theme (`appearance.theme`): `denial`, Denial's own
+  /// look, or one a plugin contributes. An id this build lacks shows Denial's.
+  final String theme;
 
   /// The corners of windows, on every screen, and the outermost corners of
   /// shell panels, so panels and windows share one shape.
@@ -439,6 +446,7 @@ class ShellAppearanceSettings {
     ShellAccentSource? accentSource,
     Color? customAccentColor,
     String? fontFamily,
+    String? theme,
     double? windowCornerRadiusScale,
     double? interfaceCornerRadiusScale,
     double? panelOpacity,
@@ -468,6 +476,7 @@ class ShellAppearanceSettings {
       accentSource: accentSource ?? this.accentSource,
       customAccentColor: customAccentColor ?? this.customAccentColor,
       fontFamily: fontFamily ?? this.fontFamily,
+      theme: theme ?? this.theme,
       windowCornerRadiusScale:
           windowCornerRadiusScale ?? this.windowCornerRadiusScale,
       interfaceCornerRadiusScale:
@@ -508,6 +517,7 @@ class ShellAppearanceSettings {
       'accentSource': accentSource.name,
       'customAccentColor': customAccentColor.toARGB32(),
       'fontFamily': fontFamily,
+      'theme': theme,
       'windowCornerRadiusScale': windowCornerRadiusScale,
       'interfaceCornerRadiusScale': interfaceCornerRadiusScale,
       'panelOpacity': panelOpacity,
@@ -541,6 +551,7 @@ class ShellAppearanceSettings {
         other.accentSource == accentSource &&
         other.customAccentColor == customAccentColor &&
         other.fontFamily == fontFamily &&
+        other.theme == theme &&
         other.windowCornerRadiusScale == windowCornerRadiusScale &&
         other.interfaceCornerRadiusScale == interfaceCornerRadiusScale &&
         other.panelOpacity == panelOpacity &&
@@ -581,6 +592,7 @@ class ShellAppearanceSettings {
     glass,
     Object.hash(
       applicationThemingEnabled,
+      theme,
       liquidAnimations,
       hideGesturePills,
       appsRealGlass,
@@ -2266,6 +2278,7 @@ class ShellSettings {
           appearanceJson['fontFamily'],
           defaults.appearance.fontFamily,
         ),
+        theme: _themeId(appearanceJson['theme'], defaults.appearance.theme),
         windowCornerRadiusScale: _number(
           appearanceJson['windowCornerRadiusScale'],
           defaults.appearance.windowCornerRadiusScale,
@@ -2821,6 +2834,19 @@ Map<String, Object?> _diffSectionMap(
     section[key] = value;
   }
   return section;
+}
+
+String _themeId(Object? value, String fallback) {
+  if (value is! String) return fallback;
+  final id = value.trim();
+  // Kept as written, known to this build or not, so a build or an app that
+  // has the theme still finds it.
+  if (id.isEmpty ||
+      id.length > 64 ||
+      id.runes.any((rune) => rune < 0x20 || rune == 0x7f)) {
+    return fallback;
+  }
+  return id;
 }
 
 String _fontFamily(Object? value, String fallback) {
