@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -91,7 +93,7 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: colors.hairlineSoft),
+          border: context.shellTheme.flowBorder(),
         ),
         child: ColoredBox(
           color: thumbnail.fit == ScreenshotThumbnailFit.fill
@@ -111,7 +113,7 @@ class ScreenshotPreviewThumbnail extends StatelessWidget {
                     child: bytes.isEmpty
                         ? ColoredBox(
                             color: colors.surfaceContainer,
-                            child: Icon(
+                            child: ShellIcon(
                               Icons.videocam_rounded,
                               size: ScreenshotPreviewMetrics.rowIcon,
                               color: colors.textSecondary,
@@ -316,7 +318,7 @@ class ScreenshotPreviewRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(
+          ShellIcon(
             icon,
             size: ScreenshotPreviewMetrics.rowIcon,
             color: colors.textSecondary,
@@ -430,6 +432,11 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
               ScreenshotPreviewTextButton(
                 label: l10n.screenshotPreviewUndo,
                 onTap: onUndo,
+                // The one Undo is the accent's, where a theme keeps the accent
+                // for such things.
+                color: context.shellTokens.states.accentFills
+                    ? null
+                    : context.shellTheme.onMark,
               ),
             ],
           ],
@@ -445,18 +452,22 @@ class ScreenshotPreviewTextButton extends StatelessWidget {
   const ScreenshotPreviewTextButton({
     required this.label,
     required this.onTap,
+    this.color,
     super.key,
   });
 
   final String label;
   final VoidCallback onTap;
 
+  /// Its label's ink; null for the panel's.
+  final Color? color;
+
   /// Its label's look, and the press target around it: a notification
   /// action's inset and minimum width.
-  static TextStyle style(Color color) => ShellText.cardTitle.copyWith(
-    fontSize: ShellText.base.fontSize,
-    color: color,
-  );
+  static TextStyle style(BuildContext context, Color color) => context
+      .textRoles
+      .cardTitle
+      .copyWith(fontSize: ShellText.base.fontSize, color: color);
   static const double inset = MobileNotificationMetrics.actionHorizontalInset;
   static const double minimumWidth =
       MobileNotificationMetrics.actionMinimumWidth;
@@ -467,7 +478,10 @@ class ScreenshotPreviewTextButton extends StatelessWidget {
     onTap: onTap,
     child: Center(
       widthFactor: 1,
-      child: Text(label, style: style(context.shellColors.panelText)),
+      child: Text(
+        label,
+        style: style(context, color ?? context.shellColors.panelText),
+      ),
     ),
   );
 }
