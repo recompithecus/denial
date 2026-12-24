@@ -1,4 +1,5 @@
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
+import 'package:denial_desktop/src/launcher/photos/photo_search_providers.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_bar.dart';
@@ -151,6 +152,9 @@ Future<GlobalKey> _pumpDrawer(
         homeDrawerHiddenAppsProvider.overrideWith(
           (ref) async => [_app('Welcome')],
         ),
+        // No photo service, as for every Denial user without one: every
+        // test here holds unchanged.
+        photoSearchOpenerProvider.overrideWithValue(() async => null),
       ],
       child: Localizations(
         locale: const Locale('en'),
