@@ -139,9 +139,9 @@ class ShellIconDrawing {
     return text == '-0' ? '0' : text;
   }
 
-  /// Whether any of it shows with a stroke [width] wide. One that does not
-  /// would hide what a button does.
-  bool leavesInk(double width) => _shapes.any((shape) {
+  /// Whether a part of it, strong enough alone, shows with a stroke [width]
+  /// wide. One that does not would hide what a button does.
+  bool isSeen(double width) => _shapes.any((shape) {
     if (shape.opacity < faintestIconOpacity) return false;
     if (!shape.stroked && !shape.filled) return false;
     final lines = flattened(shape.commands);

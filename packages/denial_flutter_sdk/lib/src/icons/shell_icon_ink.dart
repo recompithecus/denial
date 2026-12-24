@@ -3,15 +3,15 @@ import 'dart:ui' show Offset;
 
 import 'shell_icon_outline.dart';
 
-// Whether a theme's drawing leaves any ink: one that is read but shows
-// nothing would hide what a button does, so it counts as missing. It is
+// Whether a theme's drawing can be seen: one that is read but shows nothing,
+// or only faint parts, would hide what a button does, so it counts as missing. It is
 // worked out from the shapes, not from a picture of them, and the apps have
 // the same rule in `icon_ink.rs`; `theme_icons/blank` holds both.
 
 const double _grid = 24;
 
-/// Less than one step of an 8-bit alpha is nothing.
-const double faintestIconOpacity = 1 / 255;
+/// A part fainter than this is only seen beside a stronger one.
+const double faintestIconOpacity = 0.5;
 
 /// Lines across the grid, a quarter of a unit apart, that look for a fill.
 const int _across = 96;

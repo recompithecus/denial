@@ -101,8 +101,8 @@ void main() {
     }
   });
 
-  test('a blank file leaves no ink, and a good one some', () {
-    for (final (folder, inked) in [('blank', false), ('good', true)]) {
+  test('a blank file is not seen, and a good one is', () {
+    for (final (folder, seen) in [('blank', false), ('good', true)]) {
       expect(files(folder), isNotEmpty);
       for (final file in files(folder)) {
         final drawing = ShellIconDrawing.read(file.readAsBytesSync());
@@ -111,11 +111,7 @@ void main() {
           ShellIconFamily.denialStroke,
           ShellIconFamily.widest,
         ]) {
-          expect(
-            drawing.leavesInk(width),
-            inked,
-            reason: '${file.path} at $width',
-          );
+          expect(drawing.isSeen(width), seen, reason: '${file.path} at $width');
         }
       }
     }
@@ -131,7 +127,7 @@ void main() {
             svg.replaceRange(at, at + 1, with_),
         ]) {
           try {
-            ShellIconDrawing.parse(changed).leavesInk(2);
+            ShellIconDrawing.parse(changed).isSeen(2);
           } on FormatException {
             // Refused.
           }
@@ -159,14 +155,14 @@ void main() {
   test('a change of nothing but an opacity is another family', () async {
     String part(num opacity) =>
         '<svg viewBox="0 0 24 24"><path d="M1 1h2" opacity="$opacity"/></svg>';
-    final folder = family('faint', svg: part(0.4));
+    final folder = family('faint', svg: part(0.5));
     final families = ShellIconFamilies();
     final before = (await families.read(folder))!;
-    expect(before.glyph('search')!.parts.single.opacity, 0.4);
+    expect(before.glyph('search')!.parts.single.opacity, 0.5);
     File('$folder/icons/search.svg').writeAsStringSync(part(0.75));
     final after = (await families.read(folder))!;
     expect(after.glyph('search')!.parts.single.opacity, 0.75);
-    expect(after.glyph('close')!.parts.single.opacity, 0.4);
+    expect(after.glyph('close')!.parts.single.opacity, 0.5);
     // The outlines are the same, so the engine keeps its one font.
     expect(after.glyph('search')!.font, before.glyph('search')!.font);
     // Written again without a change, it is the same family.

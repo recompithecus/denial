@@ -201,8 +201,8 @@ typedef _Made = ({
         throw const FormatException('larger than 64 KiB');
       }
       final drawing = ShellIconDrawing.read(File(file.path).readAsBytesSync());
-      if (!drawing.leavesInk(stroke)) {
-        throw const FormatException('it draws nothing');
+      if (!drawing.isSeen(stroke)) {
+        throw const FormatException('it draws nothing, or too faintly');
       }
       return drawing;
     } on FormatException catch (error) {
