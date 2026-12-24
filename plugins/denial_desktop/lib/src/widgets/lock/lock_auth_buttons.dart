@@ -21,7 +21,7 @@ class _MobileLockCancelButton extends StatelessWidget {
             style: ShellText.base.copyWith(
               color: context.shellColors.textSecondary,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.nameWeight(FontWeight.w600),
             ),
           ),
         ),
@@ -38,7 +38,6 @@ class _MobileLockSubmitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       button: true,
       label: label,
@@ -47,7 +46,7 @@ class _MobileLockSubmitButton extends StatelessWidget {
         onTap: onPressed,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: accent.primary,
+            color: context.shellTheme.action,
             borderRadius: context.shellTheme.borderRadius(11),
           ),
           child: SizedBox(
@@ -56,7 +55,7 @@ class _MobileLockSubmitButton extends StatelessWidget {
             child: ShellIcon(
               Icons.arrow_forward_rounded,
               size: 19,
-              color: accent.onPrimary,
+              color: context.shellTheme.onAction,
             ),
           ),
         ),
@@ -88,7 +87,7 @@ class _MobileLockPrimaryButton extends StatelessWidget {
         onTap: enabled ? onPressed : null,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: enabled ? accent.primary : accent.subtle,
+            color: enabled ? context.shellTheme.action : accent.subtle,
             borderRadius: context.shellTheme.borderRadius(14),
           ),
           child: Padding(
@@ -98,9 +97,9 @@ class _MobileLockPrimaryButton extends StatelessWidget {
               textAlign: TextAlign.center,
               style: ShellText.base.copyWith(
                 color: enabled
-                    ? accent.onPrimary
+                    ? context.shellTheme.onAction
                     : context.shellColors.textTertiary,
-                fontWeight: FontWeight.w700,
+                fontWeight: context.nameWeight(FontWeight.w700),
               ),
             ),
           ),
@@ -137,7 +136,9 @@ class _LockActionButtonState extends State<_LockActionButton> {
     final active = widget.enabled && _highlighted;
     final accent = ShellTheme.of(context).accentPalette;
     final foreground = widget.enabled
-        ? (widget.primary ? accent.onPrimary : context.shellColors.textPrimary)
+        ? (widget.primary
+              ? context.shellTheme.onAction
+              : context.shellColors.textPrimary)
         : context.shellColors.textTertiary.withValues(alpha: 0.55);
     return Semantics(
       button: true,
@@ -174,16 +175,12 @@ class _LockActionButtonState extends State<_LockActionButton> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: widget.primary
-                  ? (widget.enabled ? accent.primary : accent.subtle)
+                  ? (widget.enabled ? context.shellTheme.action : accent.subtle)
                   : (active
                         ? context.shellColors.surfaceContainerHighest
                         : context.shellColors.surfaceContainerHigh),
               borderRadius: context.shellTheme.borderRadius(16),
-              border: Border.all(
-                color: active
-                    ? accent.primary
-                    : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: active),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -197,7 +194,7 @@ class _LockActionButtonState extends State<_LockActionButton> {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.base.copyWith(
                       color: foreground,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: context.nameWeight(FontWeight.w800),
                     ),
                   ),
                 ),

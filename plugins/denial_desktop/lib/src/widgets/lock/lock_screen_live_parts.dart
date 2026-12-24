@@ -303,24 +303,19 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: accent.subtle,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox.square(
-                              dimension: 52,
-                              child: ShellIcon(
-                                Icons.person_outline_rounded,
-                                color: accent.primary,
-                                size: 26,
-                              ),
-                            ),
+                          ShellGlyphPlate(
+                            size: 52,
+                            glyph: 26,
+                            icon: Icons.person_outline_rounded,
+                            fill: accent.subtle,
+                            ink: context.shellTheme.tint,
                           ),
                           const SizedBox(height: 42),
                           Text(
                             l10n.lockWelcomeBack,
-                            style: ShellText.statusClock.copyWith(fontSize: 27),
+                            style: context.textRoles.statusClock.copyWith(
+                              fontSize: 27,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -334,7 +329,7 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                           const SizedBox(height: 24),
                           DecoratedBox(
                             decoration: BoxDecoration(
-                              color: accent.primary,
+                              color: context.shellTheme.action,
                               borderRadius: context.shellTheme.borderRadius(16),
                             ),
                             child: Padding(
@@ -348,13 +343,13 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                                   ShellIcon(
                                     Icons.lock_open_rounded,
                                     size: 18,
-                                    color: accent.onPrimary,
+                                    color: context.shellTheme.onAction,
                                   ),
                                   const SizedBox(width: 9),
                                   Text(
                                     l10n.lockUnlock,
-                                    style: ShellText.cardTitle.copyWith(
-                                      color: accent.onPrimary,
+                                    style: context.textRoles.cardTitle.copyWith(
+                                      color: context.shellTheme.onAction,
                                     ),
                                   ),
                                 ],

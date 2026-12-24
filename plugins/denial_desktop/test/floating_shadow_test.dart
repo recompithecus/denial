@@ -1,17 +1,15 @@
 // Every surface that floats casts the theme's shadow, in the pixels drawn:
 // right from its edge, and with nothing above it that clips the shadow away,
 // as a blur's, a Material's or a snapshot's own clip would.
+import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'support/desk_scenes.dart';
-import 'support/pin_reach.dart';
+import 'support/casting_surfaces.dart';
 import 'support/surface_scenes.dart';
 
 ShellDesignTokens _tokens(double alpha) => ShellDesignTokens(
@@ -26,28 +24,6 @@ ShellDesignTokens _tokens(double alpha) => ShellDesignTokens(
     ),
   ),
 );
-
-/// The surfaces on screen that cast a theme's shadow, as they are drawn.
-List<Rect> _casting() {
-  bool themed(List<BoxShadow>? shadows) =>
-      shadows?.any((shadow) => shadow is ShellSurfaceShadow) ?? false;
-  final found = <Rect>[];
-  for (final element in find.byWidgetPredicate((_) => true).evaluate()) {
-    switch (element.widget) {
-      case DecoratedBox(:final ShellSurfaceDecoration decoration)
-          when themed(decoration.boxShadow):
-        found.add(rectOf(element));
-      case RetainedWindowMotion(:final shadows, :final end)
-          when themed(shadows):
-        final box = element.renderObject! as RenderBox;
-        found.add(MatrixUtils.transformRect(box.getTransformTo(null), end));
-      case Material(:final shape?)
-          when '${shape.runtimeType}' == '_TrayMenuShape':
-        found.add(rectOf(element));
-    }
-  }
-  return found;
-}
 
 Future<(ByteData, List<Rect>)> _draw(
   WidgetTester tester,
@@ -65,7 +41,7 @@ Future<(ByteData, List<Rect>)> _draw(
       colors: ShellColorScheme.light,
       backdrop: const Color(0xffe8e4dc),
     );
-    final rects = _casting();
+    final rects = castingRects();
     final board = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(surfaceBoard),
     );
@@ -85,23 +61,7 @@ Future<(ByteData, List<Rect>)> _draw(
 }
 
 void main() {
-  const phone = Size(608, 1344);
-  final scenes = [
-    for (final (:scene, :size) in deskScenes)
-      // The list of outputs opens inside the dashboard.
-      if (scene.name != 'audio-outputs') (scene, size),
-    for (final scene in surfaceScenes)
-      if (const {
-        'banner',
-        'home-hold',
-        'drawer-hold',
-        'folder',
-        'editor',
-      }.contains(scene.name))
-        (scene, phone),
-    (pinScene(password: true, wallpaper: const Color(0xffe8e4dc)), phone),
-  ];
-  for (final (scene, size) in scenes) {
+  for (final (scene, size) in everyFloating(const Color(0xffe8e4dc))) {
     // Drawn on its own: a scene's mouse stays where its test left it.
     late ByteData bare;
     testWidgets('${scene.name} without a shadow', (tester) async {
@@ -117,6 +77,7 @@ void main() {
       // Nothing of it on the surface's own rows, which it is no part of.
       for (final rect in rects) {
         final own = rect.deflate(1);
+        final corner = min(60, rect.shortestSide / 2);
         final others = [
           for (final other in rects)
             if (other != rect)
@@ -129,8 +90,8 @@ void main() {
             final point = Offset(x, y);
             if (!(Offset.zero & size).contains(point)) continue;
             // A round corner is outside it.
-            if ((x - rect.center.dx).abs() > rect.width / 2 - 36 &&
-                (y - rect.center.dy).abs() > rect.height / 2 - 36) {
+            if ((x - rect.center.dx).abs() > rect.width / 2 - corner &&
+                (y - rect.center.dy).abs() > rect.height / 2 - corner) {
               continue;
             }
             if (others.any((other) => other.contains(point))) continue;

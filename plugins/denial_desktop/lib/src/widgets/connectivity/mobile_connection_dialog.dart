@@ -77,7 +77,7 @@ class MobileConnectionDialog extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: theme.accent,
+                  color: theme.tint,
                 ),
               ),
             ),
@@ -85,7 +85,7 @@ class MobileConnectionDialog extends StatelessWidget {
             label: title,
             child: CupertinoSwitch(
               value: powered,
-              activeTrackColor: theme.accentPalette.primary,
+              activeTrackColor: theme.onMark,
               inactiveTrackColor: colors.panelText.withValues(alpha: 0.24),
               onChanged: onToggle == null ? null : (_) => onToggle!(),
             ),
@@ -232,7 +232,7 @@ class ShadeDialogMoreSettings extends StatelessWidget {
           context.l10n.quickSettingsMoreSettings,
           style: ShellText.base.copyWith(
             fontSize: 18,
-            fontWeight: FontWeight.w600,
+            fontWeight: context.nameWeight(FontWeight.w600),
             color: colors.panelText,
           ),
         ),
@@ -266,14 +266,14 @@ class ConnectionScan extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: context.shellTheme.accent,
+                color: context.shellTheme.tint,
               ),
             )
           : ShellIcon(
               stop ? Icons.stop_rounded : Icons.refresh_rounded,
               size: 20,
               color: stop
-                  ? context.shellTheme.accent
+                  ? context.shellTheme.tint
                   : context.shellColors.textSecondary,
             ),
     ),
@@ -405,8 +405,8 @@ class ConnectionEmpty extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: mobile
-                  ? ShellText.cardTitle.copyWith(fontSize: 18)
-                  : ShellText.cardTitle,
+                  ? context.textRoles.cardTitle.copyWith(fontSize: 18)
+                  : context.textRoles.cardTitle,
             ),
             const SizedBox(height: 5),
             Text(
@@ -439,7 +439,7 @@ Widget connectionLoading(BuildContext context) {
       dimension: 25,
       child: CircularProgressIndicator(
         strokeWidth: 2,
-        color: context.shellTheme.accent,
+        color: context.shellTheme.tint,
       ),
     ),
   );

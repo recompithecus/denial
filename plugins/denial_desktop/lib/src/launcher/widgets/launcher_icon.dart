@@ -48,7 +48,7 @@ class LauncherIcon extends StatelessWidget {
           child: ShellIcon(
             glyph,
             size: constraints.biggest.shortestSide * glyphFraction,
-            color: ShellTheme.of(context).accentPalette.primary,
+            color: context.shellTheme.tint,
           ),
         ),
       ),

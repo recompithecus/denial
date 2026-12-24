@@ -123,7 +123,7 @@ class WallpaperDownloadOverlay extends StatelessWidget {
           dimension: 42,
           child: CircularProgressIndicator(
             value: progress > 0.0 ? progress : null,
-            color: ShellTheme.of(context).accentPalette.primary,
+            color: context.shellTheme.tint,
             backgroundColor: context.shellColors.surfaceContainerHighest,
             strokeWidth: 4,
           ),

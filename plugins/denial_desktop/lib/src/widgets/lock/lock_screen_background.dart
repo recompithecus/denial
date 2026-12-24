@@ -183,7 +183,7 @@ class _LockOperatorName extends ConsumerWidget {
         color: color ?? context.shellColors.textPrimary,
         fontSize: _LockStatusIcons.phoneRowHeight,
         height: 1,
-        fontWeight: FontWeight.w600,
+        fontWeight: context.textWeight(FontWeight.w600),
         letterSpacing: 0,
       ),
     );
@@ -257,7 +257,10 @@ class _DesktopPerformanceMetric extends StatelessWidget {
     final temperature = series.temperatureC;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: context.shellColors.surfaceContainerHigh.withValues(alpha: 0.72),
+        color: context.shellTheme.veiled(
+          context.shellColors.surfaceContainerHigh,
+          0.72,
+        ),
         borderRadius: context.shellTheme.borderRadius(11),
       ),
       child: Padding(
@@ -269,7 +272,7 @@ class _DesktopPerformanceMetric extends StatelessWidget {
             const SizedBox(width: 7),
             Text(
               l10n.lockPerformanceMetric(label, value),
-              style: ShellText.cardTitle.copyWith(fontSize: 11),
+              style: context.textRoles.cardTitle.copyWith(fontSize: 11),
             ),
             if (temperature != null) ...[
               const SizedBox(width: 7),
@@ -278,7 +281,7 @@ class _DesktopPerformanceMetric extends StatelessWidget {
                 style: ShellText.base.copyWith(
                   color: context.shellColors.textTertiary,
                   fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: context.textWeight(FontWeight.w700),
                 ),
               ),
             ],

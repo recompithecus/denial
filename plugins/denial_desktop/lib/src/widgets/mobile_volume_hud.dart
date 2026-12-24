@@ -215,12 +215,22 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
     final theme = ShellTheme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final colors = _VolumeColors(
-      smoke: dark ? const Color(0x73000000) : const Color(0x8CFFFFFF),
-      rim: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
+      // Smoke lets the screen through; an opaque theme's panel does not.
+      smoke: theme.opaque
+          ? theme.surface(ShellSurfaceTier.ground)
+          : dark
+          ? const Color(0x73000000)
+          : const Color(0x8CFFFFFF),
+      rim: theme.opaque
+          ? context.shellColors.hairline
+          : dark
+          ? const Color(0x24FFFFFF)
+          : const Color(0x1F000000),
       fill: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
       ink: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
       inkOnFill: dark ? const Color(0xFF111114) : const Color(0xFFF5F5F7),
       shadow: const Color(0x59000000),
+      weight: context.textWeight(FontWeight.w600),
     );
     final percent = (_motion.levelTarget * 100).round();
     final increment = _callVolumeMax == null ? 0.05 : 1 / _callVolumeMax!;
@@ -244,7 +254,9 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
                 _motion,
                 rest,
                 colors,
-                context.floatingShadow(),
+                theme.tokens.elevation.shadow == null
+                    ? null
+                    : context.floatingShadow(),
               ),
             ),
           ),
@@ -380,6 +392,7 @@ class _VolumeColors {
     required this.ink,
     required this.inkOnFill,
     required this.shadow,
+    required this.weight,
   });
 
   final Color smoke;
@@ -388,6 +401,7 @@ class _VolumeColors {
   final Color ink;
   final Color inkOnFill;
   final Color shadow;
+  final FontWeight weight;
 
   @override
   bool operator ==(Object other) =>
@@ -397,10 +411,12 @@ class _VolumeColors {
       other.fill == fill &&
       other.ink == ink &&
       other.inkOnFill == inkOnFill &&
-      other.shadow == shadow;
+      other.shadow == shadow &&
+      other.weight == weight;
 
   @override
-  int get hashCode => Object.hash(smoke, rim, fill, ink, inkOnFill, shadow);
+  int get hashCode =>
+      Object.hash(smoke, rim, fill, ink, inkOnFill, shadow, weight);
 }
 
 /// Every moving part of the indicator, stepped together by one ticker and
@@ -687,8 +703,9 @@ class _VolumeShadowPainter extends CustomPainter {
   final Rect rest;
   final _VolumeColors colors;
 
-  /// The theme's shadow, or empty for the capsule's own.
-  final List<BoxShadow> shadows;
+  /// The theme's shadow, empty where it wants none; null for the capsule's
+  /// own.
+  final List<BoxShadow>? shadows;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -698,7 +715,7 @@ class _VolumeShadowPainter extends CustomPainter {
       capsule,
       Radius.circular(capsule.shortestSide / 2),
     );
-    if (shadows.isNotEmpty) {
+    if (shadows case final shadows?) {
       paintSurfaceShadows(canvas, shape, shadows);
       return;
     }
@@ -826,7 +843,7 @@ class _VolumeCapsulePainter extends CustomPainter {
   final TextDirection textDirection;
 
   /// Laid-out numbers by value and quantized ink color.
-  static final Map<(int, int), TextPainter> _labels = {};
+  static final Map<(int, int, FontWeight), TextPainter> _labels = {};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -915,7 +932,7 @@ class _VolumeCapsulePainter extends CustomPainter {
   }
 
   TextPainter _label(int percent, Color ink) {
-    final key = (percent, ink.toARGB32());
+    final key = (percent, ink.toARGB32(), colors.weight);
     final cached = _labels[key];
     if (cached != null) return cached;
     if (_labels.length >= 128) {
@@ -929,7 +946,7 @@ class _VolumeCapsulePainter extends CustomPainter {
         text: '$percent',
         style: TextStyle(
           fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontWeight: colors.weight,
           color: ink,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),

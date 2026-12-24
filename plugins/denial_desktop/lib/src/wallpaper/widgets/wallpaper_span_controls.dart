@@ -139,7 +139,6 @@ class _WallpaperAlignmentSliderState extends State<WallpaperAlignmentSlider> {
     final value = _value;
     final normalized = (value + 1.0) / 2.0;
     final percentage = (value * 100).round();
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       excludeSemantics: true,
       slider: true,
@@ -181,7 +180,7 @@ class _WallpaperAlignmentSliderState extends State<WallpaperAlignmentSlider> {
             borderRadius: context.shellTheme.borderRadius(ShellRadii.tile),
             border: Border.all(
               color: _focused
-                  ? accent.primary
+                  ? context.shellTheme.focusLine
                   : ShellMediaColors.transparentDark,
             ),
           ),
@@ -189,13 +188,13 @@ class _WallpaperAlignmentSliderState extends State<WallpaperAlignmentSlider> {
             children: [
               SizedBox(
                 width: 84,
-                child: Text(widget.label, style: ShellText.cardTitle),
+                child: Text(widget.label, style: context.textRoles.cardTitle),
               ),
               Expanded(
                 child: RangeBar(
                   icon: widget.icon,
                   value: normalized,
-                  activeColor: accent.primary,
+                  activeColor: context.shellTheme.level,
                   inactiveColor: context.shellColors.wallpaperEffectTrack,
                   onChangeStart: widget.onChangeStart,
                   onChanged: (next) => widget.onChanged(next * 2.0 - 1.0),
@@ -208,7 +207,7 @@ class _WallpaperAlignmentSliderState extends State<WallpaperAlignmentSlider> {
                 child: Text(
                   '$percentage%',
                   textAlign: TextAlign.right,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: context.shellColors.textSecondary,
                   ),
                 ),
@@ -311,9 +310,10 @@ class _ShellIconControlState extends State<_ShellIconControl> {
                       context.shellColors.panelBackground,
                     ),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: widget.selected || highlighted
-                    ? accent.primary
+              border: context.shellTheme.flowBorder(
+                focused: highlighted,
+                own: widget.selected
+                    ? context.shellTheme.actionLine
                     : context.shellColors.hairline,
               ),
             ),

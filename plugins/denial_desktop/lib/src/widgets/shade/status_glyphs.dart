@@ -195,7 +195,7 @@ class _StatusLabel extends StatelessWidget {
           color: color,
           fontSize: metrics.labelSize,
           height: 1,
-          fontWeight: FontWeight.w700,
+          fontWeight: context.textWeight(FontWeight.w700),
           letterSpacing: 0,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),

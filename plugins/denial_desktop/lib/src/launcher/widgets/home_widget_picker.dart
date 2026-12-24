@@ -126,10 +126,11 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                                   Expanded(
                                     child: Text(
                                       l10n.homeWidgetPickerTitle,
-                                      style: ShellText.cardTitle.copyWith(
-                                        color: colors.panelText,
-                                        fontSize: 18,
-                                      ),
+                                      style: context.textRoles.cardTitle
+                                          .copyWith(
+                                            color: colors.panelText,
+                                            fontSize: 18,
+                                          ),
                                     ),
                                   ),
                                   _HeaderIconButton(
@@ -303,7 +304,7 @@ class _AppWidgetGroup extends StatelessWidget {
                 appName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: colors.panelText,
                   fontSize: 15,
                 ),
@@ -439,7 +440,7 @@ class _WidgetPickerCardState extends ConsumerState<_WidgetPickerCard> {
         decoration: BoxDecoration(
           color: colors.chip.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: colors.hairline),
+          border: context.shellTheme.flowBorder(own: colors.hairline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,7 +474,7 @@ class _WidgetPickerCardState extends ConsumerState<_WidgetPickerCard> {
                     widget.entry.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(
+                    style: context.textRoles.cardTitle.copyWith(
                       color: colors.panelText,
                       fontSize: 13,
                     ),
@@ -485,7 +486,7 @@ class _WidgetPickerCardState extends ConsumerState<_WidgetPickerCard> {
                   style: ShellText.base.copyWith(
                     color: colors.textSecondary,
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.textWeight(FontWeight.w600),
                   ),
                 ),
               ],
@@ -580,7 +581,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
           decoration: BoxDecoration(
             color: colors.chip.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.hairline),
+            border: context.shellTheme.flowBorder(own: colors.hairline),
           ),
           child: Row(
             children: [
@@ -596,7 +597,7 @@ class _StoppedProviderCardState extends ConsumerState<_StoppedProviderCard> {
                   children: [
                     Text(
                       widget.provider.providerId,
-                      style: ShellText.cardTitle.copyWith(
+                      style: context.textRoles.cardTitle.copyWith(
                         color: colors.panelText,
                         fontSize: 14,
                       ),

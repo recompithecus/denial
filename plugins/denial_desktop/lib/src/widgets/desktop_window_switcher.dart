@@ -478,10 +478,12 @@ class DesktopWindowSwitcherLayer extends StatelessWidget {
                                           switcher.selectedIndex + 1,
                                           switcher.objectIds.length,
                                         ),
-                                        style: ShellText.cardTitle.copyWith(
-                                          color: _windowSwitcherColors(context)
-                                              .textSecondary,
-                                        ),
+                                        style: context.textRoles.cardTitle
+                                            .copyWith(
+                                              color: _windowSwitcherColors(
+                                                context,
+                                              ).textSecondary,
+                                            ),
                                       ),
                                       const SizedBox(width: 12.0),
                                       Flexible(
@@ -494,11 +496,12 @@ class DesktopWindowSwitcherLayer extends StatelessWidget {
                                                 ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: ShellText.cardTitle.copyWith(
-                                            color: _windowSwitcherColors(
-                                              context,
-                                            ).textPrimary,
-                                          ),
+                                          style: context.textRoles.cardTitle
+                                              .copyWith(
+                                                color: _windowSwitcherColors(
+                                                  context,
+                                                ).textPrimary,
+                                              ),
                                         ),
                                       ),
                                     ],

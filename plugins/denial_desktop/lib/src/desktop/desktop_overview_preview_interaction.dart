@@ -213,7 +213,7 @@ class _DesktopOverviewPreviewInteractionState
                         opacity: widget.selected ? 1.0 : 0.0,
                         child: CustomPaint(
                           painter: _SelectionRingPainter(
-                            color: context.shellTheme.accent,
+                            color: context.shellTheme.focusLine,
                             width:
                                 _selectionRingWidth /
                                 widget.previewScale.clamp(0.05, 4.0),

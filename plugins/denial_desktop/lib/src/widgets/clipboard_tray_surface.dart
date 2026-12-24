@@ -62,7 +62,7 @@ class _ClipboardTraySurface extends ConsumerWidget {
                 colors: [
                   shellTheme.panelColor(
                     Color.alphaBlend(
-                      accent.primary.withValues(alpha: 0.14),
+                      context.shellTheme.wash(0.14),
                       context.shellColors.surfaceContainerLow,
                     ),
                   ),
@@ -332,7 +332,7 @@ class _ClipboardClearAllButton extends StatelessWidget {
         backgroundColor: context.shellColors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
           borderRadius: context.shellTheme.borderRadius(12),
-          side: BorderSide(color: context.shellColors.hairlineSoft),
+          side: context.shellTheme.flowSide(),
         ),
       ),
       icon: clearing

@@ -142,9 +142,10 @@ class _WallpaperLayoutButtonState extends State<_WallpaperLayoutButton> {
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-              border: Border.all(
-                color: highlighted || selected
-                    ? accent.primary
+              border: context.shellTheme.flowBorder(
+                focused: highlighted,
+                own: selected
+                    ? context.shellTheme.actionLine
                     : context.shellColors.hairline,
               ),
             ),
@@ -157,7 +158,9 @@ class _WallpaperLayoutButtonState extends State<_WallpaperLayoutButton> {
                   widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ShellText.cardTitle.copyWith(color: foreground),
+                  style: context.textRoles.cardTitle.copyWith(
+                    color: foreground,
+                  ),
                 ),
               ],
             ),

@@ -60,7 +60,7 @@ class ConnectionPrompt extends StatelessWidget {
               ShellIcon(
                 message == null ? Icons.lock_rounded : Icons.security_rounded,
                 size: mobile ? 26 : 19,
-                color: theme.accent,
+                color: context.shellTheme.tint,
               ),
               const SizedBox(width: 8),
             ],
@@ -70,8 +70,8 @@ class ConnectionPrompt extends StatelessWidget {
                 maxLines: mobile ? null : 1,
                 overflow: mobile ? TextOverflow.visible : TextOverflow.ellipsis,
                 style: mobile
-                    ? ShellText.cardTitle.copyWith(fontSize: 18)
-                    : ShellText.cardTitle,
+                    ? context.textRoles.cardTitle.copyWith(fontSize: 18)
+                    : context.textRoles.cardTitle,
               ),
             ),
           ],
@@ -102,10 +102,9 @@ class ConnectionPrompt extends StatelessWidget {
                 borderRadius: theme.borderRadius(
                   mobile ? ShadeReferenceGeometry.cardRadius : 12,
                 ),
-                border: Border.all(
-                  color: mobile || focusNode.hasFocus
-                      ? theme.accent
-                      : colors.hairline,
+                border: context.shellTheme.flowBorder(
+                  focused: mobile || focusNode.hasFocus,
+                  own: colors.hairline,
                 ),
               ),
               child: KeyboardOnTap(
@@ -124,7 +123,7 @@ class ConnectionPrompt extends StatelessWidget {
                   style: mobile
                       ? theme.text.base.copyWith(fontSize: 18)
                       : theme.text.base,
-                  cursorColor: theme.accent,
+                  cursorColor: context.shellTheme.caret,
                   backgroundCursorColor: colors.textSecondary,
                   selectionColor: theme.accentPalette.container,
                 ),
@@ -139,7 +138,7 @@ class ConnectionPrompt extends StatelessWidget {
             style: ShellText.base.copyWith(
               color: colors.performanceBad,
               fontSize: mobile ? 14 : 10.5,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.textWeight(FontWeight.w600),
             ),
           ),
         ],
@@ -168,9 +167,9 @@ class ConnectionPrompt extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
         borderRadius: theme.borderRadius(16),
-        border: Border.all(
-          color: error == null ? colors.hairlineSoft : colors.performanceBad,
-        ),
+        border: error == null
+            ? theme.flowBorder()
+            : Border.all(color: colors.performanceBad),
       ),
       child: content,
     );
@@ -197,7 +196,6 @@ class _ResponseButtonState extends State<_ResponseButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     final grid = QuickTileDialogGrid.maybeOf(context);
     if (grid != null) {
       return Expanded(
@@ -244,15 +242,13 @@ class _ResponseButtonState extends State<_ResponseButton> {
                   ? context.shellTheme.accentPalette.container
                   : context.shellColors.surfaceContainerHighest,
               borderRadius: context.shellTheme.borderRadius(11),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               child: Text(
                 widget.label,
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: widget.emphasized
                       ? context.shellTheme.accentPalette.onContainer
                       : context.shellColors.textSecondary,

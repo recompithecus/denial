@@ -12,6 +12,15 @@ enum ShellTopBarShape {
   strip,
 }
 
+/// How a glyph beside words is drawn.
+enum ShellGlyphShape {
+  /// On a plate of its own.
+  plate,
+
+  /// Alone, in the second ink.
+  bare,
+}
+
 /// The shapes a theme picks for whole parts of the shell, each from a list
 /// of kinds the shell draws itself: a theme names a kind, it never draws.
 ///
@@ -32,11 +41,17 @@ enum ShellTopBarShape {
 /// until a new field is in the file format too.
 @immutable
 class ShellComponentTokens {
-  const ShellComponentTokens({this.topBar = ShellTopBarShape.cards});
+  const ShellComponentTokens({
+    this.topBar = ShellTopBarShape.cards,
+    this.glyphs = ShellGlyphShape.plate,
+  });
 
   /// Denial's own shapes.
   static const ShellComponentTokens denial = ShellComponentTokens();
 
   /// The desktop's top bar.
   final ShellTopBarShape topBar;
+
+  /// The glyph that leads a row or a header.
+  final ShellGlyphShape glyphs;
 }

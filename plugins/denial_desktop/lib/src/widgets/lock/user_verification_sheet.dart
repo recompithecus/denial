@@ -549,7 +549,9 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                     opacity: reveal,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: context.shellColors.surfaceContainerLow,
+                        color: context.shellTheme.veiled(
+                          context.shellColors.surfaceContainerLow,
+                        ),
                         borderRadius: _sheetCorners(context),
                         border: context.floatingBorder,
                       ),
@@ -567,7 +569,9 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                                     style: ShellText.base.copyWith(
                                       fontSize: 21,
                                       height: 1.15,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: context.nameWeight(
+                                        FontWeight.w600,
+                                      ),
                                       letterSpacing: -0.3,
                                     ),
                                   ),
@@ -606,10 +610,9 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                                           .withValues(alpha: 0.72),
                                       borderRadius: context.shellTheme
                                           .borderRadius(14),
-                                      border: Border.all(
-                                        color: focusNode.hasFocus
-                                            ? accent.primary
-                                            : context.shellColors.hairline,
+                                      border: context.shellTheme.flowBorder(
+                                        focused: focusNode.hasFocus,
+                                        own: context.shellColors.hairline,
                                       ),
                                     ),
                                     child: child,
@@ -639,7 +642,8 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                                                     fontSize: 17,
                                                     letterSpacing: 2.2,
                                                   ),
-                                              cursorColor: accent.primary,
+                                              cursorColor:
+                                                  context.shellTheme.caret,
                                               backgroundCursorColor: context
                                                   .shellColors
                                                   .textTertiary,

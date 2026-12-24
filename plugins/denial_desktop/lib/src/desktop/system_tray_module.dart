@@ -737,7 +737,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     final viewHeight = _menuArea?.height ?? MediaQuery.sizeOf(context).height;
     return MenuStyle(
       backgroundColor: WidgetStatePropertyAll<Color>(
-        context.shellColors.panelBackgroundBottom,
+        theme.veiled(context.shellColors.panelBackgroundBottom),
       ),
       shadowColor: WidgetStatePropertyAll<Color>(context.shellColors.shadow),
       surfaceTintColor: WidgetStatePropertyAll<Color>(

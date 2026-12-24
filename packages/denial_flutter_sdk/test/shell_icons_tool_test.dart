@@ -116,7 +116,7 @@ final c = 'Icon( in a string' "\\"Icon(";
     test('it says what it cannot do', () {
       write(
         widget,
-        "import 'package:a/a.dart';\nfinal a = [Icons.zoom_in, b.codePoint];",
+        "import 'package:a/a.dart';\nfinal a = [ShellGlyphPlate(icon: Icons.zoom_in), b.codePoint];",
       );
       write(tool.twins.first.file, '');
       expect(apply(), [

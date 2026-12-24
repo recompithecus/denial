@@ -264,7 +264,7 @@ class _MobileSplitWindowStageState extends ConsumerState<MobileSplitWindowStage>
                               window.objectId == widget.focusedRootObjectId,
                           borderRadius: borderRadius,
                           focusedBorderColor: theme.focusedWindowBorderEnabled
-                              ? theme.accent.withValues(alpha: 0.6)
+                              ? context.shellTheme.onMark.withValues(alpha: 0.6)
                               : colors.textPrimary.withValues(alpha: 0.24),
                           unfocusedBorderColor: colors.textPrimary.withValues(
                             alpha: 0.08,

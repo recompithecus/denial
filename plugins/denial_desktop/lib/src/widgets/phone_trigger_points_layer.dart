@@ -186,12 +186,12 @@ class _PhoneTriggerPointsLayerState
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: accent.container.withValues(alpha: 0.7),
-              border: Border.all(color: accent.primary, width: 2),
+              border: Border.all(color: context.shellTheme.focusLine, width: 2),
             ),
             child: Center(
               child: Text(
                 side == 0 ? 'L' : 'R',
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: accent.onContainer,
                   fontSize: 22,
                 ),
@@ -236,8 +236,10 @@ class _TriggerEditorButton extends StatelessWidget {
                 ? accent.container
                 : context.shellColors.surfaceContainerHigh,
             borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              own: primary
+                  ? context.shellTheme.actionLine
+                  : context.shellColors.hairline,
             ),
           ),
           child: Padding(
@@ -251,7 +253,7 @@ class _TriggerEditorButton extends StatelessWidget {
                   label,
                   style: ShellText.base.copyWith(
                     color: foreground,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.nameWeight(FontWeight.w600),
                   ),
                 ),
               ],

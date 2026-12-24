@@ -174,7 +174,7 @@ class _NotificationCenterHeader extends StatelessWidget {
     return Row(
       children: [
         if (showTitle) ...[
-          Text(l10n.notificationsTitle, style: ShellText.cardTitle),
+          Text(l10n.notificationsTitle, style: context.textRoles.cardTitle),
           const SizedBox(width: 8),
         ],
         if (unreadCount > 0)
@@ -192,7 +192,7 @@ class _NotificationCenterHeader extends StatelessWidget {
                   style: ShellText.base.copyWith(
                     color: context.shellTheme.accentPalette.onContainer,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: context.textWeight(FontWeight.w800),
                   ),
                 ),
               ),
@@ -272,7 +272,7 @@ class _PrivacyModeSelector extends StatelessWidget {
       style: ShellText.base.copyWith(
         color: context.shellColors.textTertiary,
         fontSize: 11,
-        fontWeight: FontWeight.w600,
+        fontWeight: context.textWeight(FontWeight.w600),
       ),
     );
     final choices = Row(
@@ -348,7 +348,6 @@ class _PrivacyChoiceState extends State<_PrivacyChoice> {
       NotificationPreviewMode.hidden => l10n.notificationsPreviewHidden,
       NotificationPreviewMode.full => l10n.notificationsPreviewFull,
     };
-    final accent = ShellTheme.of(context).accent;
     return Semantics(
       button: true,
       selected: widget.selected,
@@ -390,9 +389,7 @@ class _PrivacyChoiceState extends State<_PrivacyChoice> {
                   ? context.shellTheme.accentPalette.container
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(10),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: Text(
               label,
@@ -405,7 +402,7 @@ class _PrivacyChoiceState extends State<_PrivacyChoice> {
                           : context.shellColors.textSecondary)
                     : context.shellColors.glyphInactive,
                 fontSize: 10.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: context.nameWeight(FontWeight.w700),
               ),
             ),
           ),
@@ -426,7 +423,7 @@ class _DoNotDisturbNotice extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.shellTheme.accentPalette.mutedContainer,
           borderRadius: context.shellTheme.borderRadius(12),
-          border: Border.all(color: context.shellColors.hairlineSoft),
+          border: context.shellTheme.flowBorder(),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
@@ -444,7 +441,7 @@ class _DoNotDisturbNotice extends StatelessWidget {
                   style: ShellText.base.copyWith(
                     color: context.shellTheme.accentPalette.onMutedContainer,
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: context.textWeight(FontWeight.w700),
                   ),
                 ),
               ),
@@ -475,7 +472,7 @@ class _NotificationEmptyState extends StatelessWidget {
             const SizedBox(height: 9),
             Text(
               context.l10n.notificationsAllQuiet,
-              style: ShellText.cardTitle.copyWith(
+              style: context.textRoles.cardTitle.copyWith(
                 color: context.shellColors.textSecondary,
               ),
             ),
@@ -520,7 +517,7 @@ class _NotificationGroupHeader extends StatelessWidget {
               style: ShellText.base.copyWith(
                 color: context.shellColors.textSecondary,
                 fontSize: 11.5,
-                fontWeight: FontWeight.w600,
+                fontWeight: context.textWeight(FontWeight.w600),
                 height: 1.2,
               ),
             ),
@@ -561,7 +558,6 @@ class _CenterIconButtonState extends State<_CenterIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -604,16 +600,16 @@ class _CenterIconButtonState extends State<_CenterIconButton> {
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: ShellIcon(
               widget.icon,
               size: 18,
               color: widget.enabled
                   ? (widget.active
-                        ? context.shellTheme.accentPalette.onContainer
+                        ? context.shellTheme.onGlyph(
+                            context.shellTheme.accentPalette.onContainer,
+                          )
                         : context.shellColors.textSecondary)
                   : context.shellColors.glyphInactive,
             ),

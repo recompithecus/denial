@@ -329,7 +329,10 @@ class _WidgetFrameActions extends ConsumerWidget {
       rect: barRect,
       child: DecoratedBox(
         decoration: ShellSurfaceDecoration(
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.94),
+          color: context.shellTheme.veiled(
+            colors.surfaceContainerHighest,
+            0.94,
+          ),
           borderRadius: BorderRadius.circular(20),
           border: context.floatingBorder,
           boxShadow: context.floatingShadow(
@@ -400,7 +403,7 @@ class _ActionPillButton extends StatelessWidget {
                   style: ShellText.base.copyWith(
                     color: colors.panelText,
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.nameWeight(FontWeight.w600),
                   ),
                 ),
               ),

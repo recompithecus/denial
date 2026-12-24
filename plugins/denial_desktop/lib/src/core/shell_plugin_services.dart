@@ -527,7 +527,7 @@ class _DesktopSystemTray extends ConsumerWidget {
     return SystemTrayModule(
       wrap: wrap,
       horizontal: horizontal,
-      accent: foregroundColor ?? context.shellTheme.accent,
+      accent: foregroundColor ?? context.shellTheme.tint,
       items: itemIds == null
           ? items
           : [for (final id in itemIds!.toSet()) ?byId[id]],

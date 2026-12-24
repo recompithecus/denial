@@ -129,7 +129,7 @@ class HomePageEditor extends StatelessWidget {
                                 SizedBox(height: look.addGap),
                                 Text(
                                   l10n.homeEditorAddPage,
-                                  style: ShellText.cardTitle.copyWith(
+                                  style: context.textRoles.cardTitle.copyWith(
                                     color: ShellMediaColors.lightForeground,
                                   ),
                                 ),
@@ -232,7 +232,6 @@ class _HomePageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final look = context.shellTokens.home.editor;
     final radius = context.shellTheme.borderRadius(look.cardRadius);
     final removeOverhang = overhangOf(context);
@@ -260,7 +259,7 @@ class _HomePageCard extends StatelessWidget {
                   borderRadius: radius,
                   border: Border.all(
                     color: current
-                        ? accent.primary
+                        ? context.shellTheme.focusLine
                         : ShellMediaColors.lightForeground.withValues(
                             alpha: look.cardBorder,
                           ),
@@ -292,7 +291,9 @@ class _HomePageCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: context.shellColors.surfaceContainerHighest,
                       shape: BoxShape.circle,
-                      border: Border.all(color: context.shellColors.hairline),
+                      border: context.shellTheme.flowBorder(
+                        own: context.shellColors.hairline,
+                      ),
                     ),
                     child: ShellIcon(
                       Icons.remove_rounded,
@@ -342,7 +343,6 @@ class _HomeEditorSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
     final l10n = context.l10n;
     final look = theme.tokens.home.editor;
     final radius = BorderRadius.circular(look.islandRadius);
@@ -429,15 +429,15 @@ class _HomeEditorSettings extends StatelessWidget {
                               height: look.doneHeight,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: accent.primary,
+                                color: context.shellTheme.action,
                                 borderRadius: BorderRadius.circular(
                                   look.doneHeight / 2,
                                 ),
                               ),
                               child: Text(
                                 l10n.homeEditorDone,
-                                style: ShellText.cardTitle.copyWith(
-                                  color: accent.onPrimary,
+                                style: context.textRoles.cardTitle.copyWith(
+                                  color: context.shellTheme.onAction,
                                 ),
                               ),
                             ),
@@ -491,19 +491,12 @@ class _HomeEditorSwitch extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: look.rowPadding),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: value ? accent.container : colors.chip,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: look.rowPlate,
-                  child: ShellIcon(
-                    icon,
-                    size: look.rowGlyph,
-                    color: value ? accent.onContainer : colors.panelText,
-                  ),
-                ),
+              ShellGlyphPlate(
+                size: look.rowPlate,
+                glyph: look.rowGlyph,
+                icon: icon,
+                fill: value ? accent.container : colors.chip,
+                ink: value ? accent.onContainer : colors.panelText,
               ),
               SizedBox(width: look.rowGap),
               Expanded(
@@ -512,7 +505,7 @@ class _HomeEditorSwitch extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: ShellText.cardTitle.copyWith(
+                      style: context.textRoles.cardTitle.copyWith(
                         color: colors.panelText,
                       ),
                     ),
@@ -535,17 +528,19 @@ class _HomeEditorSwitch extends StatelessWidget {
                 padding: EdgeInsets.all(look.switchPadding),
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 decoration: BoxDecoration(
-                  color: value ? accent.primary : colors.chip,
+                  color: value ? context.shellTheme.onMark : colors.chip,
                   borderRadius: BorderRadius.circular(
                     look.switchSize.height / 2,
                   ),
                   border: Border.all(
-                    color: value ? accent.primary : colors.hairline,
+                    color: value ? context.shellTheme.onMark : colors.hairline,
                   ),
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: value ? accent.onPrimary : colors.panelText,
+                    color: value
+                        ? context.shellTheme.onMarkInk
+                        : colors.panelText,
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox.square(dimension: look.knob),
@@ -588,19 +583,12 @@ class _HomeEditorAction extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: look.rowPadding),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.chip,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: look.rowPlate,
-                  child: ShellIcon(
-                    icon,
-                    size: look.rowGlyph,
-                    color: colors.panelText,
-                  ),
-                ),
+              ShellGlyphPlate(
+                size: look.rowPlate,
+                glyph: look.rowGlyph,
+                icon: icon,
+                fill: colors.chip,
+                ink: colors.panelText,
               ),
               SizedBox(width: look.rowGap),
               Expanded(
@@ -609,7 +597,7 @@ class _HomeEditorAction extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: ShellText.cardTitle.copyWith(
+                      style: context.textRoles.cardTitle.copyWith(
                         color: colors.panelText,
                       ),
                     ),

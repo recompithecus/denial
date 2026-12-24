@@ -115,9 +115,7 @@ class _QuickSettingsMediaTileState
               decoration: BoxDecoration(
                 color: theme.cardColor(colors.tileOff),
                 borderRadius: BorderRadius.circular(radius),
-                border: glass
-                    ? null
-                    : Border.all(color: colors.hairlineSoft, width: 1),
+                border: glass ? null : theme.flowBorder(),
               ),
               child: Stack(
                 fit: StackFit.expand,
@@ -164,7 +162,9 @@ class _QuickSettingsMediaTileState
                                             color: const Color(0xFFFFFFFF),
                                             fontSize: 17,
                                             height: 1.15,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: context.nameWeight(
+                                              FontWeight.w600,
+                                            ),
                                             letterSpacing: -0.1,
                                             decoration: TextDecoration.none,
                                             shadows: const [
@@ -366,13 +366,12 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [accent.withValues(alpha: 0.38), const Color(0xFF141821)],
+          colors: [context.shellTheme.wash(0.38), const Color(0xFF141821)],
         ),
       ),
       child: Center(

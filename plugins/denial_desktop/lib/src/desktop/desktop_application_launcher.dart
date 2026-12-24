@@ -161,11 +161,7 @@ class _DesktopApplicationLauncherHostState
     if (_results[id] case final result?) return result.buildIcon(context);
     if (_localApps[id] case final app?) {
       return ExcludeSemantics(
-        child: ShellIcon(
-          app.icon,
-          size: 46,
-          color: context.shellTheme.accentPalette.primary,
-        ),
+        child: ShellIcon(app.icon, size: 46, color: context.shellTheme.tint),
       );
     }
     return DeferredAppIcon(iconPath: _desktopApps[id]?.iconPath);

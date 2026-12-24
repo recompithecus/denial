@@ -441,14 +441,18 @@ class _QuickSettingsTilesState extends ConsumerState<QuickSettingsTiles>
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: theme.accent.withValues(alpha: 0.12),
+                          color: context.shellTheme.focusLine.withValues(
+                            alpha: 0.12,
+                          ),
                           borderRadius: BorderRadius.circular(
                             theme.scaledRadius(
                               ShadeReferenceGeometry.cardRadius,
                             ),
                           ),
                           border: Border.all(
-                            color: theme.accent.withValues(alpha: 0.45),
+                            color: context.shellTheme.focusLine.withValues(
+                              alpha: 0.45,
+                            ),
                             width: 1.5,
                           ),
                         ),

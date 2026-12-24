@@ -87,7 +87,7 @@ class _BluetoothErrorNotice extends StatelessWidget {
                   fontSize: QuickTileDialogGrid.maybeOf(context) == null
                       ? 10.5
                       : 14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: context.textWeight(FontWeight.w600),
                 ),
               ),
             ),
@@ -129,7 +129,6 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -169,16 +168,14 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
                   ? context.shellTheme.accentPalette.container
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: widget.busy
                 ? Padding(
                     padding: const EdgeInsets.all(9),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent,
+                      color: context.shellTheme.tint,
                     ),
                   )
                 : ShellIcon(
@@ -186,7 +183,9 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
                     size: 18,
                     color: widget.enabled
                         ? widget.active
-                              ? context.shellTheme.accentPalette.onContainer
+                              ? context.shellTheme.onGlyph(
+                                  context.shellTheme.accentPalette.onContainer,
+                                )
                               : context.shellColors.textSecondary
                         : context.shellColors.glyphInactive,
                   ),
@@ -219,7 +218,6 @@ class _BluetoothInlineButtonState extends State<_BluetoothInlineButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -255,7 +253,9 @@ class _BluetoothInlineButtonState extends State<_BluetoothInlineButton> {
             height: QuickTileDialogGrid.maybeOf(context) == null ? 30 : 48,
             decoration: BoxDecoration(
               borderRadius: context.shellTheme.borderRadius(9),
-              border: _focused ? Border.all(color: accent) : null,
+              border: _focused
+                  ? Border.all(color: context.shellTheme.focusLine)
+                  : null,
             ),
             child: ShellIcon(
               widget.icon,

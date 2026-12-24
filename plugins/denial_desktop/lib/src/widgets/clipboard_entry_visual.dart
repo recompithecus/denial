@@ -175,14 +175,14 @@ class _ClipboardFileTile extends ConsumerWidget {
                             ? Icons.folder_rounded
                             : Icons.insert_drive_file_rounded,
                         size: 24,
-                        color: accent.primary,
+                        color: context.shellTheme.tint,
                       )
                     : thumbnail.when(
                         data: (bytes) => bytes == null
                             ? ShellIcon(
                                 Icons.image_outlined,
                                 size: 24,
-                                color: accent.primary,
+                                color: context.shellTheme.tint,
                               )
                             : Image.memory(
                                 bytes,
@@ -194,7 +194,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                                 errorBuilder: (_, _, _) => ShellIcon(
                                   Icons.broken_image_outlined,
                                   size: 23,
-                                  color: accent.primary,
+                                  color: context.shellTheme.tint,
                                 ),
                               ),
                         loading: () => const Center(
@@ -206,7 +206,7 @@ class _ClipboardFileTile extends ConsumerWidget {
                         error: (_, _) => ShellIcon(
                           Icons.broken_image_outlined,
                           size: 23,
-                          color: accent.primary,
+                          color: context.shellTheme.tint,
                         ),
                       ),
               ),
@@ -307,7 +307,6 @@ BoxDecoration _clipboardNoteDecoration(
   required bool lifted,
 }) {
   final theme = ShellTheme.of(context);
-  final accent = theme.accentPalette;
   final raised = highlighted || lifted;
   final tint = entry.active
       ? 0.16
@@ -321,13 +320,13 @@ BoxDecoration _clipboardNoteDecoration(
       colors: [
         theme.cardColor(
           Color.alphaBlend(
-            accent.primary.withValues(alpha: tint),
+            context.shellTheme.wash(tint),
             context.shellColors.surfaceContainerLow.withValues(alpha: 1),
           ),
         ),
         theme.cardColor(
           Color.alphaBlend(
-            accent.primary.withValues(alpha: tint * 0.3),
+            context.shellTheme.wash(tint * 0.3),
             context.shellColors.panelBackgroundBottom.withValues(alpha: 1),
           ),
         ),
@@ -335,7 +334,7 @@ BoxDecoration _clipboardNoteDecoration(
     ),
     borderRadius: context.shellTheme.borderRadius(18),
     border: Border.all(
-      color: accent.primary.withValues(
+      color: context.shellTheme.tint.withValues(
         alpha: entry.active
             ? 0.48
             : raised

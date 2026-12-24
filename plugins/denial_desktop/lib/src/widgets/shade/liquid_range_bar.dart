@@ -182,13 +182,10 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
             ? colors.hairlineSoft
             : colors.hairlineSoft.withValues(alpha: 0),
       ),
-      fill: dim(states.accentFills ? theme.accent : colors.textSecondary),
+      fill: dim(theme.level),
       ink: dim(colors.panelText),
-      inkOnFill: dim(
-        states.accentFills
-            ? theme.accentPalette.onPrimary
-            : colors.panelBackground.withValues(alpha: 1),
-      ),
+      inkOnFill: dim(theme.onLevel),
+      weight: context.textWeight(FontWeight.w600),
     );
     String read(double value) =>
         widget.valueText?.call(value) ?? '${(value * 100).round()}%';
@@ -363,6 +360,7 @@ class _LiquidBarColors {
     required this.fill,
     required this.ink,
     required this.inkOnFill,
+    required this.weight,
   });
 
   final Color track;
@@ -370,6 +368,7 @@ class _LiquidBarColors {
   final Color fill;
   final Color ink;
   final Color inkOnFill;
+  final FontWeight weight;
 
   @override
   bool operator ==(Object other) =>
@@ -378,10 +377,11 @@ class _LiquidBarColors {
       other.rim == rim &&
       other.fill == fill &&
       other.ink == ink &&
-      other.inkOnFill == inkOnFill;
+      other.inkOnFill == inkOnFill &&
+      other.weight == weight;
 
   @override
-  int get hashCode => Object.hash(track, rim, fill, ink, inkOnFill);
+  int get hashCode => Object.hash(track, rim, fill, ink, inkOnFill, weight);
 }
 
 class _LiquidBarMotion extends ChangeNotifier {
@@ -548,9 +548,10 @@ class _LiquidBarPainter extends CustomPainter {
   final double iconSize;
   final TextDirection textDirection;
 
-  /// Laid-out glyphs by text, font, size and base ink; fades modulate opacity at
+  /// Laid-out glyphs by text, font, size, base ink and weight; fades modulate opacity at
   /// paint time so they do not thrash this cache.
-  static final Map<(String, String?, double, int), TextPainter> _glyphs = {};
+  static final Map<(String, String?, double, int, FontWeight?), TextPainter>
+  _glyphs = {};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -644,7 +645,7 @@ class _LiquidBarPainter extends CustomPainter {
           color: color,
           fontFamily: icon?.fontFamily,
           package: icon?.fontPackage,
-          fontWeight: icon == null ? FontWeight.w600 : null,
+          fontWeight: icon == null ? colors.weight : null,
           fontFeatures: icon == null
               ? const [FontFeature.tabularFigures()]
               : null,
@@ -658,6 +659,7 @@ class _LiquidBarPainter extends CustomPainter {
       style.fontFamily,
       style.fontSize!,
       style.color!.toARGB32(),
+      style.fontWeight,
     );
     final cached = _glyphs[key];
     if (cached != null) return cached;
