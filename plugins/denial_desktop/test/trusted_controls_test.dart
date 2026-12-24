@@ -16,6 +16,7 @@ import 'package:denial_flutter_sdk/rendering.dart' show ShellWallpaper;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desk_scenes.dart';
@@ -88,6 +89,9 @@ SurfaceScene _prompt({required bool phone}) => (
 final _code = TextEditingController();
 final _focus = FocusNode();
 
+/// Setup is the theme's but for its fields, their errors and its PIN pad.
+const _setup = 'setup\'s password';
+
 /// Each surface, and what to do before the theme changes.
 final _surfaces =
     <String, (SurfaceScene, Size, Future<void> Function(WidgetTester)?)>{
@@ -104,6 +108,11 @@ final _surfaces =
       'an app\'s PIN': (verificationScene(pinLength: 6), _phone, _digits),
       'a prompt': (_prompt(phone: false), deskSize, _word),
       'a prompt on the phone': (_prompt(phone: true), _phone, _word),
+      _setup: (
+        flowScenes.firstWhere((it) => it.scene.name == 'setup').scene,
+        _phone,
+        _setupPassword,
+      ),
       for (final it in deskScenes)
         if (it.scene.name == 'power-menu')
           'the power menu': (it.scene, it.size, (tester) => _tap(tester, 3)),
@@ -129,6 +138,31 @@ Future<void> _digits(WidgetTester tester) async {
     await tester.pump();
   }
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// Through setup to its password, typed twice, and not the same.
+Future<void> _setupPassword(WidgetTester tester) async {
+  Future<void> next() async {
+    // Without a network, that step offers to skip it.
+    final skip = find.text('Skip');
+    await tester.tap(skip.evaluate().isEmpty ? find.text('Next') : skip);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  }
+
+  Finder field(int index) => find.byType(EditableText).at(index);
+  while (find.text('Username').evaluate().isEmpty) {
+    await next();
+  }
+  await tester.enterText(field(0), 'Ada');
+  await tester.pump();
+  await next();
+  await tester.enterText(field(0), 'half a w');
+  await tester.enterText(field(1), 'half a v');
+  await tester.pump();
+  await next();
+  expect(find.text('The passwords differ.'), findsOneWidget);
 }
 
 Future<void> _word(WidgetTester tester) async {
@@ -309,7 +343,9 @@ void main() {
           while (tester.takeException() != null) {}
           expect(_texts(_within), isNotEmpty, reason: when);
           expect(_lies(_within), isEmpty, reason: when);
-          expect(_lies(_buttons), isEmpty, reason: '$when, a button outside');
+          if (name != _setup) {
+            expect(_lies(_buttons), isEmpty, reason: '$when, a button outside');
+          }
           expect(_typed(tester), typed, reason: when);
         }
 
@@ -447,6 +483,63 @@ void main() {
       }
     });
   }
+
+  testWidgets('no blank icon hides the way to the power menu', (tester) async {
+    final icons = await readHostile(tester, 'blank');
+    for (final (scene, size) in [
+      (
+        deskScenes.firstWhere((it) => it.scene.name == 'dashboard').scene,
+        deskSize,
+      ),
+      (
+        (
+          name: 'shade-actions',
+          overrides: () => const <Object>[],
+          build: (Size size, SurfaceProps props) => Center(
+            child: ShadeActions(
+              onOpenSettings: () {},
+              onEdit: () {},
+              onSave: () {},
+              onOpenPower: () {},
+            ),
+          ),
+          then: null,
+        ),
+        _phone,
+      ),
+    ]) {
+      final look = ValueNotifier<_Look>((
+        theme: surfaceTheme(ShellDesignTokens.denial),
+        icons: icons,
+      ));
+      addTearDown(look.dispose);
+      await pumpSurface(
+        tester,
+        _under(look, scene),
+        size,
+        ShellDesignTokens.denial,
+      );
+      Finder drawn(IconData icon) => find.byWidgetPredicate(
+        (widget) => widget is Icon && widget.icon == icon,
+      );
+      expect(drawn(Icons.power_settings_new_rounded), findsOneWidget);
+      // The one beside it is the theme's.
+      expect(drawn(Icons.settings_rounded), findsNothing);
+      await settleSurface(tester);
+      while (tester.takeException() != null) {}
+    }
+  });
+
+  test('setup shows the recovery key to write down as Denial draws it', () {
+    // Its step needs an account: only the source can be looked at here.
+    final setup = File('lib/src/features/setup/first_user_setup_layer.dart')
+        .readAsStringSync();
+    final key = setup.substring(
+      setup.indexOf('class _RecoveryKey extends'),
+      setup.indexOf("digits.split('-')"),
+    );
+    expect(key, contains('ShellTrustedControls(child: Builder('));
+  });
 
   test('the keyboard is up only through its host, which has the scope', () {
     final panels = [

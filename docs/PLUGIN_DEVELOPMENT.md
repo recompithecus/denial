@@ -942,7 +942,8 @@ Nothing from a package's files is drawn where someone unlocks, types, proves who
 they are, allows or refuses something, or restarts or switches off: the PIN and
 SIM pads, the password panels, an app's request to confirm who you are, the hint
 after a rejected finger, the keyboard with its popups and candidates, the prompts
-for a pairing or a network, and the power menus. An icon can be blank and a font
+for a pairing or a network, the power menus and the buttons that open them, and
+setup's fields, errors and recovery key. An icon can be blank and a font
 can draw one digit as another, and the shell cannot tell. There the icons are
 Denial's own: Material glyphs, or line icons where the theme has
 `components.glyphs: bare` or, on the keyboard, `components.keyboard: flat`. The
