@@ -88,6 +88,8 @@ mod system_sensor;
 mod automatic_brightness;
 #[path = "deniald/call_proximity.rs"]
 mod call_proximity;
+#[path = "deniald/extra_dim.rs"]
+mod extra_dim;
 use denial_color::output_color;
 use denial_color::plane_color;
 #[path = "deniald/output_control.rs"]
