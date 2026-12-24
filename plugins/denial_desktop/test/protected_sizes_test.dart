@@ -15,6 +15,7 @@ import 'support/flow_scenes.dart';
 import 'support/pin_reach.dart';
 import 'support/file_sizes.dart';
 import 'support/protected_scenes.dart';
+import 'support/setup_scenes.dart';
 import 'support/surface_scenes.dart';
 
 const _sizes = [Size(360, 640), Size(608, 1344)];
@@ -32,6 +33,9 @@ final _scenes = <String, SurfaceScene>{
   'an app\'s PIN': verificationScene(pinLength: 6),
   'an app\'s password': verificationScene(),
   'setup': _named(flowScenes, 'setup'),
+  // The greeting has nothing to press.
+  for (final page in SetupPage.values)
+    if (page != SetupPage.greeting) 'setup, ${page.name}': setupScene(page),
   'the hold menu': removable(
     surfaceScenes.firstWhere((it) => it.name == 'home-hold'),
   ),
@@ -110,6 +114,8 @@ Future<_Controls> _shown(
   Size size,
   ShellDesignTokens tokens,
 ) async {
+  // Setup starts from its first page each time.
+  if (scene.startsWith('setup,')) await settleSurface(tester);
   await pumpSurface(tester, _scenes[scene]!, size, tokens);
   while (tester.takeException() != null) {}
   return _controls();

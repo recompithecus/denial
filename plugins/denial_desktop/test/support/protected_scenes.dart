@@ -19,6 +19,7 @@ import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_top_bar/src/strip/strip_look.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,7 @@ import 'floating_scenes.dart';
 import 'flow_scenes.dart';
 import 'osk_board.dart';
 import 'pin_reach.dart';
+import 'setup_scenes.dart';
 import 'surface_scenes.dart';
 
 part 'protected_states.dart';

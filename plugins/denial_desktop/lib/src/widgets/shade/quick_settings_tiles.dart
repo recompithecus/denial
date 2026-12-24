@@ -208,7 +208,8 @@ class _QuickTileState extends State<QuickTile>
         ? theme.markOn(
             own,
             ground: ground,
-            off: under.last,
+            // At rest: a finger on it must not change what is on.
+            off: _offFill(context, pressed: false),
             ink: on.glyph,
             rest: off.glyph,
           )
@@ -286,9 +287,9 @@ class _QuickTileState extends State<QuickTile>
   Color _onFill = const Color(0x00000000);
 
   /// The fill of the tile while it is off.
-  Color _offFill(BuildContext context) {
+  Color _offFill(BuildContext context, {bool? pressed}) {
     final theme = context.shellTheme;
-    return _press.value
+    return pressed ?? _press.value
         ? theme.surface(ShellSurfaceTier.tier2)
         : QuickTileDialogGrid.maybeOf(context) != null
         ? theme.colors.panelText.withValues(

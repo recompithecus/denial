@@ -1,5 +1,28 @@
 part of 'protected_scenes.dart';
 
+/// A finger that stays on [words].
+Future<void> _holdWords(WidgetTester tester, String words) async {
+  final finger = await tester.startGesture(
+    tester.getCenter(find.text(words).first),
+  );
+  holdPointer(finger.cancel);
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// A mouse that stays on [words], its button down.
+Future<void> _pointAt(WidgetTester tester, String words) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  final at = tester.getCenter(find.text(words).first);
+  await mouse.addPointer(location: Offset.zero);
+  await mouse.moveTo(at);
+  await mouse.down(at);
+  holdPointer(() async {
+    await mouse.cancel();
+    await mouse.removePointer();
+  });
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 /// The letter [key] held until its accents show.
 Future<void> _hold(WidgetTester tester, String key) async {
   final cap = find.byWidgetPredicate(
@@ -175,6 +198,55 @@ const _candidates = DenialInputMethodPanel(
 final protectedStates =
     <String, (SurfaceScene, Size, Future<void> Function(WidgetTester)?)>{
       'an empty PIN pad': (pinScene(), protectedPhone, null),
+      for (final word in ['Allow', 'Deny']) ...{
+        'a prompt on the phone, $word held': (
+          _prompt(phone: true),
+          protectedPhone,
+          (tester) => _holdWords(tester, word),
+        ),
+        'a prompt, $word under a pointer': (
+          _prompt(phone: false),
+          protectedPhone,
+          (tester) => _pointAt(tester, word),
+        ),
+      },
+      for (final (scene, word) in [
+        ('wifi-dialog', 'Harbour'),
+        ('wifi-dialog', 'Harbour 5G'),
+        ('bluetooth-dialog', 'Headphones'),
+        ('bluetooth-dialog', 'Keyboard'),
+      ])
+        '$word on the phone, held': (
+          _named(floatingScenes, scene),
+          protectedPhone,
+          (tester) => _holdWords(tester, word),
+        ),
+      for (final word in ['Harbour', 'Harbour 5G'])
+        '$word on the desk, under a pointer': (
+          _named(floatingScenes, 'wifi'),
+          deskSize,
+          (tester) => _pointAt(tester, word),
+        ),
+      for (final word in ['Headphones', 'Keyboard'])
+        '$word on the desk, under a pointer': (
+          _bluetoothOnTheDesk,
+          deskSize,
+          (tester) => _pointAt(tester, word),
+        ),
+      for (final (page, name) in [
+        (SetupPage.recovery, 'offers a recovery key'),
+        (SetupPage.key, 'shows the recovery key'),
+        (SetupPage.fingers, 'asks for a finger'),
+        (SetupPage.touching, 'reads a finger'),
+        (SetupPage.touched, 'has read a finger'),
+        (SetupPage.greeting, 'greets'),
+      ])
+        'setup $name': (setupScene(page), protectedPhone, null),
+      'the recovery key on a low screen': (
+        setupScene(SetupPage.key),
+        const Size(640, 480),
+        null,
+      ),
       'a password refused': (
         pinScene(password: true, over: true, wrong: 'Wrong password'),
         protectedPhone,

@@ -49,6 +49,7 @@ const _files = [
   'widgets/connectivity/wifi_network_list.dart',
   'widgets/shade/shade_buttons.dart',
   'features/setup/first_user_setup_layer.dart',
+  'features/setup/setup_recovery_key.dart',
   'launcher/widgets/home_app_menu_layer.dart',
   'launcher/widgets/app_menu_panel.dart',
 ];
@@ -57,12 +58,8 @@ const _files = [
 const _unseen = {
   'ShellOskHost':
       'its scope is keyboardScene\'s; trusted_package_test shows it',
-  // Setup after the account is made, which only the system's helper does.
-  '_RecoveryKey': 'setup\'s last pages',
-  '_Starting': 'setup\'s last pages',
-  '_FingerprintRing': 'setup\'s last pages',
-  '_SensorRing': 'setup\'s last pages',
-  '_Caption': 'setup\'s last pages',
+  // Its place is a file of the system's, which no test has.
+  '_SensorRing': 'the ring round the sensor while a finger is read',
 };
 
 final _class = RegExp(

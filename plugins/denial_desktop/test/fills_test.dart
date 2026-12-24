@@ -83,7 +83,16 @@ void main() {
         in protectedPackages.entries) {
       testWidgets('$name can be read: $package', (tester) async {
         // Opaque: what shows through a panel is the user's to set.
-        final tokens = tokensOf(section).withSurfaces(ShellSurfaces.opaque);
+        // A finger that rests moves a control up a tier.
+        final held = name.contains('held') || name.contains('under a');
+        final tokens = tokensOf({
+          ...section,
+          if (held)
+            'states': {
+              ...?section['states'] as Map<String, Object?>?,
+              'pressTier': true,
+            },
+        }).withSurfaces(ShellSurfaces.opaque);
         await pumpSurface(
           tester,
           (
