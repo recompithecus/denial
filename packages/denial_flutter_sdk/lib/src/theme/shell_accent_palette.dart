@@ -123,7 +123,11 @@ ColorScheme _accentColorScheme(
     surface: colors.background,
   ).copyWith(
     primary: primary,
-    onPrimary: rule.onAccent(primary, colors) ?? _contrastForeground(primary),
+    // A rule may ask for so little that the ink is the accent's own colour.
+    onPrimary: switch (rule.onAccent(primary, colors)) {
+      null => _contrastForeground(primary),
+      final ink => shellInkOn(ink, [primary]),
+    },
   );
 }
 

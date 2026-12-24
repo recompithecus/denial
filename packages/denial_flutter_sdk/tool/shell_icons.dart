@@ -8,6 +8,8 @@
 // In the folders of the lock and the keyboard it becomes `ShellBuiltInIcon(`:
 // no theme draws a control that unlocks, types or confirms who someone is.
 //
+// What a single tap deletes or removes ([removals], [removers]) is one too.
+//
 // It leaves for a person, and says so with exit code 1: an `Icons.x` that no
 // line of shell_icon_meanings.dart gives a meaning, a glyph painted by hand,
 // a place in [twins] that upstream has moved, and an icon that a theme draws
@@ -108,6 +110,104 @@ const informs = <String, (int, String)>{
   ),
 };
 
+/// A tap that deletes or removes something at once, whose icon no theme
+/// draws either: the file, and what stands before the icon there. In [flag]
+/// the icon is drawn by a button that has others too, told by `removes`.
+typedef Removal = ({String file, String before, String icon, bool flag});
+
+const List<Removal> removals = [
+  (
+    file: '$_src/widgets/shade/mobile_notification_history_rows.dart',
+    before: 'label: context.l10n.notificationsClearAll, icon: ',
+    icon: 'clear_all_rounded',
+    flag: true,
+  ),
+  (
+    file: '$_src/widgets/notification_center.dart',
+    before: 'label: l10n.notificationsClearAll, icon: ',
+    icon: 'clear_all_rounded',
+    flag: true,
+  ),
+  (
+    file: '$_src/widgets/notification_card.dart',
+    before: 'label: l10n.notificationDismiss, icon: ',
+    icon: 'close_rounded',
+    flag: true,
+  ),
+  (
+    file: '$_src/widgets/mobile_notification_group.dart',
+    before: 'label: context.l10n.notificationDismiss, icon: ',
+    icon: 'close_rounded',
+    flag: true,
+  ),
+  (
+    file: '$_src/widgets/clipboard_history_card.dart',
+    before: 'ShellBuiltInIcon( ',
+    icon: 'close_rounded',
+    flag: false,
+  ),
+  (
+    file: '$_src/widgets/clipboard_tray_surface.dart',
+    before: 'ShellBuiltInIcon( ',
+    icon: 'clear_all_rounded',
+    flag: false,
+  ),
+  (
+    file: '$_src/launcher/widgets/home_resize_frame.dart',
+    before: 'icon: ',
+    icon: 'delete_outline_rounded',
+    flag: true,
+  ),
+  (
+    file: '$_src/launcher/widgets/home_page_editor.dart',
+    before: 'ShellBuiltInIcon( ',
+    icon: 'remove_rounded',
+    flag: false,
+  ),
+];
+
+/// The buttons and menus that pick by what a tap does, by the words that do.
+const removers = <({String file, String words})>[
+  (
+    file: '$_src/widgets/shade/mobile_notification_history_rows.dart',
+    words: 'removes ? ShellBuiltInIcon(',
+  ),
+  (
+    file: '$_src/widgets/notification_center.dart',
+    words: 'widget.removes ? ShellBuiltInIcon(',
+  ),
+  (
+    file: '$_src/widgets/notification_card_controls.dart',
+    words: 'widget.removes ? ShellBuiltInIcon(',
+  ),
+  (
+    file: '$_src/launcher/widgets/home_resize_frame.dart',
+    words: 'removes ? ShellBuiltInIcon(',
+  ),
+  (
+    file: '$_src/launcher/widgets/home_app_menu_layer.dart',
+    words:
+        'final removes = row == _Row.removeFromHome || row == _Row.uninstall;',
+  ),
+  (
+    file: '$_src/launcher/widgets/home_app_menu_layer.dart',
+    words: 'icon: removes ? ShellBuiltInIcon(',
+  ),
+  (
+    file: '$_src/launcher/widgets/home_app_menu_layer.dart',
+    words: 'return row == _Row.uninstall ? ShellTrustedControls(',
+  ),
+  (
+    file: '$_src/launcher/widgets/app_menu_panel.dart',
+    words:
+        'widget.option.kind == AppMenuOptionKind.uninstall ? ShellBuiltInIcon(',
+  ),
+  (
+    file: '$_src/launcher/widgets/app_menu_panel.dart',
+    words: 'child: option.kind == AppMenuOptionKind.uninstall ? ShellTrustedControls(',
+  ),
+];
+
 final _themed = RegExp(
   r'(?<![\w.$])(?:ShellIcon|ShellMeaningIcon|ShellGlyphPlate|ShellIconScope)'
   r'(?=[(.])',
@@ -194,6 +294,29 @@ Outcome run(Directory repo) {
       libraries.add(library(file));
     } else if (source == null || !at('ShellIcons.$twin').hasMatch(source)) {
       left.add('$file: "$ahead" no longer stands before Icons.$icon');
+    }
+  }
+
+  // [words] with any space between them, or none beside a bracket.
+  RegExp said(String words) =>
+      RegExp(words.trim().split(' ').map(RegExp.escape).join(r'\s*'));
+  for (final (:file, before: ahead, :icon, :flag) in removals) {
+    final source = after[file];
+    final places = source == null
+        ? const <Match>[]
+        : RegExp(
+            '${said(ahead).pattern}\\s*Icons\\.$icon\\b,?(\\s*removes: true,)?',
+          ).allMatches(source).toList();
+    if (places.isEmpty || (flag && places.any((place) => place[1] == null))) {
+      left.add(
+        '$file: Icons.$icon removes something at one tap: it is a '
+        'ShellBuiltInIcon, or its button has `removes: true`',
+      );
+    }
+  }
+  for (final (:file, :words) in removers) {
+    if (!said(words).hasMatch(after[file] ?? '')) {
+      left.add('$file: no longer says "$words" for what removes something');
     }
   }
 

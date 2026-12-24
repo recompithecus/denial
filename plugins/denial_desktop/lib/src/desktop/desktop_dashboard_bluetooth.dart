@@ -172,7 +172,14 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                         device.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.shellTheme.text.cardTitle,
+                        style: context.shellTheme.text.cardTitle.copyWith(
+                          color: device.connected
+                              ? context.shellTheme.inkOn(
+                                  context.shellColors.textPrimary,
+                                  [accent.container],
+                                )
+                              : null,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(

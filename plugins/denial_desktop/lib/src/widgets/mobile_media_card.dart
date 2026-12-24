@@ -534,7 +534,7 @@ class _MediaCardButton extends StatelessWidget {
     );
     final Color color;
     if (!enabled) {
-      color = colors.glyphInactive;
+      color = context.shellTheme.inactiveInk;
     } else if (prominent) {
       color = context.shellTheme.onAction;
     } else {

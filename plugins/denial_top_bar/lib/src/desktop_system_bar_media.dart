@@ -654,7 +654,7 @@ class _MediaControlButtonState extends State<_MediaControlButton> {
                   ? widget.prominent
                         ? context.shellTheme.onAction
                         : context.shellColors.textPrimary
-                  : context.shellColors.glyphInactive,
+                  : context.shellTheme.inactiveInk,
             ),
           ),
         ),

@@ -219,7 +219,13 @@ class _RangeBarState extends State<RangeBar> {
                               widget.icon,
                               color: clamped > 0.72
                                   ? context.shellTheme.onLevel
-                                  : context.shellColors.panelText,
+                                  : context.shellTheme.inkOn(
+                                      context.shellColors.panelText,
+                                      [
+                                        context.shellColors.panelBackground,
+                                        widget.inactiveColor,
+                                      ],
+                                    ),
                               size: 25,
                             ),
                           ),
@@ -362,7 +368,13 @@ class _VerticalRangeBarState extends State<VerticalRangeBar> {
                           size: 24 * widget.iconScale,
                           color: value >= 0.18
                               ? context.shellTheme.onLevel
-                              : context.shellColors.panelText,
+                              : context.shellTheme.inkOn(
+                                  context.shellColors.panelText,
+                                  [
+                                    context.shellColors.panelBackground,
+                                    widget.inactiveColor,
+                                  ],
+                                ),
                         ),
                       ),
                     ],

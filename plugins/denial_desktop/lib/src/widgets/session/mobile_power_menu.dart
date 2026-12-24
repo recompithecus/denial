@@ -223,9 +223,18 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
         : powerOff
         ? (
             colors.performanceBad.withValues(alpha: 0.18),
-            context.shellTheme.badOnTint(0.18, colors.panelBackground),
+            context.shellTheme.badOnTint(
+              0.18,
+              context.shellTheme.panelColor(colors.panelBackground),
+            ),
           )
-        : (context.shellTheme.disc(accent.container), accent.onContainer);
+        : (
+            context.shellTheme.disc(accent.container),
+            context.shellTheme.inkOn(accent.onContainer, [
+              context.shellTheme.panelColor(colors.panelBackground),
+              context.shellTheme.disc(accent.container),
+            ]),
+          );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.tile;

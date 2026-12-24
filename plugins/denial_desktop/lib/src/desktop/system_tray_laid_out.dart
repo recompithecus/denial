@@ -99,12 +99,21 @@ ButtonStyle laidOutTrayEntryStyle(
   final density = ShellDensity.of(context);
   final space = theme.space(density);
   final states = theme.tokens.states;
+  Color fill(Set<WidgetState> now) => now.contains(WidgetState.pressed)
+      ? colors.panelText.withValues(alpha: states.veil)
+      // The pointer moves the focus along: only a key's shows as one.
+      : now.contains(WidgetState.hovered)
+      ? colors.panelText.withValues(alpha: states.hover)
+      : now.contains(WidgetState.focused)
+      ? colors.panelText.withValues(alpha: states.veil)
+      : ShellMediaColors.transparentDark;
   Color ink(Set<WidgetState> now, Color rest) =>
       now.contains(WidgetState.disabled)
       ? colors.textTertiary
-      : destructive
-      ? colors.performanceBad
-      : rest;
+      : theme.inkOn(destructive ? colors.performanceBad : rest, [
+          colors.panelBackgroundBottom,
+          fill(now),
+        ]);
   return ButtonStyle(
     foregroundColor: WidgetStateProperty.resolveWith(
       (now) => ink(now, colors.panelText),
@@ -112,16 +121,7 @@ ButtonStyle laidOutTrayEntryStyle(
     iconColor: WidgetStateProperty.resolveWith(
       (now) => ink(now, colors.textSecondary),
     ),
-    backgroundColor: WidgetStateProperty.resolveWith(
-      (now) => now.contains(WidgetState.pressed)
-          ? colors.panelText.withValues(alpha: states.veil)
-          // The pointer moves the focus along: only a key's shows as one.
-          : now.contains(WidgetState.hovered)
-          ? colors.panelText.withValues(alpha: states.hover)
-          : now.contains(WidgetState.focused)
-          ? colors.panelText.withValues(alpha: states.veil)
-          : ShellMediaColors.transparentDark,
-    ),
+    backgroundColor: WidgetStateProperty.resolveWith(fill),
     overlayColor: const WidgetStatePropertyAll(
       ShellMediaColors.transparentDark,
     ),
