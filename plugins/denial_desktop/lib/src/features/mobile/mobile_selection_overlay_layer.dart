@@ -16,7 +16,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import '../../state/osk_app_scale.dart';
 import '../../state/osk_shape.dart';
+import '../../state/osk_strip_halves.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
 import '../../widgets/lock/lock_screen_layer.dart'
@@ -388,6 +390,8 @@ class _MobileSelectionOverlayLayerState
         ref.watch(firstUserHelperProvider) != null ||
         ref.watch(userVerificationVisibleProvider);
     final shape = ref.watch(oskShapeProvider);
+    final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
+    final appScale = ref.watch(oskAppScaleProvider);
     final clipboard = ref.watch(clipboardHistoryProvider);
     final snapshot = clipboard.snapshot;
     final canPaste =
@@ -422,6 +426,8 @@ class _MobileSelectionOverlayLayerState
             viewSize,
             shortcuts: shell.oskShortcuts,
             shape: shape,
+            stripOverHalves: stripOverHalves,
+            appScale: appScale,
           );
           final overlayBox = layoutContext.findRenderObject() as RenderBox?;
           return ListenableBuilder(

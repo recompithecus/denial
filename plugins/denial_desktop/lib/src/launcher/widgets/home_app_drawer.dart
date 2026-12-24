@@ -19,6 +19,8 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import '../../features/default_shell/panel_composition.dart'
     show launcherSourcesProvider;
 import '../../state/osk_shape.dart';
+import '../../state/osk_strip_halves.dart';
+import '../../state/osk_app_scale.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
 import '../../widgets/back_gesture_layer.dart';
@@ -555,6 +557,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
               referenceShellProvider.select((state) => state.oskShortcuts),
             ),
             shape: ref.watch(oskShapeProvider),
+            stripOverHalves: ref.watch(oskStripOverHalvesProvider),
+            appScale: ref.watch(oskAppScaleProvider),
           )
         : 0.0;
     return LayoutBuilder(

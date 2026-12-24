@@ -96,6 +96,49 @@ void main() {
     });
   });
 
+  test('landscapeStrip is between by default and survives a save', () {
+    expect(
+      const ShellOskSettings().landscapeStrip,
+      ShellOskLandscapeStrip.between,
+    );
+    expect(
+      ShellOskSettings.fromJson({'landscapeStrip': 'sideways'}).landscapeStrip,
+      ShellOskLandscapeStrip.between,
+    );
+
+    final halves = ShellOskSettings.fromJson({'landscapeStrip': 'halves'});
+    expect(halves.landscapeStrip, ShellOskLandscapeStrip.halves);
+    expect(halves.toJson()['landscapeStrip'], 'halves');
+    expect(
+      halves.cyclePredictionLanguage().landscapeStrip,
+      ShellOskLandscapeStrip.halves,
+    );
+
+    const between = ShellSettings();
+    final on = between.copyWith(
+      osk: between.osk.copyWith(landscapeStrip: ShellOskLandscapeStrip.halves),
+    );
+    expect(on.differenceFrom(between), {
+      'osk': {'landscapeStrip': 'halves'},
+    });
+  });
+
+  test('dictation is off by default and survives a save', () {
+    expect(const ShellOskSettings().dictation, isFalse);
+    expect(ShellOskSettings.fromJson({'dictation': 'yes'}).dictation, isFalse);
+
+    final on = ShellOskSettings.fromJson({'dictation': true});
+    expect(on.dictation, isTrue);
+    expect(on.toJson()['dictation'], isTrue);
+    expect(on.cyclePredictionLanguage().dictation, isTrue);
+
+    const off = ShellSettings();
+    final enabled = off.copyWith(osk: off.osk.copyWith(dictation: true));
+    expect(enabled.differenceFrom(off), {
+      'osk': {'dictation': true},
+    });
+  });
+
   test(
     'height starts at the tuned one, stays in range and survives a save',
     () {
@@ -115,4 +158,29 @@ void main() {
       });
     },
   );
+
+  test('App size is read as deniald reads it, and never written', () {
+    expect(const ShellSettings().appsScale, 1.0);
+    expect(
+      ShellSettings.fromJson({
+        'apps': {'scale': 1.25},
+      }).appsScale,
+      1.25,
+    );
+    for (final odd in [0.5, 3.5, 'big', null]) {
+      expect(
+        ShellSettings.fromJson({
+          'apps': {'scale': odd},
+        }).appsScale,
+        1.0,
+      );
+    }
+    final larger = ShellSettings.fromJson({
+      'apps': {'scale': 2},
+    });
+    expect(larger.appsScale, 2.0);
+    expect(larger, isNot(const ShellSettings()));
+    expect(larger.toJson().containsKey('apps'), isFalse);
+    expect(larger.differenceFrom(const ShellSettings()), isEmpty);
+  });
 }

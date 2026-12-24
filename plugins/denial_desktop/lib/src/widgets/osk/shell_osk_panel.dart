@@ -22,8 +22,14 @@ import 'package:denial_desktop/src/widgets/osk/osk_balloon.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_denial_mark.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_layouts.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_strip_halves.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_strip_row.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_dictation.dart';
+import 'package:denial_flutter_sdk/system_services.dart' show SpeechProvider;
 
 part 'osk_sheet_look.dart';
+part 'osk_strip_keys.dart';
+part 'osk_dictation_strip.dart';
 
 enum ShellOskKeyAction { text, key, space, backspace, enter, replace }
 
@@ -215,6 +221,9 @@ class ShellOskPanel extends StatefulWidget {
     this.onStripDragEnd,
     this.onStripDragCancel,
     this.touchpad,
+    this.stripOverHalves = false,
+    this.speech,
+    this.onDictationSettings,
   });
 
   final ShellOskPresentation presentation;
@@ -309,11 +318,23 @@ class ShellOskPanel extends StatefulWidget {
   /// desktop mode.
   final Widget? touchpad;
 
+  /// Layout C: a split board's suggestions run along its top edge, each
+  /// over a half ([OskHalvesStrip]), in
+  /// [ReferenceShellMetrics.oskHalvesStripHeight] more; the keys keep
+  /// their size.
+  final bool stripOverHalves;
+
   /// The input deck's keyboard, in letters: ten of them between a narrow
   /// column of one key a row and the arrows.
   static const _deckLeftColumns = 1.4;
   static const _deckRightColumns = 2.6;
   static const deckColumns = 10 + _deckLeftColumns + _deckRightColumns;
+
+  /// The speech provider the mic dictates through; no mic without one.
+  final SpeechProvider? speech;
+
+  /// Opens the keyboard's settings, from a dictation error.
+  final VoidCallback? onDictationSettings;
 
   @override
   State<ShellOskPanel> createState() => _ShellOskPanelState();
@@ -442,6 +463,11 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   /// Ctrl shows on the symbols key, which a long press armed it from: no
   /// Ctrl key is on screen.
   bool _ctrlOnSymbols = true;
+
+  /// Dictation through [ShellOskPanel.speech]; see osk_dictation_strip.dart.
+  OskDictation? _dictation;
+  SpeechProvider? _speech;
+  bool _dictationCommitting = false;
   Duration? _lastShiftDown;
   Timer? _repeat;
 
@@ -498,6 +524,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       _beginEditor();
     }
     _inputSubscription = widget.textInputStates?.listen(_handleInput);
+    _syncDictation();
     _listenPredictions();
     _listenCandidates();
   }
@@ -553,6 +580,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       unawaited(_inputSubscription?.cancel());
       _inputSubscription = widget.textInputStates?.listen(_handleInput);
     }
+    _syncDictation();
     if (oldWidget.predictions != widget.predictions) {
       unawaited(_predictionSubscription?.cancel());
       _listenPredictions();
@@ -597,6 +625,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     unawaited(_predictionSubscription?.cancel());
     unawaited(_candidateSubscription?.cancel());
     _releaseAll();
+    _dictation?.dispose();
     if (_superArmed) widget.onSuperChanged?.call(false);
     _recognizer.dispose();
     _pressed.dispose();
@@ -665,6 +694,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   }
 
   void _noteOskEdit() {
+    _dictationKey();
     _lastOskEdit
       ..reset()
       ..start();
@@ -1489,6 +1519,18 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     widget.onSuperChanged?.call(held);
   }
 
+  /// Lets go of a held Ctrl or Alt, as before a key that must not take
+  /// them: dictation calls this as it starts, so the first word it types
+  /// is not a shortcut. True when one was held.
+  bool releaseModifiers() {
+    if (!_ctrlArmed && !_altArmed) return false;
+    setState(() {
+      _ctrlArmed = false;
+      _altArmed = false;
+    });
+    return true;
+  }
+
   /// Ctrl or Alt holds for the next key, or lets go. Shift starts
   /// over: a capital typed after it is Shift with the modifier.
   void _toggleModifier(_OskControl control) {
@@ -1705,14 +1747,20 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     final atSides =
         !deck &&
         ReferenceShellMetrics.oskShortcutsAtSides(view, split: widget.split);
-    final shortcutRow = !deck && widget.shortcuts && !atSides && !split;
-    _ctrlOnSymbols = !deck && !atSides && !shortcutRow && !split;
+    // The shortcut keys fill the strip's middle; only a sheet without a
+    // strip still has them in a row above the keys.
+    final shortcutKeys = !deck && widget.shortcuts && !atSides && !split;
+    final shortcutRow = shortcutKeys && suggestions == null;
+    _ctrlOnSymbols = !deck && !atSides && !shortcutKeys && !split;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact =
             constraints.maxWidth < 560 || constraints.maxHeight < 390;
-        final stripHeight = suggestions == null || split
+        final halves = split && widget.stripOverHalves;
+        final stripHeight = halves
+            ? ReferenceShellMetrics.oskHalvesStripHeight
+            : suggestions == null || split
             ? 0.0
             : deck
             ? (constraints.maxHeight * 0.13)
@@ -1829,7 +1877,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 sides: sides,
                 deckSides: deckSides,
               );
-        final strip = suggestions == null
+        final strip = halves
+            ? _halvesStrip(suggestions, geometry, height: stripHeight)
+            : suggestions == null
             ? null
             : _buildStrip(
                 suggestions,
@@ -1838,7 +1888,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 shortcuts: (deck || atSides || split) ? null : widget.shortcuts,
                 narrow: split,
               );
-        final stripRect = geometry.split?.strip;
+        final stripRect = halves ? null : geometry.split?.strip;
 
         final spaceLabel = !flat && _onNextLayout == null ? null : _layoutName;
         final keys = Listener(
@@ -1932,9 +1982,50 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     required bool? shortcuts,
     required bool narrow,
   }) {
-    Widget strip = ValueListenableBuilder<DenialInputMethodPanel>(
-      valueListenable: _candidates,
-      builder: (context, candidates, _) => candidates.composing
+    final dictation = _dictation;
+    Widget strip = ListenableBuilder(
+      listenable: Listenable.merge([_candidates, ?dictation]),
+      builder: (context, _) => _stripContent(
+        suggestions,
+        candidates: _candidates.value,
+        dictation: deck
+            ? (mic: null, middle: null, end: null)
+            : _dictationParts(
+                micWidth: narrow
+                    ? OskHalvesSlots.micWidth
+                    : _SuggestionStrip._toggleWidth,
+                wordSize: _SheetStyle.of(context).suggestionSize,
+              ),
+        deck: deck,
+        shortcuts: shortcuts,
+        narrow: narrow,
+      ),
+    );
+    if (!narrow) strip = SizedBox(height: height, child: strip);
+    if (deck) {
+      strip = DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: context.shellColors.hairlineSoft),
+          ),
+        ),
+        child: strip,
+      );
+    }
+    return _stripDrag(strip);
+  }
+
+  /// The strip's content: an input method's candidates while it composes,
+  /// else the terminal row or the suggestions, with [dictation]'s parts.
+  Widget _stripContent(
+    ValueListenable<_StripSuggestions> suggestions, {
+    required DenialInputMethodPanel candidates,
+    required _DictationParts dictation,
+    required bool deck,
+    required bool? shortcuts,
+    required bool narrow,
+  }) {
+    return candidates.composing
           ? _CandidateStrip(
               panel: candidates,
               onSelected: (index) {
@@ -1950,6 +2041,16 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               narrow: narrow,
               sheet: !deck,
             )
+          : shortcuts == true
+          ? _StripKeysBar(
+              geometry: _geometry,
+              ctrlArmed: _ctrlArmed,
+              altArmed: _altArmed,
+              onDown: () => widget.onKeyDown?.call(),
+              onKey: _commit,
+              onShortcuts: _toggleShortcuts,
+              dictation: dictation,
+            )
           : ValueListenableBuilder<_StripSuggestions>(
               valueListenable: suggestions,
               builder: (context, stripState, _) => _SuggestionStrip(
@@ -1960,37 +2061,90 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                 onShortcuts: _toggleShortcuts,
                 narrow: narrow,
                 sheet: !deck,
+                dictation: dictation,
                 clipboardPreview: widget.clipboardPreview,
                 onPasteClipboard: widget.onPasteClipboard,
               ),
-            ),
+            );
+  }
+
+  /// [strip], dragged down to close the keyboard.
+  Widget _stripDrag(Widget strip) {
+    if (widget.onStripDragStart == null &&
+        widget.onStripDragUpdate == null &&
+        widget.onStripDragEnd == null) {
+      return strip;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
+      onVerticalDragUpdate: (details) =>
+          widget.onStripDragUpdate?.call(details.delta.dy),
+      onVerticalDragEnd: (details) =>
+          widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
+      onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
+      child: strip,
     );
-    if (!narrow) strip = SizedBox(height: height, child: strip);
-    if (deck) {
-      strip = DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: context.shellColors.hairlineSoft),
-          ),
-        ),
-        child: strip,
-      );
+  }
+
+  /// Layout C: [suggestions] along the split [geometry]'s top edge, each
+  /// word over a half; while an input method composes, its candidates run
+  /// as one row from the first word's slot to the last.
+  Widget _halvesStrip(
+    ValueListenable<_StripSuggestions>? suggestions,
+    _OskGeometry geometry, {
+    required double height,
+  }) {
+    final edges = geometry.split?.rows.firstOrNull;
+    final row = geometry.rows.where((row) => row.isNotEmpty).firstOrNull;
+    if (suggestions == null || edges == null || row == null) {
+      return SizedBox(height: height);
     }
-    if (widget.onStripDragStart != null ||
-        widget.onStripDragUpdate != null ||
-        widget.onStripDragEnd != null) {
-      strip = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: (_) => widget.onStripDragStart?.call(),
-        onVerticalDragUpdate: (details) =>
-            widget.onStripDragUpdate?.call(details.delta.dy),
-        onVerticalDragEnd: (details) =>
-            widget.onStripDragEnd?.call(details.primaryVelocity ?? 0.0),
-        onVerticalDragCancel: () => widget.onStripDragCancel?.call(),
-        child: strip,
-      );
-    }
-    return strip;
+    final dictation = _dictation;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_candidates, ?dictation]),
+      builder: (context, _) {
+        final slots = OskHalvesSlots.over(
+          leftStart: row.first.rect.left,
+          leftEnd: edges.leftEnd,
+          rightStart: edges.rightStart,
+          rightEnd: row.last.rect.right,
+          height: height,
+          mic: dictation?.available ?? false,
+        );
+        return _candidates.value.composing
+          ? Padding(
+              padding: EdgeInsets.only(
+                left: slots.words.left,
+                right: geometry.size.width - slots.words.right,
+              ),
+              child: _buildStrip(
+                suggestions,
+                height: height,
+                deck: false,
+                shortcuts: null,
+                narrow: false,
+              ),
+            )
+          : _stripDrag(
+              SizedBox(
+                height: height,
+                child: _halvesWithDictation(
+                  slots,
+                  ValueListenableBuilder<_StripSuggestions>(
+                    valueListenable: suggestions,
+                    builder: (context, stripState, _) => OskHalvesStrip(
+                      slots: slots,
+                      words: stripState.words,
+                      autoCommit: stripState.autoCommit,
+                      onSelected: _pickSuggestion,
+                    ),
+                  ),
+                ),
+              ),
+            );
+      },
+    );
   }
 }
 
@@ -2153,6 +2307,10 @@ class _OskGeometry {
     this.split,
   ]);
 
+  /// Between the letters and a block of shortcut or number keys beside
+  /// them: wider than [keyGap], so the blocks read as their own.
+  static double wingGap(double keyGap) => (keyGap * 2.5).clamp(10.0, 18.0);
+
   /// The split board's keys are this many times as wide as their rows are
   /// tall, within [_splitPitch]; past its max, which keeps a phone's halves
   /// in reach of the thumbs, they are as wide as tall at least.
@@ -2222,15 +2380,17 @@ class _OskGeometry {
     bool touchpad = false,
   }) {
     final inner = size.width - padding.horizontal;
+    final wing = wingGap(keyGap);
     // The rows of a half start up to half a key past the seam, so the
-    // middle is that much narrower than the shift.
+    // middle is that much narrower than the shift. Its blocks keep
+    // [_splitMiddleMin] between the wing gaps.
     final pitch = math.max(
       0.0,
       math.min(
         (rowHeight * _splitKeyAspect)
             .clamp(_splitPitch.min, math.max(_splitPitch.max, rowHeight))
             .toDouble(),
-        (inner - _splitMiddleMin) / (columns + 0.5),
+        (inner - _splitMiddleMin - 2 * (wing - keyGap)) / (columns + 0.5),
       ),
     );
     final board = math.max(0.0, columns * pitch - keyGap);
@@ -2244,101 +2404,210 @@ class _OskGeometry {
       rowHeight: rowHeight,
     );
     final seam = padding.left + board / 2;
-    final middleLeft = seam + pitch / 2 + keyGap / 2;
-    final middleRight = seam + shift - keyGap / 2;
-
-    /// [rects] across from [left] to [right], each reaching to the middle
-    /// of the gap to the next.
-    List<_PlacedKey> place(
-      List<(_OskKeySpec, Rect)> rects,
-      Rect band, {
-      required double left,
-      required double right,
-    }) => [
-      for (var index = 0; index < rects.length; index++)
-        _PlacedKey(
-          rects[index].$1,
-          rects[index].$2,
-          Rect.fromLTRB(
-            index == 0
-                ? left
-                : (rects[index - 1].$2.right + rects[index].$2.left) / 2,
-            band.top,
-            index == rects.length - 1
-                ? right
-                : (rects[index].$2.right + rects[index + 1].$2.left) / 2,
-            band.bottom,
-          ),
-        ),
-    ];
-
+    // The halves end and start here at most; the middle's blocks stand a
+    // wing gap clear of them, and a touch in a wing gap goes to the nearer.
+    final lettersEnd = seam + pitch / 2 - keyGap / 2;
+    final lettersStart = seam + shift + keyGap / 2;
+    final cut = _splitCut(
+      whole,
+      seam: seam,
+      shift: shift,
+      keyGap: keyGap,
+      lettersEnd: lettersEnd,
+      lettersStart: lettersStart,
+    );
+    final middle = _splitMiddle(
+      whole,
+      left: lettersEnd + wing,
+      right: lettersStart - wing,
+      ends: [for (final row in cut) row?.left.lastOrNull?.$2.right],
+      starts: [for (final row in cut) row?.right.firstOrNull?.$2.left],
+      pitch: pitch,
+      keyGap: keyGap,
+      touchpad: touchpad,
+    );
     final rows = <List<_PlacedKey>>[];
     final edges = <({double bottom, double leftEnd, double rightStart})>[];
-    for (final row in whole.rows) {
-      if (row.isEmpty) {
+    for (var index = 0; index < cut.length; index++) {
+      final row = cut[index];
+      if (row == null) {
         rows.add(const []);
         continue;
       }
-      final left = <(_OskKeySpec, Rect)>[];
-      final right = <(_OskKeySpec, Rect)>[];
-      for (final key in row) {
-        final rect = key.rect;
-        if (key.spec.control == _OskControl.space &&
-            rect.left < seam - keyGap &&
-            rect.right > seam + keyGap) {
-          // The space bar stays under the right thumb; the left gets Super.
-          left.add((
-            _superKey,
-            Rect.fromLTRB(rect.left, rect.top, seam - keyGap / 2, rect.bottom),
-          ));
-          right.add((
-            key.spec,
-            Rect.fromLTRB(
-              seam + keyGap / 2 + shift,
-              rect.top,
-              rect.right + shift,
-              rect.bottom,
-            ),
-          ));
-        } else if (rect.center.dx <= seam + 0.5) {
-          // The odd row wider than the letters gives way to the middle.
-          left.add((
-            key.spec,
-            Rect.fromLTRB(
-              rect.left,
-              rect.top,
-              math.min(rect.right, middleLeft - keyGap),
-              rect.bottom,
-            ),
-          ));
-        } else {
-          right.add((
-            key.spec,
-            Rect.fromLTRB(
-              math.max(rect.left + shift, middleRight + keyGap),
-              rect.top,
-              rect.right + shift,
-              rect.bottom,
-            ),
-          ));
-        }
-      }
-      final band = row.first.hit;
+      final reach = middle.reach[index];
       rows.add([
-        ...place(left, band, left: 0, right: middleLeft),
-        ...place(right, band, left: middleRight, right: size.width),
+        ..._placeAcross(row.left, row.band, left: 0, right: reach.left),
+        ..._placeAcross(
+          row.right,
+          row.band,
+          left: reach.right,
+          right: size.width,
+        ),
       ]);
       edges.add((
-        bottom: band.bottom,
-        leftEnd: left.isEmpty ? seam : left.last.$2.right,
-        rightStart: right.isEmpty ? seam + shift : right.first.$2.left,
+        bottom: row.band.bottom,
+        leftEnd: row.left.isEmpty ? seam : row.left.last.$2.right,
+        rightStart: row.right.isEmpty ? seam + shift : row.right.first.$2.left,
       ));
     }
+    final keys = <_PlacedKey>[
+      for (final row in rows) ...row,
+      ...middle.shortcuts,
+    ];
+    return _OskGeometry._(
+      rows,
+      middle.shortcuts,
+      keys,
+      whole.slideMargin,
+      size,
+      whole.pitch,
+      whole.rowPitch,
+      _OskSplit(shift, edges, middle.strip, middle.touchpad),
+    );
+  }
 
-    final room = math.max(0.0, middleRight - middleLeft);
-    // What the middle holds, in this order while it has the room: the
-    // shortcut keys up to the right half, the touchpad, the number pad from
-    // the left half, a wider gap between each.
+  /// [whole]'s rows cut at [seam], the right half moved right by [shift],
+  /// with each row's touch band; null for an empty row. The left half ends
+  /// by [lettersEnd] and the right starts from [lettersStart]. A key whose
+  /// middle is on the seam goes left; the space bar is cut in two.
+  static List<
+    ({
+      List<(_OskKeySpec, Rect)> left,
+      List<(_OskKeySpec, Rect)> right,
+      Rect band,
+    })?
+  >
+  _splitCut(
+    _OskGeometry whole, {
+    required double seam,
+    required double shift,
+    required double keyGap,
+    required double lettersEnd,
+    required double lettersStart,
+  }) => [
+    for (final row in whole.rows)
+      if (row.isEmpty)
+        null
+      else
+        _splitCutRow(
+          row,
+          seam: seam,
+          shift: shift,
+          keyGap: keyGap,
+          lettersEnd: lettersEnd,
+          lettersStart: lettersStart,
+        ),
+  ];
+
+  static ({
+    List<(_OskKeySpec, Rect)> left,
+    List<(_OskKeySpec, Rect)> right,
+    Rect band,
+  })
+  _splitCutRow(
+    List<_PlacedKey> row, {
+    required double seam,
+    required double shift,
+    required double keyGap,
+    required double lettersEnd,
+    required double lettersStart,
+  }) {
+    final left = <(_OskKeySpec, Rect)>[];
+    final right = <(_OskKeySpec, Rect)>[];
+    for (final key in row) {
+      final rect = key.rect;
+      if (key.spec.control == _OskControl.space &&
+          rect.left < seam - keyGap &&
+          rect.right > seam + keyGap) {
+        // The space bar stays under the right thumb; the left gets Super.
+        left.add((
+          _superKey,
+          Rect.fromLTRB(rect.left, rect.top, seam - keyGap / 2, rect.bottom),
+        ));
+        right.add((
+          key.spec,
+          Rect.fromLTRB(
+            seam + keyGap / 2 + shift,
+            rect.top,
+            rect.right + shift,
+            rect.bottom,
+          ),
+        ));
+      } else if (rect.center.dx <= seam + 0.5) {
+        // The odd row wider than the letters gives way to the middle.
+        left.add((
+          key.spec,
+          Rect.fromLTRB(
+            rect.left,
+            rect.top,
+            math.min(rect.right, lettersEnd),
+            rect.bottom,
+          ),
+        ));
+      } else {
+        right.add((
+          key.spec,
+          Rect.fromLTRB(
+            math.max(rect.left + shift, lettersStart),
+            rect.top,
+            rect.right + shift,
+            rect.bottom,
+          ),
+        ));
+      }
+    }
+    return (left: left, right: right, band: row.first.hit);
+  }
+
+  /// [rects] across from [left] to [right] in [band], each reaching to the
+  /// middle of the gap to the next.
+  static List<_PlacedKey> _placeAcross(
+    List<(_OskKeySpec, Rect)> rects,
+    Rect band, {
+    required double left,
+    required double right,
+  }) => [
+    for (var index = 0; index < rects.length; index++)
+      _PlacedKey(
+        rects[index].$1,
+        rects[index].$2,
+        Rect.fromLTRB(
+          index == 0
+              ? left
+              : (rects[index - 1].$2.right + rects[index].$2.left) / 2,
+          band.top,
+          index == rects.length - 1
+              ? right
+              : (rects[index].$2.right + rects[index + 1].$2.left) / 2,
+          band.bottom,
+        ),
+      ),
+  ];
+
+  /// What the middle from [left] to [right] holds, in this order while it
+  /// has the room: the shortcut keys up to the right half, the touchpad,
+  /// the number pad from the left half, a wider gap between each, and the
+  /// suggestions over the shortcut keys. Each row's left half ends at
+  /// [ends] and its right half starts at [starts]. A touch between a half
+  /// and a block goes to the nearer key; [reach] is where each row's halves'
+  /// touches stop.
+  static ({
+    List<_PlacedKey> shortcuts,
+    Rect strip,
+    Rect? touchpad,
+    List<({double left, double right})> reach,
+  })
+  _splitMiddle(
+    _OskGeometry whole, {
+    required double left,
+    required double right,
+    required List<double?> ends,
+    required List<double?> starts,
+    required double pitch,
+    required double keyGap,
+    required bool touchpad,
+  }) {
+    final room = math.max(0.0, right - left);
     final between = keyGap * 3;
     double blockWidth(double key) => key * 3 + keyGap * 2;
     double keyFor(int blocks, bool pad) => math.min(
@@ -2358,53 +2627,77 @@ class _OskGeometry {
     final numpad = keyFor(2, hasTouchpad) >= _splitNumpadKeyMin;
     if (numpad) key = keyFor(2, hasTouchpad);
     key = math.max(0.0, key);
-    final numpadRight = middleLeft + blockWidth(key);
-    final arrowsLeft = middleRight - blockWidth(key);
-    final reach = numpad ? (numpadRight + arrowsLeft) / 2 : middleLeft;
+    final numpadRight = left + blockWidth(key);
+    final arrowsLeft = right - blockWidth(key);
+    final blocksMiddle = (numpadRight + arrowsLeft) / 2;
     final drawn = whole.rows.where((row) => row.isNotEmpty).toList();
     final top = drawn.isEmpty ? 0.0 : drawn.first.first.rect.top;
     final bottom = drawn.isEmpty ? 0.0 : drawn.last.first.rect.bottom;
     final stripLeft =
-        middleRight -
+        right -
         (hasTouchpad
             ? blockWidth(key)
             : math.max(
                 blockWidth(key),
-                math.min(_splitStripWidth, middleRight - reach),
+                math.min(
+                  _splitStripWidth,
+                  right - (numpad ? blocksMiddle : left),
+                ),
               ));
     final strip = drawn.isEmpty
         ? Rect.zero
-        : Rect.fromLTRB(
-            stripLeft,
-            top,
-            middleRight,
-            drawn.first.first.rect.bottom,
-          );
+        : Rect.fromLTRB(stripLeft, top, right, drawn.first.first.rect.bottom);
     final touchpadRect = hasTouchpad
         ? Rect.fromLTRB(
-            numpad ? numpadRight + between : middleLeft,
+            numpad ? numpadRight + between : left,
             top,
             arrowsLeft - between,
             bottom,
           )
         : null;
 
+    // The rows each block stands beside, counted from the bottom.
+    final count = whole.rows.length;
+    bool besideNumpad(int row) => numpad && row >= count - _splitNumpad.length;
+    bool besideArrows(int row) => row >= count - _splitArrows.length;
+    // The key nearest the left half in a row, and nearest the right.
+    double? leftBlock(int row) => besideNumpad(row)
+        ? left
+        : besideArrows(row) && !hasTouchpad
+        ? arrowsLeft
+        : null;
+    double? rightBlock(int row) => besideArrows(row) ? right : null;
+    final reach = [
+      for (var row = 0; row < count; row++)
+        (
+          left: switch (leftBlock(row)) {
+            final block? => ((ends[row] ?? block) + block) / 2,
+            null => left,
+          },
+          right: switch (rightBlock(row)) {
+            final block? => ((starts[row] ?? block) + block) / 2,
+            null => right,
+          },
+        ),
+    ];
+
     final shortcuts = <_PlacedKey>[];
     void placeBlock(
       List<List<_OskKeySpec>> keys,
-      double left,
-      double hitLeft,
-      double hitRight,
+      double blockLeft,
+      double Function(int row) hitLeft,
+      double Function(int row) hitRight,
     ) {
-      final first = math.max(0, whole.rows.length - keys.length);
-      for (var index = first; index < whole.rows.length; index++) {
+      final first = math.max(0, count - keys.length);
+      for (var index = first; index < count; index++) {
         final row = whole.rows[index];
         if (row.isEmpty || index - first >= keys.length) continue;
         final band = row.first.hit;
+        final right = hitRight(index);
         shortcuts.addAll(
           _placeRow(
             keys[index - first],
-            left: left,
+            left: blockLeft,
             width: blockWidth(key),
             inset: 0,
             y: row.first.rect.top,
@@ -2412,9 +2705,9 @@ class _OskGeometry {
             keyGap: keyGap,
             // The top row's touches stop at the suggestions.
             hit: Rect.fromLTRB(
-              hitLeft,
+              hitLeft(index),
               band.top,
-              index == 0 ? math.min(hitRight, strip.left) : hitRight,
+              index == 0 ? math.min(right, strip.left) : right,
               band.bottom,
             ),
           ),
@@ -2426,28 +2719,26 @@ class _OskGeometry {
     if (numpad) {
       placeBlock(
         _splitNumpad,
-        middleLeft,
-        middleLeft,
-        hasTouchpad ? numpadRight + keyGap : reach,
+        left,
+        (row) => reach[row].left,
+        (_) => hasTouchpad ? numpadRight + keyGap : blocksMiddle,
       );
     }
     placeBlock(
       _splitArrows,
       arrowsLeft,
-      hasTouchpad ? arrowsLeft - keyGap : reach,
-      middleRight,
+      (row) => hasTouchpad
+          ? arrowsLeft - keyGap
+          : numpad
+          ? blocksMiddle
+          : reach[row].left,
+      (row) => reach[row].right,
     );
-
-    final keys = <_PlacedKey>[for (final row in rows) ...row, ...shortcuts];
-    return _OskGeometry._(
-      rows,
-      shortcuts,
-      keys,
-      whole.slideMargin,
-      size,
-      whole.pitch,
-      whole.rowPitch,
-      _OskSplit(shift, edges, strip, touchpadRect),
+    return (
+      shortcuts: shortcuts,
+      strip: strip,
+      touchpad: touchpadRect,
+      reach: reach,
     );
   }
 
@@ -2480,9 +2771,13 @@ class _OskGeometry {
     final inner = size.width - padding.horizontal;
     final block = sides == null ? 0.0 : sides.side * 3 + keyGap * 2;
     final leftBlock = sides?.left ?? block;
+    // The rows stand a wing gap clear of the side blocks at least.
     final keysWidth = sides == null
         ? inner
-        : math.min(sides.keys, inner - leftBlock - block - keyGap * 4);
+        : math.min(
+            sides.keys,
+            inner - leftBlock - block - 2 * wingGap(keyGap),
+          );
     final keysLeft = sides == null
         ? padding.left
         : padding.left +
@@ -2520,84 +2815,26 @@ class _OskGeometry {
           hit: Rect.fromLTRB(leftEdge, hitTop, rightEdge, hitBottom),
         ),
       );
-      if (sides != null && deckSides) {
-        final leftHit = Rect.fromLTRB(0, hitTop, leftEdge, hitBottom);
-        final rightHit = Rect.fromLTRB(
-          rightEdge,
-          hitTop,
-          size.width,
-          hitBottom,
-        );
-        // Four letter rows give the blocks one row more.
-        final leftKeys = switch (count - index) {
-          > 4 => const [_tabKey],
-          4 => count > 4 ? const [_sideShiftKey] : const [_tabKey],
-          3 => const [_ctrlKey],
-          2 => const [_altKey],
-          _ => const [_superKey],
-        };
+      final beside = _sideKeys(index, count, sides, deckSides, keyGap);
+      if (beside case (final leftKeys, final rightKeys, final rightInset)) {
         shortcuts.addAll(
-          _placeRow(
+          _placeSides(
             leftKeys,
-            left: padding.left,
-            width: leftBlock,
-            inset: 0,
-            y: y,
-            height: height,
-            keyGap: keyGap,
-            hit: leftHit,
-          ),
-        );
-        final (rightKeys, rightInset) = switch (count - index) {
-          > 4 => (const [_homeKey, _endKey], 0.0),
-          4 when count > 4 => (const [_pageUpKey], 0.0),
-          3 when count > 4 => (const [_pageDownKey], 0.0),
-          4 => (const [_homeKey, _endKey], 0.0),
-          3 => (const [_pageUpKey, _pageDownKey], 0.0),
-          2 => (const [_upKey], sides.side + keyGap),
-          _ => (const [_leftKey, _downKey, _rightKey], 0.0),
-        };
-        shortcuts.addAll(
-          _placeRow(
             rightKeys,
-            left: size.width - padding.right - block,
-            width: block,
-            inset: rightInset,
-            y: y,
-            height: height,
+            rightInset: rightInset,
+            box: Rect.fromLTRB(
+              padding.left,
+              y,
+              size.width - padding.right,
+              y + height,
+            ),
+            leftBlock: leftBlock,
+            block: block,
             keyGap: keyGap,
-            hit: rightHit,
+            hit: Rect.fromLTRB(leftEdge, hitTop, rightEdge, hitBottom),
+            width: size.width,
           ),
         );
-      } else if (sides != null && index >= count - 2) {
-        final upper = index == count - 2;
-        final hit = Rect.fromLTRB(0, hitTop, leftEdge, hitBottom);
-        shortcuts
-          ..addAll(
-            _placeRow(
-              upper ? const [_escapeKey, _tabKey] : const [_ctrlKey, _altKey],
-              left: padding.left,
-              width: block,
-              inset: 0,
-              y: y,
-              height: height,
-              keyGap: keyGap,
-              hit: hit,
-            ),
-          )
-          ..addAll(
-            _placeRow(
-              upper ? const [_upKey] : const [_leftKey, _downKey, _rightKey],
-              left: size.width - padding.right - block,
-              width: block,
-              // Up stands over Down, its touches across the block.
-              inset: upper ? sides.side + keyGap : 0,
-              y: y,
-              height: height,
-              keyGap: keyGap,
-              hit: Rect.fromLTRB(rightEdge, hitTop, size.width, hitBottom),
-            ),
-          );
       }
       y += height + rowGap;
     }
@@ -2622,31 +2859,24 @@ class _OskGeometry {
         ),
       );
       if (sides != null && deckSides) {
-        shortcuts
-          ..addAll(
-            _placeRow(
-              const [_escapeKey],
-              left: padding.left,
-              width: leftBlock,
-              inset: 0,
-              y: topY,
-              height: topRowHeight,
-              keyGap: keyGap,
-              hit: Rect.fromLTRB(0, 0, leftEdge, topHitBottom),
+        shortcuts.addAll(
+          _placeSides(
+            const [_escapeKey],
+            const [_deleteKey],
+            rightInset: 0,
+            box: Rect.fromLTRB(
+              padding.left,
+              topY,
+              size.width - padding.right,
+              topY + topRowHeight,
             ),
-          )
-          ..addAll(
-            _placeRow(
-              const [_deleteKey],
-              left: size.width - padding.right - block,
-              width: block,
-              inset: 0,
-              y: topY,
-              height: topRowHeight,
-              keyGap: keyGap,
-              hit: Rect.fromLTRB(rightEdge, 0, size.width, topHitBottom),
-            ),
-          );
+            leftBlock: leftBlock,
+            block: block,
+            keyGap: keyGap,
+            hit: Rect.fromLTRB(leftEdge, 0, rightEdge, topHitBottom),
+            width: size.width,
+          ),
+        );
       }
     }
     // A finger must leave its key by a quarter key before it slides on.
@@ -2669,6 +2899,85 @@ class _OskGeometry {
       size,
       pitch,
       rowPitch,
+    );
+  }
+
+  /// [left] and [right] in side blocks at [box]'s sides, the left
+  /// [leftBlock] wide and the right [block] wide; their touches reach from
+  /// the screen's edges, [width] apart, to [hit]'s sides and span its height.
+  static List<_PlacedKey> _placeSides(
+    List<_OskKeySpec> left,
+    List<_OskKeySpec> right, {
+    required double rightInset,
+    required Rect box,
+    required double leftBlock,
+    required double block,
+    required double keyGap,
+    required Rect hit,
+    required double width,
+  }) => [
+    ..._placeRow(
+      left,
+      left: box.left,
+      width: leftBlock,
+      inset: 0,
+      y: box.top,
+      height: box.height,
+      keyGap: keyGap,
+      hit: Rect.fromLTRB(0, hit.top, hit.left, hit.bottom),
+    ),
+    ..._placeRow(
+      right,
+      left: box.right - block,
+      width: block,
+      inset: rightInset,
+      y: box.top,
+      height: box.height,
+      keyGap: keyGap,
+      hit: Rect.fromLTRB(hit.right, hit.top, width, hit.bottom),
+    ),
+  ];
+
+  /// The side blocks' keys beside row [index] of [count], left and right,
+  /// and the right block's inset. The deck's blocks stand beside every row,
+  /// counted from the bottom; four letter rows give them one row more.
+  /// Otherwise Esc and Tab over Ctrl and Alt and the arrows as an inverted
+  /// T stand beside the two bottom rows. Up stands over Down, its touches
+  /// across the block. None without [sides].
+  static (List<_OskKeySpec>, List<_OskKeySpec>, double)? _sideKeys(
+    int index,
+    int count,
+    ({double keys, double side, double? left})? sides,
+    bool deckSides,
+    double keyGap,
+  ) {
+    if (sides == null) return null;
+    final upInset = sides.side + keyGap;
+    if (deckSides) {
+      final left = switch (count - index) {
+        > 4 => const [_tabKey],
+        4 => count > 4 ? const [_sideShiftKey] : const [_tabKey],
+        3 => const [_ctrlKey],
+        2 => const [_altKey],
+        _ => const [_superKey],
+      };
+      final (right, inset) = switch (count - index) {
+        > 4 => (const [_homeKey, _endKey], 0.0),
+        4 when count > 4 => (const [_pageUpKey], 0.0),
+        3 when count > 4 => (const [_pageDownKey], 0.0),
+        4 => (const [_homeKey, _endKey], 0.0),
+        3 => (const [_pageUpKey, _pageDownKey], 0.0),
+        2 => (const [_upKey], upInset),
+        _ => (const [_leftKey, _downKey, _rightKey], 0.0),
+      };
+      return (left, right, inset);
+    }
+    if (index < count - 2) return null;
+    final upper = index == count - 2;
+    return (
+      upper ? const [_escapeKey, _tabKey] : const [_ctrlKey, _altKey],
+      upper ? const [_upKey] : const [_leftKey, _downKey, _rightKey],
+      upper ? upInset : 0.0,
     );
   }
 
@@ -3448,6 +3757,7 @@ class _SuggestionStrip extends StatelessWidget {
     required this.onShortcuts,
     this.narrow = false,
     this.sheet = false,
+    this.dictation = _noDictation,
     this.clipboardPreview,
     this.onPasteClipboard,
   });
@@ -3466,6 +3776,9 @@ class _SuggestionStrip extends StatelessWidget {
   final bool sheet;
   final String? clipboardPreview;
   final VoidCallback? onPasteClipboard;
+
+  /// The mic at the start, and while dictating the words heard and cancel.
+  final _DictationParts dictation;
 
   static const double _toggleWidth = 56;
 
@@ -3519,7 +3832,13 @@ class _SuggestionStrip extends StatelessWidget {
     return Row(
       children: [
         // The middle suggestion stays over the space bar.
-        if (shortcuts != null) const SizedBox(width: _toggleWidth),
+        if (dictation.mic != null)
+          dictation.mic!
+        else if (shortcuts != null)
+          const SizedBox(width: _toggleWidth),
+        if (dictation.middle != null)
+          Expanded(child: dictation.middle!)
+        else
         for (var index = 0; index < slots.length; index++) ...[
           if (index > 0)
             flat
@@ -3574,7 +3893,9 @@ class _SuggestionStrip extends StatelessWidget {
             ),
           ),
         ],
-        if (shortcuts != null)
+        if (dictation.end != null)
+          dictation.end!
+        else if (shortcuts != null)
           _ShortcutsToggle(
             width: _toggleWidth,
             shown: shortcuts,
