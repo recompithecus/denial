@@ -32,14 +32,17 @@ const deskSize = Size(1280, 800);
 
 late WidgetRef _ref;
 
+/// What a desk's scene lies on, top to bottom.
+List<Color> deskGround = const [Color(0xff3d4a5c), Color(0xffb9a58c)];
+
 Widget _over(ShellDensity density, Widget child) => ShellDensityScope(
   density: density,
   child: DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0xff3d4a5c), Color(0xffb9a58c)],
+        colors: deskGround,
       ),
     ),
     child: ShellPopupHost(

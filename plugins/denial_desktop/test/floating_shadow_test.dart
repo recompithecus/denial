@@ -4,16 +4,12 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'support/desk_scenes.dart';
-import 'support/floating_scenes.dart';
-import 'support/pin_reach.dart';
+import 'support/casting_surfaces.dart';
 import 'support/surface_scenes.dart';
 
 ShellDesignTokens _tokens(double alpha) => ShellDesignTokens(
@@ -28,34 +24,6 @@ ShellDesignTokens _tokens(double alpha) => ShellDesignTokens(
     ),
   ),
 );
-
-/// The surfaces on screen that cast a theme's shadow, as they are drawn.
-List<Rect> _casting() {
-  bool themed(List<BoxShadow>? shadows) =>
-      shadows?.any((shadow) => shadow is ShellSurfaceShadow) ?? false;
-  final found = <Rect>[];
-  for (final element in find.byWidgetPredicate((_) => true).evaluate()) {
-    switch (element.widget) {
-      case DecoratedBox(:final ShellSurfaceDecoration decoration)
-          when themed(decoration.boxShadow):
-        found.add(rectOf(element));
-      case RetainedWindowMotion(:final shadows, :final end)
-          when themed(shadows):
-        final box = element.renderObject! as RenderBox;
-        found.add(MatrixUtils.transformRect(box.getTransformTo(null), end));
-      case CustomPaint(:final painter?)
-          when '${painter.runtimeType}' == '_VolumeShadowPainter' &&
-              themed((painter as dynamic).shadows as List<BoxShadow>?):
-        // Its spring moves it a little for a while yet.
-        final hud = painter as dynamic;
-        found.add(hud.motion.capsule(hud.rest, 608.0) as Rect);
-      case Material(:final shape?)
-          when '${shape.runtimeType}' == '_TrayMenuShape':
-        found.add(rectOf(element));
-    }
-  }
-  return found;
-}
 
 Future<(ByteData, List<Rect>)> _draw(
   WidgetTester tester,
@@ -73,7 +41,7 @@ Future<(ByteData, List<Rect>)> _draw(
       colors: ShellColorScheme.light,
       backdrop: const Color(0xffe8e4dc),
     );
-    final rects = _casting();
+    final rects = castingRects();
     final board = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(surfaceBoard),
     );
@@ -93,24 +61,7 @@ Future<(ByteData, List<Rect>)> _draw(
 }
 
 void main() {
-  const phone = Size(608, 1344);
-  final scenes = [
-    for (final (:scene, :size) in deskScenes)
-      // The list of outputs opens inside the dashboard.
-      if (scene.name != 'audio-outputs') (scene, size),
-    for (final (:scene, :size) in floatingScenes) (scene, size),
-    for (final scene in surfaceScenes)
-      if (const {
-        'banner',
-        'home-hold',
-        'drawer-hold',
-        'folder',
-        'editor',
-      }.contains(scene.name))
-        (scene, phone),
-    (pinScene(password: true, wallpaper: const Color(0xffe8e4dc)), phone),
-  ];
-  for (final (scene, size) in scenes) {
+  for (final (scene, size) in everyFloating(const Color(0xffe8e4dc))) {
     // Drawn on its own: a scene's mouse stays where its test left it.
     late ByteData bare;
     testWidgets('${scene.name} without a shadow', (tester) async {

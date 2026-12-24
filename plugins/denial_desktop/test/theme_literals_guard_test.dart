@@ -32,6 +32,10 @@ final _look = <String, RegExp>{
     r'\bShellColorScheme\.(?:dark|light)\b',
   ),
   'shadow': RegExp(r'\b(?:Box)?Shadow\(|\belevation:'),
+  // A weight over medium, unless a role lets the theme replace it.
+  'weight': RegExp(r'(?<!Weight\(\s*)FontWeight\.(?:w[6-9]00|bold)\b'),
+  // A hairline drawn whatever the theme does with outlines.
+  'line': RegExp(r'\b(?:Border\.all|BorderSide)\(\s*color:\s*[\w.]*\bhairline'),
   'curve': RegExp(r'\bCurves\.(?!linear\b)|\bCubic\('),
 };
 
@@ -123,8 +127,8 @@ void main() {
       grew,
       isEmpty,
       reason:
-          'New literals: take the size, radius, duration, colour, shadow or '
-          'curve from the theme (context.shellTokens, context.shellColors, '
+          'New literals: take the size, radius, duration, colour, shadow, '
+          'curve, weight or line from the theme (context.shellTokens, context.shellColors, '
           'ShellThemeData, context.floatingShadow, ShellRadii, Motion).',
     );
     // A list without the strict line (a fork's, covering branches merged
@@ -176,6 +180,9 @@ void main() {
       ShellColorScheme.dark.scrim; context.shellColors.scrim;
       BoxShadow(blurRadius: 4); Shadow(color: c); context.floatingShadow();
       const Color(0x00000000); Curves.linear;
+      Text('', style: TextStyle(fontWeight: FontWeight.w700));
+      fontWeight: context.nameWeight(FontWeight.w700);
+      Border.all(color: context.shellColors.hairlineSoft); theme.flowBorder();
       Curves.easeOut; Cubic(0, 0, 1, 1); Motion.standard;
     ''';
     expect(literalsIn(source), {
@@ -184,8 +191,16 @@ void main() {
       'duration': 1,
       'colour': 3,
       'shadow': 2,
+      'weight': 1,
+      'line': 1,
       'curve': 2,
     });
-    expect(literalsIn(source, _look), {'colour': 3, 'shadow': 2, 'curve': 2});
+    expect(literalsIn(source, _look), {
+      'colour': 3,
+      'shadow': 2,
+      'weight': 1,
+      'line': 1,
+      'curve': 2,
+    });
   });
 }
