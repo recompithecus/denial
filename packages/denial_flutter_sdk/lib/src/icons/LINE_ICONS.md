@@ -14,6 +14,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `bluetooth` | Bluetooth | Lucide `bluetooth` |
 | `bluetooth-off` | Bluetooth is off or missing | Lucide `bluetooth-off` |
 | `bluetooth-search` | Look for Bluetooth devices | Lucide `bluetooth-searching` |
+| `clear-all` | Clear everything in the list | Lucide `brush-cleaning` |
 | `close` | Close, or clear the field | Lucide `x` |
 | `collapse` | Show less | Lucide `chevron-up` |
 | `computer` | A computer | Lucide `laptop` |
@@ -41,6 +42,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `phone-device` | A phone | Lucide `smartphone` |
 | `power` | Power, or switch on and off | Lucide `power` |
 | `radio-blocked` | A hardware switch keeps Wi-Fi off | drawn here |
+| `remove` | One less, or take off this page | Lucide `minus` |
 | `restart` | Restart the device | drawn here |
 | `restart-shell` | Restart Denial, not the device | Lucide `refresh-cw` |
 | `retry` | Try again, or refresh | Lucide `rotate-cw` |
@@ -54,6 +56,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `sign-out` | Sign out | Lucide `log-out` |
 | `sim` | SIM card | Lucide `card-sim` |
 | `sleep` | Sleep | Lucide `moon` |
+| `take-off` | Take off the home screen | Lucide `circle-minus` |
 | `trusted` | A device you trust | Lucide `badge-check` |
 | `trusted.on` | the same, on | Lucide `badge-check`, filled, its tick cut out by hand |
 | `unlink` | Disconnect | Lucide `unlink` |

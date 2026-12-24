@@ -2,7 +2,7 @@ import 'shell_icon_drawing.dart';
 
 /// Denial's own line icons, by meaning, `.on` for the one that is on: what `components.glyphs: bare` shows
 /// on the surfaces that take nothing from a theme's files
-/// (`ShellTrustedControls`). They are the shell's: no theme changes them.
+/// (`ShellTrustedControls`), and on what removes something at one tap. They are the shell's: no theme changes them.
 ///
 /// Lucide 1.96.0, ISC, part of it from Feather, MIT; some changed or drawn in
 /// the same hand. LINE_ICONS.md names each source, and
@@ -21,6 +21,11 @@ const Map<String, String> shellLineShapes = {
       '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>'
       '<path d="M20.83 14.83a4 4 0 0 0 0-5.66"/>'
       '<path d="M18 12h.01"/>',
+  'clear-all':
+      '<path d="m16 22-1-4"/>'
+      '<path d="M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1"/>'
+      '<path d="M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z"/>'
+      '<path d="m8 22 1-4"/>',
   'close':
       '<path d="M18 6 6 18"/>'
       '<path d="m6 6 12 12"/>',
@@ -133,6 +138,7 @@ const Map<String, String> shellLineShapes = {
       '<path d="M2.6 3.6 12.9 20"/>'
       '<rect x="16" y="3" width="6" height="18" rx="3"/>'
       '<circle cx="19" cy="17.6" r="1.3" fill="currentColor" stroke="none"/>',
+  'remove': '<path d="M5 12h14"/>',
   'restart':
       '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>'
       '<path d="M21 3v5h-5"/>'
@@ -183,6 +189,9 @@ const Map<String, String> shellLineShapes = {
       '<path d="M8 14h8"/>'
       '<rect x="8" y="10" width="8" height="8" rx="2"/>',
   'sleep': '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  'take-off':
+      '<circle cx="12" cy="12" r="10"/>'
+      '<path d="M8 12h8"/>',
   'trusted':
       '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/>'
       '<path d="m16 9-5.5 5.5L8 12"/>',

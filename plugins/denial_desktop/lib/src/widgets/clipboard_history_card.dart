@@ -297,7 +297,7 @@ class _ClipboardDeleteButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,
-            child: ShellIcon(
+            child: ShellBuiltInIcon(
               Icons.close_rounded,
               size: 12,
               color: onPressed == null

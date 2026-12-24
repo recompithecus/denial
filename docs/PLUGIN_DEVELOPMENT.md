@@ -956,6 +956,8 @@ phone is locked is Denial's too.
 Put such a surface of your own under `ShellTrustedControls`, the whole of it: a
 style read above it is not covered. `ShellBuiltInIcon(Icons.x)` is one icon by the
 same rule, for a control on a surface that is otherwise the theme's.
+It is also the icon of whatever deletes or removes something at a single tap: a
+blank one there clears what someone meant to keep. The icons' script lists them.
 The line icons are in `shell_line_drawings.dart`: an icon new to one of these
 surfaces needs its drawing there, or its Material glyph stands among them.
 

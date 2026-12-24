@@ -217,6 +217,7 @@ class _NotificationCenterHeader extends StatelessWidget {
         _CenterIconButton(
           label: l10n.notificationsClearAll,
           icon: Icons.clear_all_rounded,
+          removes: true,
           enabled: canClear,
           onPressed: onClearAll,
         ),
@@ -540,7 +541,12 @@ class _CenterIconButton extends StatefulWidget {
     required this.onPressed,
     this.active = false,
     this.enabled = true,
+    this.removes = false,
   });
+
+  /// Whether a tap deletes or removes something at once: then no theme draws
+  /// the icon.
+  final bool removes;
 
   final String label;
   final IconData icon;
@@ -558,6 +564,13 @@ class _CenterIconButtonState extends State<_CenterIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final ink = widget.enabled
+        ? (widget.active
+              ? context.shellTheme.onGlyph(
+                  context.shellTheme.accentPalette.onContainer,
+                )
+              : context.shellColors.textSecondary)
+        : context.shellTheme.inactiveInk;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -602,17 +615,9 @@ class _CenterIconButtonState extends State<_CenterIconButton> {
               borderRadius: context.shellTheme.borderRadius(12),
               border: context.shellTheme.flowBorder(focused: _focused),
             ),
-            child: ShellIcon(
-              widget.icon,
-              size: 18,
-              color: widget.enabled
-                  ? (widget.active
-                        ? context.shellTheme.onGlyph(
-                            context.shellTheme.accentPalette.onContainer,
-                          )
-                        : context.shellColors.textSecondary)
-                  : context.shellTheme.inactiveInk,
-            ),
+            child: widget.removes
+                ? ShellBuiltInIcon(widget.icon, size: 18, color: ink)
+                : ShellIcon(widget.icon, size: 18, color: ink),
           ),
         ),
       ),

@@ -300,7 +300,7 @@ class _HomePageCard extends StatelessWidget {
                         own: context.shellColors.hairline,
                       ),
                     ),
-                    child: ShellIcon(
+                    child: ShellBuiltInIcon(
                       Icons.remove_rounded,
                       size: look.removeGlyph,
                       color: context.shellColors.panelText,
