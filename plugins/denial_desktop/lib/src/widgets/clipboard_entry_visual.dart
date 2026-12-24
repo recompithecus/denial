@@ -271,11 +271,25 @@ class _ClipboardTextTile extends StatelessWidget {
         )..layout(maxWidth: contentWidth);
         final measuredSize = painter.size;
         painter.dispose();
+        final decoration = _clipboardNoteDecoration(
+          context,
+          entry: entry,
+          highlighted: highlighted,
+          lifted: lifted,
+        );
+        // The note's line takes room too, or the last word is cut. Denial in
+        // the system's font has always left it out, and is left as it is.
+        final theme = context.shellTheme;
+        final line =
+            theme.paintedFontFamily == null &&
+                identical(theme.tokens, ShellDesignTokens.denial)
+            ? Size.zero
+            : decoration.padding.collapsedSize;
         final minimumWidth = math.min(72.0, tileWidth);
-        final width = (measuredSize.width + horizontalPadding * 2)
+        final width = (measuredSize.width + horizontalPadding * 2 + line.width)
             .clamp(minimumWidth, tileWidth)
             .toDouble();
-        final height = measuredSize.height + verticalPadding * 2;
+        final height = measuredSize.height + verticalPadding * 2 + line.height;
 
         return AnimatedContainer(
           duration: Motion.cardSettle,
@@ -286,12 +300,7 @@ class _ClipboardTextTile extends StatelessWidget {
             horizontal: horizontalPadding,
             vertical: verticalPadding,
           ),
-          decoration: _clipboardNoteDecoration(
-            context,
-            entry: entry,
-            highlighted: highlighted,
-            lifted: lifted,
-          ),
+          decoration: decoration,
           child: Text(
             text,
             maxLines: maxLines,
