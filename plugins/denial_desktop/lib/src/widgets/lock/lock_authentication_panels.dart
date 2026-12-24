@@ -136,12 +136,14 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                         .withValues(alpha: 0.14)
                                   : accent.subtle,
                               borderRadius: context.shellTheme.borderRadius(14),
-                              border: Border.all(
-                                color: error
-                                    ? context.shellColors.performanceBad
-                                          .withValues(alpha: 0.40)
-                                    : accent.outline,
-                              ),
+                              border: error
+                                  ? Border.all(
+                                      color: context.shellColors.performanceBad
+                                          .withValues(alpha: 0.40),
+                                    )
+                                  : context.shellTheme.flowBorder(
+                                      own: accent.outline,
+                                    ),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(

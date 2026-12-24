@@ -258,7 +258,11 @@ class _ClipboardTextTile extends StatelessWidget {
             : maxTileWidth;
         final contentWidth = math.max(1.0, tileWidth - horizontalPadding * 2);
         final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
+          text: TextSpan(
+            text: text,
+            // As Text draws it, in the shell's face.
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
           maxLines: maxLines,
           ellipsis: '…',
           textDirection: Directionality.of(context),
@@ -313,6 +317,18 @@ BoxDecoration _clipboardNoteDecoration(
       : raised
       ? 0.11
       : 0.055;
+  if (!theme.tokens.states.accentFills) {
+    // A row of its own tier; the clip in use, or under a pointer, the next.
+    return BoxDecoration(
+      color: theme.surface(
+        entry.active || raised
+            ? ShellSurfaceTier.tier2
+            : ShellSurfaceTier.tier1,
+      ),
+      borderRadius: theme.borderRadius(18),
+      border: theme.flowBorder(),
+    );
+  }
   return BoxDecoration(
     gradient: LinearGradient(
       begin: Alignment.topLeft,

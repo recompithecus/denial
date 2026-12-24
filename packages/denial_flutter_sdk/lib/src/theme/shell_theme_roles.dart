@@ -70,8 +70,7 @@ extension ShellThemeRoles on ShellThemeData {
       BorderSide(
         color: focused ? focusLine : own ?? colors.hairlineSoft,
         width: width,
-        // None, not a clear colour: a rounded border takes the engine off
-        // its direct path, seen or not.
+        // None, not a clear colour: there is nothing to record or draw.
         style: focused || tokens.states.inFlowOutlines
             ? BorderStyle.solid
             : BorderStyle.none,

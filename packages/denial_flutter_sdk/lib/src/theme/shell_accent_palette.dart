@@ -39,7 +39,7 @@ class ShellAccentPalette {
     mutedContainer: colors.surfaceContainer.withValues(alpha: 1),
     onMutedContainer: colors.panelText,
     subtle: colors.panelText.withValues(alpha: states.hover),
-    outline: colors.hairlineSoft,
+    outline: colors.hairline,
     selection: colors.panelText.withValues(alpha: states.veil),
   );
 
