@@ -281,6 +281,123 @@ void main() {
       }
     }
   });
+  test('a translucent error ink is judged as it is drawn', () {
+    final tokens = tokensOf({
+      'colors': {
+        'dark': {'panelBackground': '#343a45', 'performanceBad': '#60ffffff'},
+        'light': <String, Object?>{},
+      },
+    });
+    final theme = surfaceTheme(tokens, colors: tokens.colors.dark).trusted;
+    final panel = theme.colors.panelBackground;
+    final fill = Color.alphaBlend(
+      theme.colors.performanceBad.withValues(alpha: .18),
+      panel,
+    );
+    final ink = theme.badOnTint(.18, panel);
+    final ratio = shellContrast(Color.alphaBlend(ink, fill), fill);
+    expect(ratio, greaterThanOrEqualTo(3));
+  });
+  test('private icon families should not be accepted as text families', () {
+    final actual = choices.values.first.icons!.glyph('search')!.font;
+    for (final name in [
+      actual,
+      choices.values.first.tokens.fontFamily,
+      ' ${actual.toUpperCase()} ',
+      'theme-icons-0',
+    ]) {
+      expect(() => tokensOf({'fontFamily': name}), throwsFormatException);
+      expect(
+        () => tokensOf({
+          'type': {
+            'roles': {
+              'base': {
+                'fontFamilyFallback': ['Roboto', name],
+              },
+            },
+          },
+        }),
+        throwsFormatException,
+      );
+      final theme = surfaceTheme(
+        ShellDesignTokens(id: 'compiled', fontFamily: name),
+      );
+      expect(theme.trusted.text.base.fontFamily, isNot(name));
+      expect(
+        surfaceTheme(own.tokens)
+            .copyWith(fontFamily: name)
+            .trusted
+            .text
+            .base
+            .fontFamily,
+        isNot(name),
+      );
+    }
+  });
+  testWidgets('setup\'s mismatch glyph can be read on its own error fill', (
+    t,
+  ) async {
+    final sample = flowScenes.firstWhere((it) => it.scene.name == 'setup');
+    final token = tokensOf({
+      'colors': {
+        'dark': {'background': '#343a45', 'performanceBad': '#848484'},
+        'light': <String, Object?>{},
+      },
+    });
+    final c = token.colors.dark;
+    await pumpSurface(
+      t,
+      sample.scene,
+      sample.size,
+      token,
+      face: 'Roboto',
+      colors: c,
+    );
+    Future<void> next() async {
+      await t.tap(
+        find.text('Skip').evaluate().isEmpty
+            ? find.text('Next')
+            : find.text('Skip'),
+      );
+      for (var j = 0; j < 3; j++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+    }
+
+    for (var i = 0; i < 10 && find.text('Username').evaluate().isEmpty; i++) {
+      await next();
+    }
+    expect(find.text('Username'), findsOneWidget);
+    await t.enterText(find.byType(EditableText).first, 'Ada');
+    await t.pump();
+    await next();
+    await t.enterText(find.byType(EditableText).first, 'different1');
+    await t.enterText(find.byType(EditableText).last, 'different2');
+    await t.pump();
+    await next();
+    expect(find.text('The passwords differ.'), findsOneWidget);
+    final notice = _named('_Notice');
+    final ink = t
+        .widget<ShellIcon>(
+          find.descendant(of: notice, matching: find.byType(ShellIcon)),
+        )
+        .color!;
+    final box = t.widget<Container>(
+      find.descendant(of: notice, matching: find.byType(Container)).first,
+    );
+    final bg = Color.alphaBlend(
+      (box.decoration! as BoxDecoration).color!,
+      c.background,
+    );
+    final ratio = shellContrast(Color.alphaBlend(ink, bg), bg);
+    final words = t
+        .widget<Text>(find.text('The passwords differ.'))
+        .style!
+        .color!;
+    expect(shellDrawnContrast(words, bg), greaterThanOrEqualTo(3));
+    await settleSurface(t);
+    expect(ratio, greaterThanOrEqualTo(3));
+  });
   testWidgets('setup action label during a live switch', (t) async {
     final sample = flowScenes.firstWhere((it) => it.scene.name == 'setup');
     final active = ValueNotifier<Package>(own);

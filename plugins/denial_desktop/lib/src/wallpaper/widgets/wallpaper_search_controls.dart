@@ -187,20 +187,33 @@ class WallpaperFolderHint extends StatelessWidget {
 }
 
 class WallpaperNetworkWarning extends StatelessWidget {
-  const WallpaperNetworkWarning({super.key, required this.onRetry});
+  const WallpaperNetworkWarning({
+    super.key,
+    required this.onRetry,
+    this.surface,
+  });
 
   final VoidCallback onRetry;
+
+  /// What it lies on; null over the wallpaper itself, which no ink can be
+  /// chosen for.
+  final Color? surface;
 
   @override
   Widget build(BuildContext context) {
     final warning = context.shellColors.performanceWarning;
     final l10n = context.l10n;
+    final fill = warning.withValues(alpha: 0.10);
+    Color ink(Color own, [List<Color> over = const []]) => switch (surface) {
+      null => own,
+      final surface => shellInkOn(own, [surface, fill, ...over]),
+    };
     return Semantics(
       container: true,
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: warning.withValues(alpha: 0.10),
+          color: fill,
           borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
           border: Border.all(color: warning.withValues(alpha: 0.32)),
         ),
@@ -212,7 +225,7 @@ class WallpaperNetworkWarning extends StatelessWidget {
                 child: ShellIcon(
                   Icons.cloud_off_rounded,
                   size: 18,
-                  color: warning,
+                  color: ink(warning),
                 ),
               ),
               const SizedBox(width: 8),
@@ -220,7 +233,7 @@ class WallpaperNetworkWarning extends StatelessWidget {
                 child: Text(
                   l10n.wallpaperImageServerUnavailable,
                   style: ShellText.base.copyWith(
-                    color: context.shellColors.textSecondary,
+                    color: ink(context.shellColors.textSecondary),
                     fontSize: 12,
                     height: 1.3,
                   ),
@@ -230,6 +243,8 @@ class WallpaperNetworkWarning extends StatelessWidget {
               _WallpaperRetryButton(
                 label: l10n.commonRetry,
                 color: warning,
+                // On a disc of its own in the same tint.
+                ink: ink(warning, [fill]),
                 onPressed: onRetry,
               ),
             ],
@@ -244,11 +259,13 @@ class _WallpaperRetryButton extends StatefulWidget {
   const _WallpaperRetryButton({
     required this.label,
     required this.color,
+    required this.ink,
     required this.onPressed,
   });
 
   final String label;
   final Color color;
+  final Color ink;
   final VoidCallback onPressed;
 
   @override
@@ -296,7 +313,7 @@ class _WallpaperRetryButtonState extends State<_WallpaperRetryButton> {
               child: ShellIcon(
                 Icons.refresh_rounded,
                 size: 19,
-                color: widget.color,
+                color: widget.ink,
               ),
             ),
           ),

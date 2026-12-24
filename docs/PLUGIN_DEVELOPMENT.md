@@ -1010,7 +1010,9 @@ together, for the user picks which one shows. Text must be readable or the file
 is refused: `textPrimary` and `panelText` at least 4.5:1, and `textSecondary`,
 `textTertiary`, `performanceWarning` and `performanceBad` at least 3:1, on every
 surface with text, each at least 90 % opaque. The last three say what is wrong on
-the lock, in prompts and in the power menus.
+the lock, in prompts and in the power menus. That holds on the plain
+surfaces only: over a tint, a veil or a fill in a status colour, take the ink from
+`shellInkOn(own, fills)`, which judges both as they are painted.
 
 `surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
 apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'shell_color_scheme.dart';
+import 'tokens.dart' show ShellMediaColors;
 
 /// How a theme turns the user's chosen colour into the accent it paints
 /// with, and the ink drawn on the accent.
@@ -68,6 +69,33 @@ double shellContrast(Color a, Color b) {
   final lighter = math.max(x, y);
   final darker = math.min(x, y);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+/// The contrast of [ink] as it is drawn on the opaque [surface]: what
+/// shows through a translucent ink counts.
+double shellDrawnContrast(Color ink, Color surface) =>
+    shellContrast(Color.alphaBlend(ink, surface), surface);
+
+/// The ink for something painted over [fills], the lowest first: [own] while
+/// it reaches 3:1 as drawn there, else the stronger of white and black.
+///
+/// Name the fills as they are painted, tints and all. A theme file's inks
+/// are checked on its plain surfaces, and a tint, a veil or a fill in a
+/// status colour is none of those. The lowest counts as opaque: what shows
+/// through it is the wallpaper's, which no theme knows.
+Color shellInkOn(Color own, List<Color> fills) {
+  final surface = fills
+      .skip(1)
+      .fold(
+        fills.first.withValues(alpha: 1),
+        (under, fill) => Color.alphaBlend(fill, under),
+      );
+  if (shellDrawnContrast(own, surface) >= 3) return own;
+  const white = ShellMediaColors.contrastLight;
+  const black = ShellMediaColors.darkness;
+  return shellContrast(white, surface) >= shellContrast(black, surface)
+      ? white
+      : black;
 }
 
 /// [color] moved in lightness, hue and saturation kept, until it reaches

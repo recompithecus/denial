@@ -350,6 +350,8 @@ class _BrowseSurface extends ConsumerWidget {
                   const SizedBox(height: 10),
                   WallpaperNetworkWarning(
                     onRetry: controller.retryOnlineWallpapers,
+                    surface: ShellTheme.of(context)
+                        .panelColor(context.shellColors.panelBackgroundBottom),
                   ),
                 ],
                 const SizedBox(height: 12),

@@ -1,7 +1,7 @@
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/widgets.dart';
 
-import 'shell_accent_rule.dart' show shellContrast;
+import 'shell_accent_rule.dart' show shellInkOn;
 import 'shell_component_tokens.dart';
 import 'shell_state_style.dart';
 import 'shell_theme.dart';
@@ -28,30 +28,19 @@ extension ShellThemeRoles on ShellThemeData {
   /// What stands on [onMark]: a switch's knob.
   Color get onMarkInk => accentPalette.onPrimary;
 
-  /// What stands on the colour of what is dangerous: white, as Denial has
-  /// it, while that reaches 3:1; else the stronger of white and black.
-  Color get onBad =>
-      _inkOn(colors.performanceBad, ShellMediaColors.contrastLight);
+  /// What stands on the colour of what is dangerous, on a panel: white, as
+  /// Denial has it, where that can be read ([shellInkOn]).
+  Color get onBad => shellInkOn(ShellMediaColors.contrastLight, [
+    panelColor(colors.panelBackground),
+    colors.performanceBad,
+  ]);
 
   /// What is dangerous, written on [tint] of its own colour over [surface]:
-  /// in that colour while it reaches 3:1 there, else in the stronger of
-  /// white and black.
-  Color badOnTint(double tint, Color surface) => _inkOn(
-    Color.alphaBlend(
-      colors.performanceBad.withValues(alpha: tint),
-      surface.withValues(alpha: 1),
-    ),
+  /// in that colour where it can be read ([shellInkOn]).
+  Color badOnTint(double tint, Color surface) => shellInkOn(
     colors.performanceBad,
+    [surface, colors.performanceBad.withValues(alpha: tint)],
   );
-
-  static Color _inkOn(Color fill, Color own) {
-    if (shellContrast(own, fill) >= 3) return own;
-    const white = ShellMediaColors.contrastLight;
-    const black = ShellMediaColors.darkness;
-    return shellContrast(white, fill) >= shellContrast(black, fill)
-        ? white
-        : black;
-  }
 
   /// A glyph, a spinner or a word that Denial tints and that is not on.
   Color get tint => _fills ? accent : colors.textSecondary;

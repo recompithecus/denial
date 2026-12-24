@@ -128,7 +128,7 @@ String? shellTextFault(ShellColorScheme colors) {
     }
     final surface = color.withValues(alpha: 1);
     for (final (ink, text, least) in inks) {
-      final contrast = shellContrast(Color.alphaBlend(text, surface), surface);
+      final contrast = shellDrawnContrast(text, surface);
       if (contrast < least) {
         return '$ink on $name has a contrast of '
             '${contrast.toStringAsFixed(2)}, under $least';

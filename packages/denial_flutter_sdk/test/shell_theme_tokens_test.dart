@@ -182,4 +182,27 @@ void main() {
       expect(loaded.appearance.theme, 'denial', reason: '$bad');
     }
   });
+
+  test('an ink is judged as it is drawn, over every fill under it', () {
+    const surface = Color(0xff343a45);
+    const faint = Color(0x60ffffff);
+    // By its raw colour it would pass; what shows through it does not.
+    expect(shellContrast(faint, surface), greaterThan(4.5));
+    expect(shellDrawnContrast(faint, surface), lessThan(3.1));
+    final tint = faint.withValues(alpha: 0.18);
+    final ink = shellInkOn(faint, [surface, tint]);
+    expect(ink, isNot(faint));
+    expect(
+      shellDrawnContrast(ink, Color.alphaBlend(tint, surface)),
+      greaterThanOrEqualTo(3),
+    );
+    // Its own while it can be read, and the lowest fill counts as opaque.
+    const red = Color(0xffff5c6c);
+    expect(shellInkOn(red, const [Color(0xe6101319)]), red);
+    expect(shellInkOn(red, const [red]), const Color(0xff000000));
+    expect(
+      shellInkOn(const Color(0xff202020), const [Color(0xff101010)]),
+      const Color(0xffffffff),
+    );
+  });
 }
