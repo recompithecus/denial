@@ -68,6 +68,10 @@ abstract final class ShellThemeFile {
         'id ${themeQuote(json['id'])} is not the file name\'s, $id',
       );
     }
+    if (json['name'] case final name
+        when json.containsKey('name') && name is! String) {
+      throw FormatException('name: expected text, found ${themeQuote(name)}');
+    }
     const known = {
       'format',
       'id',

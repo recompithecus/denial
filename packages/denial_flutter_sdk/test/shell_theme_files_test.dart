@@ -197,6 +197,8 @@ void main() {
       _file(format: '1'),
       _file(id: 'other'),
       _file(id: null),
+      _file(more: {'name': 3}),
+      _file(more: {'name': null}),
       _file(shell: 3),
       _file(shell: null),
       _file(shell: {'radii': 3}),
