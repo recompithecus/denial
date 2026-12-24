@@ -9,7 +9,7 @@ void main() {
   group('finding the editor', () {
     test('the first denial-markup on PATH wins', () {
       final found = resolveMarkupEditor(
-        '/home/simon/.local/bin:relative/bin:/usr/bin/',
+        '/home/user/.local/bin:relative/bin:/usr/bin/',
         (path) => path == '/usr/bin/denial-markup',
       );
       expect(found, '/usr/bin/denial-markup');
