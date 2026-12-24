@@ -114,6 +114,17 @@ export 'src/services/power_profile_service.dart'
     show PowerProfiles, PowerProfileService, powerProfileServiceProvider;
 export 'src/services/power_status_service.dart'
     show PowerStatusService, powerStatusServiceProvider;
+export 'src/services/speech_service.dart'
+    show
+        DBusSpeechProvider,
+        SpeechError,
+        SpeechEvent,
+        SpeechFinal,
+        SpeechLevel,
+        SpeechPartial,
+        SpeechProvider,
+        SpeechStopped,
+        speechProviderProvider;
 export 'src/services/status_notifier_service.dart' show StatusNotifierService;
 export 'src/services/system_actions_service.dart'
     show SystemActionsService, systemActionsServiceProvider;
