@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../icons/shell_engine_fonts.dart' show isEngineFont;
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
 import 'shell_color_tokens.dart';
@@ -107,16 +108,26 @@ class ShellDesignTokens {
     withoutPackageFonts: withoutPackageFonts?.withSurfaces(surfaces),
   );
 
+  /// This theme, naming no font of the engine's as its own.
+  ShellDesignTokens withoutEngineFont() => isEngineFont(fontFamily)
+      ? _with(
+          fontFamily: '',
+          surfaces: surfaces,
+          withoutPackageFonts: withoutPackageFonts,
+        )
+      : this;
+
   /// This theme with [plain] as its [withoutPackageFonts].
   ShellDesignTokens besides(ShellDesignTokens plain) =>
       _with(surfaces: surfaces, withoutPackageFonts: plain);
 
   ShellDesignTokens _with({
+    String? fontFamily,
     required ShellSurfaces? surfaces,
     required ShellDesignTokens? withoutPackageFonts,
   }) => ShellDesignTokens(
     id: id,
-    fontFamily: fontFamily,
+    fontFamily: fontFamily ?? this.fontFamily,
     colors: colors,
     type: type,
     space: space,

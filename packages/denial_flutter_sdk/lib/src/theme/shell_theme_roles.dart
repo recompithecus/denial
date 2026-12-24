@@ -28,12 +28,30 @@ extension ShellThemeRoles on ShellThemeData {
   /// What stands on [onMark]: a switch's knob.
   Color get onMarkInk => accentPalette.onPrimary;
 
-  /// What stands on the colour of what is dangerous: white, or dark where a
-  /// theme's is so light that white is lost on it.
+  /// What stands on the colour of what is dangerous: white, as Denial has
+  /// it, while that reaches 3:1; else the stronger of white and black.
   Color get onBad =>
-      shellContrast(ShellMediaColors.contrastLight, colors.performanceBad) >= 2
-      ? ShellMediaColors.contrastLight
-      : ShellMediaColors.darkSurface;
+      _inkOn(colors.performanceBad, ShellMediaColors.contrastLight);
+
+  /// What is dangerous, written on [tint] of its own colour over [surface]:
+  /// in that colour while it reaches 3:1 there, else in the stronger of
+  /// white and black.
+  Color badOnTint(double tint, Color surface) => _inkOn(
+    Color.alphaBlend(
+      colors.performanceBad.withValues(alpha: tint),
+      surface.withValues(alpha: 1),
+    ),
+    colors.performanceBad,
+  );
+
+  static Color _inkOn(Color fill, Color own) {
+    if (shellContrast(own, fill) >= 3) return own;
+    const white = ShellMediaColors.contrastLight;
+    const black = ShellMediaColors.darkness;
+    return shellContrast(white, fill) >= shellContrast(black, fill)
+        ? white
+        : black;
+  }
 
   /// A glyph, a spinner or a word that Denial tints and that is not on.
   Color get tint => _fills ? accent : colors.textSecondary;

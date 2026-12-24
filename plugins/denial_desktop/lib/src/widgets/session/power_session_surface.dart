@@ -773,7 +773,10 @@ class _PowerTextButtonState extends State<_PowerTextButton> {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.base.copyWith(
                       color: widget.emphasized
-                          ? context.shellColors.performanceBad
+                          ? context.shellTheme.badOnTint(
+                              .15,
+                              context.shellColors.surfaceContainerHigh,
+                            )
                           : context.shellColors.panelText,
                       fontSize: widget.compact ? 10 : 12,
                       fontWeight: context.nameWeight(FontWeight.w700),

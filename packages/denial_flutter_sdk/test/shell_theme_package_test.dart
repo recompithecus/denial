@@ -8,7 +8,9 @@ import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_fonts.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_watch.dart';
 import 'package:denial_flutter_sdk/settings.dart' show ShellSettings;
-import 'package:denial_flutter_sdk/shell_theme.dart' show ShellThemeData;
+import 'package:denial_flutter_sdk/shell_theme.dart'
+    show ShellDesignTokens, ShellThemeData;
+import 'package:denial_flutter_sdk/src/icons/shell_engine_fonts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -183,7 +185,7 @@ void main() {
     package().writeAsStringSync(_theme(3, family: 'JetBrains Mono'));
     final tokens = (await files.read('quiet'))!;
     final plain = tokens.withoutPackageFonts!;
-    expect(ShellThemeFonts.isPackages(tokens.fontFamily), isTrue);
+    expect(isEngineFont(tokens.fontFamily), isTrue);
     expect(plain.fontFamily, 'JetBrains Mono');
     expect(plain.type.roles.base.fontFamily, 'JetBrains Mono');
     expect(plain.type.roles.base.fontFamilyFallback, [
@@ -200,14 +202,35 @@ void main() {
       'Mine',
     );
 
-    // No file can write the engine's name for a package's font: this one
-    // differs each time the shell starts.
-    expect(tokens.fontFamily, isNot('theme-font-0'));
-    expect(ShellThemeFonts.isPackages('theme-font-0'), isFalse);
+    // Such a name in the user's setting, or in a theme that is no file, does
+    // not come through either.
+    for (final own in [tokens.fontFamily, 'theme-icons-0', 'Theme-Font-0']) {
+      for (final look in [
+        ShellThemeData(fontFamily: own),
+        ShellThemeData(
+          tokens: ShellDesignTokens(id: 'compiled', fontFamily: own),
+        ),
+      ]) {
+        expect(look.trusted.effectiveFontFamily, isEmpty, reason: own);
+        expect(isEngineFont(look.trusted.text.base.fontFamily), isFalse);
+      }
+    }
 
     // Without fonts there is nothing to leave out.
     fonts().deleteSync(recursive: true);
     expect((await files.read('quiet'))!.withoutPackageFonts, isNull);
+  });
+
+  test('a file that names a font by the engine\'s name is refused', () async {
+    for (final name in ['theme-font-0', 'theme-icons-0', ' Theme-Icons-1']) {
+      log.clear();
+      package().writeAsStringSync(_theme(3, family: name));
+      expect(await files.read('quiet'), isNull, reason: name);
+      expect(log.single, contains('not a name of the shell\'s own'));
+    }
+    // One that only sounds like it is somebody's font.
+    package().writeAsStringSync(_theme(3, family: 'Theme Font'));
+    expect((await files.read('quiet'))?.fontFamily, 'Theme Font');
   });
 
   test('a bad font is skipped, and the theme stands', () async {
