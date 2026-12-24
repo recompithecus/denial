@@ -28,6 +28,7 @@ const _import = "import 'package:denial_flutter_sdk/shell_icons.dart';";
 /// Files that read a glyph out of its font and ask the theme first.
 const _painters = {
   'plugins/denial_desktop/lib/src/widgets/shade/liquid_range_bar.dart',
+  'plugins/denial_desktop/lib/src/widgets/shade/liquid_range_bar_painter.dart',
 };
 
 /// One of Denial's drawings where it does not mean what it means elsewhere:

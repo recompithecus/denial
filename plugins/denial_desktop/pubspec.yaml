@@ -20,13 +20,13 @@ dependencies:
   material_ui: ^1.14.0
   motor: ^1.1.0
 dev_dependencies:
-  # Its bar in the shell's own tray, theme and menus: top_bar_*_test.dart.
-  denial_top_bar:
-    path: ../denial_top_bar
   flutter_test:
     sdk: flutter
   test: ^1.31.1
   flutter_lints: ^6.0.0
+  # Its bar in the shell's own tray, theme and menus: top_bar_*_test.dart.
+  denial_top_bar:
+    path: ../denial_top_bar
 denial_plugin:
   schema: 1
   name: Reference Desktop

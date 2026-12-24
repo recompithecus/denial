@@ -113,7 +113,12 @@ void main() {
         '${formatAllowlist(counts)}',
       );
     }
+    // This branch's own rows are in a list of their own, so that the shared
+    // one is not edited by every branch at once.
     final allowed = readAllowlist(allowlist);
+    readAllowlist(File('test/theme_look_allowlist.txt')).forEach((key, most) {
+      if (most > (allowed[key] ?? 0)) allowed[key] = most;
+    });
     final grew = <String>[];
     final shrank = <String>[];
     for (final key in {...counts.keys, ...allowed.keys}) {
