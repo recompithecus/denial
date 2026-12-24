@@ -58,6 +58,9 @@ enum OskGlyphShape {
   left,
   right,
   terminal,
+  mic,
+  micOff,
+  close,
 }
 
 class OskGlyph extends StatelessWidget {
@@ -199,4 +202,29 @@ List<(Path, bool)> oskGlyphPaths(OskGlyphShape shape) => switch (shape) {
     (_line([(7, 10), (10, 12.5), (7, 15)]), false),
     (_line([(12.5, 15), (17, 15)]), false),
   ],
+  OskGlyphShape.mic => _mic,
+  OskGlyphShape.micOff => [..._mic, (_line([(4.5, 4.5), (19.5, 19.5)]), false)],
+  OskGlyphShape.close => [
+    (_line([(7, 7), (17, 17)]), false),
+    (_line([(17, 7), (7, 17)]), false),
+  ],
 };
+
+/// The microphone: its capsule, the cup under it and its stand.
+final List<(Path, bool)> _mic = [
+  (
+    Path()..addRRect(RRect.fromLTRBR(9, 3.5, 15, 14, const Radius.circular(3))),
+    false,
+  ),
+  (
+    Path()
+      ..moveTo(5.5, 11.5)
+      ..arcToPoint(
+        const Offset(18.5, 11.5),
+        radius: const Radius.circular(6.5),
+        clockwise: false,
+      ),
+    false,
+  ),
+  (_line([(12, 18), (12, 20.5)]), false),
+];
