@@ -35,6 +35,11 @@ extension ShellShadowFade on BoxShadow {
 
 /// Paints [shadows] for a surface of [shape], before the surface: a theme's
 /// clipped to the outside of it, a surface's own as it is.
+///
+/// A path clip and an ordinary blur both stay on the engine's direct path, up
+/// to a deviation of 24 device pixels (a blur radius of 40 at scale 1, of 20
+/// at scale 2). A wider one is rasterized with its surface into a retained
+/// slice, as Denial's own menu shadow is.
 void paintSurfaceShadows(Canvas canvas, RRect shape, List<BoxShadow> shadows) {
   for (final shadow in shadows) {
     final clipped = shadow is ShellSurfaceShadow;

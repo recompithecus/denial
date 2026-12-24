@@ -549,7 +549,9 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                     opacity: reveal,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: context.shellColors.surfaceContainerLow,
+                        color: context.shellTheme.veiled(
+                          context.shellColors.surfaceContainerLow,
+                        ),
                         borderRadius: _sheetCorners(context),
                         border: context.floatingBorder,
                       ),

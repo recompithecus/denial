@@ -68,12 +68,13 @@ extension ShellThemeRoles on ShellThemeData {
 
   BorderSide flowSide({bool focused = false, Color? own, double width = 1}) =>
       BorderSide(
-        color: focused
-            ? focusLine
-            : tokens.states.inFlowOutlines
-            ? own ?? colors.hairlineSoft
-            : const Color(0x00000000),
+        color: focused ? focusLine : own ?? colors.hairlineSoft,
         width: width,
+        // None, not a clear colour: a rounded border takes the engine off
+        // its direct path, seen or not.
+        style: focused || tokens.states.inFlowOutlines
+            ? BorderStyle.solid
+            : BorderStyle.none,
       );
 
   /// The weight of a name you act on, and of everything else: [own] as
@@ -98,9 +99,9 @@ extension ShellThemeRoles on ShellThemeData {
   /// Whether the theme's surfaces show nothing through them.
   bool get opaque => tokens.surfaces == ShellSurfaces.opaque;
 
-  /// The fill of a [surface] that Denial lets [alpha] of itself show, beside
-  /// what the user's opacity does: whole in an opaque theme.
-  Color veiled(Color surface, double alpha) =>
+  /// The fill of a floating [surface] that does not follow the user's
+  /// opacity: at [alpha], or its own; whole in an opaque theme.
+  Color veiled(Color surface, [double? alpha]) =>
       surface.withValues(alpha: opaque ? 1 : alpha);
 
   /// Whether a glyph beside words stands without a plate.

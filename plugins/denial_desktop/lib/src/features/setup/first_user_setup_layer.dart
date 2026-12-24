@@ -1558,7 +1558,6 @@ class _Starting extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final palette = theme.accentPalette;
     final trimmed = name.trim();
     return Center(
       child: TweenAnimationBuilder<double>(
@@ -1577,19 +1576,15 @@ class _Starting extends StatelessWidget {
               height: 96,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: palette.primary,
+                color: theme.action,
                 shape: BoxShape.circle,
               ),
               child: trimmed.isEmpty
-                  ? Icon(
-                      Icons.person_rounded,
-                      size: 48,
-                      color: palette.onPrimary,
-                    )
+                  ? Icon(Icons.person_rounded, size: 48, color: theme.onAction)
                   : Text(
                       trimmed.characters.first.toUpperCase(),
                       style: ShellText.base.copyWith(
-                        color: palette.onPrimary,
+                        color: theme.onAction,
                         fontSize: 42,
                         fontWeight: context.nameWeight(FontWeight.w700),
                       ),
@@ -1994,9 +1989,8 @@ class _SetupButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final palette = theme.accentPalette;
     final enabled = onPressed != null;
-    final foreground = primary ? palette.onPrimary : colors.textPrimary;
+    final foreground = primary ? theme.onAction : colors.textPrimary;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -2027,7 +2021,7 @@ class _SetupButton extends StatelessWidget {
             opacity: enabled || busy ? 1 : 0.4,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: primary ? palette.primary : theme.cardColor(colors.chip),
+                color: primary ? theme.action : theme.cardColor(colors.chip),
                 borderRadius: BorderRadius.circular(height / 2),
                 border: primary ? null : theme.flowBorder(),
               ),

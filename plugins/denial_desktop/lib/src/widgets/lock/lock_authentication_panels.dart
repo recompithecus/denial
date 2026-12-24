@@ -372,7 +372,9 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                     'mobile-lock-authentication-panel',
                   ),
                   decoration: BoxDecoration(
-                    color: context.shellColors.surfaceContainerLow,
+                    color: context.shellTheme.veiled(
+                      context.shellColors.surfaceContainerLow,
+                    ),
                     borderRadius: _sheetCorners(context),
                     border: context.floatingBorder,
                   ),
