@@ -154,7 +154,10 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                 message,
                                 style: ShellText.base.copyWith(
                                   color: error
-                                      ? context.shellColors.performanceBad
+                                      ? context.shellTheme.badOnTint(
+                                          0.14,
+                                          context.shellColors.panelBackground,
+                                        )
                                       : context.shellColors.textSecondary,
                                   fontSize: 13,
                                   height: 1.25,
@@ -427,7 +430,10 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                 message,
                                 style: ShellText.base.copyWith(
                                   color: error
-                                      ? context.shellColors.performanceBad
+                                      ? context.shellTheme.badOnTint(
+                                          0.14,
+                                          context.shellColors.panelBackground,
+                                        )
                                       : context.shellColors.textSecondary,
                                   fontSize: 13,
                                   height: 1.3,
