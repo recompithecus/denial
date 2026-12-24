@@ -198,14 +198,20 @@ class _QuickTileState extends State<QuickTile>
             glyph: theme.accentInk,
           );
     final pressable = states.pressTier && widget.enabled;
-    final ground = Color.alphaBlend(under.last, under.first);
+    final ground = under.first.withValues(alpha: 1);
     final own = states.accentFills
         ? theme.action
         : theme.surface(ShellSurfaceTier.tier2);
     // Where someone allows or connects, a tile that is on is never like one
     // that is off, whatever its words say.
     final mark = theme.isChecked
-        ? theme.markOn(own, ground: ground, ink: on.glyph, rest: off.glyph)
+        ? theme.markOn(
+            own,
+            ground: ground,
+            off: under.last,
+            ink: on.glyph,
+            rest: off.glyph,
+          )
         : (fill: own, ink: on.glyph);
     _onFill = mark.fill == own ? own : Color.alphaBlend(mark.fill, ground);
     if (_onFill != own) {

@@ -248,10 +248,11 @@ class ShellThemeData {
     Color own, {
     required Color ground,
     required Color ink,
+    Color? off,
     Color? rest,
   }) => _plain
       ? (fill: own, ink: ink)
-      : shellMarkOn(own, ground: ground, ink: ink, rest: rest);
+      : shellMarkOn(own, ground: ground, ink: ink, off: off, rest: rest);
 
   /// Whether this is Denial without a theme.
   bool get isPlain => _plain;

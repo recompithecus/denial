@@ -51,14 +51,16 @@ Future<_Look> _look(WidgetTester tester, Rect rect) async {
 }
 
 /// Whether enough of [one] is another colour in [other] to be seen, in tone
-/// or in hue: the strokes of a small word are.
+/// or in hue: the strokes of a small word are, and a fill of the theme's own
+/// 1.14:1 away.
 bool _differ(_Look one, _Look other) {
   expect(one.width, other.width);
   expect(one.pixels, isNotEmpty);
   var seen = 0;
   for (var at = 0; at < one.pixels.length && at < other.pixels.length; at++) {
     final a = one.pixels[at], b = other.pixels[at];
-    if ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() >= 0.2) {
+    if ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() >= 0.2 ||
+        shellContrast(a, b) >= 1.13) {
       seen++;
     }
   }
