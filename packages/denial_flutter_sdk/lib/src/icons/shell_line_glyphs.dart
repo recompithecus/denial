@@ -48,10 +48,17 @@ class ShellLineIcon extends StatelessWidget {
   final double size;
   final Color color;
 
+  // As [Icon] is: a parent that sets another size gives it room, and leaves
+  // the drawing as large as it was asked for.
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
-    child: CustomPaint(painter: _LineGlyphPainter(shape, color)),
+    child: Center(
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(painter: _LineGlyphPainter(shape, color)),
+      ),
+    ),
   );
 }
 
