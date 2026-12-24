@@ -25,6 +25,9 @@ import 'surface_scenes.dart';
 
 /// The compositor offering a turn, a selection and a password prompt.
 class _Bridge extends DenialBridge {
+  _Bridge({this.pinLength = 0});
+  final int pinLength;
+
   @override
   Stream<int> get rotationOffers => Stream.value(1);
 
@@ -34,9 +37,9 @@ class _Bridge extends DenialBridge {
   @override
   Stream<DenialUserVerificationEvent> get userVerifications => Stream.value(
     DenialUserVerificationShown(
-      const DenialUserVerification(
+      DenialUserVerification(
         id: 1,
-        pinLength: 0,
+        pinLength: pinLength,
         passwordAllowed: true,
         fingerprint: false,
         app: 'Vault',
@@ -219,6 +222,16 @@ Future<void> _shown(WidgetTester tester, Size size, SurfaceProps props) async {
   }
 }
 
+/// An app that wants a password, or a PIN of [pinLength].
+SurfaceScene verificationScene({int pinLength = 0}) => (
+  name: 'verification',
+  overrides: () => [
+    denialBridgeProvider.overrideWithValue(_Bridge(pinLength: pinLength)),
+  ],
+  build: (size, props) => const UserVerificationSheet(),
+  then: _shown,
+);
+
 const _phone = Size(608, 1344);
 
 final List<({SurfaceScene scene, Size size})> floatingScenes = [
@@ -253,15 +266,7 @@ final List<({SurfaceScene scene, Size size})> floatingScenes = [
       then: _shown,
     ),
   ),
-  (
-    size: _phone,
-    scene: (
-      name: 'verification',
-      overrides: _asked,
-      build: (size, props) => const UserVerificationSheet(),
-      then: _shown,
-    ),
-  ),
+  (size: _phone, scene: verificationScene()),
   (
     size: _phone,
     scene: (

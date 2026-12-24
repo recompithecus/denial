@@ -197,10 +197,11 @@ class _CancelSlot extends StatelessWidget {
                   size: OskLook.iconSize,
                   color: context.shellColors.textSecondary,
                 )
-              : ShellIcon(
+              : ShellBuiltInIcon(
                   Icons.close_rounded,
                   size: 24,
                   color: context.shellColors.textSecondary,
+                  lines: false,
                 ),
         ),
       ),

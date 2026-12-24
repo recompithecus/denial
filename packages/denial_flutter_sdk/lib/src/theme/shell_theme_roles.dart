@@ -1,10 +1,12 @@
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/widgets.dart';
 
+import 'shell_accent_rule.dart' show shellContrast;
 import 'shell_component_tokens.dart';
 import 'shell_state_style.dart';
 import 'shell_theme.dart';
 import 'shell_type_scale.dart';
+import 'tokens.dart' show ShellMediaColors;
 
 /// What the accent, a line and a weight stand for, by role. Denial draws all
 /// of these in the accent, each with its hairline and in its own heavy
@@ -25,6 +27,13 @@ extension ShellThemeRoles on ShellThemeData {
 
   /// What stands on [onMark]: a switch's knob.
   Color get onMarkInk => accentPalette.onPrimary;
+
+  /// What stands on the colour of what is dangerous: white, or dark where a
+  /// theme's is so light that white is lost on it.
+  Color get onBad =>
+      shellContrast(ShellMediaColors.contrastLight, colors.performanceBad) >= 2
+      ? ShellMediaColors.contrastLight
+      : ShellMediaColors.darkSurface;
 
   /// A glyph, a spinner or a word that Denial tints and that is not on.
   Color get tint => _fills ? accent : colors.textSecondary;

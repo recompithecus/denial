@@ -448,7 +448,7 @@ class _LockGlyph extends StatelessWidget {
       width: area.width,
       top: top(context, look),
       child: Center(
-        child: ShellIcon(
+        child: ShellBuiltInIcon(
           Icons.lock_rounded,
           size: look.glyph,
           color: ShellMediaColors.lightForeground,

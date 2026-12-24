@@ -43,7 +43,10 @@ class ShellThemeFiles {
   /// the same fonts gives the same instance, which is how the shell compares
   /// themes.
   Future<ShellDesignTokens?> read(String id) async {
-    if (!ShellThemeFile.isId(id)) return null;
+    if (!ShellThemeFile.isId(id)) {
+      ShellThemeFile.sayTooLong(id);
+      return null;
+    }
     final found = await _find(id);
     if (found == null) {
       _versions.remove(id);

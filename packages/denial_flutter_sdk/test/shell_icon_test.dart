@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:denial_flutter_sdk/shell_icons.dart';
+import 'package:denial_flutter_sdk/src/icons/shell_line_drawings.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,5 +63,44 @@ void main() {
     expect(await onTheLeft(Icons.chevron_right_rounded, ltr), isTrue);
     expect(await onTheLeft(Icons.chevron_right_rounded, rtl), isFalse);
     expect(await onTheLeft(Icons.close_rounded, rtl), isTrue);
+  });
+
+  testWidgets('a line icon keeps its size in a larger button, as Icon does', (
+    tester,
+  ) async {
+    for (final button in [32.0, 76.0]) {
+      await tester.pumpWidget(
+        Center(
+          child: SizedBox.square(
+            dimension: button,
+            child: const ShellLineIcon(
+              Icons.power_settings_new_rounded,
+              size: 32,
+              color: Color(0xffffffff),
+            ),
+          ),
+        ),
+      );
+      final drawn = find.descendant(
+        of: find.byType(ShellLineIcon),
+        matching: find.byType(CustomPaint),
+      );
+      expect(tester.getSize(drawn), const Size.square(32));
+      expect(
+        tester.getCenter(drawn),
+        tester.getCenter(find.byType(Center).first),
+      );
+    }
+  });
+
+  test('every line icon is whole and stands for a meaning of the shell', () {
+    for (final meaning in shellLineShapes.keys) {
+      expect(ShellIconMeanings.shell, contains(meaning));
+      expect(
+        shellLineDrawing(meaning)!.outlines(shellLineStroke),
+        isNotEmpty,
+        reason: meaning,
+      );
+    }
   });
 }

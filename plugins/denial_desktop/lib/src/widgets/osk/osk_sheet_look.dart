@@ -133,7 +133,12 @@ class _SheetKeyCap extends StatelessWidget {
       case _OskControl.enter:
         final action = _enterActionIcon;
         if (action == null) return glyph(OskGlyphShape.enter);
-        return ShellIcon(action, color: foreground, size: iconSize);
+        return ShellBuiltInIcon(
+          action,
+          color: foreground,
+          size: iconSize,
+          lines: true,
+        );
       default:
         return _SheetLabel(
           _functionLabel(context),

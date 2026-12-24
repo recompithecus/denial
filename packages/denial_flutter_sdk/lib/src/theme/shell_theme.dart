@@ -85,6 +85,23 @@ class ShellThemeData {
   static final Expando<_ShellThemeResolution> _resolutionCache =
       Expando<_ShellThemeResolution>('ShellThemeData resolution');
 
+  static final Expando<ShellThemeData> _trustedCache = Expando<ShellThemeData>(
+    'ShellThemeData trusted',
+  );
+
+  /// This theme for a [ShellTrustedControls]: no font of a package's file in
+  /// it. The same instance when its theme brings none.
+  ShellThemeData get trusted {
+    final plain = tokens.withoutPackageFonts;
+    if (plain == null) return this;
+    return _trustedCache[this] ??= copyWith(
+      tokens: plain,
+      // Midway between two themes the accent is not one of either's.
+      accentPalette: _resolvedAccentPalette,
+      generatedColorScheme: _resolvedGeneratedColorScheme,
+    );
+  }
+
   _ShellThemeResolution get _resolution =>
       _resolutionCache[this] ??= _ShellThemeResolution(this);
 
@@ -262,8 +279,12 @@ class ShellThemeData {
     double? unfocusedWindowOpacity,
     bool? liquidAnimations,
     ShellDesignTokens? tokens,
+    ShellAccentPalette? accentPalette,
+    ColorScheme? generatedColorScheme,
   }) {
     return ShellThemeData(
+      resolvedAccentPalette: accentPalette,
+      resolvedGeneratedColorScheme: generatedColorScheme,
       tokens: tokens ?? this.tokens,
       colors: colors ?? this.colors,
       accent: accent ?? accentSeed,

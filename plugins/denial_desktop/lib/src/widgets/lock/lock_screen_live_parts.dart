@@ -340,7 +340,7 @@ class _DesktopUnlockPrompt extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  ShellIcon(
+                                  ShellBuiltInIcon(
                                     Icons.lock_open_rounded,
                                     size: 18,
                                     color: context.shellTheme.onAction,
