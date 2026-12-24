@@ -148,8 +148,26 @@ Future<void> pumpSurface(
   await scene.then?.call(tester, size, props);
 }
 
+/// The fingers and mice a scene leaves down, for the next one of a test.
+final _pointers = <Future<void> Function()>[];
+
+/// Lets [release] end a pointer that stays for the rest of the scene.
+void holdPointer(Future<void> Function() release) {
+  if (_pointers.isEmpty) addTearDown(_releasePointers);
+  _pointers.add(release);
+}
+
+Future<void> _releasePointers() async {
+  final held = [..._pointers];
+  _pointers.clear();
+  for (final release in held) {
+    await release();
+  }
+}
+
 /// Lets the services' timers run out after a scene.
 Future<void> settleSurface(WidgetTester tester) async {
+  await _releasePointers();
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(minutes: 10));
 }

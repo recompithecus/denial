@@ -5,9 +5,7 @@
 // and its words are tall enough to read.
 import 'dart:math' as math;
 
-import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,30 +13,14 @@ import 'support/desk_scenes.dart';
 import 'support/floating_scenes.dart';
 import 'support/flow_scenes.dart';
 import 'support/pin_reach.dart';
+import 'support/file_sizes.dart';
+import 'support/protected_scenes.dart';
 import 'support/surface_scenes.dart';
 
 const _sizes = [Size(360, 640), Size(608, 1344)];
 
 /// The least a word measures from top to bottom.
 const _leastWords = 8.0;
-
-class _Details implements DesktopAppDetailsReader {
-  @override
-  Future<DesktopAppDetails> load(DesktopApp app) async =>
-      const DesktopAppDetails(
-        installer: FlatpakInstaller('org.mozilla.firefox', systemWide: true),
-      );
-}
-
-SurfaceScene _removable(SurfaceScene scene) => (
-  name: scene.name,
-  overrides: () => [
-    ...scene.overrides(),
-    desktopAppDetailsReaderProvider.overrideWithValue(_Details()),
-  ],
-  build: scene.build,
-  then: scene.then,
-);
 
 SurfaceScene _named(List<({SurfaceScene scene, Size size})> scenes, String n) =>
     scenes.firstWhere((it) => it.scene.name == n).scene;
@@ -50,11 +32,16 @@ final _scenes = <String, SurfaceScene>{
   'an app\'s PIN': verificationScene(pinLength: 6),
   'an app\'s password': verificationScene(),
   'setup': _named(flowScenes, 'setup'),
-  'the hold menu': _removable(
+  'the hold menu': removable(
     surfaceScenes.firstWhere((it) => it.name == 'home-hold'),
   ),
-  'an app\'s menu': _removable(_named(deskScenes, 'app-menu-touch')),
+  'an app\'s menu': removable(_named(deskScenes, 'app-menu-touch')),
   'the power menu': _named(deskScenes, 'power-menu'),
+  'Wi-Fi': _named(floatingScenes, 'wifi-dialog'),
+  'Bluetooth': _named(floatingScenes, 'bluetooth-dialog'),
+  'a prompt': protectedSurfaces['a prompt on the phone']!.$1,
+  'the outlined keyboard': keyboardScene(ShellKeyboardShape.outlined),
+  'the flat keyboard': keyboardScene(ShellKeyboardShape.flat),
 };
 
 /// The controls on the screen by what they are called, and the words and
@@ -96,6 +83,12 @@ _Controls _controls() {
       if (widget is RichText || widget is ShellBuiltInIcon) {
         words = math.min(words, _at(inside).height);
       }
+      if (widget is RichText) {
+        // What sticks out of the control is cut, or lies on the next one.
+        final at = _at(inside);
+        final room = _at(element).inflate(0.5);
+        if (at.top < room.top || at.bottom > room.bottom) words = 0;
+      }
       if (widget is! ShellBuiltInIcon) inside.visitChildren(read);
     }
 
@@ -122,6 +115,31 @@ Future<_Controls> _shown(
   return _controls();
 }
 
+/// The control called [label] further down a list, or null. Taller rows leave
+/// fewer of them on the screen.
+Future<({Element element, Rect rect, double words})?> _scrolledTo(
+  WidgetTester tester,
+  String label,
+) async {
+  final lists = tester.stateList<ScrollableState>(find.byType(Scrollable));
+  for (final list in lists.toList()) {
+    final position = list.position;
+    for (
+      var at = 0.0;
+      at <= position.maxScrollExtent;
+      at += position.viewportDimension / 2
+    ) {
+      position.jumpTo(at);
+      await tester.pump();
+      if (_controls()[label] case final found?) return found;
+    }
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    if (_controls()[label] case final found?) return found;
+  }
+  return null;
+}
+
 /// What is wrong with [scene] under [tokens], against Denial's own.
 Future<List<String>> _faults(
   WidgetTester tester,
@@ -141,7 +159,7 @@ Future<List<String>> _faults(
   final faults = <String>[];
   for (final MapEntry(key: label, value: (element: _, :rect, :words))
       in own.entries) {
-    final at = now[label];
+    final at = now[label] ?? await _scrolledTo(tester, label);
     if (at == null) {
       faults.add('$label is gone');
       continue;
@@ -169,76 +187,8 @@ Future<List<String>> _faults(
   return faults;
 }
 
-/// The number at each place in [json], but colours and flags.
-Iterable<List<String>> _numbers(Object? json, [List<String> at = const []]) =>
-    switch (json) {
-      final Map<String, Object?> map => [
-        for (final MapEntry(:key, :value) in map.entries)
-          ..._numbers(value, [...at, key]),
-      ],
-      // Null is a number, or a name, that Denial leaves unsaid.
-      num() || null => [at],
-      _ => const [],
-    };
-
-Map<String, Object?> _only(List<String> at, num value) => {
-  at.first: at.length == 1 ? value : _only(at.sublist(1), value),
-};
-
-/// The theme of a file that says only [value] at [at], or null when the
-/// shell refuses it.
-ShellDesignTokens? _tokens(Map<String, Object?> section) {
-  final unknown = <String>[];
-  try {
-    final tokens = ShellThemeFile.tokens(section, 'sizes', unknown);
-    return unknown.isEmpty ? tokens : null;
-  } on FormatException {
-    return null;
-  }
-}
-
-/// The least and the most of what a file may say at [at].
-List<num> _ends(List<String> at) => [
-  [
-    0,
-    0.01,
-    0.3,
-    1,
-    24,
-    100,
-  ].firstWhere((value) => _tokens(_only(at, value)) != null, orElse: () => -1),
-  [
-    10000,
-    1000,
-    900,
-    200,
-    100,
-    21,
-    10,
-    8,
-    1,
-    0.9,
-  ].firstWhere((value) => _tokens(_only(at, value)) != null, orElse: () => -1),
-].where((value) => value >= 0).toList();
-
-void _put(Map<String, Object?> into, List<String> at, num value) {
-  var map = into;
-  for (final key in at.take(at.length - 1)) {
-    map =
-        map.putIfAbsent(key, () => <String, Object?>{})!
-            as Map<String, Object?>;
-  }
-  map[at.last] = value;
-}
-
 void main() {
-  final places = [
-    for (final at in _numbers(
-      ShellThemeFile.sectionOf(ShellDesignTokens.denial, complete: true),
-    ))
-      // Weights and times move nothing.
-      if (!at.last.toLowerCase().contains('weight') && at.first != 'motion') at,
-  ];
+  final places = filePlaces;
 
   test('the file has the numbers this sets', () {
     expect(places.length, greaterThan(200));
@@ -257,23 +207,11 @@ void main() {
   for (final (which, end) in ['least', 'most'].indexed) {
     for (final scene in _scenes.keys) {
       testWidgets('$scene with every number at its $end', (tester) async {
-        // Each part of the file alone, and all of them together.
-        final parts = {for (final at in places) at.first};
-        final sections = <String, Map<String, Object?>>{
-          'everything': {},
-          for (final part in parts) part: {},
-        };
-        for (final at in places) {
-          final ends = _ends(at);
-          if (ends.isEmpty) continue;
-          final value = which == 0 ? ends.first : ends.last;
-          _put(sections['everything']!, at, value);
-          _put(sections[at.first]!, at, value);
-        }
+        final sections = fileSections(least: which == 0);
         final faults = <String>[];
         for (final size in _sizes) {
           for (final MapEntry(key: part, value: section) in sections.entries) {
-            final tokens = _tokens(section);
+            final tokens = fileTokens(section);
             if (section.isEmpty) continue;
             expect(tokens, isNotNull, reason: part);
             faults.addAll([
@@ -301,14 +239,14 @@ void main() {
       for (final at in places) {
         final name = at.join('.');
         if (!name.startsWith(part)) continue;
-        for (final value in _ends(at)) {
+        for (final value in fileEnds(at)) {
           for (final size in _sizes) {
             faults.addAll([
               for (final fault in await _faults(
                 tester,
                 scene,
                 size,
-                _tokens(_only(at, value))!,
+                fileTokens(fileWith(at, value))!,
               ))
                 '$name $value, ${size.width.toInt()} wide: $fault',
             ]);

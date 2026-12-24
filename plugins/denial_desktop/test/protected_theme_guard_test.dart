@@ -1,123 +1,69 @@
 // What someone unlocks, types or confirms with takes its colours and sizes
 // from the theme's checked copy (ShellThemeData.checked), which
-// ShellTrustedControls and ShellCheckedControls hand down: never from the
-// theme itself, and no ink is made fainter once it is checked. A widget that
-// does either is found here, whichever theme would show it.
+// ShellTrustedControls and ShellCheckedControls hand down. Here a surface is
+// built twice: in an app that has the theme, and in one that has its checked
+// copy from the start. Below the scope nothing may differ. A size or a colour
+// that a widget above it read from the theme and passed down does, and so
+// does one that a shared child finds somewhere else, whichever file it is in.
+//
+// What is then painted from checked values, faded or on a fill of its own, is
+// measured in fills_test.dart.
 import 'dart:io';
 
+import 'package:denial_desktop/src/launcher/widgets/app_menu_panel.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/desk_scenes.dart';
-import 'support/floating_scenes.dart';
-import 'support/flow_scenes.dart';
-import 'support/osk_board.dart';
-import 'support/pin_reach.dart';
+import 'support/file_sizes.dart';
+import 'support/protected_scenes.dart';
 import 'support/surface_scenes.dart';
 
 const _src = 'lib/src/';
 
-/// The files of the protected widgets, and each place in them that sets an
-/// alpha or fades something: how many, and why none of it is an ink that was
-/// checked before. An ink that is to be fainter goes through
-/// `ShellThemeData.fadedInk`, a button through `fadedButton`, and a fill
-/// under words through `tintUnder`.
-const _fades = <String, (int, String)>{
-  'widgets/lock/lock_auth_buttons.dart': (
-    2,
-    'the fill of the field, and a sheet made whole to measure on',
-  ),
-  'widgets/lock/lock_authentication_panels.dart': (
-    3,
-    'the fill and the line round an error, the line round a hint',
-  ),
-  'widgets/lock/lock_pin_dots.dart': (2, 'a dot that fills, and its ripple'),
-  'widgets/lock/lock_pin_fit.dart': (0, ''),
-  'widgets/lock/lock_pin_frame.dart': (1, 'the dim behind the stage'),
-  'widgets/lock/lock_pin_keys.dart': (3, 'keys without a fill at rest'),
-  'widgets/lock/lock_pin_pad.dart': (
-    3,
-    'the dim, the fill of a key, and a ground made whole to measure on',
-  ),
-  'widgets/lock/lock_pin_stage.dart': (0, ''),
-  'widgets/lock/sim_pin_lock.dart': (0, ''),
-  'widgets/lock/user_verification_sheet.dart': (1, 'the dim behind the sheet'),
-  'widgets/lock/encrypted_home_unlock.dart': (0, ''),
-  'widgets/osk/osk_balloon.dart': (0, ''),
-  'widgets/osk/osk_glyphs.dart': (0, ''),
-  'widgets/osk/osk_sheet_look.dart': (
-    5,
-    'pressed fills, limited to OskLook.mostVeil, and a balloon that comes in',
-  ),
-  'widgets/osk/shell_osk_panel.dart': (
-    6,
-    'a sheen, a glow, and the trail of a swipe',
-  ),
-  'widgets/osk/shell_osk_host.dart': (0, ''),
-  'widgets/session/mobile_power_menu.dart': (1, 'the fill of Power off'),
-  'widgets/session/power_session_surface.dart': (1, 'the fill of Power off'),
-  'widgets/connectivity/bluetooth_detail_controls.dart': (0, ''),
-  'widgets/connectivity/bluetooth_detail_surface.dart': (0, ''),
-  'widgets/connectivity/bluetooth_device_list.dart': (1, 'a track that is off'),
-  'widgets/connectivity/connection_prompt.dart': (0, ''),
-  'widgets/connectivity/mobile_connection_dialog.dart': (
-    3,
-    'a track that is off, the panel, and the fill of a button',
-  ),
-  'widgets/connectivity/wifi_detail_controls.dart': (0, ''),
-  'widgets/connectivity/wifi_detail_surface.dart': (0, ''),
-  'widgets/connectivity/wifi_network_list.dart': (0, ''),
-  'features/setup/first_user_setup_layer.dart': (
-    5,
-    'the fill and line of a notice, a step that comes in, the way back that '
-        'does, and a button that cannot be used, by fadedButton',
-  ),
-  'launcher/widgets/home_app_menu_layer.dart': (
-    5,
-    'the menu that comes in and goes, and the fill of a pressed row',
-  ),
-  'launcher/widgets/app_menu_panel.dart': (3, 'the fill of a lit row'),
+/// Where the protected widgets are.
+const _files = [
+  'widgets/lock/lock_auth_buttons.dart',
+  'widgets/lock/lock_authentication_panels.dart',
+  'widgets/lock/lock_pin_dots.dart',
+  'widgets/lock/lock_pin_frame.dart',
+  'widgets/lock/lock_pin_keys.dart',
+  'widgets/lock/lock_pin_pad.dart',
+  'widgets/lock/lock_pin_stage.dart',
+  'widgets/lock/user_verification_sheet.dart',
+  'widgets/lock/encrypted_home_unlock.dart',
+  'widgets/osk/osk_balloon.dart',
+  'widgets/osk/osk_glyphs.dart',
+  'widgets/osk/osk_sheet_look.dart',
+  'widgets/osk/shell_osk_panel.dart',
+  'widgets/osk/shell_osk_host.dart',
+  'widgets/session/mobile_power_menu.dart',
+  'widgets/session/power_session_surface.dart',
+  'widgets/connectivity/bluetooth_detail_controls.dart',
+  'widgets/connectivity/bluetooth_detail_surface.dart',
+  'widgets/connectivity/bluetooth_device_list.dart',
+  'widgets/connectivity/connection_prompt.dart',
+  'widgets/connectivity/mobile_connection_dialog.dart',
+  'widgets/connectivity/wifi_detail_controls.dart',
+  'widgets/connectivity/wifi_detail_surface.dart',
+  'widgets/connectivity/wifi_network_list.dart',
+  'widgets/shade/shade_buttons.dart',
+  'features/setup/first_user_setup_layer.dart',
+  'launcher/widgets/home_app_menu_layer.dart',
+  'launcher/widgets/app_menu_panel.dart',
+];
+
+/// Widgets of those files that no surface here shows, and why.
+const _unseen = {
+  'ShellOskHost':
+      'its scope is keyboardScene\'s; trusted_package_test shows it',
+  // Setup after the account is made, which only the system's helper does.
+  '_RecoveryKey': 'setup\'s last pages',
+  '_Starting': 'setup\'s last pages',
+  '_FingerprintRing': 'setup\'s last pages',
+  '_SensorRing': 'setup\'s last pages',
+  '_Caption': 'setup\'s last pages',
 };
-
-final _fade = RegExp(
-  r'\.withValues\(|\.withAlpha\(|\.withOpacity\(|'
-  r'\b(?:Animated)?Opacity\(|\bFadeTransition\(',
-);
-
-/// Files whose widgets lie above the scope they build, or stand in none:
-/// they read `context.checkedTheme`, and here nothing else.
-const _above = {
-  'launcher/widgets/home_app_menu_layer.dart': '',
-  'launcher/widgets/app_menu_panel.dart': '',
-  // The details button of a tile, before it, opens a page.
-  'widgets/shade/shade_buttons.dart': 'class ShadeActions ',
-};
-
-final _rawRead = RegExp(
-  r'\.shell(?:Theme|Colors|Tokens)\b|\bShellTheme\.of\(|\.textRoles\b',
-);
-
-/// Widgets of those files that build the scope, or only place what does.
-const _owners = {
-  'EncryptedHomeUnlock',
-  'FirstUserSetupLayer',
-  'ShellOskHost',
-  'UserVerificationSheet',
-  'BluetoothDetailSurface',
-  'WifiDetailSurface',
-  'ConnectionPrompt',
-  'MobilePowerMenuLayer',
-  'PowerSessionSurface',
-  'PinKeypad',
-  'HomeAppMenuLayer',
-  'AppMenuPanel',
-};
-
-String _code(String file) =>
-    File('$_src$file')
-        .readAsStringSync()
-        .replaceAll(RegExp(r'//.*$', multiLine: true), '');
 
 final _class = RegExp(
   r'^class (\w+)(?:<[^>]*>)?\s+extends\s+'
@@ -125,19 +71,122 @@ final _class = RegExp(
   multiLine: true,
 );
 
-SurfaceScene _named(List<({SurfaceScene scene, Size size})> scenes, String n) =>
-    scenes.firstWhere((it) => it.scene.name == n).scene;
+/// [scene] in an app that has [change] of its theme.
+SurfaceScene _in(
+  SurfaceScene scene,
+  ShellThemeData Function(ShellThemeData theme) change,
+) => (
+  name: scene.name,
+  overrides: scene.overrides,
+  then: scene.then,
+  build: (size, props) => Builder(
+    builder: (context) {
+      final theme = change(context.shellTheme);
+      return ShellTheme(
+        data: theme,
+        child: DefaultTextStyle(
+          style: theme.text.base,
+          child: scene.build(size, props),
+        ),
+      );
+    },
+  ),
+);
+
+/// What a tree says that is another each time it is built.
+final _identity = RegExp(r'#[0-9a-f]{5}\b|SemanticsNode#\d+|@[0-9a-f]{5,}');
+
+/// Everything the render tree says of what lies below a scope: sizes, places,
+/// fills, texts and their styles.
+List<String> _below() {
+  final found = <String>[];
+  void visit(Element element) {
+    final widget = element.widget;
+    if (widget is ShellTrustedControls ||
+        widget is ShellCheckedControls ||
+        widget is AppMenuPanel) {
+      found.add(element.renderObject!.toStringDeep().replaceAll(_identity, ''));
+      return;
+    }
+    element.visitChildElements(visit);
+  }
+
+  visit(find.byKey(surfaceBoard).evaluate().single);
+  return found;
+}
+
+/// The first line of [one] that [other] does not have there.
+String? _difference(List<String> one, List<String> other) {
+  if (one.length != other.length) {
+    return '${one.length} scopes, and ${other.length}';
+  }
+  for (final (index, text) in one.indexed) {
+    if (text == other[index]) continue;
+    final mine = text.split('\n'), theirs = other[index].split('\n');
+    for (var line = 0; line < mine.length; line++) {
+      if (line < theirs.length && mine[line] == theirs[line]) continue;
+      return '${mine[line].trim()}\n  checked: '
+          '${line < theirs.length ? theirs[line].trim() : 'nothing'}';
+    }
+  }
+  return null;
+}
 
 void main() {
-  test('no checked ink is made fainter', () {
-    for (final MapEntry(key: file, value: (count, why)) in _fades.entries) {
-      expect(
-        _fade.allMatches(_code(file)).length,
-        count,
-        reason: '$file fades: $why',
-      );
-    }
-  });
+  final seen = <String>{};
+  final themes = {
+    'the least of everything': fileSections(least: true)['everything']!,
+    'the most of everything': fileSections(least: false)['everything']!,
+    for (final MapEntry(:key, :value) in protectedPackages.entries)
+      if (value.$1.containsKey('colors')) key: value.$1,
+  };
+  final surfaces = {
+    ...protectedSurfaces,
+    for (final shape in ShellKeyboardShape.values)
+      'the ${shape.name} keyboard': (
+        keyboardScene(shape),
+        protectedPhone,
+        null,
+      ),
+  }..removeWhere((name, _) => name.contains('strip'));
+
+  for (final MapEntry(key: name, value: (scene, size, before))
+      in surfaces.entries) {
+    testWidgets('$name takes nothing from the theme itself', (tester) async {
+      for (final MapEntry(key: theme, value: section) in themes.entries) {
+        final tokens = fileTokens(section)!.withSurfaces(ShellSurfaces.opaque);
+        Future<List<String>> show(
+          ShellThemeData Function(ShellThemeData theme) change,
+        ) async {
+          await pumpSurface(
+            tester,
+            _in(scene, change),
+            size,
+            tokens,
+            colors: tokens.colors.dark,
+          );
+          await before?.call(tester);
+          await tester.pump(const Duration(seconds: 1));
+          while (tester.takeException() != null) {}
+          final below = _below();
+          seen.addAll(
+            find
+                .byWidgetPredicate((_) => true)
+                .evaluate()
+                .map((element) => '${element.widget.runtimeType}'),
+          );
+          await settleSurface(tester);
+          while (tester.takeException() != null) {}
+          return below;
+        }
+
+        final given = await show((theme) => theme);
+        expect(given, isNotEmpty, reason: 'no scope');
+        final checked = await show((theme) => theme.checked);
+        expect(_difference(given, checked), isNull, reason: theme);
+      }
+    });
+  }
 
   test('every file with a scope is named here', () {
     final scopes =
@@ -158,87 +207,17 @@ void main() {
             'desktop/desktop_dashboard.dart',
           }.contains,
         );
-    expect({..._fades.keys, ..._above.keys}, containsAll(scopes));
+    expect(_files, containsAll(scopes));
   });
 
-  test('above a scope only the checked copy is read', () {
-    for (final MapEntry(key: file, value: from) in _above.entries) {
-      final code = _code(file);
-      expect(
-        _rawRead
-            .allMatches(code.substring(code.indexOf(from)))
-            .map((match) => match[0]),
-        isEmpty,
-        reason: file,
-      );
-    }
-  });
-
-  // A dot of no size: the checked copy differs from the theme.
-  const raw = ShellDesignTokens(id: 'raw', lock: ShellLockTokens(dot: 0));
-  final protected = {
-    for (final file in _fades.keys)
-      for (final match in _class.allMatches(_code(file))) match[1]!,
-  }..removeAll(_owners);
-
-  /// The protected widgets on the screen that find a theme nobody checked.
-  List<String> unchecked() => [
-    for (final element
-        in find
-            .byWidgetPredicate((it) => protected.contains('${it.runtimeType}'))
-            .evaluate())
-      if (!ShellTheme.of(element).isChecked) '${element.widget.runtimeType}',
-  ];
-
-  testWidgets('no protected widget is given the theme itself', (tester) async {
-    final seen = <String>{};
-    void look(String where) {
-      expect(unchecked(), isEmpty, reason: where);
-      seen.addAll(
-        find
-            .byWidgetPredicate((it) => protected.contains('${it.runtimeType}'))
-            .evaluate()
-            .map((element) => '${element.widget.runtimeType}'),
-      );
-    }
-
-    for (final (scene, size) in [
-      (pinScene(), const Size(608, 1344)),
-      (pinScene(sim: true), const Size(608, 1344)),
-      (pinScene(password: true), const Size(608, 1344)),
-      (verificationScene(), const Size(608, 1344)),
-      (verificationScene(pinLength: 6), const Size(608, 1344)),
-      (_named(flowScenes, 'setup'), const Size(608, 1344)),
-      (_named(flowScenes, 'lock-desktop'), deskSize),
-      (_named(floatingScenes, 'bluetooth-dialog'), const Size(608, 1344)),
-      (_named(deskScenes, 'power-session'), deskSize),
-      (_named(deskScenes, 'power-menu'), const Size(608, 1344)),
-      (_named(deskScenes, 'dashboard'), deskSize),
-    ]) {
-      await pumpSurface(tester, scene, size, raw);
-      while (tester.takeException() != null) {}
-      look(scene.name);
-      await settleSurface(tester);
-      while (tester.takeException() != null) {}
-    }
-    // Enough of them that a walk which finds nothing means something.
-    expect(seen.length, greaterThan(20), reason: '$seen');
-  });
-
-  testWidgets('nor the keyboard', (tester) async {
-    final board = OskBoard(tester, const Size(608, 1344));
-    for (final shape in ShellKeyboardShape.values) {
-      await board.show(
-        ShellDesignTokens(
-          id: 'raw',
-          lock: const ShellLockTokens(dot: 0),
-          components: ShellComponentTokens(keyboard: shape),
-        ),
-        fresh: true,
-        // As its host has it (trusted_controls_test.dart).
-        around: (child) => ShellTrustedControls(child: child),
-      );
-      expect(unchecked(), isEmpty, reason: shape.name);
-    }
+  test('every protected widget is on one of these surfaces', () {
+    final declared = {
+      for (final file in _files)
+        for (final match in _class.allMatches(
+          File('$_src$file').readAsStringSync(),
+        ))
+          match[1]!,
+    };
+    expect(declared.difference(seen), _unseen.keys.toSet());
   });
 }
