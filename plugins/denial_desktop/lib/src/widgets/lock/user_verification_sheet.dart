@@ -414,6 +414,8 @@ class _UserVerificationSheetState extends ConsumerState<UserVerificationSheet>
                       ? _PinLink(
                           label: l10n.lockUsePassword,
                           onPressed: () => _switch(true),
+                          // On the dimmed app, as the keys are.
+                          color: ShellMediaColors.lightForeground,
                         )
                       : null,
                 ),

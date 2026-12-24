@@ -2822,11 +2822,22 @@ class _OskKeyCap extends StatelessWidget {
         : control != null
         ? surface(colors.surfaceContainer)
         : surface(colors.surfaceContainerHigh);
-    Color foregroundFor(bool isPressed) => highlighted || (deck && isPressed)
-        ? accentPalette.onContainer
-        : control == null || isPressed
-        ? colors.panelText
-        : colors.textSecondary;
+    final pressedBackground = Color.lerp(
+      baseBackground,
+      highlighted
+          ? accentPalette.onContainer
+          : (deck ? accentPalette.container : accent),
+      deck ? 0.85 : 0.4,
+    )!;
+    Color foregroundFor(bool isPressed) {
+      final ink = highlighted || (deck && isPressed)
+          ? accentPalette.onContainer
+          : control == null || isPressed
+          ? colors.panelText
+          : colors.textSecondary;
+      return isPressed ? theme.inkOn(ink, [pressedBackground]) : ink;
+    }
+
     final icon = switch (control) {
       _OskControl.shift when shift == _Shift.locked =>
         Icons.keyboard_capslock_rounded,
@@ -2921,15 +2932,7 @@ class _OskKeyCap extends StatelessWidget {
         valueListenable: pressed,
         child: staticChild,
         builder: (context, isPressed, child) {
-          final background = isPressed
-              ? Color.lerp(
-                  baseBackground,
-                  highlighted
-                      ? accentPalette.onContainer
-                      : (deck ? accentPalette.container : accent),
-                  deck ? 0.85 : 0.4,
-                )!
-              : baseBackground;
+          final background = isPressed ? pressedBackground : baseBackground;
 
           final BoxDecoration decoration;
           if (deck) {

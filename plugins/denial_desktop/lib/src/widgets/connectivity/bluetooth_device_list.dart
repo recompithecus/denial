@@ -148,7 +148,7 @@ class _BluetoothUnnamedSwitch extends StatelessWidget {
               ),
               CupertinoSwitch(
                 value: value,
-                activeTrackColor: context.shellTheme.onMark,
+                activeTrackColor: context.shellTheme.accentInk,
                 inactiveTrackColor: context.shellColors.panelText.withValues(
                   alpha: 0.24,
                 ),

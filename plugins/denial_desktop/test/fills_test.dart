@@ -11,11 +11,14 @@ import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
 import 'package:denial_desktop/src/widgets/connectivity/bluetooth_detail_surface.dart';
 import 'package:denial_desktop/src/widgets/connectivity/connection_prompt.dart';
+import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart' show OskGlyph;
 import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
+import 'package:denial_flutter_sdk/tokens.dart' show ShellMediaColors;
+import 'package:denial_top_bar/src/strip/strip_look.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +35,9 @@ const _phone = Size(608, 1344);
 
 /// Every share of ink that a file may lay under ink, whole.
 const _whole = <String, Object?>{
+  'home': {
+    'holdMenu': {'press': 1},
+  },
   'shade': {'dialogTileFill': 1},
   'lock': {
     'keyRest': 1,
@@ -95,6 +101,13 @@ final _packages = <String, (Map<String, Object?>, Color?)>{
     },
     null,
   ),
+  'an accent and the ink on it alike': (
+    {
+      'accent': {'contrast': 1},
+    },
+    // As deep as the ink a rule derives from it.
+    const Color(0xff2b1a4d),
+  ),
   'an accent that is a surface': (
     {
       'radii': {'base': 12},
@@ -120,6 +133,52 @@ Future<void> _word(WidgetTester tester) async {
   await tester.enterText(find.byType(EditableText).first, 'half a word');
   await tester.pump();
 }
+
+/// A finger resting on the first [row].
+Future<void> _press(WidgetTester tester, String row) async {
+  final rows = find.byWidgetPredicate(
+    (widget) => '${widget.runtimeType}' == row,
+  );
+  final finger = await tester.startGesture(tester.getCenter(rows.first));
+  addTearDown(finger.cancel);
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// A part of the top bar's strip in each state it can be lit in.
+final SurfaceScene _strip = (
+  name: 'strip',
+  overrides: () => const [],
+  then: null,
+  build: (size, props) => ShellDensityScope(
+    density: ShellDensity.pointer,
+    child: Builder(
+      builder: (context) {
+        final look = StripLook.of(context);
+        return Center(
+          child: ColoredBox(
+            color: look.ground,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (name, light) in [
+                  ('Pressed', look.highlight(pressed: true)),
+                  ('Hovered', look.highlight(hovered: true)),
+                  ('Focused', look.highlight(focused: true)),
+                  ('Open', look.highlight(selected: true)),
+                ])
+                  Container(
+                    decoration: light,
+                    padding: const EdgeInsets.all(8),
+                    child: Text(name, style: look.text),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  ),
+);
 
 Future<void> _toFields(WidgetTester tester) async {
   while (find.text('Username').evaluate().isEmpty) {
@@ -227,16 +286,26 @@ final _surfaces =
         null,
       ),
       'setup': (_named(flowScenes, 'setup'), _phone, _toFields),
+      'an app\'s menu under a pointer': (
+        _named(deskScenes, 'app-menu'),
+        deskSize,
+        null,
+      ),
+      'an app\'s menu under a finger': (
+        _named(deskScenes, 'app-menu-touch'),
+        surfacePortrait,
+        (tester) => _press(tester, '_AppMenuRow'),
+      ),
+      'the hold menu under a finger': (
+        surfaceScenes.firstWhere((scene) => scene.name == 'home-hold'),
+        _phone,
+        (tester) => _press(tester, '_MenuRow'),
+      ),
+      'the top bar\'s strip': (_strip, deskSize, null),
     };
 
-/// What lies on the wallpaper or the dimmed app itself, whose colour no theme
-/// sets.
-const _onTheWallpaper = {
-  '09:41',
-  'Sunday 20 December',
-  'Discharging 80%',
-  'Use password',
-};
+/// What lies on the wallpaper itself, whose colour no theme sets.
+const _onTheWallpaper = {'09:41', 'Sunday 20 December', 'Discharging 80%'};
 
 /// The words, icons and fields on the screen, and where.
 List<(String, Rect)> _things(RenderBox board, Size size) => [
@@ -246,6 +315,7 @@ List<(String, Rect)> _things(RenderBox board, Size size) => [
             (widget) =>
                 widget is RichText ||
                 widget is ShellLineIcon ||
+                widget is OskGlyph ||
                 widget is EditableText,
           )
           .evaluate())
@@ -338,10 +408,9 @@ void main() {
   });
   for (final MapEntry(key: name, value: (scene, size, before))
       in _surfaces.entries) {
-    testWidgets('$name can be read under every fill', (tester) async {
-      final faults = <String>[];
-      for (final MapEntry(key: package, value: (section, accent))
-          in _packages.entries) {
+    for (final MapEntry(key: package, value: (section, accent))
+        in _packages.entries) {
+      testWidgets('$name can be read: $package', (tester) async {
         // Opaque: what shows through a panel is the user's to set.
         final tokens = tokensOf(section).withSurfaces(ShellSurfaces.opaque);
         await pumpSurface(
@@ -372,16 +441,40 @@ void main() {
         while (tester.takeException() != null) {}
         // The small letters under a digit are Denial's own 2.7 on white.
         final least = name.endsWith('pad') ? 2.6 : 2.9;
-        faults.addAll([
-          for (final fault in await _unread(tester, size, least))
-            '$package: $fault',
-        ]);
+        final faults = await _unread(tester, size, least);
         await settleSurface(tester);
         while (tester.takeException() != null) {}
-      }
-      expect(faults, isEmpty, reason: faults.join('\n'));
-    });
+        expect(faults, isEmpty, reason: faults.join('\n'));
+      });
+    }
   }
+
+  testWidgets(
+    'the way from an app\'s PIN to its password is in the keys\' ink',
+    (tester) async {
+      for (final tokens in [
+        ShellDesignTokens.denial,
+        for (final (section, _) in _packages.values) tokensOf(section),
+      ]) {
+        for (final colors in [tokens.colors.dark, tokens.colors.light]) {
+          await pumpSurface(
+            tester,
+            verificationScene(pinLength: 6),
+            _phone,
+            tokens,
+            colors: colors,
+          );
+          while (tester.takeException() != null) {}
+          final digit = tester.widget<Text>(find.text('5')).style!.color;
+          final link = tester.widget<Text>(find.text('Use password'));
+          expect(link.style!.color, digit);
+          expect(digit, ShellMediaColors.lightForeground);
+          await settleSurface(tester);
+          while (tester.takeException() != null) {}
+        }
+      }
+    },
+  );
 
   for (final shape in ShellKeyboardShape.values) {
     testWidgets('the ${shape.name} keyboard can be read under every fill', (
@@ -389,33 +482,66 @@ void main() {
     ) async {
       final board = OskBoard(tester, _phone);
       final faults = <String>[];
-      for (final MapEntry(key: package, value: (section, _))
+      for (final MapEntry(key: package, value: (section, accent))
           in _packages.entries) {
+        final tokens = tokensOf({
+          ...section,
+          'fontFamily': 'Real',
+          'components': {'keyboard': shape.name},
+        });
         await board.show(
-          tokensOf({
-            ...section,
-            'fontFamily': 'Real',
-            'components': {'keyboard': shape.name},
-          }),
+          tokens,
+          colors: tokens.colors.dark,
           shortcuts: true,
           language: true,
           fresh: true,
           editor: oskEditor,
-          around: (child) => RepaintBoundary(key: surfaceBoard, child: child),
+          around: (child) => Builder(
+            builder: (context) => ShellTheme(
+              data: accent == null
+                  ? context.shellTheme
+                  : context.shellTheme.copyWith(accent: accent),
+              child: RepaintBoundary(
+                key: surfaceBoard,
+                // The sheet, which the panel round the keyboard draws.
+                child: ColoredBox(
+                  color: context.shellColors.panelBackground,
+                  child: child,
+                ),
+              ),
+            ),
+          ),
         );
-        await board.tap('Shift');
-        await board.tap('H');
+        // On: the accent on the caps.
+        bool there(String key) => board.drawn.any((cap) => cap.label == key);
+        final held = ['Control', 'Alt', 'Super'].where(there).toList();
+        expect(held, isNotEmpty);
+        for (final key in [...held, 'Shift']) {
+          await board.tap(key);
+        }
+        expect(board.drawn.where((cap) => cap.on), isNotEmpty);
+        await board.rest();
+        faults.addAll([
+          for (final fault in await _unread(tester, _phone, 2.9))
+            '$package, keys on: $fault',
+        ]);
+        for (final key in held) {
+          await board.tap(key);
+        }
+        await board.tap(there('H') ? 'H' : 'h');
         if (board.asked.isNotEmpty) {
           await board.answer(suggestions: ['help', 'here']);
         }
-        final held = await tester.startGesture(board.rectOf('g').center);
+        final finger = await tester.startGesture(
+          board.rectOf(there('G') ? 'G' : 'g').center,
+        );
         await tester.pump(const Duration(milliseconds: 60));
         faults.addAll([
           for (final fault in await _unread(tester, _phone, 2.9))
             // The held key's own cap lies under the balloon that shows it.
-            if (!fault.startsWith('"g"')) '$package: $fault',
+            if (!fault.toLowerCase().startsWith('"g"')) '$package: $fault',
         ]);
-        await held.up();
+        await finger.up();
         await board.rest();
       }
       expect(faults, isEmpty, reason: faults.join('\n'));
