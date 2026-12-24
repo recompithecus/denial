@@ -294,7 +294,14 @@ void main() {
     write('quiet', 13);
     await becomes(tester, 13);
     write('quiet', -1);
-    await settle(tester);
+    // Until it has been read, however long the file system takes.
+    for (var tries = 0; tries < 500 && log.isEmpty; tries++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(log, hasLength(1));
     expect(_Panel.drawn.last, 13);
     write('quiet', 14);
     await becomes(tester, 14);

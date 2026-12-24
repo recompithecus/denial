@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../icons/shell_engine_fonts.dart';
 import '../icons/shell_icon.dart';
 import 'shell_theme.dart';
-import 'shell_theme_fonts.dart';
 import 'shell_theme_roles.dart';
 
 /// What someone must be able to read and hit: to unlock, to type, to confirm
@@ -50,10 +50,7 @@ class ShellTrustedControls extends StatelessWidget {
 /// [style], in the font of [own] where its own is a package's. Written out,
 /// for [TextStyle.copyWith] cannot take a family away.
 TextStyle _own(TextStyle style, TextStyle own) {
-  if (![
-    style.fontFamily,
-    ...?style.fontFamilyFallback,
-  ].any(ShellThemeFonts.isPackages)) {
+  if (![style.fontFamily, ...?style.fontFamilyFallback].any(isEngineFont)) {
     return style;
   }
   return TextStyle(

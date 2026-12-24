@@ -52,7 +52,8 @@ class FirstUserSetupLayer extends ConsumerWidget {
       pointerPolicy: ShellPointerPolicy.fullScene,
       keyboardPolicy: ShellKeyboardPolicy.capture,
       compositorPolicy: ShellCompositorPolicy.exclusive,
-      child: _FirstUserSetup(helper: helper),
+      // A password is typed here, and what it says decides about the disk.
+      child: ShellTrustedControls(child: _FirstUserSetup(helper: helper)),
     );
   }
 }
@@ -1467,10 +1468,7 @@ class _Notice extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) =>
-      ShellTrustedControls(child: Builder(builder: _build));
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
     return Container(
@@ -1513,10 +1511,7 @@ class _RecoveryKey extends StatelessWidget {
   final String digits;
 
   @override
-  Widget build(BuildContext context) =>
-      ShellTrustedControls(child: Builder(builder: _build));
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     final colors = context.shellColors;
     final groups = digits.split('-');
     final style = ShellText.base.copyWith(
@@ -1712,10 +1707,7 @@ class _SetupFieldState extends State<_SetupField> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ShellTrustedControls(child: Builder(builder: _build));
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
     final focused = _focus.hasFocus;

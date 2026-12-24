@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import 'shell_engine_fonts.dart';
 import 'shell_icon_drawing.dart';
 import 'shell_icon_font.dart';
 import 'shell_icon_meanings.dart';
@@ -104,7 +105,7 @@ class ShellIconFamilies {
     )) {
       var name = _fonts[digest];
       if (name == null) {
-        name = 'theme-icons-${_fonts.length}';
+        name = ShellEngineFonts.icons(_fonts.length);
         await loadFontFromList(font, fontFamily: name);
         _fonts[digest] = name;
       }

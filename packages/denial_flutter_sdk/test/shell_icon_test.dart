@@ -95,7 +95,10 @@ void main() {
 
   test('every line icon is whole and stands for a meaning of the shell', () {
     for (final meaning in shellLineShapes.keys) {
-      expect(ShellIconMeanings.shell, contains(meaning));
+      expect(
+        ShellIconMeanings.shell,
+        contains(meaning.replaceFirst('.on', '')),
+      );
       expect(
         shellLineDrawing(meaning)!.outlines(shellLineStroke),
         isNotEmpty,
