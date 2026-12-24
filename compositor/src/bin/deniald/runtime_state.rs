@@ -177,6 +177,7 @@ pub(super) struct RuntimeState {
     pub(super) pending_orientation: Option<orientation_sensor::Orientation>,
     pub(super) wake_orientation: orientation_sensor::WakeOrientation,
     pub(super) automatic_brightness: automatic_brightness::AutomaticBrightness,
+    pub(super) extra_dim: extra_dim::ExtraDimReset,
     pub(super) call_proximity: call_proximity::CallProximity,
     /// Power plus Volume Down asked for a full-screen screenshot.
     pub(super) screenshot_requested: bool,
