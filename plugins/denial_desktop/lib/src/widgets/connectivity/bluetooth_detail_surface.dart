@@ -29,18 +29,28 @@ import 'package:denial_desktop/src/widgets/shell_closing.dart';
 part 'bluetooth_detail_controls.dart';
 part 'bluetooth_device_list.dart';
 
-class BluetoothDetailSurface extends ConsumerStatefulWidget {
+/// Whom the device lets in and what it joins: all of it is for
+/// [ShellTrustedControls], its errors and permission notices too.
+class BluetoothDetailSurface extends StatelessWidget {
   const BluetoothDetailSurface({required this.onClose, super.key});
 
   final VoidCallback onClose;
 
   @override
-  ConsumerState<BluetoothDetailSurface> createState() =>
-      _BluetoothDetailSurfaceState();
+  Widget build(BuildContext context) =>
+      ShellTrustedControls(child: _BluetoothDetail(onClose: onClose));
 }
 
-class _BluetoothDetailSurfaceState
-    extends ConsumerState<BluetoothDetailSurface> {
+class _BluetoothDetail extends ConsumerStatefulWidget {
+  const _BluetoothDetail({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<_BluetoothDetail> createState() => _BluetoothDetailState();
+}
+
+class _BluetoothDetailState extends ConsumerState<_BluetoothDetail> {
   final TextEditingController _pairingResponse = TextEditingController();
   final FocusNode _pairingFocus = FocusNode(debugLabel: 'bluetooth-pairing');
   late final BluetoothController _bluetoothController;
