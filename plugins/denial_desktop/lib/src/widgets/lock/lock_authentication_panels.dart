@@ -235,7 +235,10 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                   selectionColor: theme.selectionOn(
                                     accent.selection,
                                     ink: theme.colors.textPrimary,
-                                    field: theme.colors.surfaceContainerHigh,
+                                    field: Color.alphaBlend(
+                                      theme.colors.surfaceContainerHigh,
+                                      theme.colors.panelBackground,
+                                    ),
                                   ),
                                   obscureText: prompt.obscure,
                                   obscuringCharacter: '•',

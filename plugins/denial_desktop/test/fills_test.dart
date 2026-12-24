@@ -590,4 +590,25 @@ void main() {
     const lilac = Color(0xffc7b7fa);
     expect(shellAccentInk(lilac, ShellColorScheme.dark), lilac);
   });
+
+  // Light keys on black under a light theme, whose pad does not say so.
+  testWidgets('a pad in an ink its theme\'s background is not for', (
+    tester,
+  ) async {
+    await pumpSurface(
+      tester,
+      surfaceScenes.firstWhere((scene) => scene.name == 'pinpad'),
+      _phone,
+      tokensOf({
+        'closing': {'words': true},
+      }),
+      colors: ShellColorScheme.light,
+    );
+    final letters = tester.widget<Text>(find.text('ABC')).style!.color!;
+    expect(
+      shellDrawnContrast(letters, const Color(0xff000000)),
+      greaterThanOrEqualTo(3),
+    );
+    await settleSurface(tester);
+  });
 }

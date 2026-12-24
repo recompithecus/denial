@@ -1360,7 +1360,16 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rest = context.shellColors.textTertiary.withValues(alpha: 0.4);
+    final theme = context.shellTheme;
+    final ground = [context.shellColors.background];
+    // A step still to come: a mark, neither read nor tapped, that only must
+    // not be gone. The label says how many there are.
+    final rest = theme.fadedInk(
+      context.shellColors.textTertiary,
+      0.4,
+      ground,
+      least: 1.5,
+    );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.cardSettle;
@@ -1378,9 +1387,9 @@ class _Progress extends StatelessWidget {
               height: 6,
               decoration: BoxDecoration(
                 color: index < current
-                    ? context.shellTheme.chosenInk.withValues(alpha: 0.55)
+                    ? theme.fadedInk(theme.chosenInk, 0.55, ground)
                     : index == current
-                    ? context.shellTheme.chosenInk
+                    ? theme.chosenInk
                     : rest,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -2004,6 +2013,7 @@ class _SetupButton extends StatelessWidget {
     final colors = context.shellColors;
     final enabled = onPressed != null;
     final foreground = primary ? theme.onAction : colors.textPrimary;
+    final fill = primary ? theme.action : theme.cardColor(colors.chip);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -2031,10 +2041,17 @@ class _SetupButton extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : Motion.pill,
-            opacity: enabled || busy ? 1 : 0.4,
+            opacity: enabled || busy
+                ? 1
+                : theme.fadedButton(
+                    0.4,
+                    ink: foreground,
+                    fill: fill,
+                    ground: colors.background,
+                  ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: primary ? theme.action : theme.cardColor(colors.chip),
+                color: fill,
                 borderRadius: BorderRadius.circular(height / 2),
                 border: primary ? null : theme.flowBorder(),
               ),

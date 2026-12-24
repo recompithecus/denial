@@ -958,6 +958,13 @@ style read above it is not covered. `ShellBuiltInIcon(Icons.x)` is one icon by t
 same rule, for a control on a surface that is otherwise the theme's.
 It is also the icon of whatever deletes or removes something at a single tap: a
 blank one there clears what someone meant to keep. The icons' script lists them.
+
+Below `ShellTrustedControls`, `context.shellTheme` is the theme's checked copy:
+each ink reads at 3:1 on every surface as it is painted, and each size a control
+needs lies between a floor and a limit. For a control on a surface whose icons
+and fonts are the theme's, such as a menu's row, use `ShellCheckedControls`, or
+read `context.checkedTheme`. An ink that is to be fainter goes through
+`fadedInk`, never through `withValues`: that would undo the check.
 The line icons are in `shell_line_drawings.dart`: an icon new to one of these
 surfaces needs its drawing there, or its Material glyph stands among them.
 

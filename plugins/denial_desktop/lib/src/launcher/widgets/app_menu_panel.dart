@@ -64,10 +64,10 @@ class AppMenuPanel extends StatelessWidget {
   }
 
   static TextStyle labelStyle(BuildContext context, AppMenuMetrics metrics) =>
-      DefaultTextStyle.of(context).style.copyWith(
+      ShellCheckedControls.textOf(context).copyWith(
         fontSize: metrics.label,
         fontWeight: FontWeight.w500,
-        color: context.shellColors.textPrimary,
+        color: context.checkedTheme.colors.textPrimary,
         decoration: TextDecoration.none,
         height: 1.2,
       );
@@ -75,7 +75,7 @@ class AppMenuPanel extends StatelessWidget {
   /// The space above the first row and below the last: the theme's
   /// floating-panel padding.
   static double paddingOf(BuildContext context, AppMenuMetrics metrics) =>
-      context.shellTheme.space(metrics.density).panelPad;
+      context.checkedTheme.space(metrics.density).panelPad;
 
   /// The menu's size: wide enough for its longest label, the armed
   /// Uninstall's included, so arming never resizes it.
@@ -119,13 +119,15 @@ class AppMenuPanel extends StatelessWidget {
         paddingOf(context, metrics) * 2 +
         options.length * metrics.row +
         (shortcuts > 0 && shortcuts < options.length ? metrics.separator : 0);
-    return Size(width.ceilToDouble(), height);
+    // Long words in a theme's large type are cut, not the menu's side.
+    final room = MediaQuery.sizeOf(context).width - 16;
+    return Size(math.min(width.ceilToDouble(), room), height);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.shellColors;
+    final colors = context.checkedTheme.colors;
     final children = <Widget>[];
     for (final (index, option) in options.indexed) {
       final previous = index == 0 ? null : options[index - 1];
@@ -228,7 +230,10 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     }
     final ink = widget.armed
         ? const Color(0xffffffff)
-        : context.shellTheme.inkOn(context.shellColors.textSecondary, _under);
+        : context.checkedTheme.inkOn(
+            context.checkedTheme.colors.textSecondary,
+            _under,
+          );
     return SizedBox(
       width: metrics.icon,
       child: widget.option.kind == AppMenuOptionKind.uninstall
@@ -243,8 +248,8 @@ class _AppMenuRowState extends State<_AppMenuRow> {
   @override
   Widget build(BuildContext context) {
     final metrics = widget.metrics;
-    final ink = context.shellColors.panelText;
-    final states = context.shellTokens.states;
+    final ink = context.checkedTheme.colors.panelText;
+    final states = context.checkedTheme.tokens.states;
     // In a floating panel a press is lit by the veil, a pointer's focus by
     // the hover ink: there is no tier above the panel to step up to.
     final fill = widget.armed
@@ -257,10 +262,10 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMenuStyle.arm;
-    _under = [context.shellColors.panelBackground, fill];
+    _under = [context.checkedTheme.colors.panelBackground, fill];
     final label = AppMenuPanel.labelStyle(context, metrics);
     final style = label.copyWith(
-      color: context.shellTheme.inkOn(label.color!, _under),
+      color: context.checkedTheme.inkOn(label.color!, _under),
     );
     return Semantics(
       button: true,
@@ -281,7 +286,7 @@ class _AppMenuRowState extends State<_AppMenuRow> {
               children: [
                 Padding(
                   padding: EdgeInsets.all(
-                    metrics.highlightInset(context.shellTheme),
+                    metrics.highlightInset(context.checkedTheme),
                   ),
                   child: AnimatedContainer(
                     duration: duration,
@@ -290,8 +295,8 @@ class _AppMenuRowState extends State<_AppMenuRow> {
                       color: fill,
                       borderRadius: BorderRadius.circular(
                         metrics.highlightRadius(
-                          context.shellTheme,
-                          context.shellTheme.scaledRadius(metrics.baseRadius),
+                          context.checkedTheme,
+                          context.checkedTheme.scaledRadius(metrics.baseRadius),
                         ),
                       ),
                     ),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'backdrop_blur_level.dart';
 import '../icons/shell_engine_fonts.dart' show isEngineFont;
 import 'shell_accent_rule.dart';
+import 'shell_checked_tokens.dart';
 import 'glass_configuration.dart';
 import 'motion.dart';
 import 'shell_color_scheme.dart';
@@ -86,22 +87,69 @@ class ShellThemeData {
   static final Expando<_ShellThemeResolution> _resolutionCache =
       Expando<_ShellThemeResolution>('ShellThemeData resolution');
 
-  static final Expando<ShellThemeData> _trustedCache = Expando<ShellThemeData>(
-    'ShellThemeData trusted',
-  );
+  static final _checkedCache = Expando<ShellThemeData>('checked theme');
+  static final _trustedCache = Expando<ShellThemeData>('trusted theme');
+  static final _isChecked = Expando<bool>('is a checked theme');
 
-  /// This theme for a [ShellTrustedControls]: no font of a package's file in
-  /// it. The same instance when its theme brings none.
-  ShellThemeData get trusted {
-    final plain = tokens.withoutPackageFonts ?? tokens.withoutEngineFont();
-    if (identical(plain, tokens) && !isEngineFont(fontFamily)) return this;
-    return _trustedCache[this] ??= copyWith(
-      tokens: plain,
-      fontFamily: isEngineFont(fontFamily) ? '' : fontFamily,
+  /// Whether this is a [checked] copy, or needs none.
+  bool get isChecked => _plain || (_isChecked[this] ?? false);
+
+  /// This theme with nothing in it that hides a control: every ink at 3:1 on
+  /// every surface as it is painted, and every size a control needs within a
+  /// floor and a limit ([checkedTokens]). What someone unlocks, types or
+  /// confirms with takes its colours and sizes from here and never from the
+  /// theme itself. The same instance when there is nothing to change, as in
+  /// Denial without a theme.
+  ShellThemeData get checked {
+    if (isChecked) return this;
+    return _checkedCache[this] ??= _check();
+  }
+
+  ShellThemeData _check() {
+    var look = copyWith(
+      tokens: checkedTokens(tokens),
       // Midway between two themes the accent is not one of either's.
       accentPalette: _resolvedAccentPalette,
       generatedColorScheme: _resolvedGeneratedColorScheme,
     );
+    bool lost(Color ink) =>
+        shellInkOnAll(ink, look._resolution.grounds) == null;
+    if (lost(colors.panelText)) {
+      // The cards show so much of what is under them that no ink can be read
+      // on all of it: whole ones, then.
+      look = look.copyWith(
+        cardOpacity: 1,
+        glass: look.glass.copyWith(opacity: 1),
+        accentPalette: _resolvedAccentPalette,
+        generatedColorScheme: _resolvedGeneratedColorScheme,
+      );
+    }
+    final grounds = look._resolution.grounds;
+    final inks = colors.withInks(
+      (ink) => shellInkOnAll(ink, grounds) ?? shellFadedInk(ink, 1, grounds),
+    );
+    if (inks != colors) {
+      look = look.copyWith(
+        colors: inks,
+        accentPalette: _resolvedAccentPalette,
+        generatedColorScheme: _resolvedGeneratedColorScheme,
+      );
+    }
+    _isChecked[look] = true;
+    return look;
+  }
+
+  /// This theme for a [ShellTrustedControls]: [checked], and no font of a
+  /// package's file in it.
+  ShellThemeData get trusted {
+    final plain = tokens.withoutPackageFonts ?? tokens.withoutEngineFont();
+    if (identical(plain, tokens) && !isEngineFont(fontFamily)) return checked;
+    return _trustedCache[this] ??= copyWith(
+      tokens: plain,
+      fontFamily: isEngineFont(fontFamily) ? '' : fontFamily,
+      accentPalette: _resolvedAccentPalette,
+      generatedColorScheme: _resolvedGeneratedColorScheme,
+    ).checked;
   }
 
   _ShellThemeResolution get _resolution =>
@@ -154,7 +202,7 @@ class ShellThemeData {
   bool get _plain => identical(tokens, ShellDesignTokens.denial);
 
   /// The accent where it is written or drawn with, not filled with
-  /// ([shellAccentInk]).
+  /// ([shellInkOnAll]).
   Color get accentInk => _plain ? accent : _resolution.accentInk;
 
   /// The ink of what is off or cannot be used now.
@@ -166,6 +214,41 @@ class ShellThemeData {
   /// fill that a theme sets apart from the surfaces its inks are checked on.
   Color inkOn(Color own, List<Color> fills, {double least = 3}) =>
       _plain ? own : shellInkOn(own, fills, least: least);
+
+  /// [ink] at [share] of its strength where it can be read so on each of
+  /// [grounds], else whole ([shellFadedInk]).
+  Color fadedInk(
+    Color ink,
+    double share,
+    List<Color> grounds, {
+    double least = 3,
+  }) => _plain
+      ? ink.withValues(alpha: ink.a * share)
+      : shellFadedInk(ink, share, grounds, least: least);
+
+  /// How strong a button that cannot be used is drawn: [share], or as much
+  /// more as leaves [ink] on [fill] in sight over [ground].
+  double fadedButton(
+    double share, {
+    required Color ink,
+    required Color fill,
+    required Color ground,
+  }) {
+    if (_plain) return share;
+    final under = ground.withValues(alpha: 1);
+    final whole = Color.alphaBlend(fill, under);
+    final label = Color.alphaBlend(ink, whole);
+    for (var shown = share; shown < 1; shown += 0.05) {
+      if (shellContrast(
+            Color.lerp(under, label, shown)!,
+            Color.lerp(under, whole, shown)!,
+          ) >=
+          1.8) {
+        return shown;
+      }
+    }
+    return 1;
+  }
 
   /// [tint] no stronger than [inks] can be read over ([shellTintUnder]).
   Color tintUnder(Color tint, List<Color> inks, Color surface) =>
@@ -573,6 +656,10 @@ extension ShellThemeBuildContext on BuildContext {
   ShellThemeData get shellTheme => ShellTheme.of(this);
 
   ShellColorScheme get shellColors => ShellTheme.colorsOf(this);
+
+  /// The theme's checked copy ([ShellThemeData.checked]), for a control that
+  /// is not below a [ShellTrustedControls].
+  ShellThemeData get checkedTheme => ShellTheme.of(this).checked;
 
   /// The theme's design tokens.
   ShellDesignTokens get shellTokens => ShellTheme.of(this).tokens;
