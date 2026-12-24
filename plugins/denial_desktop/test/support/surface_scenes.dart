@@ -380,7 +380,10 @@ Widget _drawer(Size size) => HomeAppDrawer(
   onDragEnd: (_) {},
 );
 
-SurfaceScene _hold({required bool fromDrawer}) => (
+/// An app held in its folder: the menu has a way out of it.
+SurfaceScene get folderHoldScene => _hold(fromDrawer: false, inFolder: true);
+
+SurfaceScene _hold({required bool fromDrawer, bool inFolder = false}) => (
   name: fromDrawer ? 'drawer-hold' : 'home-hold',
   overrides: fromDrawer ? _drawerState : _none,
   build: (size, props) => HomeInteractionScope(
@@ -394,7 +397,7 @@ SurfaceScene _hold({required bool fromDrawer}) => (
     props.interactions.drag.drag.value = HomeDrag(
       item: _app('Firefox'),
       source: fromDrawer ? -1 : 4,
-      inFolder: false,
+      inFolder: inFolder,
       fromDrawer: fromDrawer,
       size: const Size(110, 134),
       grip: const Offset(55, 46),

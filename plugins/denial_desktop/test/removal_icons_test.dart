@@ -81,6 +81,11 @@ final _scenes = <String, (SurfaceScene, Size, List<IconData>)>{
     _phone,
     [Icons.remove_circle_outline_rounded],
   ),
+  'an app held in its folder': (
+    folderHoldScene,
+    _phone,
+    [Icons.folder_off_rounded],
+  ),
   'a home page': (
     surfaceScenes.firstWhere((it) => it.name == 'editor'),
     _phone,

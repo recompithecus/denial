@@ -513,7 +513,10 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
         ? AppMenuStyle.destructive
         : colors.panelText;
     // What removes something at the first tap, or asks for the second.
-    final removes = row == _Row.removeFromHome || row == _Row.uninstall;
+    final removes =
+        row == _Row.removeFromFolder ||
+        row == _Row.removeFromHome ||
+        row == _Row.uninstall;
     final shown = _MenuRow(
       label: switch (row) {
         _Row.appInfo => l10n.homeAppMenuAppInfo,
