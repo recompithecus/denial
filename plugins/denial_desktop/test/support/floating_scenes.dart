@@ -118,7 +118,8 @@ class _Wifi extends NetworkConnectivityController {
   );
 }
 
-class _Bluetooth extends BluetoothController {
+/// Two devices, the first connected.
+class SceneBluetooth extends BluetoothController {
   @override
   BluetoothState build() => BluetoothState(
     serviceAvailable: true,
@@ -310,7 +311,7 @@ final List<({SurfaceScene scene, Size size})> floatingScenes = [
     size: _phone,
     scene: (
       name: 'bluetooth-dialog',
-      overrides: () => [bluetoothProvider.overrideWith(_Bluetooth.new)],
+      overrides: () => [bluetoothProvider.overrideWith(SceneBluetooth.new)],
       build: (size, props) => BluetoothDetailSurface(onClose: () {}),
       then: _shown,
     ),
