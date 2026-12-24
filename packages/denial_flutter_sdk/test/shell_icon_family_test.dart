@@ -195,30 +195,48 @@ void main() {
     expect(log, contains(contains('trusted.on.svg skipped: it draws')));
   });
 
-  test('more than a thousand files leaves the family out', () async {
+  test('a thousand icons are the most, whatever is beside them', () async {
     final folder = family('many');
-    for (var i = 0; i < 1000; i++) {
-      File('$folder/icons/$i.txt').createSync();
+    final icons = Directory('$folder/icons');
+    final families = ShellIconFamilies();
+    final first = (await families.read(folder))!;
+    final there = icons.listSync().length;
+    for (var i = 0; i < 1500; i++) {
+      File('${icons.path}/note-$i.txt').createSync();
     }
+    File('${icons.path}/.svg').createSync();
+    // Other files change nothing.
+    expect(await families.read(folder), same(first));
+    for (var i = there; i < ShellIconFamily.mostFiles; i++) {
+      File('${icons.path}/more-$i.svg').writeAsStringSync(_shape);
+    }
+    expect(await families.read(folder), same(first));
+    expect(await ShellIconFamilies().read(folder), isNotNull);
+    expect(log, isEmpty);
+    final more = File('${icons.path}/one-more.svg')..writeAsStringSync(_shape);
+    expect(await families.read(folder), isNull);
+    expect(await families.read(folder), isNull);
+    expect(log.single, contains('1000 icons'));
     expect(await ShellIconFamilies().read(folder), isNull);
-    expect(log.single, contains('1000 files'));
+    more.deleteSync();
+    expect(await families.read(folder), isNotNull);
   });
 
-  test('1001 files give one answer, read first or again', () async {
+  test('the walk of a folder ends', () async {
     final folder = family('crowd');
+    final icons = Directory('$folder/icons');
     final families = ShellIconFamilies();
-    expect(await families.read(folder), isNotNull);
-    File other(int i) => File('$folder/icons/note-$i.txt');
-    final there = Directory('$folder/icons').listSync().length;
-    for (var i = there; i < ShellIconFamily.mostFiles; i++) {
-      other(i).createSync();
+    final first = (await families.read(folder))!;
+    final there = icons.listSync().length;
+    for (var i = there; i < ShellIconFamily.mostEntries; i++) {
+      File('${icons.path}/note-$i').createSync();
     }
-    expect(await families.read(folder), isNotNull);
-    other(ShellIconFamily.mostFiles).createSync();
-    expect(await ShellIconFamilies().read(folder), isNull);
+    expect(await families.read(folder), same(first));
+    expect(await ShellIconFamilies().read(folder), isNotNull);
+    File('${icons.path}/one-more').createSync();
     expect(await families.read(folder), isNull);
-    other(ShellIconFamily.mostFiles).deleteSync();
-    expect(await families.read(folder), isNotNull);
+    expect(log.single, contains('10000 entries'));
+    expect(await ShellIconFamilies().read(folder), isNull);
   });
 
   test('a pipe is not opened, and a link is followed', () async {
