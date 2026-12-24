@@ -11,7 +11,7 @@ import 'shell_icon_outline.dart';
 const double _grid = 24;
 
 /// A part fainter than this is only seen beside a stronger one.
-const double faintestIconOpacity = 0.5;
+const double faintestIconOpacity = 0.4;
 
 /// Lines across the grid, a quarter of a unit apart, that look for a fill.
 const int _across = 96;
