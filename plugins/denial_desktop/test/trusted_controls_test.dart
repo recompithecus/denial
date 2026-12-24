@@ -347,6 +347,18 @@ void main() {
             expect(_lies(_buttons), isEmpty, reason: '$when, a button outside');
           }
           expect(_typed(tester), typed, reason: when);
+          // One hand: a Material glyph among the line icons is a drawing
+          // that is still to be added.
+          if (glyphs == ShellGlyphShape.bare) {
+            expect(
+              find.descendant(
+                of: find.byType(ShellTrustedControls),
+                matching: find.byType(Icon),
+              ),
+              findsNothing,
+              reason: when,
+            );
+          }
         }
 
         Future<Map<String, List<int>>> draw() async {

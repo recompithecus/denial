@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../icons/shell_line_icons.dart';
+import '../icons/shell_line_icon.dart';
 import 'shell_theme.dart';
 import 'shell_theme_roles.dart';
 
@@ -31,11 +31,9 @@ class ShellBuiltInIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = lines ?? context.shellTheme.bareGlyphs
-        ? shellLineIconOf(icon)
-        : null;
-    return line == null
-        ? Icon(icon, size: size, color: color)
-        : ShellLineIcon(line, size: size, color: color);
+    final line = lines ?? context.shellTheme.bareGlyphs;
+    return line && ShellLineIcon.draws(icon)
+        ? ShellLineIcon(icon, size: size, color: color)
+        : Icon(icon, size: size, color: color);
   }
 }
