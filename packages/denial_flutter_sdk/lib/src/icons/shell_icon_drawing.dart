@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 
+import 'shell_icon_ink.dart';
 import 'shell_icon_outline.dart';
 
 /// One icon of a theme: the shapes of an SVG file in the subset a theme may
@@ -24,7 +25,10 @@ class ShellIconDrawing {
   static const double grid = 24;
   static const int maximumBytes = 64 * 1024;
   static const int _maximumShapes = 32;
-  static const int _maximumCommands = 1024;
+
+  /// Lines, curves, moves and closes, not letters: one letter can stand for
+  /// many.
+  static const int _maximumPieces = 1024;
   static const double _furthest = 100;
 
   static final RegExp _aside = RegExp(
@@ -55,7 +59,7 @@ class ShellIconDrawing {
     var open = false;
     var closed = false;
     String? shapeOpen;
-    var commands = 0;
+    var pieces = 0;
     while (at < source.length) {
       if (_aside.matchAsPrefix(source, at) case final aside?) {
         at = aside.end;
@@ -99,9 +103,9 @@ class ShellIconDrawing {
           throw const FormatException('more than 32 shapes');
         }
         final shape = _Shape.read(name, attributes);
-        commands += shape.commands.length;
-        if (commands > _maximumCommands) {
-          throw const FormatException('more than 1024 path commands');
+        pieces += shape.pieces;
+        if (pieces > _maximumPieces) {
+          throw const FormatException('more than 1024 lines and curves');
         }
         shapes.add(shape);
         if (!empty) shapeOpen = name;
@@ -135,6 +139,16 @@ class ShellIconDrawing {
     return text == '-0' ? '0' : text;
   }
 
+  /// Whether any of it shows with a stroke [width] wide. One that does not
+  /// would hide what a button does.
+  bool leavesInk(double width) => _shapes.any((shape) {
+    if (shape.opacity < faintestIconOpacity) return false;
+    if (!shape.stroked && !shape.filled) return false;
+    final lines = flattened(shape.commands);
+    return (shape.stroked && strokeLeavesInk(lines, width)) ||
+        (shape.filled && fillLeavesInk(lines));
+  });
+
   /// What the drawing covers with a stroke [width] wide, a part for each
   /// opacity: outlines to fill by the nonzero rule.
   List<({double opacity, List<List<Offset>> outlines})> outlines(double width) {
@@ -165,6 +179,12 @@ class _Shape {
   final bool stroked;
   final bool filled;
   final double opacity;
+
+  int get pieces => commands.fold(0, (sum, command) {
+    final (letter, numbers) = command;
+    final takes = _Numbers.counts[letter.toUpperCase()]!;
+    return sum + (takes == 0 ? 1 : numbers.length ~/ takes);
+  });
 
   static const _geometry = <String, Set<String>>{
     'path': {'d'},

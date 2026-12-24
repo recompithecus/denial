@@ -101,6 +101,26 @@ void main() {
     }
   });
 
+  test('a blank file leaves no ink, and a good one some', () {
+    for (final (folder, inked) in [('blank', false), ('good', true)]) {
+      expect(files(folder), isNotEmpty);
+      for (final file in files(folder)) {
+        final drawing = ShellIconDrawing.read(file.readAsBytesSync());
+        for (final width in [
+          ShellIconFamily.thinnest,
+          ShellIconFamily.denialStroke,
+          ShellIconFamily.widest,
+        ]) {
+          expect(
+            drawing.leavesInk(width),
+            inked,
+            reason: '${file.path} at $width',
+          );
+        }
+      }
+    }
+  });
+
   test('a file cut or changed anywhere is read or refused', () {
     for (final file in files('good')) {
       final svg = file.readAsStringSync();
@@ -111,7 +131,7 @@ void main() {
             svg.replaceRange(at, at + 1, with_),
         ]) {
           try {
-            ShellIconDrawing.parse(changed);
+            ShellIconDrawing.parse(changed).leavesInk(2);
           } on FormatException {
             // Refused.
           }
@@ -159,13 +179,24 @@ void main() {
     File('$folder/icons/search.svg').writeAsStringSync('<svg>');
     File('$folder/icons/pin.on.svg').deleteSync();
     File('$folder/icons/no-such-meaning.svg').writeAsStringSync(_shape);
+    for (final name in ['settings', 'trusted.on']) {
+      File('$_shared/blank/transparent.svg')
+          .copySync('$folder/icons/$name.svg');
+    }
     final read = (await ShellIconFamilies().read(folder))!;
     expect(read.glyph('search'), isNull);
     expect(read.glyph('pin'), isNull);
     expect(read.glyph('close'), isNotNull);
     expect(read.glyph('night-light', on: true), isNotNull);
     expect(read.glyph('no-such-meaning'), isNull);
-    expect(log.single, contains('search.svg skipped'));
+    // One that draws nothing is a missing one, and said once.
+    expect(read.glyph('settings'), isNull);
+    expect(read.glyph('trusted'), isNull);
+    expect(read.glyph('trusted', on: true), isNull);
+    expect(log, hasLength(3));
+    expect(log, contains(contains('search.svg skipped')));
+    expect(log, contains(contains('settings.svg skipped: it draws nothing')));
+    expect(log, contains(contains('trusted.on.svg skipped: it draws')));
   });
 
   test('more than a thousand files leaves the family out', () async {
@@ -175,6 +206,23 @@ void main() {
     }
     expect(await ShellIconFamilies().read(folder), isNull);
     expect(log.single, contains('1000 files'));
+  });
+
+  test('1001 files give one answer, read first or again', () async {
+    final folder = family('crowd');
+    final families = ShellIconFamilies();
+    expect(await families.read(folder), isNotNull);
+    File other(int i) => File('$folder/icons/note-$i.txt');
+    final there = Directory('$folder/icons').listSync().length;
+    for (var i = there; i < ShellIconFamily.mostFiles; i++) {
+      other(i).createSync();
+    }
+    expect(await families.read(folder), isNotNull);
+    other(ShellIconFamily.mostFiles).createSync();
+    expect(await ShellIconFamilies().read(folder), isNull);
+    expect(await families.read(folder), isNull);
+    other(ShellIconFamily.mostFiles).deleteSync();
+    expect(await families.read(folder), isNotNull);
   });
 
   test('a pipe is not opened, and a link is followed', () async {
