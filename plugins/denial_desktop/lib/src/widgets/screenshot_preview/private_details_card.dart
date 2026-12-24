@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
@@ -215,7 +216,7 @@ class PrivateDetailsWords extends StatelessWidget {
           if (!hidden) ...[
             Padding(
               padding: const EdgeInsets.only(top: 5),
-              child: Icon(
+              child: ShellIcon(
                 Icons.gpp_maybe_outlined,
                 size: shieldSize,
                 color: tone,
@@ -349,7 +350,7 @@ class PrivateDetailsHideButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.visibility_off_outlined, size: iconSize, color: ink),
+          ShellIcon(Icons.visibility_off_outlined, size: iconSize, color: ink),
           const SizedBox(width: iconGap),
           Flexible(
             child: Text(
@@ -358,7 +359,7 @@ class PrivateDetailsHideButton extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: ShellText.base.copyWith(
                 fontSize: fontSize,
-                fontWeight: FontWeight.w600,
+                fontWeight: context.nameWeight(FontWeight.w600),
                 color: ink,
               ),
             ),
