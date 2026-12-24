@@ -73,6 +73,10 @@ boundaries may change before 1.0.
 
 ### Fixed
 
+- First-start setup shows all of the recovery key. On a screen too low for it,
+  such as 854x480, half of it was cut off, with nothing to say so. The
+  page now scrolls there, and the button under it says "Show the rest" until
+  the last digits have been on the screen.
 - A touch during the GPU driver's own short boost could leave the GPU's
   minimum frequency raised for good, at about twice its idle clock. Denial
   now clears the minimum after an interaction and when it starts, which
