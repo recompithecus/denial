@@ -61,6 +61,43 @@ class QuickTile extends StatefulWidget {
   final bool isAction;
   final String? semanticLabel;
 
+  /// How tall a wide tile must be for its words, in the reader's text size,
+  /// and for the button at its end: [least] where that is enough, as it is
+  /// in Denial without a theme.
+  static double wideHeight(
+    BuildContext context, {
+    required double least,
+    required bool subtitle,
+    required bool details,
+  }) {
+    final theme = context.shellTheme;
+    if (theme.isPlain) return least;
+    final shade = theme.tokens.shade;
+    double line(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: 'Ág',
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final words =
+        line(shade.title) +
+        (subtitle ? shade.lineGap + line(shade.subtitle) : 0);
+    return math.max(
+      least,
+      shade.wideTilePadding.vertical +
+          math.max(words, details ? shade.detailsExpandSize : 0),
+    );
+  }
+
   @override
   State<QuickTile> createState() => _QuickTileState();
 }
@@ -153,7 +190,7 @@ class _QuickTileState extends State<QuickTile>
     final on = states.accentFills
         ? _TileInk(
             foreground: context.shellTheme.onAction,
-            secondary: context.shellTheme.onAction.withValues(alpha: 0.78),
+            secondary: theme.fadedInk(theme.onAction, 0.78, [theme.action]),
           )
         : _TileInk(
             foreground: theme.colors.panelText,

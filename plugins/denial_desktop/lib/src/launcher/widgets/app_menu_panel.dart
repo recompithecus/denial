@@ -230,8 +230,9 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     }
     final ink = widget.armed
         ? const Color(0xffffffff)
-        : context.checkedTheme.inkOn(
+        : context.checkedTheme.fadedInk(
             context.checkedTheme.colors.textSecondary,
+            1,
             _under,
           );
     return SizedBox(
@@ -242,7 +243,8 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     );
   }
 
-  /// What the row's label and glyph lie on.
+  /// What the row's label and glyph lie on: its fill, on either end of the
+  /// panel.
   List<Color> _under = const [];
 
   @override
@@ -262,10 +264,14 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMenuStyle.arm;
-    _under = [context.checkedTheme.colors.panelBackground, fill];
+    final colors = context.checkedTheme.colors;
+    _under = [
+      for (final end in [colors.panelBackground, colors.panelBackgroundBottom])
+        Color.alphaBlend(fill, end.withValues(alpha: 1)),
+    ];
     final label = AppMenuPanel.labelStyle(context, metrics);
     final style = label.copyWith(
-      color: context.checkedTheme.inkOn(label.color!, _under),
+      color: context.checkedTheme.fadedInk(label.color!, 1, _under),
     );
     return Semantics(
       button: true,

@@ -2815,13 +2815,22 @@ class _OskKeyCap extends StatelessWidget {
     final highlighted = selected || enterActionAccent;
     final capital = shift != _Shift.off;
     Color surface(Color color) => deck ? theme.cardColor(color) : color;
-    final baseBackground = highlighted
-        ? accentPalette.container
-        : control == _OskControl.space
+    final restBackground = control == _OskControl.space
         ? surface(colors.surfaceContainerHighest)
         : control != null
         ? surface(colors.surfaceContainer)
         : surface(colors.surfaceContainerHigh);
+    // On, a key can be told from what it is while it is off.
+    final baseBackground = highlighted
+        ? Color.alphaBlend(
+            theme.markOn(
+              accentPalette.container,
+              ground: restBackground,
+              ink: accentPalette.onContainer,
+            ),
+            restBackground,
+          )
+        : restBackground;
     final pressedBackground = Color.lerp(
       baseBackground,
       highlighted
@@ -2835,7 +2844,7 @@ class _OskKeyCap extends StatelessWidget {
           : control == null || isPressed
           ? colors.panelText
           : colors.textSecondary;
-      return isPressed ? theme.inkOn(ink, [pressedBackground]) : ink;
+      return theme.inkOn(ink, [isPressed ? pressedBackground : baseBackground]);
     }
 
     final icon = switch (control) {
@@ -2916,7 +2925,9 @@ class _OskKeyCap extends StatelessWidget {
         ? colors.textSecondary
         : foregroundFor(false);
     final pressedContentColor = isLabeledSpace
-        ? (deck ? foregroundFor(true) : colors.textSecondary)
+        ? (deck
+              ? foregroundFor(true)
+              : theme.inkOn(colors.textSecondary, [pressedBackground]))
         : foregroundFor(true);
     final staticChild = unpressedContentColor == pressedContentColor
         ? Center(child: buildContent(unpressedContentColor))
@@ -3077,6 +3088,13 @@ class _KeyPopup extends StatelessWidget {
       fontWeight: FontWeight.w600,
       height: 1,
     );
+    final theme = context.shellTheme;
+    final ground = context.shellColors.surfaceContainerHighest;
+    final picked = theme.markOn(
+      theme.accentPalette.container,
+      ground: ground,
+      ink: context.shellColors.panelText,
+    );
     return Positioned(
       left: bubble.left(width),
       top: rect.top - popupHeight - 6,
@@ -3085,7 +3103,7 @@ class _KeyPopup extends StatelessWidget {
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: context.shellColors.surfaceContainerHighest,
+            color: ground,
             borderRadius: context.shellTheme.borderRadius(14),
             border: Border.all(color: context.shellColors.hairline),
             boxShadow: const [
@@ -3105,7 +3123,7 @@ class _KeyPopup extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: choices != null && index == bubble.selected
-                            ? context.shellTheme.accentPalette.container
+                            ? picked
                             : null,
                         borderRadius: context.shellTheme.borderRadius(10),
                       ),
@@ -3115,10 +3133,10 @@ class _KeyPopup extends StatelessWidget {
                           softWrap: false,
                           style: choices != null && index == bubble.selected
                               ? style.copyWith(
-                                  color: context
-                                      .shellTheme
-                                      .accentPalette
-                                      .onContainer,
+                                  color: theme.inkOn(
+                                    theme.accentPalette.onContainer,
+                                    [ground, picked],
+                                  ),
                                 )
                               : style,
                         ),

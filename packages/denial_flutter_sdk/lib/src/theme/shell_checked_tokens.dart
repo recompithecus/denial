@@ -20,7 +20,8 @@ final _checked = Expando<ShellDesignTokens>('ShellDesignTokens checked');
 /// floor and a limit: a file may say 0, and 10000. A dot that is not there
 /// hides how much of a PIN is typed, and a row of no height what it does.
 ///
-/// No floor is over Denial's own value, and no limit under it. What has no
+/// No floor is over Denial's own value, and no limit under it; what a finger
+/// hits has Denial's own, or [shellTouchFloor], for its floor. What has no
 /// say in whether something can be seen or hit stays the theme's: corners,
 /// shadows, times. What a layout already shares out by the room there is, a
 /// limit here only keeps from taking all of it.
@@ -177,7 +178,7 @@ ShellShadeTokens _shade(ShellShadeTokens own) => ShellShadeTokens(
   dialogTileFill: own.dialogTileFill,
   detailsRadius: own.detailsRadius,
   detailsSize: _within(own.detailsSize, 24, 48),
-  detailsExpandSize: _within(own.detailsExpandSize, 36, 64),
+  detailsExpandSize: _within(own.detailsExpandSize, 44, 64),
   detailsGlyph: _within(own.detailsGlyph, 12, 32),
   roundButtonRadius: own.roundButtonRadius,
   roundButtonSize: _within(own.roundButtonSize, 36, 64),

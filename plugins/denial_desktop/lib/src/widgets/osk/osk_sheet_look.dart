@@ -40,7 +40,12 @@ class _SheetKeyCap extends StatelessWidget {
         valueListenable: cap.pressed,
         builder: (context, pressed, _) => DecoratedBox(
           decoration: BoxDecoration(
-            color: letterTier != pressed ? style.tier2 : style.tier1,
+            color: _fill(
+              context,
+              letterTier != pressed ? style.tier2 : style.tier1,
+              on: selected,
+              rest: letterTier ? colors.panelText : colors.textSecondary,
+            ),
             borderRadius: style.keyRadius,
             // A darker lower edge: a cap that presses.
             boxShadow: const [
@@ -64,6 +69,26 @@ class _SheetKeyCap extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The cap's fill: [tier], and a mark on it when the key is [on] in an
+  /// accent that cannot be told from the ink it has at [rest].
+  static Color _fill(
+    BuildContext context,
+    Color tier, {
+    required bool on,
+    required Color rest,
+  }) {
+    final accent = _SheetStyle.accentOf(context);
+    final apart =
+        (accent.r - rest.r).abs() +
+        (accent.g - rest.g).abs() +
+        (accent.b - rest.b).abs();
+    if (!on || context.shellTheme.isPlain || apart >= 0.25) return tier;
+    return Color.alphaBlend(
+      context.shellTheme.markOn(tier, ground: tier, ink: accent),
+      tier.withValues(alpha: 1),
     );
   }
 
@@ -422,10 +447,11 @@ class _Balloon extends StatelessWidget {
             for (final choice in choices)
               capital ? choice.toUpperCase() : choice,
           ];
-    final style = ShellText.cardTitle.copyWith(
+    final style = _SheetStyle.of(context);
+    final word = ShellText.cardTitle.copyWith(
       color: colors.panelText,
       fontSize: shape.glyph,
-      fontWeight: _SheetStyle.of(context).medium,
+      fontWeight: style.medium,
       height: 1,
     );
     return Row(
@@ -436,16 +462,18 @@ class _Balloon extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
               decoration: BoxDecoration(
                 color: choices != null && index == bubble.selected
-                    ? colors.panelText.withValues(
-                        alpha: _SheetStyle.of(context).veil,
+                    ? context.shellTheme.markOn(
+                        colors.panelText.withValues(alpha: style.veil),
+                        ground: style.tier2,
+                        ink: colors.panelText,
                       )
                     : null,
-                borderRadius: _SheetStyle.of(context).keyRadius,
+                borderRadius: style.keyRadius,
               ),
               alignment: Alignment.center,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(labels[index], softWrap: false, style: style),
+                child: Text(labels[index], softWrap: false, style: word),
               ),
             ),
           ),
@@ -485,7 +513,13 @@ class _SheetShortcutsFace extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: shown
-            ? colors.panelText.withValues(alpha: _SheetStyle.of(context).veil)
+            ? context.shellTheme.markOn(
+                colors.panelText.withValues(
+                  alpha: _SheetStyle.of(context).veil,
+                ),
+                ground: colors.panelBackground,
+                ink: colors.panelText,
+              )
             : null,
         borderRadius: _SheetStyle.of(context).keyRadius,
       ),

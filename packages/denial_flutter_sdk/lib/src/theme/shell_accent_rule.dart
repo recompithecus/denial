@@ -132,6 +132,37 @@ Color shellFadedInk(
   return read(ink) ? ink : _strongest(grounds);
 }
 
+/// The fill that marks the one chosen, or the one that is on, over [ground]:
+/// [own] where it can be told from the ground and [ink] can be read on it,
+/// else a veil of the ink, as light as shows. A theme may set the veil to
+/// nothing, or the fill to the ground's own colour, and no share of an ink
+/// says how far it is from the ground: that depends on both.
+Color shellMarkOn(Color own, {required Color ground, required Color ink}) {
+  final under = ground.withValues(alpha: 1);
+  bool shows(Color fill) {
+    final drawn = Color.alphaBlend(fill, under);
+    return shellContrast(drawn, under) >= 1.2 &&
+        shellDrawnContrast(ink, drawn) >= 3;
+  }
+
+  if (shows(own)) return own;
+  for (var share = 0.16; share < 0.6; share += 0.02) {
+    final veil = ink.withValues(alpha: share);
+    if (shows(veil)) return veil;
+  }
+  return own;
+}
+
+/// Whether each of [inks] can be read all the way from [top] to [bottom]: one
+/// that is read on both may still be the colour of the middle.
+bool shellReadAcross(Color top, Color bottom, Iterable<Color> inks) {
+  for (var at = 0; at <= 8; at++) {
+    final ground = Color.lerp(top, bottom, at / 8)!.withValues(alpha: 1);
+    if (inks.any((ink) => shellDrawnContrast(ink, ground) < 3)) return false;
+  }
+  return true;
+}
+
 /// White or black, the one with the more contrast on the worst of
 /// [grounds].
 Color _strongest(List<Color> grounds) {

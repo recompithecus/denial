@@ -125,8 +125,24 @@ class ShellThemeData {
       );
     }
     final grounds = look._resolution.grounds;
+    Color read(Color ink) =>
+        shellInkOnAll(ink, grounds) ?? shellFadedInk(ink, 1, grounds);
+    // A panel that runs between two colours has a middle that neither is.
+    final across = shellReadAcross(
+      colors.panelBackground,
+      colors.panelBackgroundBottom,
+      [
+        colors.textPrimary,
+        colors.panelText,
+        colors.textSecondary,
+        colors.textTertiary,
+        colors.performanceBad,
+        look._resolution.accentInk,
+      ].map(read),
+    );
     final inks = colors.withInks(
-      (ink) => shellInkOnAll(ink, grounds) ?? shellFadedInk(ink, 1, grounds),
+      read,
+      panelBottom: across ? null : colors.panelBackground,
     );
     if (inks != colors) {
       look = look.copyWith(
@@ -225,6 +241,14 @@ class ShellThemeData {
   }) => _plain
       ? ink.withValues(alpha: ink.a * share)
       : shellFadedInk(ink, share, grounds, least: least);
+
+  /// The fill of the one chosen, or of what is on, over [ground]
+  /// ([shellMarkOn]).
+  Color markOn(Color own, {required Color ground, required Color ink}) =>
+      _plain ? own : shellMarkOn(own, ground: ground, ink: ink);
+
+  /// Whether this is Denial without a theme.
+  bool get isPlain => _plain;
 
   /// How strong a button that cannot be used is drawn: [share], or as much
   /// more as leaves [ink] on [fill] in sight over [ground].

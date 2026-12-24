@@ -507,7 +507,12 @@ class _MobileConnectionTileState extends State<MobileConnectionTile> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: grid.capsule,
+          height: QuickTile.wideHeight(
+            context,
+            least: grid.capsule,
+            subtitle: widget.status != null,
+            details: canManage,
+          ),
           child: QuickTile(
             wide: true,
             icon: widget.icon,
@@ -530,7 +535,12 @@ class _MobileConnectionTileState extends State<MobileConnectionTile> {
                 top: grid.gutter / 2,
               ),
               child: SizedBox(
-                height: grid.capsule,
+                height: QuickTile.wideHeight(
+                  context,
+                  least: grid.capsule,
+                  subtitle: false,
+                  details: false,
+                ),
                 child: QuickTile(
                   wide: true,
                   isAction: true,

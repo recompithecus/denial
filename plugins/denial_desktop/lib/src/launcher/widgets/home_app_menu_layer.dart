@@ -514,9 +514,13 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
       _Row.uninstall => Icons.delete_outline_rounded,
     };
     final ink = row == _Row.uninstall && _armed
-        ? theme.inkOn(AppMenuStyle.destructive, [
-            theme.colors.panelBackground,
-            _MenuRow.pressed(theme),
+        // At rest, and under a finger.
+        ? theme.fadedInk(AppMenuStyle.destructive, 1, [
+            theme.colors.panelBackground.withValues(alpha: 1),
+            Color.alphaBlend(
+              _MenuRow.pressed(theme),
+              theme.colors.panelBackground.withValues(alpha: 1),
+            ),
           ])
         : theme.colors.panelText;
     // What removes something at the first tap, or asks for the second.
