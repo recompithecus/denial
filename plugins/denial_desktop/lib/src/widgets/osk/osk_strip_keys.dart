@@ -128,7 +128,11 @@ class _StripKeys extends StatefulWidget {
   /// The row slides in this far, after the suggestions have gone: one
   /// structural move, its first fifth (60 of 300 ms) the suggestions'.
   static const slide = 24.0;
-  static const openCurve = Interval(0.2, 1, curve: Cubic(0.05, 0.7, 0.1, 1));
+  static const openCurve = Interval(
+    0.2,
+    1,
+    curve: Motion.md3EmphasizedDecelerate,
+  );
 
   /// The fade at an edge with more keys past it.
   static const fade = 20.0;
@@ -226,9 +230,9 @@ class _StripKeysState extends State<_StripKeys> {
   }
 }
 
-/// A row key in the sheet's look: two tiers of fill, the lighter for keys
-/// that type. A pressed key swaps tiers; so does a held Ctrl or Alt, which
-/// also takes the accent: it stays down until the next key.
+/// A row key in the theme's shape. The flat one has two tiers of fill, the
+/// lighter for keys that type. A pressed key swaps tiers; so does a held Ctrl
+/// or Alt, which also takes the accent: it stays down until the next key.
 class _StripKeyCap extends StatefulWidget {
   const _StripKeyCap({
     required this.spec,
@@ -285,9 +289,24 @@ class _StripKeyCapState extends State<_StripKeyCap> {
     final spec = widget.spec;
     final colors = context.shellColors;
     final letterTier = spec.control == null;
+    // Denial's own cap, as the shortcut row above the keys has it.
+    if (!_flatKeys(context)) {
+      return _gestures(
+        _OskKeyCap(
+          spec: spec,
+          shift: _Shift.off,
+          ctrlArmed: widget.held,
+          altArmed: widget.held,
+          ctrlOnSymbols: false,
+          enterAction: DenialTextInputEnterAction.standard,
+          pressed: AlwaysStoppedAnimation(_pressed),
+          onActivate: widget.onKey,
+        ),
+      );
+    }
     final lifted = _pressed || widget.held;
     final foreground = widget.held
-        ? context.shellTheme.accentPalette.primary
+        ? _SheetStyle.accentOf(context)
         : letterTier || _pressed
         ? colors.panelText
         : colors.textSecondary;
@@ -296,20 +315,12 @@ class _StripKeyCapState extends State<_StripKeyCap> {
       selected: widget.held,
       label: spec.semanticLabel(shift: _Shift.off, l10n: context.l10n),
       onTap: widget.onKey,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: _down,
-        onTapUp: (_) {
-          final repeated = _repeated;
-          _release();
-          if (!repeated) widget.onKey();
-        },
-        onTapCancel: _release,
-        child: DecoratedBox(
+      child: _gestures(
+        DecoratedBox(
           decoration: BoxDecoration(
             color: letterTier != lifted
-                ? colors.surfaceContainerHighest
-                : colors.surfaceContainer,
+                ? _SheetStyle.of(context).tier2
+                : _SheetStyle.of(context).tier1,
             borderRadius: _SheetStyle.of(context).keyRadius,
             // A darker lower edge: a cap that presses.
             boxShadow: const [
@@ -324,6 +335,18 @@ class _StripKeyCapState extends State<_StripKeyCap> {
       ),
     );
   }
+
+  Widget _gestures(Widget cap) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTapDown: _down,
+    onTapUp: (_) {
+      final repeated = _repeated;
+      _release();
+      if (!repeated) widget.onKey();
+    },
+    onTapCancel: _release,
+    child: cap,
+  );
 
   Widget _face(BuildContext context, Size size, Color color) {
     final shape = switch (widget.spec.control) {
