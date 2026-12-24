@@ -58,7 +58,12 @@ class ShellIconFamily {
   /// half of one beside Denial's own is worse than none.
   static const double leastShare = 0.8;
 
+  /// SVG files, whatever else is beside them.
   static const int mostFiles = 1000;
+
+  /// Entries of any kind, where the walk of the folder ends. A folder is
+  /// listed in no fixed order, so one with more is left out whole.
+  static const int mostEntries = 10000;
 
   ShellIconGlyph? glyph(String meaning, {bool on = false}) =>
       _glyphs[on ? '$meaning.on' : meaning];
@@ -137,10 +142,10 @@ typedef _Made = ({
 });
 
 /// Reads `[folder]/icons` unless it still looks as it was last [seen].
-({String next, _Made? made, List<String> said}) _make(
+Future<({String next, _Made? made, List<String> said})> _make(
   String folder,
   String? seen,
-) {
+) async {
   final said = <String>[];
   final icons = p.join(folder, 'icons');
   final theme = File(p.join(folder, 'theme.json'));
@@ -155,20 +160,32 @@ typedef _Made = ({
     '$path ${facts.size} ${facts.modified.microsecondsSinceEpoch}\n',
   );
   try {
+    ({String next, _Made? made, List<String> said}) crowded(String why) {
+      looks.write(why);
+      return '$looks' == seen ? none() : none(why);
+    }
+
     var entries = 0;
-    for (final entry in Directory(icons).listSync()) {
-      if (++entries > ShellIconFamily.mostFiles) {
-        looks.write('too many');
-        return '$looks' == seen
-            ? none()
-            : none('more than ${ShellIconFamily.mostFiles} files');
+    final found = <String>[];
+    // As a stream, which can be left before its end.
+    await for (final entry in Directory(icons).list(followLinks: false)) {
+      if (++entries > ShellIconFamily.mostEntries) {
+        return crowded(
+          'more than ${ShellIconFamily.mostEntries} entries in the folder',
+        );
       }
-      final name = p.basename(entry.path);
-      if (!name.endsWith('.svg')) continue;
+      if (p.extension(entry.path) != '.svg') continue;
+      if (found.length == ShellIconFamily.mostFiles) {
+        return crowded('more than ${ShellIconFamily.mostFiles} icons');
+      }
+      found.add(entry.path);
+    }
+    for (final icon in found) {
+      final name = p.basename(icon);
       // Through links, as a Nix profile's files are; never a pipe.
-      final facts = entry.statSync();
+      final facts = FileStat.statSync(icon);
       if (facts.type != FileSystemEntityType.file) continue;
-      final path = File(entry.path).resolveSymbolicLinksSync();
+      final path = File(icon).resolveSymbolicLinksSync();
       files[name.substring(0, name.length - 4)] = (
         path: path,
         size: facts.size,
