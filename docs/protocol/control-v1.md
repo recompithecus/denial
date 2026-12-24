@@ -329,6 +329,9 @@ external gamma-control ramp, and therefore does not modify pixels in Denial's
 capture buffers. A read returns `supported: false` when the active CRTC has no
 usable `GAMMA_LUT`; a set then returns `unavailable`. The setting is runtime
 state and Denial restores the inherited CRTC gamma blob during shutdown.
+The shell hears each level a set applies. With extra dim on
+(`appearance.extraDim`), Denial sets a dimmed built-in panel back to 100
+when it turns on in light of 1,000 lux or more, as the light sensor reads it.
 
 ## Refresh hold
 
