@@ -231,6 +231,7 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
       inkOnFill: dark ? const Color(0xFF111114) : const Color(0xFFF5F5F7),
       shadow: const Color(0x59000000),
       weight: context.textWeight(FontWeight.w600),
+      family: theme.paintedFontFamily,
     );
     final percent = (_motion.levelTarget * 100).round();
     final increment = _callVolumeMax == null ? 0.05 : 1 / _callVolumeMax!;
@@ -393,6 +394,7 @@ class _VolumeColors {
     required this.inkOnFill,
     required this.shadow,
     required this.weight,
+    required this.family,
   });
 
   final Color smoke;
@@ -402,6 +404,7 @@ class _VolumeColors {
   final Color inkOnFill;
   final Color shadow;
   final FontWeight weight;
+  final String? family;
 
   @override
   bool operator ==(Object other) =>
@@ -412,11 +415,12 @@ class _VolumeColors {
       other.ink == ink &&
       other.inkOnFill == inkOnFill &&
       other.shadow == shadow &&
-      other.weight == weight;
+      other.weight == weight &&
+      other.family == family;
 
   @override
   int get hashCode =>
-      Object.hash(smoke, rim, fill, ink, inkOnFill, shadow, weight);
+      Object.hash(smoke, rim, fill, ink, inkOnFill, shadow, weight, family);
 }
 
 /// Every moving part of the indicator, stepped together by one ticker and
@@ -843,7 +847,7 @@ class _VolumeCapsulePainter extends CustomPainter {
   final TextDirection textDirection;
 
   /// Laid-out numbers by value and quantized ink color.
-  static final Map<(int, int, FontWeight), TextPainter> _labels = {};
+  static final Map<(int, int, FontWeight, String?), TextPainter> _labels = {};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -932,7 +936,7 @@ class _VolumeCapsulePainter extends CustomPainter {
   }
 
   TextPainter _label(int percent, Color ink) {
-    final key = (percent, ink.toARGB32(), colors.weight);
+    final key = (percent, ink.toARGB32(), colors.weight, colors.family);
     final cached = _labels[key];
     if (cached != null) return cached;
     if (_labels.length >= 128) {
@@ -946,6 +950,7 @@ class _VolumeCapsulePainter extends CustomPainter {
         text: '$percent',
         style: TextStyle(
           fontSize: 14,
+          fontFamily: colors.family,
           fontWeight: colors.weight,
           color: ink,
           fontFeatures: const [FontFeature.tabularFigures()],

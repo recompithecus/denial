@@ -185,6 +185,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
       ink: dim(colors.panelText),
       inkOnFill: dim(theme.onLevel),
       weight: context.textWeight(FontWeight.w600),
+      family: theme.paintedFontFamily,
     );
     String read(double value) =>
         widget.valueText?.call(value) ?? '${(value * 100).round()}%';
@@ -359,6 +360,7 @@ class _LiquidBarColors {
     required this.ink,
     required this.inkOnFill,
     required this.weight,
+    required this.family,
   });
 
   final Color track;
@@ -367,6 +369,7 @@ class _LiquidBarColors {
   final Color ink;
   final Color inkOnFill;
   final FontWeight weight;
+  final String? family;
 
   @override
   bool operator ==(Object other) =>
@@ -376,10 +379,12 @@ class _LiquidBarColors {
       other.fill == fill &&
       other.ink == ink &&
       other.inkOnFill == inkOnFill &&
-      other.weight == weight;
+      other.weight == weight &&
+      other.family == family;
 
   @override
-  int get hashCode => Object.hash(track, rim, fill, ink, inkOnFill, weight);
+  int get hashCode =>
+      Object.hash(track, rim, fill, ink, inkOnFill, weight, family);
 }
 
 class _LiquidBarMotion extends ChangeNotifier {
@@ -544,7 +549,8 @@ class _LiquidBarPainter extends CustomPainter {
 
   /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
   /// paint time so they do not thrash this cache.
-  static final Map<(String, double, int, FontWeight), TextPainter> _glyphs = {};
+  static final Map<(String, double, int, FontWeight, String?), TextPainter>
+  _glyphs = {};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -623,7 +629,7 @@ class _LiquidBarPainter extends CustomPainter {
   }
 
   TextPainter _text(String text, double size, Color color, {IconData? icon}) {
-    final key = (text, size, color.toARGB32(), colors.weight);
+    final key = (text, size, color.toARGB32(), colors.weight, colors.family);
     final cached = _glyphs[key];
     if (cached != null) return cached;
     if (_glyphs.length >= 96) {
@@ -638,7 +644,7 @@ class _LiquidBarPainter extends CustomPainter {
         style: TextStyle(
           fontSize: size,
           color: color,
-          fontFamily: icon?.fontFamily,
+          fontFamily: icon == null ? colors.family : icon.fontFamily,
           package: icon?.fontPackage,
           fontWeight: icon == null ? colors.weight : null,
           fontFeatures: icon == null

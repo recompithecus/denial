@@ -183,6 +183,11 @@ class ShellThemeData {
   String get effectiveFontFamily =>
       fontFamily.isEmpty ? tokens.fontFamily : fontFamily;
 
+  /// [effectiveFontFamily] for text that a painter draws, which inherits
+  /// none; null for the system's.
+  String? get paintedFontFamily =>
+      effectiveFontFamily.isEmpty ? null : effectiveFontFamily;
+
   /// The theme's type steps for [density].
   ShellTypeSteps type(ShellDensity density) => tokens.type.of(density);
 
