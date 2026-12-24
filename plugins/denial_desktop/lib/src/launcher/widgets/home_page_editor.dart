@@ -253,8 +253,13 @@ class _HomePageCard extends StatelessWidget {
               onTap: onTap,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: ShellMediaColors.lightForeground.withValues(
-                    alpha: look.cardFill,
+                  // Under the names of the page's apps, in light ink.
+                  color: context.shellTheme.tintUnder(
+                    ShellMediaColors.lightForeground.withValues(
+                      alpha: look.cardFill,
+                    ),
+                    [ShellMediaColors.lightForeground],
+                    ShellMediaColors.darkness,
                   ),
                   borderRadius: radius,
                   border: Border.all(

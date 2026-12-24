@@ -608,8 +608,7 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                                   animation: focusNode,
                                   builder: (context, child) => DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: context.shellColors.background
-                                          .withValues(alpha: 0.72),
+                                      color: _fieldFill(context),
                                       borderRadius: context.shellTheme
                                           .borderRadius(14),
                                       border: context.shellTheme.flowBorder(
@@ -641,15 +640,38 @@ class _UserVerificationPasswordPanel extends StatelessWidget {
                                                   .text
                                                   .base
                                                   .copyWith(
+                                                    color: _fieldInk(
+                                                      context,
+                                                      context
+                                                          .shellColors
+                                                          .textPrimary,
+                                                    ),
                                                     fontSize: 17,
                                                     letterSpacing: 2.2,
                                                   ),
-                                              cursorColor:
-                                                  context.shellTheme.caret,
+                                              cursorColor: _fieldInk(
+                                                context,
+                                                context.shellTheme.caret,
+                                              ),
                                               backgroundCursorColor: context
                                                   .shellColors
                                                   .textTertiary,
-                                              selectionColor: accent.selection,
+                                              selectionColor: context.shellTheme
+                                                  .selectionOn(
+                                                    accent.selection,
+                                                    ink: _fieldInk(
+                                                      context,
+                                                      context
+                                                          .shellColors
+                                                          .textPrimary,
+                                                    ),
+                                                    field: Color.alphaBlend(
+                                                      _fieldFill(context),
+                                                      context
+                                                          .shellColors
+                                                          .surfaceContainerLow,
+                                                    ),
+                                                  ),
                                               obscureText: true,
                                               obscuringCharacter: '•',
                                               autocorrect: false,

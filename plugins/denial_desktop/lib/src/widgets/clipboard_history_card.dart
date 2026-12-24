@@ -264,7 +264,7 @@ class _ClipboardPinButton extends StatelessWidget {
               color: onPressed == null
                   ? context.shellColors.textTertiary
                   : pinned
-                  ? context.shellTheme.onMark
+                  ? context.shellTheme.accentInk
                   : context.shellColors.textPrimary,
             ),
           ),

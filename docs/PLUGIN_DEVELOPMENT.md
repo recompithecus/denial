@@ -1014,6 +1014,14 @@ the lock, in prompts and in the power menus. That holds on the plain
 surfaces only: over a tint, a veil or a fill in a status colour, take the ink from
 `shellInkOn(own, fills)`, which judges both as they are painted.
 
+A theme also sets fills in its own ink (`states.veil`, `states.hover`,
+`shade.dialogTileFill`), slider tracks and, with `suggests`, the accent. Whatever
+stands on one takes `context.shellTheme.inkOn(own, fills)`: its own ink while that
+reaches 3:1, else the stronger of white and black. Where the fill lies under other
+widgets' content, `tintUnder` keeps it no stronger than their inks can bear.
+`accentInk` is the accent to write or draw with; `fills_test.dart` holds the
+surfaces that take a password or an answer to all of it.
+
 `surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
 apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`
 for what floats, and `inFlowShadows` for cards in a list. `states.highlightInset`

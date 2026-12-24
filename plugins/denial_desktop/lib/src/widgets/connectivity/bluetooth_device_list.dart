@@ -299,7 +299,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                           context.shellTheme.accentPalette.onContainer,
                         )
                       : device.blocked
-                      ? context.shellColors.glyphInactive
+                      ? context.shellTheme.inactiveInk
                       : context.shellColors.textPrimary,
                 ),
                 const SizedBox(width: 11),
@@ -339,6 +339,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                 ),
                 if (!device.paired)
                   _BluetoothInlineButton(
+                    on: device.connected,
                     label: l10n.bluetoothPairDevice(device.name),
                     icon: Icons.link_rounded,
                     enabled: enabled,
@@ -346,6 +347,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                   ),
                 if (device.paired) ...[
                   _BluetoothInlineButton(
+                    on: device.connected,
                     label: device.trusted
                         ? l10n.bluetoothStopTrustingDevice(device.name)
                         : l10n.bluetoothTrustDevice(device.name),
@@ -356,6 +358,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     onPressed: widget.onToggleTrust,
                   ),
                   _BluetoothInlineButton(
+                    on: device.connected,
                     label: l10n.bluetoothRemoveDevice(device.name),
                     icon: Icons.delete_outline_rounded,
                     enabled: enabled,
@@ -368,7 +371,11 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     dimension: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: context.shellTheme.tint,
+                      color: !device.connected
+                          ? context.shellTheme.tint
+                          : context.shellTheme.inkOn(context.shellTheme.tint, [
+                              context.shellTheme.accentPalette.container,
+                            ]),
                     ),
                   )
                 else

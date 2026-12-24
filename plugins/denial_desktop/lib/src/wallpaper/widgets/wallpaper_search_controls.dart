@@ -82,7 +82,11 @@ class WallpaperSearchField extends StatelessWidget {
                           cursorColor: context.shellTheme.caret,
                           backgroundCursorColor:
                               context.shellColors.textSecondary,
-                          selectionColor: accent.selection,
+                          selectionColor: context.shellTheme.selectionOn(
+                            accent.selection,
+                            ink: context.shellColors.textPrimary,
+                            field: context.shellColors.panelBackground,
+                          ),
                         ),
                       ),
                     ],

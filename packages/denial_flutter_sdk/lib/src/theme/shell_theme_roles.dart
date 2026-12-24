@@ -43,16 +43,16 @@ extension ShellThemeRoles on ShellThemeData {
   );
 
   /// A glyph, a spinner or a word that Denial tints and that is not on.
-  Color get tint => _fills ? accent : colors.textSecondary;
+  Color get tint => _fills ? accentInk : colors.textSecondary;
 
   /// The line round what has the keyboard's focus, or is the one chosen.
-  Color get focusLine => _fills ? accent : colors.textSecondary;
+  Color get focusLine => _fills ? accentInk : colors.textSecondary;
 
   /// A text field's cursor.
-  Color get caret => _fills ? accent : colors.panelText;
+  Color get caret => _fills ? accentInk : colors.panelText;
 
   /// The ink of the one chosen among several: the workspace in view.
-  Color get chosenInk => _fills ? accent : colors.panelText;
+  Color get chosenInk => _fills ? accentInk : colors.panelText;
 
   /// Denial's accent at [share] over a surface, to tint it; nothing in a
   /// theme that keeps its surfaces neutral.
@@ -106,7 +106,7 @@ extension ShellThemeRoles on ShellThemeData {
 
   /// The glyph of a row or a button whose thing is on, a joined network or a
   /// connected device: [own] is the ink of Denial's accent fill.
-  Color onGlyph(Color own) => _fills ? own : accent;
+  Color onGlyph(Color own) => _fills ? own : accentInk;
 
   /// The fill of a round button that is all disc: [own], or the lower tier
   /// where glyphs have no plates.
@@ -180,7 +180,7 @@ class ShellGlyphPlate extends StatelessWidget {
           color: !enabled
               ? theme.colors.textTertiary
               : on
-              ? theme.onMark
+              ? theme.accentInk
               : theme.colors.textSecondary,
         ),
       );
@@ -194,7 +194,11 @@ class ShellGlyphPlate extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: size,
-        child: ShellIcon(icon, size: glyph, color: ink),
+        child: ShellIcon(
+          icon,
+          size: glyph,
+          color: theme.inkOn(ink, [theme.colors.panelBackground, fill]),
+        ),
       ),
     );
   }

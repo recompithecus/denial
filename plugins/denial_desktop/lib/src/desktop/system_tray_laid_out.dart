@@ -110,12 +110,10 @@ ButtonStyle laidOutTrayEntryStyle(
   Color ink(Set<WidgetState> now, Color rest) =>
       now.contains(WidgetState.disabled)
       ? colors.textTertiary
-      : destructive
-      ? shellInkOn(colors.performanceBad, [
+      : theme.inkOn(destructive ? colors.performanceBad : rest, [
           colors.panelBackgroundBottom,
           fill(now),
-        ])
-      : rest;
+        ]);
   return ButtonStyle(
     foregroundColor: WidgetStateProperty.resolveWith(
       (now) => ink(now, colors.panelText),

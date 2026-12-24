@@ -1768,7 +1768,11 @@ class _SetupFieldState extends State<_SetupField> {
                               ),
                               cursorColor: context.shellTheme.caret,
                               backgroundCursorColor: colors.textSecondary,
-                              selectionColor: theme.accentPalette.container,
+                              selectionColor: theme.selectionOn(
+                                theme.accentPalette.container,
+                                ink: colors.textPrimary,
+                                field: colors.chip,
+                              ),
                             ),
                           ),
                         ],

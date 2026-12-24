@@ -226,10 +226,16 @@ class _AppMenuRowState extends State<_AppMenuRow> {
         size: metrics.glyph,
         color: widget.armed
             ? const Color(0xffffffff)
-            : context.shellColors.textSecondary,
+            : context.shellTheme.inkOn(
+                context.shellColors.textSecondary,
+                _under,
+              ),
       ),
     );
   }
+
+  /// What the row's label and glyph lie on.
+  List<Color> _under = const [];
 
   @override
   Widget build(BuildContext context) {
@@ -248,7 +254,11 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMenuStyle.arm;
-    final style = AppMenuPanel.labelStyle(context, metrics);
+    _under = [context.shellColors.panelBackground, fill];
+    final label = AppMenuPanel.labelStyle(context, metrics);
+    final style = label.copyWith(
+      color: context.shellTheme.inkOn(label.color!, _under),
+    );
     return Semantics(
       button: true,
       label: widget.label,

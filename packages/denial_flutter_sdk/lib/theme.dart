@@ -30,7 +30,13 @@ export 'src/theme/motion.dart'
         springTo,
         unit;
 export 'src/theme/shell_accent_rule.dart'
-    show ShellAccentRule, shellContrast, shellDrawnContrast, shellInkOn;
+    show
+        ShellAccentRule,
+        shellAccentInk,
+        shellContrast,
+        shellDrawnContrast,
+        shellInkOn,
+        shellTintUnder;
 export 'src/theme/shell_component_tokens.dart'
     show
         ShellComponentTokens,

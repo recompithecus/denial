@@ -151,6 +151,48 @@ void main() {
     await settleSurface(tester);
   });
 
+  testWidgets('a menu entry is read where a theme fills it with its ink', (
+    tester,
+  ) async {
+    final tokens = tokensOf({
+      'states': {'veil': 1, 'hover': 1, 'accentFills': false},
+    });
+    final colors = tokens.colors.dark;
+    for (final destructive in [false, true]) {
+      late ButtonStyle style;
+      await _pump(
+        tester,
+        _alone(
+          Builder(
+            builder: (context) {
+              style = laidOutTrayEntryStyle(
+                context,
+                destructive: destructive,
+                shape: const RoundedRectangleBorder(),
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+        tokens,
+      );
+      for (final state in [WidgetState.hovered, WidgetState.pressed]) {
+        final row = Color.alphaBlend(
+          style.backgroundColor!.resolve({state})!,
+          colors.panelBackgroundBottom,
+        );
+        for (final ink in [style.foregroundColor!, style.iconColor!]) {
+          expect(
+            shellDrawnContrast(ink.resolve({state})!, row),
+            greaterThanOrEqualTo(3),
+            reason: '$state, destructive: $destructive',
+          );
+        }
+      }
+    }
+    await settleSurface(tester);
+  });
+
   testWidgets('the wallpaper picker\'s warning is read on its tint', (
     tester,
   ) async {

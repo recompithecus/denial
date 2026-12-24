@@ -77,25 +77,66 @@ double shellDrawnContrast(Color ink, Color surface) =>
     shellContrast(Color.alphaBlend(ink, surface), surface);
 
 /// The ink for something painted over [fills], the lowest first: [own] while
-/// it reaches 3:1 as drawn there, else the stronger of white and black.
+/// it reaches [least] to one as drawn there, else the stronger of white and black.
 ///
 /// Name the fills as they are painted, tints and all. A theme file's inks
 /// are checked on its plain surfaces, and a tint, a veil or a fill in a
 /// status colour is none of those. The lowest counts as opaque: what shows
 /// through it is the wallpaper's, which no theme knows.
-Color shellInkOn(Color own, List<Color> fills) {
+Color shellInkOn(Color own, List<Color> fills, {double least = 3}) {
   final surface = fills
       .skip(1)
       .fold(
         fills.first.withValues(alpha: 1),
         (under, fill) => Color.alphaBlend(fill, under),
       );
-  if (shellDrawnContrast(own, surface) >= 3) return own;
+  if (shellDrawnContrast(own, surface) >= least) return own;
   const white = ShellMediaColors.contrastLight;
   const black = ShellMediaColors.darkness;
   return shellContrast(white, surface) >= shellContrast(black, surface)
       ? white
       : black;
+}
+
+/// [tint] at the most of its alpha that leaves each of [inks] at 3:1 over it
+/// on [surface]: for a fill that lies under what other widgets draw, whose
+/// ink it cannot choose. An ink that is fainter without it does not count.
+Color shellTintUnder(Color tint, List<Color> inks, Color surface) {
+  final ground = surface.withValues(alpha: 1);
+  final read = [
+    for (final ink in inks)
+      if (shellDrawnContrast(ink, ground) >= 3) ink,
+  ];
+  for (var alpha = tint.a; alpha > 0; alpha -= 0.02) {
+    final drawn = tint.withValues(alpha: alpha);
+    final fill = Color.alphaBlend(drawn, ground);
+    if (read.every((ink) => shellDrawnContrast(ink, fill) >= 3)) return drawn;
+  }
+  return tint.withValues(alpha: 0);
+}
+
+/// [accent] as an ink, for a cursor, a glyph or a word: itself while it
+/// reaches 3:1 on every surface of [colors], else moved in tone until it
+/// does. A theme may suggest an accent, or set surfaces, on which the chosen
+/// one is lost.
+Color shellAccentInk(Color accent, ShellColorScheme colors) {
+  final surfaces = [
+    for (final surface in colors.textSurfaces.values)
+      surface.withValues(alpha: 1),
+  ];
+  bool read(Color ink) =>
+      surfaces.every((surface) => shellDrawnContrast(ink, surface) >= 3);
+  if (read(accent)) return accent;
+  final hsl = HSLColor.fromColor(accent.withValues(alpha: 1));
+  for (var step = 1; step <= 100; step++) {
+    for (final way in [step, -step]) {
+      final lightness = hsl.lightness + way / 100;
+      if (lightness < 0 || lightness > 1) continue;
+      final moved = hsl.withLightness(lightness).toColor();
+      if (read(moved)) return moved;
+    }
+  }
+  return colors.panelText;
 }
 
 /// [color] moved in lightness, hue and saturation kept, until it reaches

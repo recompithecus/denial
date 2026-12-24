@@ -228,7 +228,13 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
               context.shellTheme.panelColor(colors.panelBackground),
             ),
           )
-        : (context.shellTheme.disc(accent.container), accent.onContainer);
+        : (
+            context.shellTheme.disc(accent.container),
+            context.shellTheme.inkOn(accent.onContainer, [
+              context.shellTheme.panelColor(colors.panelBackground),
+              context.shellTheme.disc(accent.container),
+            ]),
+          );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.tile;

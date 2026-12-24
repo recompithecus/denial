@@ -160,7 +160,15 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                             theme.colors.panelBackground,
                                           ),
                                         )
-                                      : context.shellColors.textSecondary,
+                                      : theme.inkOn(
+                                          theme.colors.textSecondary,
+                                          [
+                                            theme.panelColor(
+                                              theme.colors.panelBackground,
+                                            ),
+                                            accent.subtle,
+                                          ],
+                                        ),
                                   fontSize: 13,
                                   height: 1.25,
                                 ),
@@ -224,7 +232,11 @@ class _LockAuthenticationPanel extends StatelessWidget {
                                   cursorColor: context.shellTheme.caret,
                                   backgroundCursorColor:
                                       context.shellColors.textTertiary,
-                                  selectionColor: accent.selection,
+                                  selectionColor: theme.selectionOn(
+                                    accent.selection,
+                                    ink: theme.colors.textPrimary,
+                                    field: theme.colors.surfaceContainerHigh,
+                                  ),
                                   obscureText: prompt.obscure,
                                   obscuringCharacter: '•',
                                   autocorrect: false,
@@ -492,8 +504,7 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                   animation: focusNode,
                                   builder: (context, child) => DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: context.shellColors.background
-                                          .withValues(alpha: 0.72),
+                                      color: _fieldFill(context),
                                       borderRadius: context.shellTheme
                                           .borderRadius(14),
                                       border: context.shellTheme.flowBorder(
@@ -526,18 +537,41 @@ class _MobileLockAuthenticationPanel extends StatelessWidget {
                                                   .text
                                                   .base
                                                   .copyWith(
+                                                    color: _fieldInk(
+                                                      context,
+                                                      context
+                                                          .shellColors
+                                                          .textPrimary,
+                                                    ),
                                                     fontSize: 17,
                                                     letterSpacing:
                                                         prompt.obscure
                                                         ? 2.2
                                                         : 0,
                                                   ),
-                                              cursorColor:
-                                                  context.shellTheme.caret,
+                                              cursorColor: _fieldInk(
+                                                context,
+                                                context.shellTheme.caret,
+                                              ),
                                               backgroundCursorColor: context
                                                   .shellColors
                                                   .textTertiary,
-                                              selectionColor: accent.selection,
+                                              selectionColor: context.shellTheme
+                                                  .selectionOn(
+                                                    accent.selection,
+                                                    ink: _fieldInk(
+                                                      context,
+                                                      context
+                                                          .shellColors
+                                                          .textPrimary,
+                                                    ),
+                                                    field: Color.alphaBlend(
+                                                      _fieldFill(context),
+                                                      context
+                                                          .shellColors
+                                                          .surfaceContainerLow,
+                                                    ),
+                                                  ),
                                               obscureText: prompt.obscure,
                                               obscuringCharacter: '•',
                                               autocorrect: false,

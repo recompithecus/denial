@@ -632,7 +632,11 @@ class _MenuRowState extends State<_MenuRow> {
             ShellDensity.of(context),
             // Controls inside an island take the foreground at 8 %.
             color: _pressed
-                ? colors.panelText.withValues(alpha: look.press)
+                ? context.shellTheme.tintUnder(
+                    colors.panelText.withValues(alpha: look.press),
+                    [colors.panelText],
+                    colors.panelBackground,
+                  )
                 : colors.panelText.withValues(alpha: 0),
             radius: context.shellTheme.scaledRadius(look.rowRadius),
           ),

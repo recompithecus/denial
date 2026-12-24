@@ -98,19 +98,7 @@ const double shellSurfaceAlpha = 0.9;
 /// [ShellColorScheme.windowFrameSurface] is not among them: it lies behind
 /// a window's own picture and carries no text.
 String? shellTextFault(ShellColorScheme colors) {
-  final surfaces = {
-    'background': colors.background,
-    'surfaceContainerLow': colors.surfaceContainerLow,
-    'surfaceContainer': colors.surfaceContainer,
-    'surfaceContainerHigh': colors.surfaceContainerHigh,
-    'surfaceContainerHighest': colors.surfaceContainerHighest,
-    'panelBackground': colors.panelBackground,
-    'panelBackgroundBottom': colors.panelBackgroundBottom,
-    'tileOff': colors.tileOff,
-    'tileIcon': colors.tileIcon,
-    'chip': colors.chip,
-    'launchSurface': colors.launchSurface,
-  };
+  final surfaces = colors.textSurfaces;
   final inks = [
     ('textPrimary', colors.textPrimary, shellPrimaryContrast),
     ('panelText', colors.panelText, shellPrimaryContrast),

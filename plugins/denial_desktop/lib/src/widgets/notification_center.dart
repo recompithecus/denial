@@ -400,7 +400,7 @@ class _PrivacyChoiceState extends State<_PrivacyChoice> {
                     ? (widget.selected
                           ? context.shellTheme.accentPalette.onContainer
                           : context.shellColors.textSecondary)
-                    : context.shellColors.glyphInactive,
+                    : context.shellTheme.inactiveInk,
                 fontSize: 10.5,
                 fontWeight: context.nameWeight(FontWeight.w700),
               ),
@@ -611,7 +611,7 @@ class _CenterIconButtonState extends State<_CenterIconButton> {
                             context.shellTheme.accentPalette.onContainer,
                           )
                         : context.shellColors.textSecondary)
-                  : context.shellColors.glyphInactive,
+                  : context.shellTheme.inactiveInk,
             ),
           ),
         ),

@@ -131,7 +131,11 @@ class _DesktopAppSearchField extends StatelessWidget {
                               cursorColor: context.shellTheme.caret,
                               backgroundCursorColor:
                                   context.shellColors.textSecondary,
-                              selectionColor: accent.selection,
+                              selectionColor: context.shellTheme.selectionOn(
+                                accent.selection,
+                                ink: context.shellColors.textPrimary,
+                                field: context.shellColors.panelBackground,
+                              ),
                               // Raw shortcuts and text input are separate
                               // channels. Deny control characters in case an IME
                               // commits one.
