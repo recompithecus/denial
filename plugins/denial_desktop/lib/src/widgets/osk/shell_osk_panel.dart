@@ -3741,8 +3741,8 @@ class _CandidateStrip extends StatelessWidget {
     var picked = style?.medium ?? FontWeight.w600;
     var rest = style?.regular ?? FontWeight.w400;
     if (picked.value <= rest.value) {
-      picked = FontWeight.w600;
-      rest = FontWeight.w400;
+      picked = ShellTypeScale.denial.medium;
+      rest = ShellTypeScale.denial.regular;
     }
     Widget arrow(IconData icon, bool forward) => GestureDetector(
       behavior: HitTestBehavior.opaque,
