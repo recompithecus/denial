@@ -1230,6 +1230,53 @@
   "mobileDisconnected": "未连接",
   "mobileUnavailable": "移动网络不可用",
   "mobileChangeFailed": "无法更改移动数据",
+  "mobileDataLeft": "剩余 {amount}",
+  "@mobileDataLeft": {
+    "description": "Mobile data tile: what is left before the data limit, such as 6.8 GB.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataUsed": "已用 {amount}",
+  "@mobileDataUsed": {
+    "description": "Mobile data tile: data used this billing cycle, with no limit set.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOffAtLimit": "已达 {amount} 上限，已关闭",
+  "@mobileDataOffAtLimit": {
+    "description": "Mobile data tile: the data limit turned mobile data off.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLimitStillOn": "已达上限，仍开启",
+  "@mobileDataLimitStillOn": {
+    "description": "Mobile data tile: the data limit was reached but mobile data could not be turned off."
+  },
+  "mobileDataNoLimitUntil": "{month}{day}日前不限量",
+  "@mobileDataNoLimitUntil": {
+    "description": "Mobile data tile: turned on after the limit; no limit until the cycle starts over on this day.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "dataSaver": "省流量",
+  "@dataSaver": {
+    "description": "Data Saver: its quick tile and status-bar mark."
+  },
   "simPinTitle": "解锁 SIM 卡",
   "simPinUnlock": "解锁 SIM 卡",
   "simPinLater": "稍后",

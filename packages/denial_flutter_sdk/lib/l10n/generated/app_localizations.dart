@@ -7550,6 +7550,42 @@ abstract class AppLocalizations {
   /// **'Unable to change mobile data'**
   String get mobileChangeFailed;
 
+  /// Mobile data tile: what is left before the data limit, such as 6.8 GB.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left'**
+  String mobileDataLeft(String amount);
+
+  /// Mobile data tile: data used this billing cycle, with no limit set.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} used'**
+  String mobileDataUsed(String amount);
+
+  /// Mobile data tile: the data limit turned mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off at {amount} limit'**
+  String mobileDataOffAtLimit(String amount);
+
+  /// Mobile data tile: the data limit was reached but mobile data could not be turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit reached, still on'**
+  String get mobileDataLimitStillOn;
+
+  /// Mobile data tile: turned on after the limit; no limit until the cycle starts over on this day.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit until {month} {day}'**
+  String mobileDataNoLimitUntil(String month, int day);
+
+  /// Data Saver: its quick tile and status-bar mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Saver'**
+  String get dataSaver;
+
   /// Mobile connectivity and SIM authentication UI.
   ///
   /// In en, this message translates to:
