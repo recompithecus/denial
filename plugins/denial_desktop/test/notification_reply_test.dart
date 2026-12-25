@@ -16,6 +16,16 @@ const _cards = ShellDesignTokens(
   ),
 );
 
+/// The same, with the accent only on what is on and no lines in flow.
+const _neutral = ShellDesignTokens(
+  id: 'reply-neutral',
+  states: ShellStateStyle(accentFills: false, inFlowOutlines: false),
+  notifications: ShellNotificationTokens(
+    actionStyle: ShellNotificationActionStyle.words,
+    actionsAlwaysShown: true,
+  ),
+);
+
 final _field = find.byType(EditableText);
 final _laure = surfaceChatNote(1, 'Laure', 'Dinner at 7?');
 final _omar = surfaceChatNote(2, 'Omar', 'Are you home?');
@@ -227,4 +237,49 @@ void main() {
     expect(tester.getRect(_words('Reply').last).bottom, greaterThan(bottom - 420));
     await settleSurface(tester);
   });
+
+  for (final (name, tokens, own) in [
+    ('Denial\'s field is in its accent', ShellDesignTokens.denial, true),
+    ('so is one in a theme that fills with it', _cards, true),
+    (
+      'a theme that keeps the accent for what is on has a neutral field',
+      _neutral,
+      false,
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      await pumpSurface(
+        tester,
+        historyOfScene('reply-look', [_laure]),
+        surfacePortrait,
+        tokens,
+      );
+      final action = _words('Reply');
+      if (action.evaluate().isEmpty) {
+        await _tap(tester, _words('Dinner at 7?'));
+      }
+      await _tap(tester, _words('Reply'));
+      final theme = ShellTheme.of(tester.element(_field));
+      final editor = tester.widget<EditableText>(_field);
+      final box = tester
+          .widgetList<Container>(
+            find.ancestor(of: _field, matching: find.byType(Container)),
+          )
+          .map((container) => container.decoration)
+          .whereType<BoxDecoration>()
+          .first;
+      final line = (box.border! as Border).top;
+      expect(line.style, BorderStyle.solid);
+      expect(line.width, 1);
+      if (own) {
+        expect(line.color, theme.accent);
+        expect(editor.cursorColor, theme.accent);
+        expect(editor.selectionColor, theme.accentPalette.container);
+      } else {
+        expect(line.color, theme.colors.textSecondary);
+        expect(editor.cursorColor, theme.colors.panelText);
+      }
+      await settleSurface(tester);
+    });
+  }
 }
