@@ -642,6 +642,58 @@ void main() {
     expect(unknown, ['shell.components.notYetHere']);
   });
 
+  test('each of the bar\'s 14 keys has a default and refuses nonsense', () {
+    const sizes = <String, (num, num, num)>{
+      'item': (24, 12, 64),
+      'itemInset': (9, 0, 48),
+      'itemGap': (6, 0, 48),
+      'edgeInset': (6, 0, 48),
+      'groupGap': (18, 0, 48),
+      'glyph': (16, 12, 64),
+      'trayIcon': (16, 12, 64),
+      'songWidth': (240, 0, 10000),
+      'menuWidth': (240, 160, 800),
+      'menuRow': (36, 12, 64),
+      'menuInset': (6, 0, 48),
+      'menuGap': (6, 0, 48),
+    };
+    Map<String, Object?> bar(Map<String, Object?> section) =>
+        ShellThemeFile.sectionOf(
+              _read({'topBar': section}),
+              complete: true,
+            )['topBar']!
+            as Map<String, Object?>;
+    final whole = bar({});
+    expect(whole.keys, {...sizes.keys, 'style', 'dashboardAtTime'});
+    expect(whole['style'], 'pills');
+    expect(whole['dashboardAtTime'], isFalse);
+    for (final MapEntry(:key, value: (own, least, most)) in sizes.entries) {
+      expect(whole[key], own, reason: key);
+      for (final value in [least, most]) {
+        expect(bar({key: value})[key], value, reason: '$key = $value');
+      }
+      for (final value in [least - 0.1, most + 0.1, '24', null, true]) {
+        expect(
+          () => bar({key: value}),
+          throwsFormatException,
+          reason: '$key = $value',
+        );
+      }
+    }
+    for (final (key, value) in [
+      ('style', 'strip'),
+      ('style', null),
+      ('dashboardAtTime', 'yes'),
+      ('dashboardAtTime', 1),
+    ]) {
+      expect(
+        () => bar({key: value}),
+        throwsFormatException,
+        reason: '$key = $value',
+      );
+    }
+  });
+
   test('the bar\'s shape is read by its old name too', () {
     final unknown = <String>[];
     ShellTopBarTokens bar(Map<String, Object?> section) =>
