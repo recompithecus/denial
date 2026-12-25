@@ -60,12 +60,13 @@ class SurfaceProps {
 ShellThemeData surfaceTheme(
   ShellDesignTokens tokens, {
   ShellColorScheme colors = ShellColorScheme.dark,
+  ShellTransparencyMode transparency = ShellTransparencyMode.off,
 }) => ShellThemeData(
   colors: colors,
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
-  transparencyMode: ShellTransparencyMode.off,
+  transparencyMode: transparency,
   panelOpacity: 0.5,
   cardOpacity: 0.4421052631578947,
   tokens: tokens,
@@ -74,7 +75,8 @@ ShellThemeData surfaceTheme(
 /// Pumps [scene] at [size] under the theme [tokens], dark or in [colors].
 /// [face] is the family text with none of its own resolves to, as the
 /// phone's fallback list does; null keeps the test font. [textScale] and
-/// [locale] set the reader's text size and language.
+/// [locale] set the reader's text size and language, [transparency] the
+/// user's material.
 Future<void> pumpSurface(
   WidgetTester tester,
   SurfaceScene scene,
@@ -84,11 +86,17 @@ Future<void> pumpSurface(
   ShellColorScheme colors = ShellColorScheme.dark,
   double textScale = 1,
   Locale? locale,
+  ShellTransparencyMode transparency = ShellTransparencyMode.off,
+  Color backdrop = const Color(0xff000000),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final theme = surfaceTheme(tokens, colors: colors);
+  final theme = surfaceTheme(
+    tokens,
+    colors: colors,
+    transparency: transparency,
+  );
   final props = SurfaceProps();
   await tester.pumpWidget(
     ProviderScope(
@@ -125,7 +133,7 @@ Future<void> pumpSurface(
                 child: SizedBox.fromSize(
                   size: size,
                   child: ColoredBox(
-                    color: const Color(0xff000000),
+                    color: backdrop,
                     child: scene.build(size, props),
                   ),
                 ),
@@ -140,8 +148,26 @@ Future<void> pumpSurface(
   await scene.then?.call(tester, size, props);
 }
 
+/// The fingers and mice a scene leaves down, for the next one of a test.
+final _pointers = <Future<void> Function()>[];
+
+/// Lets [release] end a pointer that stays for the rest of the scene.
+void holdPointer(Future<void> Function() release) {
+  if (_pointers.isEmpty) addTearDown(_releasePointers);
+  _pointers.add(release);
+}
+
+Future<void> _releasePointers() async {
+  final held = [..._pointers];
+  _pointers.clear();
+  for (final release in held) {
+    await release();
+  }
+}
+
 /// Lets the services' timers run out after a scene.
 Future<void> settleSurface(WidgetTester tester) async {
+  await _releasePointers();
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(minutes: 10));
 }
@@ -436,7 +462,10 @@ Widget _drawer(Size size) => HomeAppDrawer(
   onDragEnd: (_) {},
 );
 
-SurfaceScene _hold({required bool fromDrawer}) => (
+/// An app held in its folder: the menu has a way out of it.
+SurfaceScene get folderHoldScene => _hold(fromDrawer: false, inFolder: true);
+
+SurfaceScene _hold({required bool fromDrawer, bool inFolder = false}) => (
   name: fromDrawer ? 'drawer-hold' : 'home-hold',
   overrides: fromDrawer ? _drawerState : _none,
   build: (size, props) => HomeInteractionScope(
@@ -450,7 +479,7 @@ SurfaceScene _hold({required bool fromDrawer}) => (
     props.interactions.drag.drag.value = HomeDrag(
       item: _app('Firefox'),
       source: fromDrawer ? -1 : 4,
-      inFolder: false,
+      inFolder: inFolder,
       fromDrawer: fromDrawer,
       size: const Size(110, 134),
       grip: const Offset(55, 46),

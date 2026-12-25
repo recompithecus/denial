@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
@@ -44,10 +45,10 @@ class LauncherIcon extends StatelessWidget {
     final symbol = ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, constraints) => Center(
-          child: Icon(
+          child: ShellIcon(
             glyph,
             size: constraints.biggest.shortestSide * glyphFraction,
-            color: ShellTheme.of(context).accentPalette.primary,
+            color: context.shellTheme.tint,
           ),
         ),
       ),

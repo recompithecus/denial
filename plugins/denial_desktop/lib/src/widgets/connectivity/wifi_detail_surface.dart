@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart'
@@ -25,7 +27,9 @@ import 'package:denial_desktop/src/widgets/shell_closing.dart';
 part 'wifi_detail_controls.dart';
 part 'wifi_network_list.dart';
 
-class WifiDetailSurface extends ConsumerStatefulWidget {
+/// Whom the device lets in and what it joins: all of it is for
+/// [ShellTrustedControls], its errors and permission notices too.
+class WifiDetailSurface extends StatelessWidget {
   const WifiDetailSurface({
     required this.onClose,
     this.quickSettings = false,
@@ -36,10 +40,22 @@ class WifiDetailSurface extends ConsumerStatefulWidget {
   final bool quickSettings;
 
   @override
-  ConsumerState<WifiDetailSurface> createState() => _WifiDetailSurfaceState();
+  Widget build(BuildContext context) => ShellTrustedControls(
+    child: _WifiDetail(onClose: onClose, quickSettings: quickSettings),
+  );
 }
 
-class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
+class _WifiDetail extends ConsumerStatefulWidget {
+  const _WifiDetail({required this.onClose, this.quickSettings = false});
+
+  final VoidCallback onClose;
+  final bool quickSettings;
+
+  @override
+  ConsumerState<_WifiDetail> createState() => _WifiDetailState();
+}
+
+class _WifiDetailState extends ConsumerState<_WifiDetail> {
   final TextEditingController _passwordController = TextEditingController();
   final FocusNode _passwordFocus = FocusNode(debugLabel: 'wifi-password');
   WifiNetwork? _credentialNetwork;
@@ -224,98 +240,102 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540, maxHeight: 720),
-          child: ShellBackdropBlur(
-            separateChild: true,
-            blur: theme.effectivePanelOpacity < 1.0,
+          child: ShellFloating(
             borderRadius: BorderRadius.circular(theme.panelRadius),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.panelColor(context.shellColors.panelBackground),
-                borderRadius: BorderRadius.circular(theme.panelRadius),
-                border: Border.all(color: context.shellColors.hairline),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                child: FocusTraversalGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.wifi_rounded,
-                            size: 23,
-                            color: theme.accent,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.commonWifi,
-                                  style: ShellText.statusClock.copyWith(
-                                    fontSize: 20,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  wifiStatusLabel(state, l10n),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ShellText.base.copyWith(
-                                    color: context.shellColors.textTertiary,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+            child: ShellBackdropBlur(
+              separateChild: true,
+              blur: theme.effectivePanelOpacity < 1.0,
+              borderRadius: BorderRadius.circular(theme.panelRadius),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.panelColor(context.shellColors.panelBackground),
+                  borderRadius: BorderRadius.circular(theme.panelRadius),
+                  border: context.floatingBorder,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  child: FocusTraversalGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            ShellIcon(
+                              Icons.wifi_rounded,
+                              size: 23,
+                              color: context.shellTheme.tint,
                             ),
-                          ),
-                          _WifiIconButton(
-                            label: snapshot.wirelessEnabled
-                                ? l10n.wifiTurnOff
-                                : l10n.wifiTurnOn,
-                            icon: Icons.power_settings_new_rounded,
-                            active: snapshot.wirelessEnabled,
-                            busy: state.radioChanging,
-                            enabled: radioEnabled && !state.radioChanging,
-                            onPressed: controller.toggleWireless,
-                          ),
-                          const SizedBox(width: 7),
-                          _WifiIconButton(
-                            label: state.scanning
-                                ? l10n.wifiScanningNetworks
-                                : l10n.wifiScanNetworks,
-                            icon: Icons.refresh_rounded,
-                            active: state.scanning,
-                            busy: state.scanning,
-                            enabled: scanEnabled,
-                            onPressed: controller.scan,
-                          ),
-                          const SizedBox(width: 7),
-                          ShellCloseControl(
-                            label: l10n.wifiCloseDetails,
-                            onPressed: widget.onClose,
-                            mark: _WifiIconButton(
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.commonWifi,
+                                    style: context.textRoles.statusClock
+                                        .copyWith(fontSize: 20),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    wifiStatusLabel(state, l10n),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ShellText.base.copyWith(
+                                      color: context.shellColors.textTertiary,
+                                      fontSize: 11.5,
+                                      fontWeight: context.textWeight(
+                                        FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _WifiIconButton(
+                              label: snapshot.wirelessEnabled
+                                  ? l10n.wifiTurnOff
+                                  : l10n.wifiTurnOn,
+                              icon: Icons.power_settings_new_rounded,
+                              active: snapshot.wirelessEnabled,
+                              busy: state.radioChanging,
+                              enabled: radioEnabled && !state.radioChanging,
+                              onPressed: controller.toggleWireless,
+                            ),
+                            const SizedBox(width: 7),
+                            _WifiIconButton(
+                              label: state.scanning
+                                  ? l10n.wifiScanningNetworks
+                                  : l10n.wifiScanNetworks,
+                              icon: Icons.refresh_rounded,
+                              active: state.scanning,
+                              busy: state.scanning,
+                              enabled: scanEnabled,
+                              onPressed: controller.scan,
+                            ),
+                            const SizedBox(width: 7),
+                            ShellCloseControl(
                               label: l10n.wifiCloseDetails,
-                              icon: Icons.close_rounded,
                               onPressed: widget.onClose,
+                              mark: _WifiIconButton(
+                                label: l10n.wifiCloseDetails,
+                                icon: Icons.close_rounded,
+                                onPressed: widget.onClose,
+                              ),
                             ),
-                          ),
+                          ],
+                        ),
+                        for (final notice in notices) ...[
+                          const SizedBox(height: 10),
+                          notice,
                         ],
-                      ),
-                      for (final notice in notices) ...[
-                        const SizedBox(height: 10),
-                        notice,
-                      ],
-                      if (prompt != null) ...[
+                        if (prompt != null) ...[
+                          const SizedBox(height: 12),
+                          prompt,
+                        ],
                         const SizedBox(height: 12),
-                        prompt,
+                        Expanded(child: results),
                       ],
-                      const SizedBox(height: 12),
-                      Expanded(child: results),
-                    ],
+                    ),
                   ),
                 ),
               ),

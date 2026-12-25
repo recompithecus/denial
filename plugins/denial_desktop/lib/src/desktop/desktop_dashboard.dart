@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -192,10 +194,11 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
         child: FocusTraversalGroup(
           child: Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
+            decoration: ShellSurfaceDecoration(
               color: theme.panelColor(context.shellColors.panelBackground),
               borderRadius: BorderRadius.circular(theme.panelRadius),
-              border: Border.all(color: context.shellColors.hairline),
+              boxShadow: context.floatingShadow(),
+              border: context.floatingBorder,
             ),
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             child: Column(
@@ -261,9 +264,7 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
                                       borderRadius: BorderRadius.circular(
                                         radius,
                                       ),
-                                      border: Border.all(
-                                        color: context.shellColors.hairlineSoft,
-                                      ),
+                                      border: context.shellTheme.flowBorder(),
                                     ),
                                   ),
                                 ),
@@ -291,9 +292,11 @@ class _DesktopDashboardState extends ConsumerState<DesktopDashboard>
                                           child:
                                               _displayedDetail ==
                                                   _DashboardDetail.power
-                                              ? PowerSessionContent(
-                                                  embedded: true,
-                                                  onClose: _closeDetail,
+                                              ? ShellTrustedControls(
+                                                  child: PowerSessionContent(
+                                                    embedded: true,
+                                                    onClose: _closeDetail,
+                                                  ),
                                                 )
                                               : _DashboardNotificationCard(
                                                   active:
@@ -459,13 +462,16 @@ class _DashboardHeader extends ConsumerWidget {
           onTap: onOpenSettings,
         ),
         const SizedBox(width: 7),
-        DashboardIconButton(
-          key: powerButtonKey,
-          focusNode: powerFocusNode,
-          active: powerOpen,
-          semanticLabel: l10n.desktopOpenPowerControls,
-          icon: Icons.power_settings_new_rounded,
-          onTap: onTogglePower,
+        // A blank icon here would hide the way to switch off.
+        ShellTrustedControls(
+          child: DashboardIconButton(
+            key: powerButtonKey,
+            focusNode: powerFocusNode,
+            active: powerOpen,
+            semanticLabel: l10n.desktopOpenPowerControls,
+            icon: Icons.power_settings_new_rounded,
+            onTap: onTogglePower,
+          ),
         ),
       ],
     );
@@ -537,7 +543,7 @@ class _DashboardVolumeCard extends ConsumerWidget {
                   child: RangeBar(
                     icon: Icons.volume_off_rounded,
                     value: 0,
-                    activeColor: ShellTheme.of(context).accent,
+                    activeColor: context.shellTheme.level,
                     inactiveColor: context.shellColors.volumeTrack,
                     onChanged: (_) {},
                     onChangeEnd: (_) {},
@@ -563,7 +569,7 @@ class _DashboardVolumeCard extends ConsumerWidget {
                     ? Icons.volume_off_rounded
                     : Icons.volume_up_rounded,
                 value: volume,
-                activeColor: ShellTheme.of(context).accent,
+                activeColor: context.shellTheme.level,
                 inactiveColor: context.shellColors.volumeTrack,
                 onChangeStart: controller.beginVolumeInteraction,
                 onChanged: controller.setDashboardVolume,
@@ -593,14 +599,17 @@ class _DashboardBluetoothCard extends ConsumerWidget {
     final bluetooth = ref.watch(bluetoothProvider);
     final controller = ref.read(bluetoothProvider.notifier);
     final l10n = context.l10n;
-    final accent = ShellTheme.of(context).accent;
     return DashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.bluetooth_rounded, size: 21, color: accent),
+              ShellIcon(
+                Icons.bluetooth_rounded,
+                size: 21,
+                color: context.shellTheme.tint,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

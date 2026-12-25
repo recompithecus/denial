@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/input.dart';
@@ -405,10 +407,11 @@ class _DesktopApplicationLauncherState
                 _moveSelection(_visibleTargets, -1),
           },
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: ShellSurfaceDecoration(
               color: theme.panelColor(context.shellColors.panelBackground),
               borderRadius: BorderRadius.circular(theme.panelRadius),
-              border: Border.all(color: context.shellColors.hairline),
+              border: context.floatingBorder,
+              boxShadow: context.floatingShadow(),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),

@@ -6,6 +6,7 @@ class _LiquidBarPainter extends CustomPainter {
     required this.colors,
     required this.radius,
     required this.icon,
+    required this.icons,
     required this.iconSize,
     required this.textDirection,
     this.belowIcon,
@@ -16,6 +17,9 @@ class _LiquidBarPainter extends CustomPainter {
   final _LiquidBarColors colors;
   final double radius;
   final IconData icon;
+
+  /// The theme's icons, for [icon] and [belowIcon]; null without any.
+  final ShellIconFamily? icons;
   final double iconSize;
   final TextDirection textDirection;
 
@@ -23,9 +27,10 @@ class _LiquidBarPainter extends CustomPainter {
   final IconData? belowIcon;
   final String Function(double value)? readout;
 
-  /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
-  /// paint time so they do not thrash this cache.
-  static final Map<(String, double, int), TextPainter> _glyphs = {};
+  /// Laid-out glyphs by text, font, size, base ink and weight; fades modulate
+  /// opacity at paint time so they do not thrash this cache.
+  static final Map<(String, String?, double, int, FontWeight?), TextPainter>
+  _glyphs = {};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -126,26 +131,42 @@ class _LiquidBarPainter extends CustomPainter {
     double scale,
   ) {
     if (opacity <= 0.01) return;
-    final painter = _text(
-      String.fromCharCode(icon.codePoint),
-      size,
-      ink,
-      icon: icon,
-    );
-    final offset = centre - Offset(painter.width, painter.height) / 2;
+    final painters = switch (icons?.of(icon)) {
+      null => [
+        _text(String.fromCharCode(icon.codePoint), size, ink, icon: icon),
+      ],
+      final themed => [
+        for (final (index, part) in themed.parts.indexed)
+          _laid(part.character, themed.style(index, size, ink)),
+      ],
+    };
+    void paint() {
+      for (final painter in painters) {
+        painter.paint(
+          canvas,
+          centre - Offset(painter.width, painter.height) / 2,
+        );
+      }
+    }
+
     if (opacity >= 1 && scale == 1) {
-      painter.paint(canvas, offset);
+      paint();
       return;
     }
+    final extent = painters.first.size;
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
     canvas.scale(scale);
     canvas.translate(-centre.dx, -centre.dy);
     canvas.saveLayer(
-      (offset & painter.size).inflate(2),
+      Rect.fromCenter(
+        center: centre,
+        width: extent.width,
+        height: extent.height,
+      ).inflate(2),
       Paint()..color = Color.fromRGBO(0, 0, 0, opacity),
     );
-    painter.paint(canvas, offset);
+    paint();
     canvas.restore();
     canvas.restore();
   }
@@ -171,8 +192,30 @@ class _LiquidBarPainter extends CustomPainter {
     canvas.restore();
   }
 
-  TextPainter _text(String text, double size, Color color, {IconData? icon}) {
-    final key = (text, size, color.toARGB32());
+  TextPainter _text(String text, double size, Color color, {IconData? icon}) =>
+      _laid(
+        text,
+        TextStyle(
+          fontSize: size,
+          color: color,
+          fontFamily: icon == null ? colors.family : icon.fontFamily,
+          package: icon?.fontPackage,
+          fontWeight: icon == null ? colors.weight : null,
+          fontFeatures: icon == null
+              ? const [FontFeature.tabularFigures()]
+              : null,
+          height: icon == null ? null : 1,
+        ),
+      );
+
+  TextPainter _laid(String text, TextStyle style) {
+    final key = (
+      text,
+      style.fontFamily,
+      style.fontSize!,
+      style.color!.toARGB32(),
+      style.fontWeight,
+    );
     final cached = _glyphs[key];
     if (cached != null) return cached;
     if (_glyphs.length >= 96) {
@@ -182,20 +225,7 @@ class _LiquidBarPainter extends CustomPainter {
       _glyphs.clear();
     }
     return _glyphs[key] = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: size,
-          color: color,
-          fontFamily: icon?.fontFamily,
-          package: icon?.fontPackage,
-          fontWeight: icon == null ? FontWeight.w600 : null,
-          fontFeatures: icon == null
-              ? const [FontFeature.tabularFigures()]
-              : null,
-          height: icon == null ? null : 1,
-        ),
-      ),
+      text: TextSpan(text: text, style: style),
       textDirection: textDirection,
     )..layout();
   }
@@ -206,6 +236,7 @@ class _LiquidBarPainter extends CustomPainter {
       oldDelegate.colors != colors ||
       oldDelegate.radius != radius ||
       oldDelegate.icon != icon ||
+      oldDelegate.icons != icons ||
       oldDelegate.belowIcon != belowIcon ||
       oldDelegate.readout != readout ||
       oldDelegate.iconSize != iconSize ||

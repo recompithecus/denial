@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:flutter/widgets.dart';
@@ -48,7 +49,7 @@ class PluginStatusMarks extends ConsumerWidget {
               child: OverflowBox(
                 maxWidth: double.infinity,
                 maxHeight: double.infinity,
-                child: Icon(
+                child: ShellIcon(
                   state.icon,
                   size: metrics.iconHeight * _symbolScale,
                   color: foreground,

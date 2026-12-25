@@ -184,6 +184,12 @@ class ShellLockTokens {
   /// A key's press fading after the finger lifts.
   final Duration keyRelease;
 
+  /// [keyRelease] as a key takes it: within a second, so that a press's
+  /// fill never stays under a label.
+  Duration get shownKeyRelease =>
+      keyRelease < _longestRelease ? keyRelease : _longestRelease;
+  static const Duration _longestRelease = Duration(seconds: 1);
+
   /// A word key ("Cancel"); the keys' ink applies on top.
   final TextStyle textKey;
 
