@@ -473,10 +473,9 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     slivers: [
       DecoratedSliver(
         decoration: BoxDecoration(
-          // Dark like the wallpaper under home: the labels are white.
-          color: ShellMediaColors.darkness.withValues(
-            alpha: MobileUiMetrics.sheetDarkness,
-          ),
+          // Dark like the wallpaper under home: the labels are white. With
+          // nothing blurred behind it, it hides home instead.
+          color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
         ),
         sliver: SliverMainAxisGroup(
           slivers: [
