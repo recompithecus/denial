@@ -1,57 +1,5 @@
 part of 'lock_screen_layer.dart';
 
-class _DesktopLockEntrance extends StatelessWidget {
-  const _DesktopLockEntrance({required this.animation, required this.child});
-
-  final Animation<double> animation;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        final progress = Curves.easeOutCubic.transform(animation.value);
-        return Opacity(
-          opacity: 0.35 + progress * 0.65,
-          child: Transform.translate(
-            offset: Offset(0, 18 * (1 - progress)),
-            child: Transform.scale(
-              scale: 0.992 + progress * 0.008,
-              child: child,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-enum _LockCredential { pin, password, sim }
-
-/// A part of the lock face the always-on picture leaves out: it fades out as
-/// the panel goes to the always-on picture and back in as it lights up.
-class _AmbientHidden extends StatelessWidget {
-  const _AmbientHidden({required this.opacity, required this.child});
-
-  final Animation<double> opacity;
-
-  /// May be positioned: it sits in a full-size stack of its own.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (opacity == kAlwaysCompleteAnimation) {
-      return child;
-    }
-    return FadeSnapshot(
-      opacity: opacity,
-      child: Stack(fit: StackFit.expand, children: [child]),
-    );
-  }
-}
-
 class _LockScreenPane extends ConsumerStatefulWidget {
   const _LockScreenPane({
     super.key,
@@ -108,6 +56,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   double _height = 0.0;
   bool _dragging = false;
   final TextEditingController _responseController = TextEditingController();
+
+  /// The notifications' list, which takes the drags that scroll it.
+  final _notes = _LockNotesDrag();
+
   final FocusNode _responseFocus = FocusNode(
     debugLabel: 'lock-authentication-response',
   );
@@ -194,6 +146,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     _motion.dispose();
     _face.dispose();
     _credentialReveal.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -366,14 +319,21 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       }
     }
 
+    final look = context.shellTokens.lock;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         _height = size.height;
+        final text =
+            widget.desktop || (look.centredFace == null && !look.dateFromRole)
+            ? null
+            : _FaceText.of(context, look);
         final face = _MobileFace.of(
           size,
           lockSettings,
           padReserved: padReserved,
+          look: look,
+          text: text,
         );
         if (credentialShown) _revealedDock = docked ? face.pad : null;
         // Mobile opens only by swiping up; a stray touch leaves the clock,
@@ -408,16 +368,41 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   if (!face.pad!.contains(_doubleTapAt)) _blankDisplays();
                 }
               : null,
-          onPanStart: allowsSwipe ? (_) => _beginGesture() : null,
-          onPanUpdate: allowsSwipe
-              ? (details) => _updateGesture(details.delta, size.height)
+          // A drag on the notifications scrolls them while they have more
+          // to show that way; any other drag moves the face.
+          onPanDown: allowsSwipe
+              ? (details) => _notes.down(details.globalPosition)
               : null,
-          onPanCancel: allowsSwipe ? _cancelGesture : null,
+          onPanStart: allowsSwipe
+              ? (details) {
+                  if (!_notes.start(
+                    details.globalPosition,
+                    details.sourceTimeStamp,
+                  )) {
+                    _beginGesture();
+                  }
+                }
+              : null,
+          onPanUpdate: allowsSwipe
+              ? (details) {
+                  _notes.update(details);
+                  _updateGesture(details.delta, size.height);
+                }
+              : null,
+          onPanCancel: allowsSwipe
+              ? () {
+                  _notes.cancel();
+                  _cancelGesture();
+                }
+              : null,
           onPanEnd: allowsSwipe
-              ? (details) => _finishGesture(
-                  size.height,
-                  details.velocity.pixelsPerSecond.dy,
-                )
+              ? (details) {
+                  _notes.end(details);
+                  _finishGesture(
+                    size.height,
+                    details.velocity.pixelsPerSecond.dy,
+                  );
+                }
               : null,
           child: Stack(
             fit: StackFit.expand,
@@ -428,26 +413,32 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    // Black behind the date and time, under them.
+                    if (!widget.desktop && look.faceScrim > 0)
+                      _AmbientHidden(
+                        opacity: _ambientHidden,
+                        child: _LockFaceScrim(
+                          face: face,
+                          alpha: look.faceScrim,
+                        ),
+                      ),
                     _AmbientHidden(
                       opacity: clockAmbient,
-                      child: _LiveLockClockBlock(
-                        desktop: widget.desktop,
-                        tablet: !widget.desktop && face.tablet,
-                        style: lockSettings.clockStyle,
-                        scale: widget.desktop
-                            ? lockSettings.clockScale
-                            : face.scale,
-                        scaleAlignment: face.scaleAlignment,
-                        showSystemStatus: lockSettings.showSystemStatus,
-                        block: widget.desktop ? null : face.clock,
-                        parts: widget.desktop
-                            ? const {
-                                HomeClockPart.time,
-                                HomeClockPart.date,
-                                HomeClockPart.status,
-                              }
-                            : const {HomeClockPart.time},
-                      ),
+                      child: widget.desktop
+                          ? _LiveLockClockBlock.desktop(
+                              style: lockSettings.clockStyle,
+                              scale: lockSettings.clockScale,
+                              scaleAlignment: face.scaleAlignment,
+                              showSystemStatus: lockSettings.showSystemStatus,
+                            )
+                          : _LiveLockClockBlock.face(
+                              face,
+                              text,
+                              tablet: face.tablet,
+                              style: lockSettings.clockStyle,
+                              showSystemStatus: lockSettings.showSystemStatus,
+                              parts: const {HomeClockPart.time},
+                            ),
                     ),
                   ],
                 ),
@@ -502,14 +493,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                     if (!widget.desktop) ...[
                       _AmbientHidden(
                         opacity: clockAmbient,
-                        child: _LiveLockClockBlock(
-                          desktop: false,
+                        child: _LiveLockClockBlock.face(
+                          face,
+                          text,
                           tablet: face.tablet,
                           style: lockSettings.clockStyle,
-                          scale: face.scale,
-                          scaleAlignment: face.scaleAlignment,
                           showSystemStatus: lockSettings.showSystemStatus,
-                          block: face.clock,
                           // The phone is dark but the desk keeps the session.
                           caption: widget.ambientOnly
                               ? context.l10n.lockDesktopModeEnabled
@@ -519,14 +508,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       ),
                       _AmbientHidden(
                         opacity: _ambientHidden,
-                        child: _LiveLockClockBlock(
-                          desktop: false,
+                        child: _LiveLockClockBlock.face(
+                          face,
+                          text,
                           tablet: face.tablet,
                           style: lockSettings.clockStyle,
-                          scale: face.scale,
-                          scaleAlignment: face.scaleAlignment,
                           showSystemStatus: lockSettings.showSystemStatus,
-                          block: face.clock,
                           parts: const {HomeClockPart.status},
                         ),
                       ),
@@ -536,6 +523,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       // snapshot their blur would have nothing behind it.
                       _LockNotifications(
                         face: face,
+                        drag: _notes,
                         fade: _ambientHidden,
                         onOpen: _openAfterUnlock,
                       ),
@@ -811,302 +799,5 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     if (progress >= 1.0) {
       _motion.stop();
     }
-  }
-}
-
-class _LiveLockClockBlock extends ConsumerWidget {
-  const _LiveLockClockBlock({
-    required this.desktop,
-    this.tablet = false,
-    required this.style,
-    required this.scale,
-    this.scaleAlignment = Alignment.center,
-    required this.showSystemStatus,
-    this.caption,
-    this.block,
-    this.parts = const {
-      HomeClockPart.time,
-      HomeClockPart.date,
-      HomeClockPart.status,
-    },
-  });
-
-  static final DateTime _unusedTime = DateTime(2000);
-
-  final bool desktop;
-  final bool tablet;
-  final LockClockStyle style;
-  final double scale;
-  final Alignment scaleAlignment;
-  final bool showSystemStatus;
-  final String? caption;
-  final Rect? block;
-  final Set<HomeClockPart> parts;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final needsClock =
-        parts.contains(HomeClockPart.time) ||
-        parts.contains(HomeClockPart.date);
-    // Keep the status and weather rows' layout size identical across the
-    // separate time, date and status layers so none of them shift relative to
-    // another.
-    final needsStatus =
-        showSystemStatus &&
-        (parts.contains(HomeClockPart.status) ||
-            style != LockClockStyle.classic);
-    final needsWeather =
-        style != LockClockStyle.classic && style != LockClockStyle.stacked;
-    final now = needsClock
-        ? (ref.watch(clockProvider).value ?? DateTime.now())
-        : _unusedTime;
-    final locale = needsClock ? ref.watch(clockLocaleProvider) : '';
-    final power = needsStatus
-        ? ref.watch(
-            effectivePowerStatusProvider.select(HomePowerStatus.fromShell),
-          )
-        : HomePowerStatus.unknown;
-    final weather = needsWeather
-        ? HomeWeatherInfo.fromShell(
-            ref.watch(weatherProvider).value ??
-                ShellWeatherSnapshot.unavailable,
-            unit: ref.watch(
-              shellSettingsProvider.select(
-                (settings) => settings.localization.temperatureUnit,
-              ),
-            ),
-          )
-        : HomeWeatherInfo.unavailable;
-    return _LockClockBlock(
-      clock: HomeClockInfo(
-        now: now,
-        locale: locale,
-        power: power,
-        weather: weather,
-      ),
-      desktop: desktop,
-      tablet: tablet,
-      style: style,
-      scale: scale,
-      scaleAlignment: scaleAlignment,
-      showSystemStatus: showSystemStatus,
-      caption: caption,
-      block: block,
-      parts: parts,
-    );
-  }
-}
-
-class _LiveLockStatusIcons extends ConsumerWidget {
-  const _LiveLockStatusIcons({required this.desktop});
-
-  final bool desktop;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (desktop) {
-      final topPadding = MediaQuery.paddingOf(context).top;
-      return Positioned(
-        top: math.max(24.0, topPadding + 18.0),
-        right: 34,
-        child: const RepaintBoundary(child: _LiveDesktopLockStatusBar()),
-      );
-    }
-    final battery = ref.watch(batteryProvider);
-    return _LockStatusIcons(
-      power: ShellPowerStatus(
-        state: battery.charging
-            ? 'charging'
-            : battery.held
-            ? 'not charging'
-            : 'discharging',
-        capacity: battery.capacity,
-        fastCharge: false,
-        voocCharging: false,
-        ppsCharging: false,
-        pdCharging: false,
-        ppsPower: 0,
-        usbPower: 0,
-        thermalCpuDeciC: null,
-        thermalSvoocDeciC: null,
-        thermalPmicDeciC: null,
-        thermalExp2DeciC: null,
-      ),
-      cpu: LoadSeries.empty,
-      gpus: const <GpuLoad>[],
-      desktop: false,
-    );
-  }
-}
-
-class _LiveDesktopLockStatusBar extends ConsumerWidget {
-  const _LiveDesktopLockStatusBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _DesktopLockStatusBar(
-      cpu: ref.watch(cpuUsageProvider),
-      gpus: ref.watch(gpuUsageProvider),
-    );
-  }
-}
-
-/// What the selected plugins show on the lock screen.
-class _LockPluginWidgets extends ConsumerWidget {
-  const _LockPluginWidgets({required this.phone});
-
-  final bool phone;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final places = <Alignment, List<ShellLockWidget>>{};
-    for (final widget in ref.watch(lockWidgetsProvider)) {
-      final alignment = widget.alignment(phone: phone);
-      if (alignment != null) (places[alignment] ??= []).add(widget);
-    }
-    return IgnorePointer(
-      child: ExcludeFocus(
-        child: SafeArea(
-          minimum: EdgeInsets.all(phone ? 16 : 32),
-          child: Stack(
-            children: [
-              for (final MapEntry(key: alignment, value: widgets)
-                  in places.entries)
-                Align(
-                  alignment: alignment,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final widget in widgets)
-                        KeyedSubtree(
-                          key: ValueKey(widget.id),
-                          child: Builder(builder: widget.build),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DesktopUnlockPrompt extends StatelessWidget {
-  const _DesktopUnlockPrompt({required this.onBegin});
-
-  final VoidCallback onBegin;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ShellTheme.of(context);
-    final accent = theme.accentPalette;
-    final l10n = context.l10n;
-    final size = MediaQuery.sizeOf(context);
-    return Positioned.fill(
-      child: SafeArea(
-        minimum: EdgeInsets.fromLTRB(
-          24,
-          24,
-          math.max(32.0, size.width * 0.06),
-          24,
-        ),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Semantics(
-            button: true,
-            label: l10n.lockSignInSemantics,
-            onTap: onBegin,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onBegin,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.min(420.0, size.width * 0.42),
-                  ),
-                  child: DecoratedBox(
-                    key: const ValueKey<String>('desktop-lock-welcome-panel'),
-                    decoration: _desktopLockPanelDecoration(
-                      theme: theme,
-                      accent: accent,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 26, 28, 28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: accent.subtle,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox.square(
-                              dimension: 52,
-                              child: Icon(
-                                Icons.person_outline_rounded,
-                                color: accent.primary,
-                                size: 26,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 42),
-                          Text(
-                            l10n.lockWelcomeBack,
-                            style: ShellText.statusClock.copyWith(fontSize: 27),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            l10n.lockDesktopPromptDescription,
-                            style: ShellText.base.copyWith(
-                              color: context.shellColors.textSecondary,
-                              fontSize: 13,
-                              height: 1.35,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: accent.primary,
-                              borderRadius: context.shellTheme.borderRadius(16),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 12,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.lock_open_rounded,
-                                    size: 18,
-                                    color: accent.onPrimary,
-                                  ),
-                                  const SizedBox(width: 9),
-                                  Text(
-                                    l10n.lockUnlock,
-                                    style: ShellText.cardTitle.copyWith(
-                                      color: accent.onPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

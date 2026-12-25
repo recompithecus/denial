@@ -122,12 +122,9 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
     final metrics = MobileUiMetrics.of(context);
-    final visual = metrics.visual;
     final l10n = context.l10n;
     final playback = widget.playback;
-    final service = ref.read(mediaPlayerServiceProvider);
     final details = widget.showDetails;
     final app = playback.identity.isEmpty
         ? l10n.mediaNowPlaying
@@ -145,142 +142,19 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
         : playback.positionAt(DateTime.now());
     final radius = MobileUiMetrics.notificationCorners(context);
 
-    final heading = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        _MediaCardArtwork(
-          key: ValueKey(playback.serviceName),
-          artUrl: details ? playback.artUrl : '',
-          size: visual(MobileMediaMetrics.artwork),
-          radius: visual(MobileMediaMetrics.artworkRadius),
-        ),
-        SizedBox(width: visual(MobileNotificationMetrics.leadingGap)),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (details)
-                Text(
-                  app,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ShellText.base.copyWith(
-                    color: colors.textSecondary,
-                    fontSize: MobileMediaMetrics.appFontSize,
-                    fontWeight: FontWeight.w500,
-                    height: 1.2,
-                  ),
-                ),
-              if (details)
-                SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ShellText.cardTitle.copyWith(
-                  color: colors.textPrimary,
-                  fontSize: MobileNotificationMetrics.titleFontSize,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
-                  letterSpacing: 0,
-                ),
-              ),
-              if (subtitle.isNotEmpty) ...[
-                SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ShellText.base.copyWith(
-                    color: colors.textSecondary,
-                    fontSize: MobileNotificationMetrics.bodyFontSize,
-                    fontWeight: FontWeight.w400,
-                    height: 1.25,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-
-    final controls = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _MediaCardButton(
-          label: l10n.mediaPrevious,
-          icon: Icons.skip_previous_rounded,
-          enabled: playback.canGoPrevious,
-          onPressed: () => unawaited(service.previous()),
-        ),
-        SizedBox(width: visual(MobileMediaMetrics.controlSpacing)),
-        _MediaCardButton(
-          label: playback.playing ? l10n.mediaPause : l10n.mediaPlay,
-          icon: playback.playing
-              ? Icons.pause_rounded
-              : Icons.play_arrow_rounded,
-          enabled: playback.playing ? playback.canPause : playback.canPlay,
-          prominent: true,
-          onPressed: () => unawaited(service.playPause()),
-        ),
-        SizedBox(width: visual(MobileMediaMetrics.controlSpacing)),
-        _MediaCardButton(
-          label: l10n.mediaNext,
-          icon: Icons.skip_next_rounded,
-          enabled: playback.canGoNext,
-          onPressed: () => unawaited(service.next()),
-        ),
-      ],
-    );
-
+    final heading = _heading(context, playback, title, subtitle, app);
+    final controls = _controls(context, playback);
     final surface = DecoratedBox(
       decoration: mobileCardDecoration(context, radius),
       child: Padding(
         padding: metrics.visualInsets(
-          left: MobileNotificationMetrics.horizontalContentInset,
-          top: MobileNotificationMetrics.verticalContentInset,
-          right: MobileNotificationMetrics.horizontalContentInset,
-          bottom: MobileNotificationMetrics.verticalContentInset - 6,
+          left: MobileNotificationMetrics.of(context).horizontalContentInset,
+          top: MobileNotificationMetrics.of(context).verticalContentInset,
+          right: MobileNotificationMetrics.of(context).horizontalContentInset,
+          bottom:
+              MobileNotificationMetrics.of(context).verticalContentInset - 6,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            heading,
-            SizedBox(height: visual(MobileNotificationMetrics.copySpacing)),
-            // A new track can arrive before its duration. Keep the controls
-            // below the bar and the scaled time labels while they are hidden.
-            Visibility(
-              visible: length > Duration.zero,
-              maintainState: true,
-              maintainAnimation: true,
-              maintainSize: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _MediaSeekBar(
-                    position: position,
-                    length: length,
-                    seekable: playback.seekable,
-                    onHold: _hold,
-                    onRelease: _release,
-                    onStep: _seekBy,
-                  ),
-                  Row(
-                    children: [
-                      Expanded(child: _MediaTime(position)),
-                      _MediaTime(length),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            controls,
-          ],
-        ),
+        child: _body(context, heading, controls, position, length, playback),
       ),
     );
 
@@ -312,6 +186,176 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
               borderRadius: radius,
               child: content,
             ),
+    );
+  }
+
+  /// The artwork beside the player's name, the title and the artist.
+  Widget _heading(
+    BuildContext context,
+    MprisPlaybackState playback,
+    String title,
+    String subtitle,
+    String app,
+  ) {
+    final colors = context.shellColors;
+    final visual = MobileUiMetrics.of(context).visual;
+    final details = widget.showDetails;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _MediaCardArtwork(
+          key: ValueKey(playback.serviceName),
+          artUrl: details ? playback.artUrl : '',
+          size: visual(MobileMediaMetrics.artwork),
+          radius: visual(MobileMediaMetrics.artworkRadius),
+        ),
+        SizedBox(
+          width: visual(MobileNotificationMetrics.of(context).leadingGap),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (details)
+                Text(
+                  app,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ShellText.base.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: MobileMediaMetrics.appFontSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
+                ),
+              if (details)
+                SizedBox(
+                  height: visual(
+                    MobileNotificationMetrics.of(context).copySpacing,
+                  ),
+                ),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ShellText.cardTitle.copyWith(
+                  color: colors.textPrimary,
+                  fontSize: MobileNotificationMetrics.of(context).titleFontSize,
+                  fontWeight: MobileNotificationMetrics.of(context).titleWeight,
+                  height: MobileNotificationMetrics.of(context).titleHeight,
+                  letterSpacing: 0,
+                ),
+              ),
+              if (subtitle.isNotEmpty) ...[
+                SizedBox(
+                  height: visual(
+                    MobileNotificationMetrics.of(context).copySpacing,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ShellText.base.copyWith(
+                    color: colors.textSecondary,
+                    fontSize: MobileNotificationMetrics.of(context)
+                        .bodyFontSize,
+                    fontWeight: FontWeight.w400,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Previous, play or pause, and next.
+  Widget _controls(BuildContext context, MprisPlaybackState playback) {
+    final l10n = context.l10n;
+    final visual = MobileUiMetrics.of(context).visual;
+    final service = ref.read(mediaPlayerServiceProvider);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _MediaCardButton(
+          label: l10n.mediaPrevious,
+          icon: Icons.skip_previous_rounded,
+          enabled: playback.canGoPrevious,
+          onPressed: () => unawaited(service.previous()),
+        ),
+        SizedBox(width: visual(MobileMediaMetrics.controlSpacing)),
+        _MediaCardButton(
+          label: playback.playing ? l10n.mediaPause : l10n.mediaPlay,
+          icon: playback.playing
+              ? Icons.pause_rounded
+              : Icons.play_arrow_rounded,
+          enabled: playback.playing ? playback.canPause : playback.canPlay,
+          prominent: true,
+          onPressed: () => unawaited(service.playPause()),
+        ),
+        SizedBox(width: visual(MobileMediaMetrics.controlSpacing)),
+        _MediaCardButton(
+          label: l10n.mediaNext,
+          icon: Icons.skip_next_rounded,
+          enabled: playback.canGoNext,
+          onPressed: () => unawaited(service.next()),
+        ),
+      ],
+    );
+  }
+
+  /// The heading, the seek bar with its times, and the controls.
+  Widget _body(
+    BuildContext context,
+    Widget heading,
+    Widget controls,
+    Duration position,
+    Duration length,
+    MprisPlaybackState playback,
+  ) {
+    final visual = MobileUiMetrics.of(context).visual;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        heading,
+        SizedBox(
+          height: visual(MobileNotificationMetrics.of(context).copySpacing),
+        ),
+        // A new track can arrive before its duration. Keep the controls
+        // below the bar and the scaled time labels while they are hidden.
+        Visibility(
+          visible: length > Duration.zero,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _MediaSeekBar(
+                position: position,
+                length: length,
+                seekable: playback.seekable,
+                onHold: _hold,
+                onRelease: _release,
+                onStep: _seekBy,
+              ),
+              Row(
+                children: [
+                  Expanded(child: _MediaTime(position)),
+                  _MediaTime(length),
+                ],
+              ),
+            ],
+          ),
+        ),
+        controls,
+      ],
     );
   }
 }
