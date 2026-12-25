@@ -18,12 +18,15 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/app_presence.dart';
 import '../../widgets/app_flight_layer.dart';
 import '../../widgets/back_gesture_layer.dart';
 import '../../widgets/edge_panel_layer.dart';
+import '../../widgets/notification_banner.dart' show TopOverlayLayer;
 import '../../widgets/shade/shade_progress.dart';
 import '../../widgets/shade/system_shade_layer.dart';
 import 'mobile_launcher_layer.dart';
+import 'mobile_popup_surface_layer.dart';
 import 'mobile_wallpaper_client.dart';
 import 'mobile_window_layers.dart';
 
@@ -38,6 +41,7 @@ import 'mobile_window_layers.dart';
 final mobileWallpaperGlassProvider = Provider<FrostedBackdropCapture>((ref) {
   final capture = FrostedBackdropCapture(
     frame: GlobalKey(debugLabel: 'mobile scene'),
+    fillsFrame: true,
   );
   ref.onDispose(capture.dispose);
   return capture;
@@ -148,6 +152,7 @@ class _MobileApplicationSceneState
                 ),
               ),
               const MobilePrimaryWindowLayer(),
+              const MobilePopupSurfaceLayer(),
               MobileAppDeckLayer(
                 backdrop: _wallpaperGlass,
                 onPresentationChanged: (active) =>
@@ -170,6 +175,9 @@ class _MobileApplicationSceneState
 /// covers the whole stage: every app frame would otherwise also composite
 /// the wallpaper's full-output fills and image underneath it. A wallpaper
 /// client, such as a video, draws over it, and unpainted draws nothing.
+///
+/// Both are a little enlarged under an app and settle as it goes home
+/// ([AppPresence]), unless the user turned that or animations off.
 class _MobileSceneWallpaper extends ConsumerStatefulWidget {
   const _MobileSceneWallpaper({
     required this.overviewPresentationActive,
@@ -195,8 +203,23 @@ class _MobileSceneWallpaperState extends ConsumerState<_MobileSceneWallpaper> {
     () => widget.overviewPresentationActive.value || _shadeCovers.value,
   );
 
+  late final AppPresence _presence;
+  late final SelectedListenable<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _presence = ref.read(appPresenceProvider);
+    _scale = SelectedListenable(_presence, () => _presence.wallpaperScale);
+    ref.listenManual(
+      referenceShellProvider.select((state) => state.primaryWindow != null),
+      (_, _) => _presence.appInFrontChanged(),
+    );
+  }
+
   @override
   void dispose() {
+    _scale.dispose();
     _exposure.dispose();
     super.dispose();
   }
@@ -205,7 +228,10 @@ class _MobileSceneWallpaperState extends ConsumerState<_MobileSceneWallpaper> {
   Widget build(BuildContext context) {
     final covered = ref.watch(
       referenceShellProvider.select((state) {
-        final window = state.primaryWindow;
+        if (state.inActiveSplit && state.activeSplitFullscreenWindow == null) {
+          return false;
+        }
+        final window = state.activeSplitFullscreenWindow ?? state.primaryWindow;
         return window != null &&
             window.isOpaque &&
             state.launchRequest == null &&
@@ -216,6 +242,13 @@ class _MobileSceneWallpaperState extends ConsumerState<_MobileSceneWallpaper> {
     );
     final topInset = ref.watch(mobilePresentationTopInsetProvider);
     final frost = shadeFrostOccludes(context, ref);
+    final zooms =
+        ref.watch(
+          shellSettingsProvider.select(
+            (settings) => settings.animations.homeWallpaperZoom,
+          ),
+        ) &&
+        !MediaQuery.disableAnimationsOf(context);
     return ListenableBuilder(
       listenable: _exposure,
       builder: (context, wallpaper) => Offstage(
@@ -226,12 +259,15 @@ class _MobileSceneWallpaperState extends ConsumerState<_MobileSceneWallpaper> {
             !(frost && _shadeCovers.value),
         child: wallpaper,
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ShellWallpaper(onPainted: widget.onPainted),
-          const MobileWallpaperClient(),
-        ],
+      child: CompositedScale(
+        scale: zooms ? _scale : const AlwaysStoppedAnimation<double>(1),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ShellWallpaper(onPainted: widget.onPainted),
+            const MobileWallpaperClient(),
+          ],
+        ),
       ),
     );
   }
@@ -264,6 +300,7 @@ class MobileShellChrome extends ConsumerWidget {
         children: [
           SystemShadeLayer(ignoring: launchActive),
           const MobileBackGestureLayer(),
+          TopOverlayLayer(ignoring: launchActive),
         ],
       ),
     );

@@ -4,7 +4,11 @@
 //! bounded and verified before it is inspected; generated unchecked accessors
 //! never see bytes supplied directly by Flutter.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use denial_stagecraft::fast_map::{
+    FastHashMap as HashMap, FastHashSet as HashSet, set_with_capacity,
+};
 use std::error::Error;
 use std::ffi::CStr;
 use std::fmt;
@@ -288,6 +292,22 @@ pub enum WindowCommand {
         margins: WindowFrameMargins,
         maximized: Option<WindowFrameMargins>,
     },
+    /// Joins `window_id` into `target_window_id`'s mobile split group.
+    JoinSplitGroup {
+        window_id: u64,
+        target_window_id: u64,
+        direction: Option<super::window_layout::LayoutDirection>,
+    },
+    /// Detaches `window_id` from its mobile split group.
+    LeaveSplitGroup {
+        window_id: u64,
+    },
+    /// Updates one divider's split ratio in a mobile split group.
+    ResizeSplitDivider {
+        group_id: u64,
+        path: u64,
+        ratio: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -321,6 +341,14 @@ pub enum KeyboardCommand {
     },
     /// Switches to the next configured keyboard layout.
     NextLayout,
+    /// Copies the focused client or shell editor's current selection.
+    Copy,
+    /// Cuts the focused editor's current selection.
+    Cut,
+    /// Pastes the active clipboard contents into the focused editor or client.
+    Paste,
+    /// Selects all text in the focused editor or client.
+    SelectAll,
 }
 
 /// Pointer settings the shell edits, and whether a device of each kind exists.
@@ -432,7 +460,12 @@ impl WindowCommand {
         match self {
             Self::CreateLocal { .. } => None,
             Self::SwitchWorkspace { .. } => None,
-            Self::HoldPet { .. } | Self::CarryPet { .. } | Self::ConfigureFrame { .. } => None,
+            Self::HoldPet { .. }
+            | Self::CarryPet { .. }
+            | Self::ConfigureFrame { .. }
+            | Self::JoinSplitGroup { .. }
+            | Self::LeaveSplitGroup { .. }
+            | Self::ResizeSplitDivider { .. } => None,
             Self::Place { window_id, .. }
             | Self::BeginMove { window_id }
             | Self::BeginResize { window_id, .. }
@@ -898,6 +931,22 @@ pub struct WindowDescription {
     pub client_title_bar: bool,
     /// The client asked for the user and has not had the focus since.
     pub wants_attention: bool,
+    /// Non-zero when this mobile window belongs to a compositor split group.
+    pub split_group_id: u64,
+}
+
+/// One internal seam between two subtrees of a mobile split group.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SplitDividerDescription {
+    pub group_id: u64,
+    pub path: u64,
+    /// 0 = horizontal split (vertical bar), 1 = vertical split (horizontal bar).
+    pub axis: u8,
+    pub ratio: f64,
+    pub rect: WindowGeometry,
+    pub bounds: WindowGeometry,
+    pub first_window_id: u64,
+    pub second_window_id: u64,
 }
 
 /// A desktop pet (denial-pet-v1) as the shell knows it. A held pet is drawn
@@ -1159,6 +1208,7 @@ pub struct WireBridge {
     work_area: WorkAreaOptions,
     windows: Vec<WindowDescription>,
     widgets: Vec<WidgetDescription>,
+    split_dividers: Vec<SplitDividerDescription>,
     windows_revision: Option<u64>,
     window_deltas: bool,
     restored_window_ids: Vec<u64>,
@@ -1219,6 +1269,7 @@ impl WireBridge {
             work_area,
             windows: Vec::new(),
             widgets: Vec::new(),
+            split_dividers: Vec::new(),
             windows_revision: None,
             window_deltas: false,
             restored_window_ids: Vec::new(),
@@ -1227,10 +1278,10 @@ impl WireBridge {
             outbound_builder: FlatBufferBuilder::with_capacity(1024),
             pending_input_layout: None,
             input_layout_scratch: InputLayoutSnapshot::default(),
-            input_layout_identities_scratch: HashSet::new(),
-            window_surface_ids_scratch: HashSet::new(),
-            snapshot_surface_ids_scratch: HashSet::new(),
-            previous_window_index_scratch: HashMap::new(),
+            input_layout_identities_scratch: HashSet::default(),
+            window_surface_ids_scratch: HashSet::default(),
+            snapshot_surface_ids_scratch: HashSet::default(),
+            previous_window_index_scratch: HashMap::default(),
             changed_window_indices_scratch: Vec::new(),
             window_order_scratch: Vec::new(),
             restored_window_ids_scratch: Vec::new(),
@@ -1376,8 +1427,8 @@ fn validate_windows(windows: &[WindowDescription]) -> Result<(), WireError> {
     }
 
     let mut surface_count = 0usize;
-    let mut snapshot_surface_ids = HashSet::new();
-    let mut window_surface_ids = HashSet::new();
+    let mut snapshot_surface_ids = HashSet::default();
+    let mut window_surface_ids = HashSet::default();
     for window in windows {
         surface_count = surface_count
             .checked_add(window.surfaces.len())
