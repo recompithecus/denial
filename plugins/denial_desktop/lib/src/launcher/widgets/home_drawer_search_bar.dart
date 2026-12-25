@@ -15,12 +15,18 @@ import 'home_drawer_metrics.dart';
 /// The app drawer's search field: a pill of the shell's glass, live like the
 /// keyboard's, so the apps that scroll under it show through frosted. Its
 /// sizes and text are the theme's ([HomeDrawerMetrics]).
+///
+/// While the drawer shows photos like one photo, that photo stands in the
+/// field as [likeThis], and the clear button leaves it.
 class HomeDrawerSearchBar extends StatelessWidget {
   const HomeDrawerSearchBar({
     super.key,
     required this.controller,
     required this.focusNode,
     required this.onSubmit,
+    this.placeholder,
+    this.likeThis,
+    this.onLeaveLikeThis,
   });
 
   static const double maxWidth = 560;
@@ -30,6 +36,13 @@ class HomeDrawerSearchBar extends StatelessWidget {
 
   /// The keyboard's search key.
   final VoidCallback onSubmit;
+
+  /// The words before anything is typed; upstream's when null.
+  final String? placeholder;
+
+  /// The photo More like this searches from, as a small picture.
+  final Widget? likeThis;
+  final VoidCallback? onLeaveLikeThis;
 
   static final _inputFormatters = <TextInputFormatter>[
     FilteringTextInputFormatter.deny(RegExp(r'[\u0000-\u001F\u007F]')),
@@ -57,12 +70,14 @@ class HomeDrawerSearchBar extends StatelessWidget {
           )
         : ShellMediaColors.glassSurfaceStrong;
     final l10n = context.l10n;
+    final hint = placeholder ?? l10n.desktopSearchApplications;
+    final like = likeThis;
     final style = ShellText.base
         .merge(metrics.fieldText)
         .copyWith(color: ShellMediaColors.lightForeground);
     return Semantics(
       textField: true,
-      label: l10n.desktopSearchApplications,
+      label: hint,
       child: GestureDetector(
         // The whole pill takes the tap, not only the line of text.
         behavior: HitTestBehavior.opaque,
@@ -99,11 +114,28 @@ class HomeDrawerSearchBar extends StatelessWidget {
                         child: Stack(
                           alignment: AlignmentDirectional.centerStart,
                           children: [
-                            if (!hasQuery)
+                            if (!hasQuery && like != null)
+                              IgnorePointer(
+                                child: Row(
+                                  children: [
+                                    like,
+                                    SizedBox(width: metrics.labelGap),
+                                    Flexible(
+                                      child: Text(
+                                        l10n.homeDrawerLikeThisPhoto,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: style,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else if (!hasQuery)
                               IgnorePointer(
                                 child: ExcludeSemantics(
                                   child: Text(
-                                    l10n.desktopSearchApplications,
+                                    hint,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: style.copyWith(
@@ -118,13 +150,17 @@ class HomeDrawerSearchBar extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (hasQuery)
+                      if (hasQuery || (like != null && onLeaveLikeThis != null))
                         Semantics(
                           button: true,
-                          label: l10n.desktopClearApplicationSearch,
+                          label: hasQuery
+                              ? l10n.desktopClearApplicationSearch
+                              : l10n.homeDrawerLeaveLikeThis,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: controller.clear,
+                            onTap: hasQuery
+                                ? controller.clear
+                                : onLeaveLikeThis,
                             child: SizedBox.square(
                               dimension: metrics.clearTarget,
                               child: ShellIcon(
