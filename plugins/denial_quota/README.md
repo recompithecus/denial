@@ -17,12 +17,13 @@ with every change; the router must allow that origin.
 
 | File | What it has |
 |---|---|
+| `denial_quota.dart` | The tile and the page as Denial finds them |
 | `quota_reading.dart` | The router's reading |
 | `quota_pace.dart`, `quota_refill.dart`, `quota_level.dart` | What it means |
 | `quota_overlay.dart` | What the user changed since the reading |
 | `quota_router.dart` | Requests, and what their answers mean |
 | `quota_controller.dart` | The state, and when it is read |
-| `quota_rows.dart`, `quota_press.dart`, `quota_page.dart` | The Settings page |
+| `quota_rows.dart`, `quota_press.dart` | The Settings page |
 | `quota_tile.dart`, `quota_glyphs.dart` | The tile |
 
 `tool/quota_level_font.py` draws the tile's font. The rules came from

@@ -1,38 +1,10 @@
 import 'package:denial_flutter_sdk/dashboard.dart';
-import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/settings_pages.dart';
-import 'package:denial_sdk/composition.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'quota_controller.dart';
 import 'quota_glyphs.dart';
 import 'quota_level.dart';
-import 'quota_page.dart';
 import 'quota_refill.dart';
 import 'quota_words.dart';
-
-/// "AI" over what is left. A tap opens the page; nothing is switched here.
-@Provides(ShellQuickTile)
-final class QuotaTile implements ShellQuickTile {
-  const QuotaTile();
-
-  @override
-  String get id => 'denial_quota.tile';
-
-  @override
-  QuickTileState watch(BuildContext context, WidgetRef ref) {
-    // Quick settings watches its tiles only while it shows.
-    ref.watch(quotaPollProvider);
-    return quotaTileState(
-      ref.watch(quotaProvider),
-      QuotaWords(clock24: isTwentyFourHourClock(context)),
-    );
-  }
-
-  @override
-  void activate(WidgetRef ref) => openPluginSettingsPage(ref, quotaPageId);
-}
 
 /// The tile for what is known. A screen reader hears in the subtitle what the
 /// bar, the colour and the light say.
