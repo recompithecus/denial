@@ -1,9 +1,20 @@
 part of 'lock_screen_layer.dart';
 
 class _LockBackdrop extends ConsumerWidget {
-  const _LockBackdrop({this.output});
+  const _LockBackdrop({
+    this.output,
+    this.clientShown = kAlwaysCompleteAnimation,
+    this.stillOnly = false,
+  });
 
   final DisplayOutput? output;
+
+  /// 1 while a wallpaper client shows, 0 where the always-on picture keeps
+  /// the still under it. At 0 nothing asks the client for frames.
+  final Animation<double> clientShown;
+
+  /// Only the shell's picture, whatever client covers it: the depth cut's.
+  final bool stillOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -11,11 +22,19 @@ class _LockBackdrop extends ConsumerWidget {
       shellSettingsProvider.select((value) => value.lockScreen),
     );
     final output = this.output;
-    final custom = WallpaperResource.fromPersistenceValue(settings.wallpaper);
+    final picture = lockWallpaper(
+      settings,
+      ref.watch(
+        wallpaperControllerProvider.select((state) => state.assignment),
+      ),
+      output?.name,
+    );
     // A phone's wallpaper client, such as a video, shows unblurred over the
     // captured picture, under the same dim.
     final client =
-        output == null && ref.watch(mobileWallpaperClientProvider) != null;
+        !stillOnly &&
+        output == null &&
+        ref.watch(lockWallpaperClientProvider) != null;
     final desktopWallpaper = output == null
         ? const ShellWallpaper()
         : ShellOutputWallpaper(output: output);
@@ -39,19 +58,18 @@ class _LockBackdrop extends ConsumerWidget {
                 sigmaY: settings.blurRadius,
                 tileMode: TileMode.clamp,
               ),
-              child: custom == null
+              child: !picture.own
                   ? desktopWallpaper
                   : LayoutBuilder(
-                      builder: (context, constraints) => Image(
-                        image: wallpaperImageProvider(
-                          custom,
-                          targetPixelSize:
-                              output?.pixelSize ??
-                              constraints.biggest *
-                                  MediaQuery.devicePixelRatioOf(context),
-                        ),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => desktopWallpaper,
+                      builder: (context, constraints) => PlacedWallpaperImage(
+                        resource: picture.resource,
+                        targetPixelSize:
+                            output?.pixelSize ??
+                            constraints.biggest *
+                                MediaQuery.devicePixelRatioOf(context),
+                        alignment: picture.alignment,
+                        zoom: picture.zoom,
+                        errorBuilder: (_) => desktopWallpaper,
                       ),
                     ),
             ),
@@ -73,12 +91,17 @@ class _LockBackdrop extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         backdrop,
-        const MobileWallpaperClient(),
+        FadeTransition(
+          opacity: clientShown,
+          child: const MobileWallpaperClient(onLock: true),
+        ),
+        // The client's dim goes with it: the still has its own.
         CustomPaint(
           painter: _LockFillPainter(
             color: ShellMediaColors.darkness.withValues(
               alpha: settings.dimAmount,
             ),
+            opacity: clientShown,
           ),
         ),
       ],
@@ -89,21 +112,29 @@ class _LockBackdrop extends ConsumerWidget {
 /// Uses round-rect geometry with an imperceptible radius so the backdrop obeys
 /// lock-stage transforms without entering Impeller's UberSDF rect path.
 class _LockFillPainter extends CustomPainter {
-  const _LockFillPainter({required this.color});
+  const _LockFillPainter({
+    required this.color,
+    this.opacity = kAlwaysCompleteAnimation,
+  }) : super(repaint: opacity);
 
   final Color color;
+  final Animation<double> opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final shown = opacity.value;
+    if (shown <= 0.0) {
+      return;
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(0.01)),
-      Paint()..color = color,
+      Paint()..color = color.withValues(alpha: color.a * shown),
     );
   }
 
   @override
   bool shouldRepaint(covariant _LockFillPainter oldDelegate) {
-    return oldDelegate.color != color;
+    return oldDelegate.color != color || oldDelegate.opacity != opacity;
   }
 }
 
@@ -300,7 +331,7 @@ class _LockClockBlock extends StatelessWidget {
     this.style = LockClockStyle.classic,
     required this.scale,
     this.scaleAlignment = Alignment.center,
-    required this.showSystemStatus,
+    required this.showBattery,
     this.caption,
     this.block,
     this.parts = const {
@@ -319,7 +350,7 @@ class _LockClockBlock extends StatelessWidget {
   final LockClockStyle style;
   final double scale;
   final Alignment scaleAlignment;
-  final bool showSystemStatus;
+  final bool showBattery;
 
   /// A line over the date.
   final String? caption;
@@ -391,22 +422,37 @@ class _LockClockBlock extends StatelessWidget {
           alignment: effectiveAlignment,
           scale: scale,
           child: RepaintBoundary(
-            child: HomeClockWidget(
-              clock: clock,
-              style: style,
-              showStatus: showSystemStatus,
-              timeStretch: desktop ? 1.0 : 2.0,
-              detailsAbove: !desktop,
-              leftAligned: desktop,
-              centeredBlock: tablet,
-              dateColor: desktop
-                  ? ShellMediaColors.lightForegroundSecondary
-                  : ShellMediaColors.lightForeground,
-              caption: caption,
-              parts: parts,
-              timeSize: timeSize,
-              dateStyle: dateStyle,
-              dateGap: dateGap,
+            child: ShellPieceSlot(
+              piece: ShellPieces.lockClock,
+              facts: LockClockFacts(
+                clock: clock,
+                parts: parts,
+                showStatus: showBattery,
+                place: desktop
+                    ? LockClockPlace.desktop
+                    : tablet
+                    ? LockClockPlace.tablet
+                    : LockClockPlace.phone,
+                style: style,
+                caption: caption,
+              ),
+              original: HomeClockWidget(
+                clock: clock,
+                style: style,
+                showStatus: showBattery,
+                timeStretch: desktop ? 1.0 : 2.0,
+                detailsAbove: !desktop,
+                leftAligned: desktop,
+                centeredBlock: tablet,
+                dateColor: desktop
+                    ? ShellMediaColors.lightForegroundSecondary
+                    : ShellMediaColors.lightForeground,
+                caption: caption,
+                parts: parts,
+                timeSize: timeSize,
+                dateStyle: dateStyle,
+                dateGap: dateGap,
+              ),
             ),
           ),
         ),

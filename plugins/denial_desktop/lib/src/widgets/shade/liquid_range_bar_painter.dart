@@ -39,21 +39,39 @@ class _LiquidBarPainter extends CustomPainter {
       rect,
       Radius.circular(math.min(radius, size.shortestSide / 2)),
     );
-    canvas.drawRRect(shape, Paint()..color = colors.track);
-
     final level = motion.level;
-    final fill = liquidFillPath(
-      size,
-      level: level,
-      bulge: motion.surface,
-      time: motion.time,
-    );
-    canvas.save();
-    canvas.clipRRect(shape);
-    if (level > 0 || motion.surface.abs() > 0.5) {
-      canvas.drawPath(fill, Paint()..color = colors.fill);
+    final bulge = motion.surface;
+    final calm = bulge.abs() < 1e-3;
+    final fillY = size.height * (1 - level);
+    Path? fillPath;
+
+    if (calm && level >= 1) {
+      canvas.drawRRect(shape, Paint()..color = colors.fill);
+    } else {
+      canvas.drawRRect(shape, Paint()..color = colors.track);
+      if (calm) {
+        if (level > 0) {
+          canvas.save();
+          canvas.clipRRect(shape);
+          canvas.drawRect(
+            Rect.fromLTRB(0, fillY, size.width, size.height),
+            Paint()..color = colors.fill,
+          );
+          canvas.restore();
+        }
+      } else if (level > 0 || bulge.abs() > 0.5) {
+        fillPath = liquidFillPath(
+          size,
+          level: level,
+          bulge: bulge,
+          time: motion.time,
+        );
+        canvas.save();
+        canvas.clipRRect(shape);
+        canvas.drawPath(fillPath, Paint()..color = colors.fill);
+        canvas.restore();
+      }
     }
-    canvas.restore();
     canvas.drawRRect(
       shape.deflate(0.5),
       Paint()
@@ -71,21 +89,70 @@ class _LiquidBarPainter extends CustomPainter {
     );
     final number = readout?.call(level) ?? '${(level * 100).round()}';
     final numberCentre = Offset(size.width / 2, 22);
-    final below = belowIcon == null ? 0.0 : motion.below;
-    final stop = motion.detent;
-    for (final onFill in [false, true]) {
-      canvas.save();
-      if (onFill) {
-        canvas.clipPath(fill);
-      } else {
-        canvas.clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(rect)
-            ..addPath(fill, Offset.zero),
-        );
+
+    // Convex hull bound of the liquid surface curve: outside [waveMinY, waveMaxY]
+    // a glyph lies wholly in dry ink or wholly in fill ink and needs no clip.
+    final wavePad = calm ? 0.0 : bulge.abs() + 1.0;
+    final waveMinY = fillY - wavePad;
+    final waveMaxY = fillY + wavePad;
+
+    Path? dryPath;
+    // Draws what lies between [top] and [bottom] in each ink where it shows.
+    void paintSplit(
+      double top,
+      double bottom,
+      void Function(Color ink, {required bool onFill}) draw,
+    ) {
+      if (bottom <= waveMinY) {
+        draw(colors.ink, onFill: false);
+        return;
       }
-      final ink = onFill ? colors.inkOnFill : colors.ink;
+      if (top >= waveMaxY) {
+        draw(colors.inkOnFill, onFill: true);
+        return;
+      }
+      if (calm) {
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(0, 0, size.width, fillY));
+        draw(colors.ink, onFill: false);
+        canvas.restore();
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(0, fillY, size.width, size.height));
+        draw(colors.inkOnFill, onFill: true);
+        canvas.restore();
+        return;
+      }
+      final fill = fillPath ??= liquidFillPath(
+        size,
+        level: level,
+        bulge: bulge,
+        time: motion.time,
+      );
+      dryPath ??= Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(rect)
+        ..addPath(fill, Offset.zero);
+      canvas.save();
+      canvas.clipPath(dryPath!);
+      draw(colors.ink, onFill: false);
+      canvas.restore();
+      canvas.save();
+      canvas.clipPath(fill);
+      draw(colors.inkOnFill, onFill: true);
+      canvas.restore();
+    }
+
+    final below = belowIcon == null ? 0.0 : motion.below;
+    final iconHeight = _text(
+      String.fromCharCode(icon.codePoint),
+      iconSize,
+      colors.ink,
+      icon: icon,
+    ).height;
+    paintSplit(iconCentre.dy - iconHeight / 2, iconCentre.dy + iconHeight / 2, (
+      ink, {
+      required onFill,
+    }) {
       // Below the stop the icon turns: the sun shrinks away as the moon,
       // drawn a little smaller to match its weight, grows in.
       _glyph(canvas, icon, iconSize, ink, iconCentre, 1 - below, 1 - below / 4);
@@ -100,24 +167,40 @@ class _LiquidBarPainter extends CustomPainter {
           0.75 + below / 4,
         );
       }
-      if (stop != null) {
-        _notches(canvas, shape, size.height * (1 - stop), ink, onFill);
-      }
-      if (grabbed > 0.02) {
-        // Quantize fade alpha to keep the glyph cache bounded while avoiding
-        // saveLayer-overlap direct-draw fallbacks.
-        final alpha = grabbed >= 1
-            ? 1.0
-            : (grabbed * 16).round().clamp(1, 16) / 16.0;
-        final labelColor = alpha >= 1.0
-            ? ink
-            : ink.withValues(alpha: ink.a * alpha);
-        final label = _text(number, 14, labelColor);
-        final labelOffset =
-            numberCentre - Offset(label.width, label.height) / 2;
-        label.paint(canvas, labelOffset);
-      }
-      canvas.restore();
+    });
+
+    if (motion.detent case final stop?) {
+      final y = size.height * (1 - stop);
+      // Half of the widest mark ([_notches]).
+      paintSplit(
+        y - 1.25,
+        y + 1.25,
+        (ink, {required onFill}) => _notches(canvas, shape, y, ink, onFill),
+      );
+    }
+
+    if (grabbed > 0.02) {
+      // Quantize fade alpha to keep the glyph cache bounded while avoiding
+      // saveLayer-overlap direct-draw fallbacks.
+      final alpha = grabbed >= 1
+          ? 1.0
+          : (grabbed * 16).round().clamp(1, 16) / 16.0;
+      TextPainter label(Color ink) => _text(
+        number,
+        14,
+        alpha >= 1.0 ? ink : ink.withValues(alpha: ink.a * alpha),
+      );
+      final height = label(colors.ink).height;
+      paintSplit(numberCentre.dy - height / 2, numberCentre.dy + height / 2, (
+        ink, {
+        required onFill,
+      }) {
+        final painter = label(ink);
+        painter.paint(
+          canvas,
+          numberCentre - Offset(painter.width, painter.height) / 2,
+        );
+      });
     }
   }
 

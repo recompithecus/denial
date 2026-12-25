@@ -1,102 +1,144 @@
 part of 'notification_banner.dart';
 
+/// The notification that comes up at the top of a phone now.
+({
+  DesktopNotification? notification,
+  NotificationPreviewMode previewMode,
+  bool locked,
+})
+_watchMobileBanner(WidgetRef ref) {
+  final (:notifications, :previewMode, :locked) = _watchBanners(ref);
+  final shadeVisible = ref.watch(
+    referenceShellProvider.select((state) => state.quickSettingsEngaged),
+  );
+  // The one the user types on stays, whatever else arrives. The shade and the
+  // lock screen close its field.
+  final typing = ref.watch(notificationRepliesProvider);
+  final held = typing != null && ref.read(_bannerTimeoutProvider).shows(typing)
+      ? ref.watch(
+          desktopNotificationsProvider.select((state) => state.active[typing]),
+        )
+      : null;
+  return (
+    notification: shadeVisible ? null : held ?? notifications.firstOrNull,
+    previewMode: previewMode,
+    locked: locked,
+  );
+}
+
+/// Denial's own banner on a phone.
+class _MobileBanner extends ConsumerWidget {
+  const _MobileBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (:notification, :previewMode, :locked) = _watchMobileBanner(ref);
+    return _MobileBannerView(
+      notification: notification,
+      timeout: ref.read(_bannerTimeoutProvider),
+      previewMode: previewMode,
+      interactive: !locked,
+    );
+  }
+}
+
+/// Hides a phone's banner when its time is up, whatever draws it. It has no end
+/// while the user types on it.
+class _BannerTimeout {
+  _BannerTimeout(this._hide, this._typing);
+
+  final ValueChanged<int> _hide;
+
+  /// The notification the user types on, if any.
+  final int? Function() _typing;
+  DesktopNotification? _notification;
+  Timer? _timer;
+
+  /// [notification] is the banner now, if there is one. A quiet update keeps
+  /// the time it has left.
+  void show(DesktopNotification? notification) {
+    final previous = _notification;
+    _notification = notification;
+    if (previous?.id != notification?.id ||
+        (notification != null &&
+            notification.alert &&
+            !identical(previous, notification))) {
+      start();
+    }
+  }
+
+  /// Whether the banner now is [notificationId]'s.
+  bool shows(int notificationId) => _notification?.id == notificationId;
+
+  /// Stops the time while a finger has the banner.
+  void hold() => _timer?.cancel();
+
+  /// Gives it its full time.
+  void start() {
+    _timer?.cancel();
+    final notification = _notification;
+    // A critical banner, such as a call ringing, stays until it is closed.
+    if (notification == null ||
+        notification.historyOnly ||
+        notification.id == _typing() ||
+        notification.bannerDuration == null) {
+      return;
+    }
+    _timer = Timer(const Duration(seconds: 5), () => _hide(notification.id));
+  }
+}
+
+final _bannerTimeoutProvider = Provider<_BannerTimeout>((ref) {
+  final timeout = _BannerTimeout(
+    (id) => ref.read(desktopNotificationsProvider.notifier).hideBanner(id),
+    () => ref.read(notificationRepliesProvider),
+  );
+  // Once the field closes, the banner has its full time again.
+  ref.listen(notificationRepliesProvider, (_, _) => timeout.start());
+  ref.onDispose(timeout.hold);
+  return timeout;
+});
+
 /// A single mobile heads-up card. The top inset travels with the card, so its
 /// starting position is above the screen rather than clipped at the safe area.
-///
-/// While the user types on it ([notificationRepliesProvider]) it stays, whatever
-/// time it had left and whatever else arrives.
-class MobileNotificationBannerView extends ConsumerStatefulWidget {
-  const MobileNotificationBannerView({
+class _MobileBannerView extends StatefulWidget {
+  const _MobileBannerView({
     required this.notification,
-    required this.onHide,
-    super.key,
-    this.previewMode = NotificationPreviewMode.full,
-    this.interactive = true,
-    this.onDismiss,
-    this.onDefaultAction,
-    this.onAction,
+    required this.timeout,
+    required this.previewMode,
+    required this.interactive,
   });
 
   final DesktopNotification? notification;
+  final _BannerTimeout timeout;
   final NotificationPreviewMode previewMode;
   final bool interactive;
-  final ValueChanged<int> onHide;
-  final bool Function(int)? onDismiss;
-  final bool Function(int)? onDefaultAction;
-  final bool Function(int, String)? onAction;
 
   @override
-  ConsumerState<MobileNotificationBannerView> createState() =>
-      _MobileNotificationBannerViewState();
+  State<_MobileBannerView> createState() => _MobileBannerViewState();
 }
 
-class _MobileNotificationBannerViewState
-    extends ConsumerState<MobileNotificationBannerView> {
-  Timer? _timeout;
+class _MobileBannerViewState extends State<_MobileBannerView> {
   bool _ready = false;
-  double _verticalDrag = 0;
-  double _horizontalDrag = 0;
-
-  /// The one on screen. It can be another than the widget's while he types.
-  int? _shown;
-
-  bool get _typing {
-    final typing = ref.read(notificationRepliesProvider);
-    return typing != null && typing == _shown;
-  }
-
-  void _hide(int id) {
-    ref.read(notificationRepliesProvider.notifier).close(id);
-    widget.onHide(id);
-  }
 
   @override
   void initState() {
     super.initState();
-    _armTimeout();
+    widget.timeout.show(widget.notification);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _ready = true);
     });
   }
 
   @override
-  void didUpdateWidget(covariant MobileNotificationBannerView oldWidget) {
+  void didUpdateWidget(covariant _MobileBannerView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final previous = oldWidget.notification;
-    final next = widget.notification;
-    // A quiet update keeps the banner's remaining time.
-    if (previous?.id != next?.id ||
-        (next != null && next.alert && !identical(previous, next))) {
-      _armTimeout();
-    }
-  }
-
-  void _armTimeout() {
-    _timeout?.cancel();
-    if (_typing) return;
-    final notification = widget.notification;
-    // A critical banner, such as a call ringing, stays until it is closed.
-    if (notification == null ||
-        notification.historyOnly ||
-        notification.bannerDuration == null) {
-      return;
-    }
-    _timeout = Timer(const Duration(seconds: 5), () {
-      if (mounted) widget.onHide(notification.id);
-    });
+    widget.timeout.show(widget.notification);
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(notificationRepliesProvider, (_, _) => _armTimeout());
-    final typing = ref.watch(notificationRepliesProvider);
-    final held = typing != null && typing == _shown
-        ? ref.watch(
-            desktopNotificationsProvider.select((state) => state.active[typing]),
-          )
-        : null;
-    final notification = held ?? widget.notification;
-    _shown = notification?.id;
+    final notification = widget.notification;
     final padding = MediaQuery.viewPaddingOf(context);
     final top = MobileUiMetrics.belowStatusBar(context) + 8;
     final duration =
@@ -177,14 +219,64 @@ class _MobileNotificationBannerViewState
 
   Widget _card(DesktopNotification notification) {
     final interactive = widget.interactive;
-    final card = RepaintBoundary(
+    final card = _MobileBannerCard(
+      notification: notification,
+      timeout: widget.timeout,
+      previewMode: widget.previewMode,
+      interactive: interactive,
+    );
+    return interactive
+        ? ShellInputRegion(
+            debugLabel: 'Mobile notification ${notification.id}',
+            child: card,
+          )
+        : IgnorePointer(child: card);
+  }
+}
+
+/// The card of a phone's banner. A swipe up hides it and one to a side
+/// dismisses the notification; a finger on it stops its time.
+class _MobileBannerCard extends ConsumerStatefulWidget {
+  const _MobileBannerCard({
+    super.key,
+    required this.notification,
+    required this.timeout,
+    required this.previewMode,
+    required this.interactive,
+  });
+
+  final DesktopNotification notification;
+  final _BannerTimeout timeout;
+  final NotificationPreviewMode previewMode;
+  final bool interactive;
+
+  @override
+  ConsumerState<_MobileBannerCard> createState() => _MobileBannerCardState();
+}
+
+class _MobileBannerCardState extends ConsumerState<_MobileBannerCard> {
+  double _verticalDrag = 0;
+  double _horizontalDrag = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final notification = widget.notification;
+    final interactive = widget.interactive;
+    final timeout = widget.timeout;
+    final controller = ref.read(desktopNotificationsProvider.notifier);
+    void hide() {
+      ref.read(notificationRepliesProvider.notifier).close(notification.id);
+      controller.hideBanner(notification.id);
+    }
+
+    return RepaintBoundary(
       child: Semantics(
-        onDismiss: interactive ? () => _hide(notification.id) : null,
+        onDismiss: interactive ? hide : null,
         child: GestureDetector(
           onVerticalDragStart: interactive
               ? (_) {
                   _verticalDrag = 0;
-                  _timeout?.cancel();
+                  timeout.hold();
                 }
               : null,
           onVerticalDragUpdate: interactive
@@ -194,17 +286,17 @@ class _MobileNotificationBannerViewState
               ? (event) {
                   if (_verticalDrag < -24 ||
                       (event.primaryVelocity ?? 0) < -300) {
-                    _hide(notification.id);
+                    hide();
                   } else {
-                    _armTimeout();
+                    timeout.start();
                   }
                 }
               : null,
-          onVerticalDragCancel: _armTimeout,
+          onVerticalDragCancel: timeout.start,
           onHorizontalDragStart: interactive
               ? (_) {
                   _horizontalDrag = 0;
-                  _timeout?.cancel();
+                  timeout.hold();
                 }
               : null,
           onHorizontalDragUpdate: interactive
@@ -215,48 +307,37 @@ class _MobileNotificationBannerViewState
                   if (_horizontalDrag.abs() > 64 ||
                       (event.primaryVelocity ?? 0).abs() > 500) {
                     // With words on it, it goes to the list and keeps them.
-                    if (_typing) {
-                      _hide(notification.id);
+                    if (ref.read(notificationRepliesProvider) ==
+                        notification.id) {
+                      hide();
                     } else {
-                      widget.onDismiss?.call(notification.id);
+                      controller.dismiss(notification.id);
                     }
                   }
-                  _armTimeout();
+                  timeout.start();
                 }
               : null,
-          onHorizontalDragCancel: _armTimeout,
+          onHorizontalDragCancel: timeout.start,
           child: MobileNotificationCard(
             notification: notification,
             interactive: interactive,
             announce: true,
             floating: true,
             // "Hide" hides it and leaves it in the list; a swipe aside clears.
-            onHide: interactive ? () => _hide(notification.id) : null,
+            onHide: interactive ? hide : null,
             previewMode: widget.previewMode,
-            onDismiss: interactive && widget.onDismiss != null
-                ? () => widget.onDismiss!(notification.id)
+            onDismiss: interactive
+                ? () => controller.dismiss(notification.id)
                 : null,
-            onDefaultAction: interactive && widget.onDefaultAction != null
-                ? () => widget.onDefaultAction!(notification.id)
+            onDefaultAction: interactive
+                ? () => openNotification(ref, notification.id)
                 : null,
-            onAction: interactive && widget.onAction != null
-                ? (key) => widget.onAction!(notification.id, key)
+            onAction: interactive
+                ? (key) => controller.invokeAction(notification.id, key)
                 : null,
           ),
         ),
       ),
     );
-    return interactive
-        ? ShellInputRegion(
-            debugLabel: 'Mobile notification ${notification.id}',
-            child: card,
-          )
-        : IgnorePointer(child: card);
-  }
-
-  @override
-  void dispose() {
-    _timeout?.cancel();
-    super.dispose();
   }
 }
