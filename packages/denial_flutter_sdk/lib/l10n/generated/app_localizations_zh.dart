@@ -125,6 +125,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingPillStop => '停止录制';
 
   @override
+  String screenshotPreviewHide(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '隐藏 $count 项信息',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get screenshotPreviewReview => '查看';
+
+  @override
+  String get screenshotPreviewNotNow => '暂不';
+
+  @override
+  String screenshotPreviewHidden(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已隐藏 $count 项信息',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get screenshotPreviewHiddenWhere => '已在保存的文件和剪贴板中隐藏';
+
+  @override
   String get anchorBottomCenter => '底部居中';
 
   @override

@@ -317,6 +317,36 @@ abstract class AppLocalizations {
   /// **'Stop recording'**
   String get recordingPillStop;
 
+  /// The preview card's action that hides the private details found in a screenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Hide 1 detail} other{Hide {count} details}}'**
+  String screenshotPreviewHide(int count);
+
+  /// The preview card's action that opens the screenshot in the editor to look at the private details found.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get screenshotPreviewReview;
+
+  /// Closes the preview card without hiding the private details found; the screenshot stays.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get screenshotPreviewNotNow;
+
+  /// The preview card's title after private details were hidden in a screenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 detail hidden} other{{count} details hidden}}'**
+  String screenshotPreviewHidden(int count);
+
+  /// Under the hidden title: where the private details were hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'In the saved file and the clipboard'**
+  String get screenshotPreviewHiddenWhere;
+
   /// English UI text for anchorBottomCenter.
   ///
   /// In en, this message translates to:

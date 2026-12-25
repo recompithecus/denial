@@ -4,6 +4,8 @@
 library;
 
 export 'src/platform/bridge/input_deck_client.dart' show InputDeckSnapshot;
+export 'src/platform/bridge/system_command_arguments.dart'
+    show SystemCommandArguments;
 export 'src/platform/bridge/input_method_panel_client.dart'
     show DenialInputMethod, DenialInputMethodPanel;
 
