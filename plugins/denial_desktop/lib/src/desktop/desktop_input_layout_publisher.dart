@@ -17,7 +17,9 @@ import '../state/reference_shell_metrics.dart';
 
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'desktop_dashboard_place.dart';
 import 'desktop_workspace.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_input_surface_index.dart';
@@ -97,6 +99,8 @@ class _DesktopInputLayoutPublisherState
         ),
       ),
     );
+    // The dashboard's place follows the theme (DesktopDashboardPlace).
+    ShellTheme.of(context);
     ref.watch(oskShapeProvider);
     ref.watch(desktopLauncherProvider);
     ref.watch(desktopWindowFrameProvider);
@@ -182,10 +186,13 @@ class _DesktopInputLayoutPublisherState
               desktop.showsFullscreenOn(panelOutput?.monitorId));
       final panelSwipes = edgesResting
           ? (launcher: null, dashboard: null)
-          : DesktopMetrics.panelSwipes(
-              viewSize,
-              outputRect: panelOutput?.logicalRect,
+          : DesktopDashboardPlace(
+              tokens: context.shellTokens.topBar,
               overlays: overlays,
+              layout: displayLayout,
+              outputRect: panelOutput?.logicalRect,
+            ).swipes(
+              viewSize,
               hasLauncher: ref.read(desktopLauncherProvider) != null,
             );
       final source = _DesktopInputLayoutSource(
