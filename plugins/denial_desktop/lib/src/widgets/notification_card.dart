@@ -196,13 +196,14 @@ class NotificationCard extends StatelessWidget {
     BorderRadius radius,
   ) {
     final theme = ShellTheme.of(context);
+    final bare = mobile && BareMobileCards.of(context);
     return BoxDecoration(
       color: panelSurface
           ? null
           : theme.cardColor(context.shellColors.surfaceContainerLow),
       // A phone's notifications are cards, wherever they show; in glass
       // their opacity is the panels' anyway.
-      gradient: !panelSurface
+      gradient: !panelSurface || bare
           ? null
           : mobile
           ? theme.cardGradient(
@@ -214,7 +215,9 @@ class NotificationCard extends StatelessWidget {
               context.shellColors.panelBackgroundBottom,
             ),
       borderRadius: radius,
-      border: mobile && theme.transparencyMode == ShellTransparencyMode.glass
+      border:
+          bare ||
+              mobile && theme.transparencyMode == ShellTransparencyMode.glass
           ? null
           : Border.all(
               color: panelSurface
@@ -358,6 +361,18 @@ class NotificationCard extends StatelessWidget {
   }
 }
 
+/// The phone cards in it have no background of their own, neither glass nor
+/// fill: they are on something that has one.
+class BareMobileCards extends InheritedWidget {
+  const BareMobileCards({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BareMobileCards>() != null;
+
+  @override
+  bool updateShouldNotify(BareMobileCards oldWidget) => false;
+}
+
 /// A phone card's glass under [surface]: the enclosing
 /// [WindowBackdropCache]'s frost when [cachedBackdrop] finds one, a live
 /// blur otherwise. [fade] fades glass and content apart, as
@@ -370,6 +385,7 @@ Widget mobileCardGlass(
   bool groupedBackdrop = false,
   Animation<double>? fade,
 }) {
+  if (BareMobileCards.of(context)) return surface;
   final theme = ShellTheme.of(context);
   final cache = cachedBackdrop && theme.effectivePanelOpacity < 1.0
       ? WindowBackdropCache.maybeOf(context)
@@ -414,6 +430,7 @@ Widget mobileCardGlass(
 /// A phone card's fill and edge, wherever it shows; in glass its opacity is
 /// the panels' anyway and it needs no hairline.
 BoxDecoration mobileCardDecoration(BuildContext context, BorderRadius radius) {
+  if (BareMobileCards.of(context)) return const BoxDecoration();
   final theme = ShellTheme.of(context);
   return BoxDecoration(
     gradient: theme.cardGradient(
