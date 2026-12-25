@@ -162,7 +162,7 @@ void main() {
         font.lying,
       );
       _drain(tester);
-      expect(isPackageFont(seen!.fontFamily), !protected);
+      expect(isPackageFont(seen!.effectiveFontFamily), !protected);
       await settleSurface(tester);
       _drain(tester);
     }
