@@ -24,7 +24,7 @@ class _Settings extends ShellSettingsController {
 
 class _Battery extends BatteryController {
   @override
-  BatteryStatus build() => const BatteryStatus(capacity: 58);
+  BatteryStatus build() => const BatteryStatus(capacity: 58, charging: false);
 }
 
 const _phone = Size(540, 1195);
@@ -139,7 +139,7 @@ void main() {
       final slot = ShellPieceSlot(
         piece: ShellPieces.battery,
         facts: const BatteryFacts(
-          status: BatteryStatus(capacity: 58),
+          status: BatteryStatus(capacity: 58, charging: false),
           low: false,
           color: Color(0xffffffff),
           showPercent: true,
