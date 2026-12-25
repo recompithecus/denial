@@ -19,6 +19,7 @@ import '../home_drag_controller.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
 import 'home_frost.dart';
+import 'launcher_icon.dart';
 
 /// What a hold on an app's icon shows: the app's own shortcuts, then App
 /// info and a way off home or out of its folder, in a glass island that
@@ -50,6 +51,8 @@ class HomeAppMenuLayer extends ConsumerStatefulWidget {
     if (!item.isApp || item.resizable) return const [];
     return [
       if (item.app != null) _Row.appInfo,
+      if (details.storePage case final page?)
+        page is WebsiteLink ? _Row.website : _Row.store,
       if (inFolder) _Row.removeFromFolder else if (drawer) _Row.removeFromHome,
       if (item.app != null) _Row.hide,
       if (item.app != null && details.installer != null) _Row.uninstall,
@@ -69,7 +72,15 @@ class HomeAppMenuLayer extends ConsumerStatefulWidget {
   ConsumerState<HomeAppMenuLayer> createState() => _HomeAppMenuLayerState();
 }
 
-enum _Row { appInfo, removeFromFolder, removeFromHome, hide, uninstall }
+enum _Row {
+  appInfo,
+  store,
+  website,
+  removeFromFolder,
+  removeFromHome,
+  hide,
+  uninstall,
+}
 
 class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     with TickerProviderStateMixin {
@@ -227,7 +238,9 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
   Future<void> _loadDetails(HomeGridItem item) async {
     final details = await loadAppMenuDetails(ref, item.app);
     if (!mounted || _shown?.item.id != item.id || _leaving) return;
-    if (details.installer != null) setState(() => _details = details);
+    if (details.installer != null || details.storePage != null) {
+      setState(() => _details = details);
+    }
   }
 
   Future<void> _uninstall(
@@ -307,6 +320,10 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
         _interactions.removeFromFolder(shown.item);
       case _Row.removeFromHome:
         _interactions.removeFromHome(shown.item);
+      case _Row.store || _Row.website:
+        final details = _details;
+        _interactions.drag.abandon();
+        openStorePage(ref, details);
       case _Row.hide:
         final app = shown.item.app;
         _interactions.drag.abandon();
@@ -438,11 +455,11 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                 for (final action in actions)
                                   _MenuRow(
                                     label: action.name,
-                                    icon: AppIconImage(
-                                      iconPath:
-                                          action.iconPath ??
-                                          shown.item.app?.iconPath,
-                                    ),
+                                    icon: action.iconPath == null
+                                        ? LauncherIcon.of(shown.item)
+                                        : AppIconImage(
+                                            iconPath: action.iconPath,
+                                          ),
                                     height: _rowHeight,
                                     onTap: () => _run(action),
                                   ),
@@ -465,6 +482,9 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                         l10n.homeAppMenuRemoveFromFolder,
                                       _Row.removeFromHome =>
                                         l10n.homeAppMenuRemoveFromHome,
+                                      _Row.store => l10n.homeAppMenuOpenInStore,
+                                      _Row.website =>
+                                        l10n.homeAppMenuOpenWebsite,
                                       _Row.hide => l10n.homeAppMenuHide,
                                       _Row.uninstall when _armed =>
                                         l10n.homeAppMenuTapToUninstall,
@@ -479,6 +499,8 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                           Icons.folder_off_rounded,
                                         _Row.removeFromHome =>
                                           Icons.remove_circle_outline_rounded,
+                                        _Row.store => Icons.storefront_outlined,
+                                        _Row.website => Icons.open_in_new,
                                         _Row.hide =>
                                           Icons.visibility_off_outlined,
                                         _Row.uninstall =>
