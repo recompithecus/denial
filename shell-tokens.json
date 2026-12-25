@@ -1555,32 +1555,16 @@
   ],
   "curves": {
     "emphasized": {
-      "kind": "cubic",
-      "a": 0.2,
-      "b": 0.0,
-      "c": 0.0,
-      "d": 1.0
+      "kind": "_RoleCurve"
     },
     "decelerate": {
-      "kind": "cubic",
-      "a": 0.05,
-      "b": 0.7,
-      "c": 0.1,
-      "d": 1.0
+      "kind": "_RoleCurve"
     },
     "accelerate": {
-      "kind": "cubic",
-      "a": 0.3,
-      "b": 0.0,
-      "c": 0.8,
-      "d": 0.15
+      "kind": "_RoleCurve"
     },
     "standard": {
-      "kind": "cubic",
-      "a": 0.215,
-      "b": 0.61,
-      "c": 0.355,
-      "d": 1.0
+      "kind": "_RoleCurve"
     },
     "denialEmphasized": {
       "kind": "cubic",

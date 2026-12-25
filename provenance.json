@@ -1,8 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "4d33a1655121f582d09aaef84ec7483d08da5405", "short": "4d33a165", "branch": "integration/2026-12-25-4d33a1655121", "tag": null, "subject": "Write integration status"},
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "69f74a693edd80399874d0f80ab15fe050de20e0", "short": "69f74a69", "branch": "integration/2026-12-25-69f74a693edd", "tag": null, "subject": "Write integration status"},
  "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "12cddace5f231dae1d473a206c30272659ad1a38", "short": "12cddace", "branch": "integration", "tag": "integration/2026-12-25-12cddace5f23", "subject": "Write integration status"},
- "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "535e47eb71da311866539491d2f5cf3ba85c05c2", "short": "535e47eb", "branch": "main", "tag": null, "subject": "README images from the newest sheet"},
- "generated": "2026-12-25T17:07Z",
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "b7147461d4e3718ecd3a72820e8384653a15afc6", "short": "b7147461", "branch": "main", "tag": null, "subject": "Merge the theme package: theme.json and its icons"},
+ "generated": "2026-12-25T18:32Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
