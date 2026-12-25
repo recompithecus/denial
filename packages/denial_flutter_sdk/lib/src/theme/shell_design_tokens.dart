@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 
 import 'shell_accent_rule.dart';
+import 'shell_closing_tokens.dart';
+import 'shell_home_tokens.dart';
+import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
+import 'shell_notification_tokens.dart';
 import 'shell_radius_scale.dart';
 import 'shell_shade_tokens.dart';
 import 'shell_space_scale.dart';
@@ -26,6 +30,10 @@ class ShellDesignTokens {
     this.motion = ShellMotionScale.denial,
     this.shade = ShellShadeTokens.denial,
     this.accent = ShellAccentRule.denial,
+    this.closing = ShellClosingTokens.denial,
+    this.home = ShellHomeTokens.denial,
+    this.lock = ShellLockTokens.denial,
+    this.notifications = ShellNotificationTokens.denial,
   });
 
   /// The id of Denial's own look: the theme used when the setting names
@@ -49,4 +57,17 @@ class ShellDesignTokens {
 
   /// How the user's chosen colour becomes the accent.
   final ShellAccentRule accent;
+
+  /// How notifications clear and dialogs close: crosses or words.
+  final ShellClosingTokens closing;
+
+  /// Home on a phone: names under icons, the drawer, folders, the hold
+  /// menu and the home editor.
+  final ShellHomeTokens home;
+
+  /// The phone's lock screen: the PIN stage, keypad and hints.
+  final ShellLockTokens lock;
+
+  /// A phone's notification cards.
+  final ShellNotificationTokens notifications;
 }

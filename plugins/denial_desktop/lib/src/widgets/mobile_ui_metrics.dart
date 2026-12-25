@@ -1,6 +1,11 @@
+import 'package:denial_flutter_sdk/glass_configuration.dart'
+    show ShellTransparencyMode;
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
 
+import '../state/reference_shell_metrics.dart';
 import 'shade/shade_reference_geometry.dart';
 
 /// Resolves painted mobile dimensions independently of reference-page scale.
@@ -15,6 +20,27 @@ final class MobileUiMetrics {
   /// app drawer and the shade, so they read as one material.
   static const double sheetDarkness = 0.55;
 
+  /// The fill of a full-screen sheet on a phone. Over a blurred backdrop it
+  /// is [sheetDarkness] black, glass; with no blur (transparency off) it is
+  /// the opaque ground, so nothing under the sheet shows through it.
+  static Color sheetBacking(ShellThemeData theme) {
+    final blurred =
+        theme.backdropBlurEnabled &&
+        (theme.transparencyMode == ShellTransparencyMode.glass ||
+            theme.backdropBlurSigma > 0) &&
+        theme.effectivePanelOpacity < 1.0;
+    return blurred
+        ? ShellMediaColors.darkness.withValues(alpha: sheetDarkness)
+        : ShellColorScheme.dark.panelBackground.withValues(alpha: 1);
+  }
+
+  /// Where a shell surface that covers the screen starts its content: under
+  /// the system inset and the shell's own status bar, which draws over it
+  /// and is not part of [MediaQuery]'s padding.
+  static double belowStatusBar(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).top +
+      ReferenceShellMetrics.statusBarHeight;
+
   const MobileUiMetrics._(this._visualScale);
 
   factory MobileUiMetrics.of(BuildContext context) =>
@@ -26,8 +52,16 @@ final class MobileUiMetrics {
 
   /// Standalone notifications keep the panel shape. Inside the shade the
   /// card, its glass and the list's clipping path follow the quick tiles.
+  /// A theme that sets [ShellNotificationTokens.themeCorners] gives every
+  /// one its notification radius instead, undone from the shade's scale so
+  /// it measures the same on screen everywhere.
   static BorderRadius notificationCorners(BuildContext context) {
     final theme = ShellTheme.of(context);
+    if (MobileNotificationMetrics.of(context).themeCorners) {
+      return BorderRadius.circular(
+        MobileUiMetrics.of(context).visual(theme.notificationRadius),
+      );
+    }
     final shade = context
         .dependOnInheritedWidgetOfExactType<ShadeReferenceGeometry>();
     return shade == null
@@ -84,7 +118,35 @@ abstract final class MobileMediaMetrics {
   static const double controlSpacing = 28;
 }
 
+/// The cards under it take [tokens] instead of the theme's notification
+/// tokens.
+class NotificationTokensScope extends InheritedWidget {
+  const NotificationTokensScope({
+    super.key,
+    required this.tokens,
+    required super.child,
+  });
+
+  final ShellNotificationTokens tokens;
+
+  @override
+  bool updateShouldNotify(NotificationTokensScope oldWidget) =>
+      !identical(oldWidget.tokens, tokens);
+}
+
+/// A phone's notification cards, as the theme sets them
+/// ([ShellNotificationTokens]), or as a [NotificationTokensScope] above
+/// them sets them for one place (the lock screen's cards).
 abstract final class MobileNotificationMetrics {
+  static ShellNotificationTokens of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<NotificationTokensScope>()
+          ?.tokens ??
+      ShellTheme.of(context).tokens.notifications;
+
+  // Upstream's constants, kept with upstream's values: the fork's other
+  // branches that build on upstream (the screenshot preview's card) read
+  // them, and keep upstream's look until they move to [of].
   static const double horizontalMargin = 16;
   static const double rowSpacing = 10;
 
