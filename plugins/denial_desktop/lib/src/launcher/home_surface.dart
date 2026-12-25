@@ -20,6 +20,7 @@ import '../desktop/settings_application.dart';
 import '../state/phone_desk.dart';
 import '../state/reference_shell_controller.dart';
 import '../state/reference_shell_metrics.dart';
+import 'home_arrival.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
 import 'app_menu_actions.dart';
@@ -231,10 +232,17 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   @override
   HomeGridGeometry? get geometry => _geometry;
 
+  @override
+  double get iconSize => ref.read(homeIconSizeProvider);
+
   RenderBox? _boxOf(GlobalKey key) {
     final box = key.currentContext?.findRenderObject();
     return box is RenderBox && box.hasSize ? box : null;
   }
+
+  @override
+  Offset restingPlace(RenderBox box) =>
+      box.localToGlobal(Offset.zero, ancestor: _boxOf(_surfaceKey));
 
   @override
   Offset globalToGrid(Offset global) =>
@@ -735,6 +743,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
   void _pointerDown(PointerDownEvent event) {
     if (_pointer != null) return;
     _pointer = event.pointer;
+    ref.read(homeArrivalProvider).hurry();
     _touchedWidgetId = _liveWidgetIdAt(event.position);
     _swallowTap = false;
     _regripped = false;
@@ -1200,7 +1209,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       if (position >= 0) {
         return HomeIconTarget(
           item: apps[position],
-          rect: HomeTileMetrics.iconRectIn(layout.tileRect(position)),
+          rect: HomeTileMetrics.iconRectIn(layout.tileRect(position), iconSize),
         );
       }
     }
@@ -1213,7 +1222,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
         return HomeIconTarget(
           item: item,
           rect: gridToGlobal(
-            HomeTileMetrics.iconRectIn(geometry.rectAt(index)),
+            HomeTileMetrics.iconRectIn(geometry.rectAt(index), iconSize),
           ),
         );
       }
