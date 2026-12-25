@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,8 @@ import 'package:denial_flutter_sdk/system_services.dart'
     show hapticsServiceProvider;
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../app_menu_actions.dart';
+import '../app_menu_style.dart';
 import '../home_drag_controller.dart';
 import '../home_grid_geometry.dart';
 import '../home_interactions.dart';
@@ -22,7 +25,8 @@ import 'home_frost.dart';
 /// grows out of the lifted icon, above it (below its name when there is no
 /// room above), over home dimmed beneath.
 ///
-/// A row runs its shortcut or does what it says. A press anywhere else puts
+/// A row runs its shortcut or does what it says; Uninstall, for an app its
+/// installer can remove, asks for a second tap. A press anywhere else puts
 /// the app back, and does nothing more. The finger moving on from the hold
 /// carries the app off: the menu fades and the drag goes on as any other.
 class HomeAppMenuLayer extends ConsumerStatefulWidget {
@@ -35,16 +39,22 @@ class HomeAppMenuLayer extends ConsumerStatefulWidget {
       : const <DesktopAppAction>[];
 
   /// The rows under the shortcuts: App info for an installed app, then
-  /// out of its folder, or off home while the drawer keeps it.
+  /// out of its folder, or off home while the drawer keeps it, then
+  /// Uninstall when [details] name an installer that can remove it.
   static List<_Row> _rowsOf(
     HomeGridItem item, {
     required bool inFolder,
     required bool drawer,
+    DesktopAppDetails details = DesktopAppDetails.none,
   }) {
     if (!item.isApp || item.resizable) return const [];
     return [
       if (item.app != null) _Row.appInfo,
+      if (details.storePage case final page?)
+        page is WebsiteLink ? _Row.website : _Row.store,
       if (inFolder) _Row.removeFromFolder else if (drawer) _Row.removeFromHome,
+      if (item.app != null) _Row.hide,
+      if (item.app != null && details.installer != null) _Row.uninstall,
     ];
   }
 
@@ -61,7 +71,15 @@ class HomeAppMenuLayer extends ConsumerStatefulWidget {
   ConsumerState<HomeAppMenuLayer> createState() => _HomeAppMenuLayerState();
 }
 
-enum _Row { appInfo, removeFromFolder, removeFromHome }
+enum _Row {
+  appInfo,
+  store,
+  website,
+  removeFromFolder,
+  removeFromHome,
+  hide,
+  uninstall,
+}
 
 class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     with TickerProviderStateMixin {
@@ -106,6 +124,12 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
 
   /// A row is running: the menu gives way at once, as when carried.
   bool _chosen = false;
+
+  /// The shown app's installer, once its entry is read.
+  DesktopAppDetails _details = DesktopAppDetails.none;
+
+  /// Uninstall was tapped once: the next tap removes the app.
+  bool _armed = false;
 
   @override
   void didChangeDependencies() {
@@ -156,7 +180,12 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
       if (shown == null || shown.item.id != drag.item.id || _leaving) {
         _leaving = false;
         _fade.value = 1;
-        setState(() => _shown = drag);
+        setState(() {
+          _shown = drag;
+          _details = DesktopAppDetails.none;
+          _armed = false;
+        });
+        unawaited(_loadDetails(drag.item));
         ref.read(hapticsServiceProvider).tick();
         if (_reduceMotion) {
           _open.value = 1;
@@ -205,6 +234,44 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     }
   }
 
+  Future<void> _loadDetails(HomeGridItem item) async {
+    final details = await loadAppMenuDetails(ref, item.app);
+    if (!mounted || _shown?.item.id != item.id || _leaving) return;
+    if (details.installer != null || details.storePage != null) {
+      setState(() => _details = details);
+    }
+  }
+
+  Future<void> _uninstall(
+    HomeGridItem item,
+    DesktopAppInstaller installer,
+  ) async {
+    final l10n = context.l10n;
+    final undo = ref.read(appUndoProvider);
+    final name = item.app?.name ?? item.id;
+    undo.value = AppUndo(l10n.homeAppMenuUninstalling(name));
+    final failure = await uninstallApp(ref, installer);
+    if (failure != null) debugPrint('App menu: $failure');
+    undo.value = AppUndo(
+      failure == null
+          ? l10n.homeAppMenuUninstalled(name)
+          : l10n.homeAppMenuUninstallFailed(name),
+    );
+  }
+
+  /// Hides the app everywhere; Undo shows it again where home had it.
+  Future<void> _hideApp(DesktopApp app) async {
+    final l10n = context.l10n;
+    final undo = ref.read(appUndoProvider);
+    final hidden = await hideApp(ref, app);
+    undo.value = hidden == null
+        ? AppUndo(l10n.homeAppMenuHideFailed(app.name))
+        : AppUndo(
+            l10n.homeAppMenuHidden(app.name),
+            onUndo: () => unawaited(showAppAgain(ref, hidden)),
+          );
+  }
+
   void _hide() {
     if (!mounted || !_leaving) return;
     setState(() {
@@ -238,6 +305,11 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
   void _choose(_Row row) {
     final shown = _shown;
     if (shown == null || _leaving) return;
+    if (row == _Row.uninstall && !_armed) {
+      ref.read(hapticsServiceProvider).tick();
+      setState(() => _armed = true);
+      return;
+    }
     ref.read(hapticsServiceProvider).pulse();
     _chosen = true;
     switch (row) {
@@ -247,6 +319,18 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
         _interactions.removeFromFolder(shown.item);
       case _Row.removeFromHome:
         _interactions.removeFromHome(shown.item);
+      case _Row.store || _Row.website:
+        final details = _details;
+        _interactions.drag.abandon();
+        openStorePage(ref, details);
+      case _Row.hide:
+        final app = shown.item.app;
+        _interactions.drag.abandon();
+        if (app != null) unawaited(_hideApp(app));
+      case _Row.uninstall:
+        final installer = _details.installer;
+        _interactions.drag.abandon();
+        if (installer != null) unawaited(_uninstall(shown.item, installer));
     }
     _chosen = false;
   }
@@ -292,6 +376,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
       shown.item,
       inFolder: shown.inFolder,
       drawer: _interactions.drawerEnabled,
+      details: _details,
     );
     if (actions.isEmpty && rows.isEmpty) return const SizedBox.shrink();
     final divided = actions.isNotEmpty && rows.isNotEmpty;
@@ -396,6 +481,14 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                         l10n.homeAppMenuRemoveFromFolder,
                                       _Row.removeFromHome =>
                                         l10n.homeAppMenuRemoveFromHome,
+                                      _Row.store => l10n.homeAppMenuOpenInStore,
+                                      _Row.website =>
+                                        l10n.homeAppMenuOpenWebsite,
+                                      _Row.hide => l10n.homeAppMenuHide,
+                                      _Row.uninstall when _armed =>
+                                        l10n.homeAppMenuTapToUninstall,
+                                      _Row.uninstall =>
+                                        l10n.homeAppMenuUninstall,
                                     },
                                     icon: Icon(
                                       switch (row) {
@@ -405,9 +498,17 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
                                           Icons.folder_off_rounded,
                                         _Row.removeFromHome =>
                                           Icons.remove_circle_outline_rounded,
+                                        _Row.store => Icons.storefront_outlined,
+                                        _Row.website => Icons.open_in_new,
+                                        _Row.hide =>
+                                          Icons.visibility_off_outlined,
+                                        _Row.uninstall =>
+                                          Icons.delete_outline_rounded,
                                       },
                                       size: 22,
-                                      color: colors.panelText,
+                                      color: row == _Row.uninstall && _armed
+                                          ? AppMenuStyle.destructive
+                                          : colors.panelText,
                                     ),
                                     height: _rowHeight,
                                     onTap: () => _choose(row),
