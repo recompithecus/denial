@@ -207,8 +207,17 @@ class _LockDepthMaskCache {
 /// sidecar naming the wallpaper it belongs to. This layer is the backdrop
 /// again, kept where the mask is, with the mask blurred like the backdrop:
 /// away from the clock it matches the backdrop under it exactly.
+///
+/// Over a wallpaper client there is no cut on the lit lock screen: its
+/// picture is not the shell's. With `lockScreen.alwaysOnContent` at
+/// `wallpaper` the always-on picture is the still under the client, and the
+/// cut comes with it, by [ambient].
 class _LockDepthForeground extends ConsumerStatefulWidget {
-  const _LockDepthForeground({this.spread = 0.0, this.warmOnly = false});
+  const _LockDepthForeground({
+    this.spread = 0.0,
+    this.warmOnly = false,
+    this.ambient = kAlwaysDismissedAnimation,
+  });
 
   /// Blur beyond the backdrop's, in logical pixels: a spread mask lights
   /// the scene around the subject instead of cutting the subject out.
@@ -217,6 +226,10 @@ class _LockDepthForeground extends ConsumerStatefulWidget {
   /// Only load and bake the mask into [_LockDepthMaskCache], without mounting
   /// a painted backdrop layer.
   final bool warmOnly;
+
+  /// 1 while the always-on picture shows the still a client covers. Unused
+  /// without a client.
+  final Animation<double> ambient;
 
   @override
   ConsumerState<_LockDepthForeground> createState() =>
@@ -283,8 +296,8 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
     final settings = ref.watch(
       shellSettingsProvider.select((value) => value.lockScreen),
     );
-    // The cut belongs to the shell's picture, not to a wallpaper client's.
-    if (ref.watch(mobileWallpaperClientProvider) != null) {
+    final client = ref.watch(lockWallpaperClientProvider) != null;
+    if (client && settings.alwaysOnContent != AlwaysOnContent.wallpaper) {
       return const SizedBox.shrink();
     }
     final outputName = ref.watch(
@@ -294,24 +307,9 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
     final assignment = ref.watch(
       wallpaperControllerProvider.select((state) => state.assignment),
     );
-    final custom = WallpaperResource.fromPersistenceValue(settings.wallpaper);
-    final resource =
-        custom ??
-        (outputName == null
-            ? assignment.all
-            : assignment.forOutput(outputName));
-    final alignment = custom != null
-        ? const WallpaperSpanAlignment()
-        : outputName == null
-        ? assignment.spanAlignment
-        : assignment.alignmentForOutput(outputName);
-    final zoom = custom != null
-        ? 1.0
-        : outputName == null
-        ? assignment.zoom
-        : assignment.zoomForOutput(outputName);
-    final wallpaper = resource.kind == WallpaperResourceKind.file
-        ? resource.path
+    final picture = lockWallpaper(settings, assignment, outputName);
+    final wallpaper = picture.resource.kind == WallpaperResourceKind.file
+        ? picture.resource.path
         : null;
     // A new mask may be for this wallpaper: read the cache again.
     final masks = ref.watch(wallpaperDepthProvider);
@@ -326,11 +324,14 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
         if (source == null || size.isEmpty) {
           return const SizedBox.shrink();
         }
-        // Covered, then zoomed about the alignment's point, as the
-        // wallpaper is drawn.
-        final cover =
-            math.max(size.width / source.width, size.height / source.height) *
-            zoom;
+        // The part of the mask the screen shows, by the picture's own rule.
+        final shown = wallpaperSourceRect(
+          imageSize: Size(source.width.toDouble(), source.height.toDouble()),
+          screenSize: size,
+          alignment: picture.alignment,
+          zoom: picture.zoom,
+        );
+        final cover = size.width / shown.width;
         final sigma = (settings.blurRadius + widget.spread) / cover;
         final mask = _LockDepthMaskCache.maskFor(source, sigma);
         if (widget.warmOnly) {
@@ -342,17 +343,22 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
         if (mask == null) {
           return const SizedBox.shrink();
         }
-        final tx = (size.width - source.width * cover) * (alignment.x + 1) / 2;
-        final ty =
-            (size.height - source.height * cover) * (alignment.y + 1) / 2;
-        return IgnorePointer(
-          child: RepaintBoundary(
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: _shaderCallbackFor(mask, cover, tx, ty),
-              child: const _LockBackdrop(),
+        final cut = RepaintBoundary(
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: _shaderCallbackFor(
+              mask,
+              cover,
+              -shown.left * cover,
+              -shown.top * cover,
             ),
+            child: const _LockBackdrop(stillOnly: true),
           ),
+        );
+        return IgnorePointer(
+          child: client
+              ? FadeTransition(opacity: widget.ambient, child: cut)
+              : cut,
         );
       },
     );

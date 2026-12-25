@@ -221,7 +221,10 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         .tileAt(0)
         .translate(0, -scroll)
         .shift(box.localToGlobal(_translation.value));
-    _launch(first, HomeTileMetrics.iconRectIn(tile));
+    _launch(
+      first,
+      HomeTileMetrics.iconRectIn(tile, ref.read(homeIconSizeProvider)),
+    );
   }
 
   /// The drawer is gone, or an app leaves it: the next time it opens it
@@ -743,7 +746,7 @@ class _SheetPullPhysics extends ClampingScrollPhysics {
   ) => pulling() ? null : super.createBallisticSimulation(position, velocity);
 }
 
-class _DrawerTile extends StatelessWidget {
+class _DrawerTile extends ConsumerWidget {
   const _DrawerTile({
     required this.app,
     required this.onLaunch,
@@ -765,7 +768,7 @@ class _DrawerTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: {
@@ -775,7 +778,13 @@ class _DrawerTile extends StatelessWidget {
               (tap) => tap.onTap = () {
                 final rect = _rectOf(context);
                 if (rect != null) {
-                  onLaunch(app, HomeTileMetrics.iconRectIn(rect));
+                  onLaunch(
+                    app,
+                    HomeTileMetrics.iconRectIn(
+                      rect,
+                      ref.read(homeIconSizeProvider),
+                    ),
+                  );
                 }
               },
             ),
