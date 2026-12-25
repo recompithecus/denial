@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/dashboard.dart' show QuickTileTint;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
@@ -546,6 +547,7 @@ class QuickTile extends StatefulWidget {
     this.wide = false,
     this.enabled = true,
     this.busy = false,
+    this.tint = QuickTileTint.none,
     this.onDetails,
     this.detailsExpanded,
     this.isAction = false,
@@ -561,6 +563,10 @@ class QuickTile extends StatefulWidget {
   final bool wide;
   final bool enabled;
   final bool busy;
+
+  /// The glyph's colour for something that waits for the user. A tile that is
+  /// on keeps its ink: the accent fills it, and hides either colour.
+  final QuickTileTint tint;
   final VoidCallback? onDetails;
   final bool? detailsExpanded;
   final bool isAction;
@@ -635,6 +641,11 @@ class _QuickTileState extends State<QuickTile>
     final off = _TileInk(
       foreground: context.shellColors.panelText,
       secondary: context.shellColors.textTertiary,
+      glyph: switch (widget.tint) {
+        QuickTileTint.none => null,
+        QuickTileTint.refill => theme.accent,
+        QuickTileTint.warning => theme.colors.performanceWarning,
+      },
     );
     final on = _TileInk(
       foreground: accent.onPrimary,
@@ -716,7 +727,7 @@ class _QuickTileState extends State<QuickTile>
                       )
                     : Icon(
                         widget.icon,
-                        color: ink.foreground,
+                        color: ink.glyph,
                         size: 24 * visualScale,
                       ),
               ),
@@ -786,7 +797,7 @@ class _QuickTileState extends State<QuickTile>
                   color: ink.foreground,
                 ),
               )
-            : Icon(widget.icon, color: ink.foreground, size: 30 * visualScale),
+            : Icon(widget.icon, color: ink.glyph, size: 30 * visualScale),
       ),
     );
   }
@@ -875,10 +886,17 @@ class _QuickTileState extends State<QuickTile>
 
 @immutable
 class _TileInk {
-  const _TileInk({required this.foreground, required this.secondary});
+  const _TileInk({
+    required this.foreground,
+    required this.secondary,
+    Color? glyph,
+  }) : glyph = glyph ?? foreground;
 
   final Color foreground;
   final Color secondary;
+
+  /// The tile's glyph; its foreground unless something tints it.
+  final Color glyph;
 }
 
 @immutable
