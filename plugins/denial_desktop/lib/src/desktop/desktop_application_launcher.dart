@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/default_shell/panel_composition.dart';
 import '../launcher/widgets/app_icon_slot.dart';
+import '../launcher/widgets/app_undo_bar.dart';
+import 'desktop_app_menu_extras.dart';
 import 'desktop_workspace.dart';
 
 /// Runtime adapter for the statically selected launcher presentation.
@@ -230,6 +232,14 @@ class _DesktopApplicationLauncherHostState
         linkCursor: ShellMouseCursors.link,
         textCursor: ShellMouseCursors.text,
       ),
+    );
+    return Stack(
+      children: [
+        launcher,
+        Positioned.fill(
+          child: AppUndoBar(undo: ref.watch(desktopAppMenuUndoProvider)),
+        ),
+      ],
     );
   }
 }
