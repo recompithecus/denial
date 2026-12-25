@@ -349,7 +349,11 @@ class _MobileFace {
           math.max(padding.left, size.width / 2 - cardMargin),
           top,
           size.width - padding.right,
-          math.max(top, size.height - centred.margin),
+          math.max(
+            top,
+            // Above the shortcut in its corner.
+            size.height - math.max(centred.margin, _LockShortcuts.reach),
+          ),
         ),
         false,
       );
@@ -359,9 +363,15 @@ class _MobileFace {
     var top = centred != null && baseline != null
         ? baseline + centred.notesGap
         : clockBottom + gap;
+    final clear = size.height - _LockShortcuts.reach;
+    final phoneBottom = size.height * look.notesBottomShare;
     var bottom = tablet
-        ? size.height * 0.92
-        : size.height * look.notesBottomShare + look.notesOverrun;
+        ? math.min(size.height * 0.92, clear)
+        // A theme's cards reach further down, as far as the shortcuts.
+        : math.max(
+            phoneBottom,
+            math.min(phoneBottom + look.notesOverrun, clear),
+          );
     var above = false;
     if (tablet) {
       final aboveTop = size.height / 16 + 30.0;

@@ -98,6 +98,7 @@ class NotificationCard extends StatelessWidget {
     final banner = !compact && !mobile;
 
     final panelSurface = banner || mobile;
+    final bare = mobile && BareMobileCards.of(context);
     final radius = mobile
         ? MobileUiMetrics.notificationCorners(context)
         : BorderRadius.circular(
@@ -511,6 +512,7 @@ Widget _cardGlass(
   required bool groupedBackdrop,
   required Animation<double>? fade,
 }) {
+  if (BareMobileCards.of(context)) return surface;
   final theme = ShellTheme.of(context);
   final cache = cachedBackdrop && theme.effectivePanelOpacity < 1.0
       ? WindowBackdropCache.maybeOf(context)
@@ -560,6 +562,7 @@ BoxDecoration mobileCardDecoration(
   BorderRadius radius, {
   bool floating = false,
 }) {
+  if (BareMobileCards.of(context)) return const BoxDecoration();
   final theme = ShellTheme.of(context);
   final tokens = MobileNotificationMetrics.of(context);
   final fill = floating ? tokens.bannerFill : tokens.fill;

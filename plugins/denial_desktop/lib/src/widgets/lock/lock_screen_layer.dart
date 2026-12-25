@@ -16,9 +16,12 @@ import 'package:flutter/gestures.dart'
     show
         Drag,
         GestureDisposition,
+        LongPressGestureRecognizer,
+        PointerDeviceKind,
         PointerEvent,
         PointerUpEvent,
-        TapGestureRecognizer;
+        TapGestureRecognizer,
+        VerticalDragGestureRecognizer;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -47,23 +50,26 @@ import 'package:denial_flutter_sdk/system_services.dart'
         mobileNetworkProvider,
         mobileNetworkServiceProvider;
 import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/theme_engine.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/theme.dart' show ShellTransparencyMode;
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart'
     show
-        WallpaperResource,
         WallpaperResourceKind,
-        WallpaperSpanAlignment,
-        wallpaperImageProvider,
+        lockWallpaper,
         wallpaperControllerProvider,
         wallpaperDepthDirectory,
-        wallpaperDepthProvider;
+        wallpaperDepthProvider,
+        wallpaperSourceRect;
 
 import '../../state/notification_groups.dart';
+import '../../state/over_lock_window.dart';
 import '../edge_panel_layer.dart';
 import '../fingerprint_mark.dart';
 import '../mobile_ui_metrics.dart';
 import '../notification_banner.dart';
+import '../notification_gaps.dart';
 
 import 'package:denial_flutter_sdk/effects.dart' show ShellBackdropBlur;
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -71,8 +77,10 @@ import 'package:denial_flutter_sdk/rendering.dart';
 import '../shade/plugin_status_marks.dart';
 import '../shade/status_glyphs.dart';
 
+import 'lock_card_edges.dart';
 import 'sim_pin_lock.dart';
 import '../../features/mobile/mobile_wallpaper_client.dart';
+import '../../launcher/widgets/app_icon_slot.dart';
 import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
 
@@ -86,13 +94,13 @@ part 'lock_pin_frame.dart';
 part 'lock_pin_keys.dart';
 part 'lock_pin_pad.dart';
 part 'lock_pin_stage.dart';
-part 'lock_notes_drag.dart';
 part 'lock_screen_editor.dart';
 part 'lock_screen_background.dart';
 part 'lock_depth_foreground.dart';
 part 'lock_mobile_face.dart';
 part 'lock_screen_live_parts.dart';
 part 'lock_screen_pane.dart';
+part 'lock_shortcuts.dart';
 part 'user_verification_sheet.dart';
 
 /// The lock screen's always-on picture on the phone while the session stays
@@ -133,6 +141,7 @@ class LockScreenLayer extends ConsumerStatefulWidget {
     required this.unlockProgress,
     this.animateDesktopEntrance = true,
     this.ambientOnly = false,
+    this.onDarkened,
   });
 
   /// Transition progress is intentionally a listenable rather than a scalar.
@@ -145,6 +154,10 @@ class LockScreenLayer extends ConsumerStatefulWidget {
   /// phone goes dark, then it fades in whole, already dark, and has no
   /// authentication, gestures or keyboard.
   final bool ambientOnly;
+
+  /// The always-on picture covers everything: what a lock that comes dark
+  /// keeps beneath its fade can go, before the frame the panel keeps.
+  final VoidCallback? onDarkened;
 
   @override
   ConsumerState<LockScreenLayer> createState() => _LockScreenLayerState();
@@ -161,6 +174,16 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
     vsync: this,
     duration: Motion.scaled(const Duration(milliseconds: 420)),
   )..addStatusListener(_ambientStatusChanged);
+
+  /// A wallpaper client's share of the lock screen while the always-on
+  /// picture keeps the still under it.
+  late final Animation<double> _clientShown = ReverseAnimation(_ambient);
+
+  /// Its share where the picture is on black instead: whole until the black
+  /// covers it, then nothing, so the panel never holds a frame of it.
+  late final Animation<double> _clientUnderBlack = _ambient.drive(
+    Animatable<double>.fromCallback((ambient) => ambient < 1.0 ? 1.0 : 0.0),
+  );
 
   /// The [LockScreenLayer.ambientOnly] picture's fade over the phone, and
   /// the lock screen's own when it comes up already dark.
@@ -241,17 +264,24 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
     }
   }
 
-  /// deniald says whether only the fingerprint mark stays. A moving
-  /// wallpaper is never kept: over one the clock stays on black, and so it
-  /// does under an app's picture.
+  /// deniald says whether only the fingerprint mark stays; else
+  /// `lockScreen.alwaysOnContent` says what does, as it is when the phone
+  /// goes dark. Without a choice, a moving wallpaper is never kept: over one
+  /// the clock stays on black, and so it does under an app's picture. Which
+  /// app's picture there is, if any, deniald decides.
   _AmbientLook _chooseLook() {
     if (ref.read(denialBridgeProvider).ambientDisplayFingerprintOnly) {
       return _AmbientLook.fingerprint;
     }
-    return ref.read(mobileWallpaperClientProvider) != null ||
-            ref.read(shellControllerProvider).ambientSurface != null
-        ? _AmbientLook.clock
-        : _AmbientLook.picture;
+    return switch (ref.read(shellSettingsProvider).lockScreen.alwaysOnContent) {
+      AlwaysOnContent.wallpaper => _AmbientLook.picture,
+      AlwaysOnContent.clock || AlwaysOnContent.app => _AmbientLook.clock,
+      null =>
+        ref.read(lockWallpaperClientProvider) != null ||
+                ref.read(shellControllerProvider).ambientSurface != null
+            ? _AmbientLook.clock
+            : _AmbientLook.picture,
+    };
   }
 
   /// deniald turns the output off once the picture is on screen, and lights
@@ -278,14 +308,17 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
       _reveal.value = 0.0;
     }
     fade.animateTo(1.0, curve: Motion.travel).then((_) async {
+      if (mounted && fade.value == 1.0) {
+        widget.onDarkened?.call();
+      }
       // If the depth mask cache was still warming (such as on the first lock
       // after a wallpaper change), wait briefly so the panel does not latch
       // the always-on frame without the subject focus.
       if (_look == _AmbientLook.picture) {
         await _LockDepthMaskCache.waitPending();
       }
-      // The last fade frame is drawn at the end of this one and handed to
-      // the display by the next.
+      // The last fade frame is drawn at the end of this one, and what came
+      // off beneath it by the next. deniald waits until both are shown.
       await SchedulerBinding.instance.endOfFrame;
       await SchedulerBinding.instance.endOfFrame;
       final bridge = ref.read(denialBridgeProvider);
@@ -403,7 +436,11 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
             scene = Stack(
               fit: StackFit.expand,
               children: [
-                const _LockBackdrop(),
+                _LockBackdrop(
+                  clientShown: _look == _AmbientLook.picture
+                      ? _clientShown
+                      : _clientUnderBlack,
+                ),
                 if (!desktop)
                   CustomPaint(
                     painter: _AmbientVeilPainter(
@@ -436,8 +473,9 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
                 if (!desktop)
                   Offstage(
                     offstage: !_ambientShown || _look != _AmbientLook.picture,
-                    child: const _LockDepthForeground(
+                    child: _LockDepthForeground(
                       spread: _ambientHaloSpread,
+                      ambient: _ambient,
                     ),
                   ),
                 _LockScreenPane(
@@ -527,21 +565,21 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
 /// How far the scene stays lit around the subject in the always-on picture.
 const double _ambientHaloSpread = 56.0;
 
-/// Black over the lock wallpaper while the panel goes to the always-on
-/// picture: the scene stays faintly behind the brighter subject.
 /// What the always-on picture keeps.
 enum _AmbientLook {
   /// The wallpaper, darkened, with its subject beside the time and the date.
   picture,
 
-  /// The time and the date on black: the wallpaper moves, so none of it
-  /// stays.
+  /// The time and the date on black, with the picture of an always-on app
+  /// deniald hands over.
   clock,
 
   /// Nothing but the fingerprint mark, which the shell draws above.
   fingerprint,
 }
 
+/// Black over the lock wallpaper while the panel goes to the always-on
+/// picture: the scene stays faintly behind the brighter subject.
 class _AmbientVeilPainter extends CustomPainter {
   _AmbientVeilPainter(this.ambient, {required this.black})
     : super(repaint: ambient);

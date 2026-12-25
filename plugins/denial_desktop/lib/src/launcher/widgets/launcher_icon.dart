@@ -5,6 +5,8 @@ import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'app_icon_slot.dart';
+
 /// An application's home icon at the size its parent gives it: the desktop
 /// icon file, or a local application's glyph in the accent color.
 ///
@@ -13,6 +15,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 class LauncherIcon extends StatelessWidget {
   const LauncherIcon({
     super.key,
+    this.app,
     this.iconPath,
     this.icon,
     this.rasterize = false,
@@ -21,11 +24,13 @@ class LauncherIcon extends StatelessWidget {
   LauncherIcon.of(HomeGridItem item, {Key? key, bool rasterize = false})
     : this(
         key: key,
+        app: item.app,
         iconPath: item.app?.iconPath,
         icon: item.localApp?.icon,
         rasterize: rasterize,
       );
 
+  final DesktopApp? app;
   final String? iconPath;
   final IconData? icon;
 
@@ -37,7 +42,14 @@ class LauncherIcon extends StatelessWidget {
   static const double glyphFraction = 72 / 85;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AppIconSlot(
+    app: app,
+    path: iconPath,
+    symbol: icon,
+    original: _original(context),
+  );
+
+  Widget _original(BuildContext context) {
     final glyph = icon;
     if (glyph == null) {
       return AppIconImage(iconPath: iconPath);

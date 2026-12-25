@@ -8,11 +8,11 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 
-part 'clock_grow_up.dart';
-part 'lock_clock_faces.dart';
+export 'package:denial_flutter_sdk/applications.dart' show HomeClockPart;
 
-/// The pieces of the clock face, for drawing them on separate layers.
-enum HomeClockPart { time, date, status }
+part 'clock_grow_up.dart';
+
+part 'lock_clock_faces.dart';
 
 class HomeClockWidget extends StatelessWidget {
   const HomeClockWidget({
