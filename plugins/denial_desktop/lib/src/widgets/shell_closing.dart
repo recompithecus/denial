@@ -20,6 +20,7 @@ class ShellClosingWord extends StatelessWidget {
     super.key,
     this.hint,
     this.scale = 1,
+    this.start = false,
   });
 
   final String text;
@@ -28,6 +29,10 @@ class ShellClosingWord extends StatelessWidget {
   /// What the word does, for the screen reader, beside the word itself.
   final String? hint;
   final double scale;
+
+  /// The word sits at its target's start, so a word that begins a line
+  /// lines up with the text above it; the target keeps its least width.
+  final bool start;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +72,9 @@ class ShellClosingWord extends StatelessWidget {
             child: Align(
               widthFactor: 1,
               heightFactor: 1,
+              alignment: start
+                  ? AlignmentDirectional.centerStart
+                  : Alignment.center,
               child: Text(
                 text,
                 maxLines: 1,

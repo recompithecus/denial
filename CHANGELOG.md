@@ -8,6 +8,10 @@ boundaries may change before 1.0.
 
 ### Added
 
+- Notifications can be answered where they stand: an action with the key
+  `inline-reply`, as on KDE, opens a text field on its card, in the banner,
+  the shade and the desktop's list. The app gets the words as
+  `NotificationReplied`. They stay on the card until the app has them.
 - `denial-flutter-engine` also provides `denial-flutter-dart`, the Dart
   version of its engine (3.14.3), in every package format. A Flutter app
   built with the stock SDK against the stock embedder API can depend on it

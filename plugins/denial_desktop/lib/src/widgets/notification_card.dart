@@ -140,6 +140,19 @@ class NotificationCard extends StatelessWidget {
                   MobileNotificationMetrics.of(context).detailsIcon) /
               2,
     );
+    // Over a line of word actions (and the word that clears the card) the
+    // control centres on that line instead of on the copy's corner.
+    final wordLine =
+        mobile &&
+        tokens.actionStyle == ShellNotificationActionStyle.words &&
+        ((showActions && namedActions.isNotEmpty && onAction != null) ||
+            (words && (onHide != null || onDismiss != null)));
+    final cornerBottom = wordLine
+        ? visual(
+            tokens.verticalContentInset +
+                (tokens.actionHeight - tokens.detailsExtent) / 2,
+          )
+        : cornerOffset;
     final decoration = DecoratedBox(
       decoration: _surfaceDecoration(context, panelSurface, radius),
       child: Padding(
@@ -171,7 +184,7 @@ class NotificationCard extends StatelessWidget {
               if (corner != null)
                 Positioned(
                   right: cornerOffset,
-                  bottom: cornerOffset,
+                  bottom: cornerBottom,
                   child: corner,
                 ),
               ?topCross,
@@ -341,19 +354,27 @@ class NotificationCard extends StatelessWidget {
           ),
           if (mobile &&
               tokens.actionStyle == ShellNotificationActionStyle.words)
-            _NotificationWordActions(
-              actions: [
-                if (named)
-                  for (final action in namedActions)
-                    (
-                      label: action.label.isEmpty ? action.key : action.label,
-                      onPressed: () => onAction!(action.key),
-                    ),
-              ],
-              trailing: closing,
+            _actions(
+              named: named,
+              builder: (context, press) => _NotificationWordActions(
+                actions: [
+                  if (named)
+                    for (final action in namedActions)
+                      (
+                        label: action.label.isEmpty ? action.key : action.label,
+                        onPressed: () => press(action.key),
+                      ),
+                ],
+                trailing: closing,
+              ),
             )
           else ...[
-            if (named) _filledActions(context, namedActions),
+            if (named)
+              _actions(
+                named: named,
+                builder: (context, press) =>
+                    _filledActions(context, namedActions, press),
+              ),
             if (closing != null)
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -364,6 +385,20 @@ class NotificationCard extends StatelessWidget {
       ],
     );
   }
+
+  /// The actions [builder] draws, or the reply field one of them opened. The
+  /// key keeps the field through an update that adds a line above it.
+  Widget _actions({
+    required bool named,
+    required Widget Function(BuildContext context, ValueChanged<String> press)
+    builder,
+  }) => _NotificationActions(
+    key: const ValueKey('actions'),
+    notification: notification,
+    mobile: mobile,
+    onAction: named ? onAction! : (_) {},
+    builder: builder,
+  );
 
   /// The word where the cross was ([ShellClosingTokens.words]): "Hide" on a
   /// banner, "Clear all" on a stacked group, "Clear" on a card.
@@ -380,6 +415,7 @@ class NotificationCard extends StatelessWidget {
         text: l10n.notificationHide,
         hint: l10n.notificationHideLabel,
         scale: scale,
+        start: true,
         onPressed: onHide,
       );
     }
@@ -393,6 +429,7 @@ class NotificationCard extends StatelessWidget {
           ? l10n.notificationDismiss
           : l10n.notificationGroupClearAllLabel(stack.members.length, appName),
       scale: scale,
+      start: true,
       onPressed: onDismiss,
     );
   }
@@ -401,12 +438,11 @@ class NotificationCard extends StatelessWidget {
   Widget _filledActions(
     BuildContext context,
     List<DesktopNotificationAction> namedActions,
+    ValueChanged<String> press,
   ) {
     final visual = MobileUiMetrics.of(context).visual;
     return SizedBox(
-      height: mobile
-          ? visual(MobileNotificationMetrics.of(context).actionHeight)
-          : 34,
+      height: _NotificationActionsMetrics.height(context, mobile: mobile),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: namedActions.length,
@@ -420,12 +456,13 @@ class NotificationCard extends StatelessWidget {
           return _NotificationActionButton(
             label: action.label.isEmpty ? action.key : action.label,
             mobile: mobile,
-            fontSize: mobile
-                ? MobileNotificationMetrics.of(context).actionFontSize
-                : 12,
+            fontSize: _NotificationActionsMetrics.fontSize(
+              context,
+              mobile: mobile,
+            ),
             visualScale: mobile ? visual(1) : 1,
             textColor: mobile ? context.shellColors.textPrimary : null,
-            onPressed: () => onAction!(action.key),
+            onPressed: () => press(action.key),
           );
         },
       ),

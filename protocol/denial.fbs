@@ -154,7 +154,13 @@ enum ShellActionKind : ubyte {
   // A full-screen screenshot was just captured; the shell may show it.
   ScreenshotCaptured = 18,
   // Settings asked for the tablet lock screen editor.
-  LockScreenEditor = 19
+  LockScreenEditor = 19,
+  // A screenshot waits for the shell. The shell hides what must stay out of
+  // it, then answers with the system command ScreenshotPrepared and the
+  // envelope's request_id. Region selections ask with ScreenshotRegion.
+  ScreenshotPending = 20,
+  // A screenshot was written to disk; `screenshot` says where and what.
+  ScreenshotSaved = 21
 }
 
 enum KeyboardCommandKind : ubyte {
@@ -312,7 +318,9 @@ enum DesktopNotificationUrgency : ubyte {
 enum DesktopNotificationCommandKind : ubyte {
   Dismiss = 0,
   InvokeAction = 1,
-  InvokeDefault = 2
+  InvokeDefault = 2,
+  // The user's answer, typed on a notification with an `inline-reply` action.
+  Reply = 3
 }
 
 enum XEmbedTrayEventKind : ubyte {
@@ -744,6 +752,22 @@ table WindowEvent {
   action:WindowActionKind = Minimize;
 }
 
+// A screenshot file, as ScreenshotSaved reports it.
+table SavedScreenshot {
+  // Absolute path of the PNG.
+  path:string;
+  // What it shows, in scene logical pixels.
+  rect:WireRect;
+  // Image pixels per logical pixel.
+  scale:double = 1.0;
+  pixel_width:uint;
+  pixel_height:uint;
+  // The clipboard history item that holds the image; 0 when none does.
+  clipboard_item_id:ulong;
+  // Taken from a region selection rather than the whole screen.
+  region:bool;
+}
+
 table ShellAction {
   action:ShellActionKind = Applications;
   monitor_id:long = -1;
@@ -751,6 +775,8 @@ table ShellAction {
   texture_id:long;
   // WorkspaceChanged only. One-based and scoped by monitor_id.
   workspace_id:uint = 1;
+  // ScreenshotSaved only. monitor_id is the selection's output for a region.
+  screenshot:SavedScreenshot;
 }
 
 // Rust-authoritative software cursor state. Flutter cursor intents and
@@ -1075,6 +1101,9 @@ table DesktopNotification {
   // False for notifications the user can't dismiss; they leave only when the
   // app closes them.
   clearable:bool = true;
+  // How many replies its app has taken. The shell keeps what the user typed
+  // until this rises or the notification closes.
+  answered:uint;
 }
 
 table DesktopNotificationEvent {
@@ -1088,6 +1117,8 @@ table DesktopNotificationCommand {
   kind:DesktopNotificationCommandKind = Dismiss;
   notification_id:uint;
   action_key:string;
+  // For Reply only.
+  reply_text:string;
 }
 
 // A bounded snapshot of one legacy XEmbed icon hosted inside Xwayland. Pixels

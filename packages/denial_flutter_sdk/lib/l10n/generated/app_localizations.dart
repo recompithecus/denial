@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -250,6 +253,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag to select an area · Esc to cancel'**
   String get screenshotSelectionHint;
+
+  /// Action on the preview card shown after a screenshot: open the screenshot in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get screenshotPreviewEdit;
+
+  /// Action on the preview card shown after a screenshot: open the editor at its Share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get screenshotPreviewShare;
+
+  /// Action on the preview card shown after a screenshot: delete the file.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenshotPreviewDelete;
+
+  /// Shown for four seconds after the preview card's Delete, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot deleted'**
+  String get screenshotPreviewDeleted;
+
+  /// Restores a screenshot just deleted from the preview card.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get screenshotPreviewUndo;
+
+  /// Accessibility label of the preview card's thumbnail, which opens the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit screenshot'**
+  String get screenshotPreviewEditThumbnail;
 
   /// English UI text for anchorBottomCenter.
   ///
@@ -1888,6 +1927,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Progress: {percent}%'**
   String notificationProgress(int percent);
+
+  /// Button that sends the words typed in the reply field of a notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get notificationReplySend;
 
   /// English UI text for notificationSemantics.
   ///

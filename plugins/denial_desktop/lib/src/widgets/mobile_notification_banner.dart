@@ -2,7 +2,10 @@ part of 'notification_banner.dart';
 
 /// A single mobile heads-up card. The top inset travels with the card, so its
 /// starting position is above the screen rather than clipped at the safe area.
-class MobileNotificationBannerView extends StatefulWidget {
+///
+/// While the user types on it ([notificationRepliesProvider]) it stays, whatever
+/// time it had left and whatever else arrives.
+class MobileNotificationBannerView extends ConsumerStatefulWidget {
   const MobileNotificationBannerView({
     required this.notification,
     required this.onHide,
@@ -23,16 +26,29 @@ class MobileNotificationBannerView extends StatefulWidget {
   final bool Function(int, String)? onAction;
 
   @override
-  State<MobileNotificationBannerView> createState() =>
+  ConsumerState<MobileNotificationBannerView> createState() =>
       _MobileNotificationBannerViewState();
 }
 
 class _MobileNotificationBannerViewState
-    extends State<MobileNotificationBannerView> {
+    extends ConsumerState<MobileNotificationBannerView> {
   Timer? _timeout;
   bool _ready = false;
   double _verticalDrag = 0;
   double _horizontalDrag = 0;
+
+  /// The one on screen. It can be another than the widget's while he types.
+  int? _shown;
+
+  bool get _typing {
+    final typing = ref.read(notificationRepliesProvider);
+    return typing != null && typing == _shown;
+  }
+
+  void _hide(int id) {
+    ref.read(notificationRepliesProvider.notifier).close(id);
+    widget.onHide(id);
+  }
 
   @override
   void initState() {
@@ -57,6 +73,7 @@ class _MobileNotificationBannerViewState
 
   void _armTimeout() {
     _timeout?.cancel();
+    if (_typing) return;
     final notification = widget.notification;
     // A critical banner, such as a call ringing, stays until it is closed.
     if (notification == null ||
@@ -71,7 +88,15 @@ class _MobileNotificationBannerViewState
 
   @override
   Widget build(BuildContext context) {
-    final notification = widget.notification;
+    ref.listen(notificationRepliesProvider, (_, _) => _armTimeout());
+    final typing = ref.watch(notificationRepliesProvider);
+    final held = typing != null && typing == _shown
+        ? ref.watch(
+            desktopNotificationsProvider.select((state) => state.active[typing]),
+          )
+        : null;
+    final notification = held ?? widget.notification;
+    _shown = notification?.id;
     final padding = MediaQuery.viewPaddingOf(context);
     final top = MobileUiMetrics.belowStatusBar(context) + 8;
     final duration =
@@ -154,7 +179,7 @@ class _MobileNotificationBannerViewState
     final interactive = widget.interactive;
     final card = RepaintBoundary(
       child: Semantics(
-        onDismiss: interactive ? () => widget.onHide(notification.id) : null,
+        onDismiss: interactive ? () => _hide(notification.id) : null,
         child: GestureDetector(
           onVerticalDragStart: interactive
               ? (_) {
@@ -169,7 +194,7 @@ class _MobileNotificationBannerViewState
               ? (event) {
                   if (_verticalDrag < -24 ||
                       (event.primaryVelocity ?? 0) < -300) {
-                    widget.onHide(notification.id);
+                    _hide(notification.id);
                   } else {
                     _armTimeout();
                   }
@@ -189,7 +214,12 @@ class _MobileNotificationBannerViewState
               ? (event) {
                   if (_horizontalDrag.abs() > 64 ||
                       (event.primaryVelocity ?? 0).abs() > 500) {
-                    widget.onDismiss?.call(notification.id);
+                    // With words on it, it goes to the list and keeps them.
+                    if (_typing) {
+                      _hide(notification.id);
+                    } else {
+                      widget.onDismiss?.call(notification.id);
+                    }
                   }
                   _armTimeout();
                 }
@@ -201,7 +231,7 @@ class _MobileNotificationBannerViewState
             announce: true,
             floating: true,
             // "Hide" hides it and leaves it in the list; a swipe aside clears.
-            onHide: interactive ? () => widget.onHide(notification.id) : null,
+            onHide: interactive ? () => _hide(notification.id) : null,
             previewMode: widget.previewMode,
             onDismiss: interactive && widget.onDismiss != null
                 ? () => widget.onDismiss!(notification.id)

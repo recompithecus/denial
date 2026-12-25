@@ -59,6 +59,10 @@ use generated::denial::wire as fb;
 mod decode;
 #[path = "wire/encode.rs"]
 mod encode;
+#[path = "wire/screenshot_notices.rs"]
+mod screenshot_notices;
+
+pub use screenshot_notices::SavedScreenshot;
 
 use decode::validate_notification_event;
 use encode::{encode_display_layout, encode_windows_response};
@@ -535,6 +539,10 @@ pub enum NotificationCommand {
     },
     InvokeDefault {
         notification_id: u32,
+    },
+    Reply {
+        notification_id: u32,
+        text: String,
     },
 }
 

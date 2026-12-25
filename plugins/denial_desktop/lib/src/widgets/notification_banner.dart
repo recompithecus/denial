@@ -1,9 +1,11 @@
 import 'package:denial_flutter_sdk/shell_icons.dart';
+import 'package:denial_desktop/src/state/notification_replies.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
     show
         GestureDisposition,
@@ -22,6 +24,7 @@ import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell.dart' show fitsUtf8ByteLimit;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart'
     show MprisPlaybackState, mediaPlayerServiceProvider;
@@ -44,9 +47,13 @@ import 'package:denial_flutter_sdk/rendering.dart'
     show FadeSnapshot, WindowBackdropCache, WindowBackdropSlice;
 
 import 'shade/shade_backdrop_scene.dart';
+import 'screenshot_preview/screenshot_preview_controller.dart';
+import 'screenshot_preview/screenshot_preview_slot.dart';
+import 'shade/shade_reference_geometry.dart';
 import '../state/phone_desk.dart';
 
 part 'notification_card.dart';
+part 'notification_reply.dart';
 part 'notification_card_copy.dart';
 part 'notification_reveal.dart';
 part 'notification_card_controls.dart';
@@ -108,6 +115,7 @@ class NotificationBannerLayer extends ConsumerWidget {
             : layout?.shellScaleOf(mainOutput.monitorId) ?? 1.0,
       ),
     );
+    final preview = ref.watch(screenshotPreviewProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -138,20 +146,31 @@ class NotificationBannerLayer extends ConsumerWidget {
                         rect: localRect,
                         child: Align(
                           alignment: placement.anchor.alignment,
-                          child: SizedBox(
-                            width: rect.width,
-                            child: NotificationBannerView(
-                              notifications: notifications,
-                              previewMode: previewMode,
-                              interactive: !locked,
-                              entryOffset: _notificationEntryOffset(
-                                placement.anchor,
+                          // Banners stack above the screenshot preview card.
+                          child: _ColumnGap(
+                            top: placement.anchor.vertical < 0,
+                            gap: screenshotPreviewColumnInset(
+                              preview,
+                              monitorId: mainOutput?.monitorId,
+                              outputRect: output,
+                              shellScale: shellScale,
+                              placement: placement,
+                            ),
+                            child: SizedBox(
+                              width: rect.width,
+                              child: NotificationBannerView(
+                                notifications: notifications,
+                                previewMode: previewMode,
+                                interactive: !locked,
+                                entryOffset: _notificationEntryOffset(
+                                  placement.anchor,
+                                ),
+                                onHide: controller.hideBanner,
+                                onDismiss: controller.dismiss,
+                                onDefaultAction: (id) =>
+                                    openNotification(ref, id),
+                                onAction: controller.invokeAction,
                               ),
-                              onHide: controller.hideBanner,
-                              onDismiss: controller.dismiss,
-                              onDefaultAction: (id) =>
-                                  openNotification(ref, id),
-                              onAction: controller.invokeAction,
                             ),
                           ),
                         ),
@@ -168,7 +187,27 @@ class NotificationBannerLayer extends ConsumerWidget {
   }
 }
 
-class NotificationBannerView extends StatefulWidget {
+/// Moves the banner column [gap] away from its corner, in step with a
+/// banner's motion.
+class _ColumnGap extends StatelessWidget {
+  const _ColumnGap({required this.top, required this.gap, required this.child});
+
+  final bool top;
+  final double gap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedPadding(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Motion.notificationBanner,
+    curve: Curves.fastOutSlowIn,
+    padding: top ? EdgeInsets.only(top: gap) : EdgeInsets.only(bottom: gap),
+    child: child,
+  );
+}
+
+class NotificationBannerView extends ConsumerStatefulWidget {
   const NotificationBannerView({
     required this.notifications,
     super.key,
@@ -193,10 +232,12 @@ class NotificationBannerView extends StatefulWidget {
   final bool Function(int notificationId, String actionKey)? onAction;
 
   @override
-  State<NotificationBannerView> createState() => _NotificationBannerViewState();
+  ConsumerState<NotificationBannerView> createState() =>
+      _NotificationBannerViewState();
 }
 
-class _NotificationBannerViewState extends State<NotificationBannerView> {
+class _NotificationBannerViewState
+    extends ConsumerState<NotificationBannerView> {
   static const int _maxPresentedNotifications =
       DesktopNotificationsState.maxVisibleBanners * 2;
 
@@ -223,8 +264,24 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
     _synchronizeNotifications();
   }
 
+  /// The banner that the user types on stays until the field closes. Then it
+  /// has its full time once more.
+  void _typingChanged(int? before, int? now) {
+    _hideTimers.remove(now)?.cancel();
+    setState(_synchronizeNotifications);
+    for (final entry in _displayed) {
+      if (entry.visible && entry.notification.id == before) {
+        _armHide(entry.notification);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      notificationRepliesProvider,
+      (before, now) => _typingChanged(before, now),
+    );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.notificationBanner;
@@ -252,7 +309,16 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
   void _synchronizeNotifications() {
     final incoming = widget.notifications
         .take(DesktopNotificationsState.maxVisibleBanners)
-        .toList(growable: false);
+        .toList();
+    final typing = ref.read(notificationRepliesProvider);
+    if (typing != null &&
+        incoming.every((notification) => notification.id != typing) &&
+        _displayed.any(
+          (entry) => entry.visible && entry.notification.id == typing,
+        )) {
+      final held = ref.read(desktopNotificationsProvider).active[typing];
+      if (held != null) incoming.add(held);
+    }
     final incomingIds = incoming.map((notification) => notification.id).toSet();
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -325,7 +391,7 @@ class _NotificationBannerViewState extends State<NotificationBannerView> {
     final id = notification.id;
     _hideTimers.remove(id)?.cancel();
     final duration = notification.bannerDuration;
-    if (duration == null) return;
+    if (duration == null || id == ref.read(notificationRepliesProvider)) return;
     _hideTimers[id] = Timer(duration, () {
       _hideTimers.remove(id);
       if (mounted) widget.onHide?.call(id);

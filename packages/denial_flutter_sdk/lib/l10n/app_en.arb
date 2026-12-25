@@ -112,6 +112,30 @@
   "@screenshotSelectionHint": {
     "description": "Instruction shown while selecting a desktop screenshot region."
   },
+  "screenshotPreviewEdit": "Edit",
+  "@screenshotPreviewEdit": {
+    "description": "Action on the preview card shown after a screenshot: open the screenshot in the editor."
+  },
+  "screenshotPreviewShare": "Share",
+  "@screenshotPreviewShare": {
+    "description": "Action on the preview card shown after a screenshot: open the editor at its Share sheet."
+  },
+  "screenshotPreviewDelete": "Delete",
+  "@screenshotPreviewDelete": {
+    "description": "Action on the preview card shown after a screenshot: delete the file."
+  },
+  "screenshotPreviewDeleted": "Screenshot deleted",
+  "@screenshotPreviewDeleted": {
+    "description": "Shown for four seconds after the preview card's Delete, with Undo."
+  },
+  "screenshotPreviewUndo": "Undo",
+  "@screenshotPreviewUndo": {
+    "description": "Restores a screenshot just deleted from the preview card."
+  },
+  "screenshotPreviewEditThumbnail": "Edit screenshot",
+  "@screenshotPreviewEditThumbnail": {
+    "description": "Accessibility label of the preview card's thumbnail, which opens the editor."
+  },
   "anchorBottomCenter": "Bottom center",
   "@anchorBottomCenter": {
     "description": "English UI text for anchorBottomCenter."
@@ -1505,6 +1529,10 @@
         "type": "int"
       }
     }
+  },
+  "notificationReplySend": "Send",
+  "@notificationReplySend": {
+    "description": "Button that sends the words typed in the reply field of a notification."
   },
   "notificationSemantics": "{applicationName}: {summary}",
   "@notificationSemantics": {

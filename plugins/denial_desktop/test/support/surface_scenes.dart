@@ -177,9 +177,21 @@ final _now = DateTime(2026, 12, 20, 9, 41);
 class _Shell extends ReferenceShellController {
   @override
   ReferenceShellState build() => ReferenceShellState.initial(
-    ShellState(windows: const [], windowSnapshotSequence: 0, locked: false),
+    ShellState(
+      windows: const [],
+      windowSnapshotSequence: 0,
+      locked: ref.watch(_lockedProvider),
+    ),
   );
 }
+
+class _Locked extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void lock() => state = true;
+}
+
+final _lockedProvider = NotifierProvider<_Locked, bool>(_Locked.new);
 
 class _Host implements HomeGridHost {
   @override
@@ -212,10 +224,58 @@ class _Grid extends HomeGridController {
 /// `dismiss:id`, `history:id`, `group:key` or `hide:id`. A test clears it.
 final surfaceCleared = <String>[];
 
+/// The replies a scene handed to deniald, and whether it can take them. A test
+/// clears it.
+final surfaceReplies = <(int, String)>[];
+bool surfaceTakesReplies = true;
+
 class _Notes extends DesktopNotificationsController {
   _Notes(this.notes, {this.preview = NotificationPreviewMode.full});
   final List<DesktopNotification> notes;
   final NotificationPreviewMode preview;
+
+  /// Deniald shows [note], new or once more. It takes the banner when it alerts.
+  void shows(DesktopNotification note) {
+    final others = state.history.where((it) => it.notification.id != note.id);
+    state = state.copyWith(
+      active: {...state.active, note.id: note},
+      history: [
+        DesktopNotificationRecord(notification: note, sequence: 99, unread: true),
+        ...others,
+      ],
+      bannerQueue: [
+        if (note.alert) note.id,
+        ...state.bannerQueue.where((id) => !note.alert || id != note.id),
+      ],
+    );
+  }
+
+  /// Deniald closes one.
+  void closes(int id) => state = state.copyWith(
+    active: {...state.active}..remove(id),
+    history: [
+      ...state.history.where((it) => it.notification.id != id),
+    ],
+    bannerQueue: [...state.bannerQueue.where((other) => other != id)],
+  );
+
+  @override
+  bool invokeAction(int notificationId, String actionKey) {
+    surfaceCleared.add('action:$notificationId:$actionKey');
+    return true;
+  }
+
+  @override
+  bool invokeDefaultAction(int notificationId) {
+    surfaceCleared.add('open:$notificationId');
+    return true;
+  }
+
+  @override
+  bool reply(int notificationId, String text) {
+    if (surfaceTakesReplies) surfaceReplies.add((notificationId, text));
+    return surfaceTakesReplies;
+  }
 
   @override
   bool dismiss(int notificationId) {
@@ -313,6 +373,8 @@ DesktopNotification _note(
   String groupKey = '',
   List<DesktopNotificationAction> actions = const [],
   int minutesAgo = 0,
+  bool alert = true,
+  int answered = 0,
 }) => DesktopNotification(
   id: id,
   sender: app,
@@ -338,6 +400,8 @@ DesktopNotification _note(
   progress: 0,
   hasProgress: false,
   expireTimeoutMs: expireTimeoutMs,
+  alert: alert,
+  answered: answered,
   groupKey: groupKey,
   timeMs: _now.subtract(Duration(minutes: minutesAgo)).millisecondsSinceEpoch,
 );
@@ -767,7 +831,8 @@ SurfaceScene lockOfScene(
   then: null,
 );
 
-/// A note from [app] with [actions], [minutesAgo] old.
+/// A note from [app] with [actions], [minutesAgo] old; one that [opens]
+/// its app has a default action.
 DesktopNotification surfaceNote(
   int id,
   String app,
@@ -775,17 +840,93 @@ DesktopNotification surfaceNote(
   String body, {
   List<String> actions = const [],
   int minutesAgo = 0,
+  bool opens = false,
 }) => _note(
   id,
   app,
   summary,
   body,
   actions: [
+    if (opens) const DesktopNotificationAction(key: 'default', label: ''),
     for (final (index, label) in actions.indexed)
       DesktopNotificationAction(key: 'a$index', label: label),
   ],
   minutesAgo: minutesAgo,
 );
+
+/// A chat that he can answer on its card.
+DesktopNotification surfaceChatNote(
+  int id,
+  String summary,
+  String body, {
+  bool alert = true,
+  int answered = 0,
+}) => _note(
+  id,
+  'Messages',
+  summary,
+  body,
+  expireTimeoutMs: -1,
+  groupKey: summary,
+  alert: alert,
+  answered: answered,
+  actions: const [
+    DesktopNotificationAction(
+      key: DesktopNotificationAction.replyKey,
+      label: 'Reply',
+    ),
+    DesktopNotificationAction(key: 'done', label: 'Done'),
+  ],
+);
+
+/// The shell's own banner, with nothing on it before [surfaceShows].
+SurfaceScene get bannerLayer => (
+  name: 'banner-layer',
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(() => _Notes(const [])),
+  ],
+  build: (size, props) => const NotificationBannerLayer(mobile: true),
+  then: null,
+);
+
+_Notes _notesOf(WidgetTester tester) =>
+    ProviderScope.containerOf(
+          tester.element(find.byKey(surfaceBoard)),
+        ).read(desktopNotificationsProvider.notifier)
+        as _Notes;
+
+/// Deniald shows [note] in the scene on screen.
+Future<void> surfaceShows(WidgetTester tester, DesktopNotification note) async {
+  _notesOf(tester).shows(note);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// The keyboard stands [extent] pixels up in the scene on screen.
+Future<void> surfaceKeyboard(WidgetTester tester, double extent) async {
+  ProviderScope.containerOf(
+    tester.element(find.byKey(surfaceBoard)),
+  ).read(referenceShellProvider.notifier).reportEdgePanelExtent(extent);
+  await tester.pump();
+  await tester.pump();
+}
+
+/// The session of the scene on screen locks.
+Future<void> surfaceLocks(WidgetTester tester) async {
+  ProviderScope.containerOf(
+    tester.element(find.byKey(surfaceBoard)),
+  ).read(_lockedProvider.notifier).lock();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// Deniald closes [id] in the scene on screen.
+Future<void> surfaceCloses(WidgetTester tester, int id) async {
+  _notesOf(tester).closes(id);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
 
 /// One notification from each of [apps] apps, the first the newest.
 List<DesktopNotification> surfaceApps(int apps) => [

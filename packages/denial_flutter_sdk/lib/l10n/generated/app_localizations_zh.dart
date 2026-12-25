@@ -92,6 +92,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get screenshotSelectionHint => '拖动以选择区域 · 按 Esc 取消';
 
   @override
+  String get screenshotPreviewEdit => '编辑';
+
+  @override
+  String get screenshotPreviewShare => '分享';
+
+  @override
+  String get screenshotPreviewDelete => '删除';
+
+  @override
+  String get screenshotPreviewDeleted => '截图已删除';
+
+  @override
+  String get screenshotPreviewUndo => '撤销';
+
+  @override
+  String get screenshotPreviewEditThumbnail => '编辑截图';
+
+  @override
   String get anchorBottomCenter => '底部居中';
 
   @override
@@ -1016,6 +1034,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String notificationProgress(int percent) {
     return '进度：$percent%';
   }
+
+  @override
+  String get notificationReplySend => '发送';
 
   @override
   String notificationSemantics(String applicationName, String summary) {
