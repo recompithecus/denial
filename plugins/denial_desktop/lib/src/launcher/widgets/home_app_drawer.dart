@@ -26,6 +26,7 @@ import '../../widgets/edge_panel_layer.dart' show KeyboardRide;
 import '../../widgets/mobile_ui_metrics.dart';
 import '../home_drawer_reflow.dart';
 import '../home_drawer_search.dart';
+import '../home_grid_geometry.dart' show homeIconSizeProvider;
 import 'home_drawer_metrics.dart';
 import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
