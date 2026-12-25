@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:denial_desktop/src/launcher/app_menu_style.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,9 @@ void main() {
           },
       ],
       'curves': curves(),
+      // The shell's own values no theme token holds yet, read from the
+      // widgets that draw them, so the sheet never keeps a copy.
+      'shell': {'destructive': hex(AppMenuStyle.destructive)},
       'user': userLayerJson,
     };
     final file = File('$_out/shell-tokens.json')
