@@ -433,7 +433,10 @@ whole multi-monitor scene. Register interactive overlay bounds with
 its attention indicator; application-supplied icon colors remain intact.
 Subscribe to `trayItemIds` and pass an ordered `itemIds` subset to
 `buildSystemTray` when splitting tray icons between inline and overflow areas.
-Omitting the subset renders all items; removed IDs are ignored. Keep activation
+Omitting the subset renders all items; removed IDs are ignored. A
+`ShellTrayItemScope` around it lays the items out as the surface wants them, and
+`trayWantsAttention` says whether one of them asks for the user. `doNotDisturb`
+is read-only. Keep activation
 and context menus in the shared renderer rather than duplicating native handling.
 
 `toggleDesktop()` and `desktopVisible` expose the reference desktop's temporary
@@ -670,7 +673,7 @@ them all:
 |---|---|---|
 | `ShellDashboardCard` | `dashboard.dart` | A card in the desktop's dashboard |
 | `ShellQuickTile` | `dashboard.dart` | A tile in the phone's quick settings |
-| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar and the desktop's strip-shaped top bar, for a state the user left on |
+| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar and the desktop's top bar where the theme makes it a line, for a state the user left on |
 | `ShellLauncherSource` | `launcher.dart` | Results in the launcher's search |
 | `ShellLockWidget` | `lock_screen.dart` | A widget on the lock screen |
 
@@ -1121,9 +1124,22 @@ test holds the shell's own code to this, with a named list of what is on.
 A widget that floats goes in a `ShellFloating`, outside anything that clips it
 to its shape, or takes `context.floatingShadow()` in a `ShellSurfaceDecoration`.
 
+`topBar` is the desktop's bar. Its `style` is `pills`, Denial's glass pill for
+each part, or `line`, one strip in the theme's ground whose parts move into a menu
+as it narrows; the lengths beside it (`item`, `itemInset`, `itemGap`, `edgeInset`,
+`groupGap`, `glyph`, `trayIcon`, `songWidth`, `menuWidth`, `menuRow`, `menuInset`,
+`menuGap`) are the line's. `dashboardAtTime` opens the dashboard beside the time,
+where the user chose no other place. The bar's edge, thickness and outputs are the
+user's settings, never a theme's. `components.topBar` named the shape before: a
+file that still has `cards` or `strip` gets `pills` or `line`, unless
+`topBar.style` says otherwise.
+
+`notifications.themeCorners` gives a phone's cards, groups and banners the theme's
+`radii.notification`, at the user's roundness, everywhere; false keeps Denial's
+own corners.
+
 `components` picks the shape of a whole part of the shell, each from a list the
-shell draws itself. `topBar` is `cards`, a glass card for each part, or `strip`,
-one strip in the theme's ground whose parts move into a menu as it narrows.
+shell draws itself.
 `keyboard` is the on-screen keyboard: `outlined`, Denial's own, or `flat`, caps
 without outlines in two tiers of fill, with line icons and a balloon joined to
 the held key, which takes its type, weights, corners and timing from the theme. Both have the same

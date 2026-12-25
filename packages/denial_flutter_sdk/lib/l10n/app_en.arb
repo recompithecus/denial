@@ -4934,6 +4934,18 @@
   "@settingsSystemBarUnavailable": {
     "description": "Message shown while display topology is unavailable."
   },
+  "systemBarDoNotDisturb": "Do Not Disturb",
+  "@systemBarDoNotDisturb": {
+    "description": "Shown in the system bar while Do Not Disturb is on."
+  },
+  "systemBarTrayApps": "Apps in the tray",
+  "@systemBarTrayApps": {
+    "description": "Heading over the tray''s apps in the system bar''s menu."
+  },
+  "systemBarMore": "More",
+  "@systemBarMore": {
+    "description": "Opens the system bar items that did not fit."
+  },
   "settingsTwoHours": "2 hours",
   "@settingsTwoHours": {
     "description": "English UI text for settingsTwoHours."

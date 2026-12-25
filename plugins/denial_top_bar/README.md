@@ -5,6 +5,6 @@ native reservation. The plugin reads layout preferences and declares its own
 edge, thickness, selected outputs and fullscreen/overview visibility policy.
 All platform access uses the public SDK. See [plugin development](../../docs/PLUGIN_DEVELOPMENT.md).
 
-The theme picks its shape (`components.topBar`): `cards`, or `strip`, in
-`lib/src/strip/`. The strip's layout is `planStrip` (`strip_plan.dart`), a pure
-function of its length; it also shows the composition's `ShellStatusMark`s.
+The theme picks its shape (`topBar.style`): `pills`, or `line`, in
+`lib/src/desktop_system_bar_line*.dart`. The line folds into a More menu as it
+narrows (`_LineMeasure`), and also shows the composition's `ShellStatusMark`s.

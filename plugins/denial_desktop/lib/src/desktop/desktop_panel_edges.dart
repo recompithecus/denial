@@ -1,11 +1,11 @@
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
-import 'package:denial_flutter_sdk/settings.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/default_shell/panel_composition.dart';
+import 'desktop_dashboard_place.dart';
 import 'desktop_workspace.dart';
 
 /// Where the pointer was when the strip above the windows let go of it.
@@ -66,9 +66,12 @@ class DesktopPanelEdgeTriggers extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final overlays = ref.watch(
-      shellSettingsProvider.select((settings) => settings.overlays),
+    final place = DesktopDashboardPlace.watch(
+      context,
+      ref,
+      outputRect: shellOutputRect,
     );
+    final overlays = place.overlays;
     final (:open, :resting) = ref.watch(
       desktopWorkspaceProvider.select(
         (state) => (
@@ -103,14 +106,7 @@ class DesktopPanelEdgeTriggers extends ConsumerWidget {
             overlays.launcher,
           )
         : Rect.zero;
-    final dashboard = shown(
-      DesktopMetrics.dashboardTriggerRect(
-        viewSize,
-        outputRect: shellOutputRect,
-        placement: overlays.dashboard,
-      ),
-      overlays.dashboard,
-    );
+    final dashboard = shown(place.trigger(viewSize), overlays.dashboard);
     void enter(Offset position, VoidCallback onOpen) {
       if (overWindows || pointer.arrivesAt(position)) {
         onOpen();
