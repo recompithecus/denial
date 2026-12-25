@@ -710,7 +710,8 @@ SurfaceScene lockOfScene(
   then: null,
 );
 
-/// A note from [app] with [actions], [minutesAgo] old.
+/// A note from [app] with [actions], [minutesAgo] old; one that [opens]
+/// its app has a default action.
 DesktopNotification surfaceNote(
   int id,
   String app,
@@ -718,12 +719,14 @@ DesktopNotification surfaceNote(
   String body, {
   List<String> actions = const [],
   int minutesAgo = 0,
+  bool opens = false,
 }) => _note(
   id,
   app,
   summary,
   body,
   actions: [
+    if (opens) const DesktopNotificationAction(key: 'default', label: ''),
     for (final (index, label) in actions.indexed)
       DesktopNotificationAction(key: 'a$index', label: label),
   ],
