@@ -1,0 +1,148 @@
+import 'package:denial_desktop/src/widgets/connectivity/mobile_data_usage.dart';
+import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart'
+    show QuickTileMeter;
+import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:test/test.dart';
+
+const _gb = 1000 * 1000 * 1000;
+
+void main() {
+  final l10n = AppLocalizationsEn();
+  const dataOn = MobileNetworkSnapshot(
+    modemPath: '/org/dmail',
+    enabled: true,
+    connected: true,
+    registered: true,
+    operatorName: 'T-Mobile',
+  );
+  const dataOff = MobileNetworkSnapshot(modemPath: '/org/dmail');
+
+  DataUsageSnapshot usage({
+    int total = 3200000000,
+    int limit = 10 * _gb,
+    DataUsageState state = DataUsageState.ok,
+  }) => DataUsageSnapshot(
+    available: true,
+    total: total,
+    limitBytes: limit,
+    warningBytes: 8 * _gb,
+    state: state,
+    cycleEnd: DateTime(2027, 1, 1),
+  );
+
+  MobileDataUsageLine? line(
+    DataUsageSnapshot usage, {
+    MobileNetworkSnapshot network = dataOn,
+  }) => mobileDataUsageLine(
+    network: network,
+    usage: usage,
+    l10n: l10n,
+    locale: 'en',
+  );
+
+  test('without divergence the tile keeps its usual line', () {
+    expect(line(const DataUsageSnapshot()), isNull);
+  });
+
+  test('a locked SIM or an off radio keeps its own line', () {
+    const locked = MobileNetworkSnapshot(
+      modemPath: '/org/dmail',
+      unlockRequired: 2,
+    );
+    expect(line(usage(), network: locked), isNull);
+    const radioOff = MobileNetworkSnapshot(
+      modemPath: '/org/dmail',
+      radioPowered: false,
+    );
+    expect(line(usage(), network: radioOff), isNull);
+  });
+
+  test('normal: what is left and a bar of what is used', () {
+    expect(
+      line(usage()),
+      const MobileDataUsageLine(
+        '6.8 GB left',
+        meter: QuickTileMeter(fraction: 0.32),
+      ),
+    );
+  });
+
+  test('warning: still what is left, the bar not red', () {
+    final shown = line(usage(total: 8 * _gb, state: DataUsageState.warning))!;
+    expect(shown.subtitle, '2 GB left');
+    expect(shown.meter, const QuickTileMeter(fraction: 0.8));
+  });
+
+  test('cut: "Off at 10 GB limit" and a red bar while data is off', () {
+    expect(
+      line(
+        usage(total: 10 * _gb, state: DataUsageState.cut),
+        network: dataOff,
+      ),
+      const MobileDataUsageLine(
+        'Off at 10 GB limit',
+        meter: QuickTileMeter(fraction: 1, atLimit: true),
+        cutOff: true,
+      ),
+    );
+  });
+
+  test('"Off" only when the link went down: cut but up reads still on', () {
+    final shown = line(usage(total: 10 * _gb, state: DataUsageState.cut))!;
+    expect(shown.subtitle, 'Limit reached, still on');
+    expect(shown.cutOff, isFalse);
+  });
+
+  test('reached, then the link goes down before divergence counts again', () {
+    final shown = line(
+      usage(total: 10 * _gb, state: DataUsageState.reached),
+      network: dataOff,
+    )!;
+    expect(shown.subtitle, 'Off at 10 GB limit');
+    expect(shown.cutOff, isTrue);
+  });
+
+  test('switched off but the session still up is not off yet', () {
+    const goingDown = MobileNetworkSnapshot(
+      modemPath: '/org/dmail',
+      connected: true,
+    );
+    final shown = line(
+      usage(total: 10 * _gb, state: DataUsageState.cut),
+      network: goingDown,
+    )!;
+    expect(shown.subtitle, 'Limit reached, still on');
+  });
+
+  test('reached: the limit could not turn data off', () {
+    expect(
+      line(usage(total: 10 * _gb, state: DataUsageState.reached)),
+      const MobileDataUsageLine(
+        'Limit reached, still on',
+        meter: QuickTileMeter(fraction: 1, atLimit: true),
+      ),
+    );
+  });
+
+  test('overridden: no limit until the cycle starts over', () {
+    expect(
+      line(usage(total: 10200000000, state: DataUsageState.overridden)),
+      const MobileDataUsageLine(
+        'No limit until Jan 1',
+        meter: QuickTileMeter(fraction: 1),
+      ),
+    );
+  });
+
+  test('turned off by hand before the limit: Off, with the bar', () {
+    expect(
+      line(usage(), network: dataOff),
+      const MobileDataUsageLine('Off', meter: QuickTileMeter(fraction: 0.32)),
+    );
+  });
+
+  test('no limit: what is used, no bar', () {
+    expect(line(usage(limit: 0)), const MobileDataUsageLine('3.2 GB used'));
+  });
+}
