@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/live_settings_page.dart';
+import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
+import 'package:denial_flutter_sdk/shell.dart';
+import 'package:denial_flutter_sdk/state.dart';
+import 'package:denial_quota/denial_quota.dart';
 import 'package:denial_quota/src/quota_controller.dart';
 import 'package:denial_quota/src/quota_glyphs.dart';
 import 'package:denial_quota/src/quota_press.dart';
@@ -11,6 +16,7 @@ import 'package:denial_quota/src/quota_reading.dart';
 import 'package:denial_quota/src/quota_router.dart';
 import 'package:denial_quota/src/quota_rows.dart';
 import 'package:denial_quota/src/quota_tile.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,7 +92,22 @@ class _Router {
   }
 }
 
-ProviderContainer _container(_Router router, {DateTime Function()? clock}) {
+class _Bridge extends DenialBridge {
+  String published = '';
+  final events = StreamController<DenialPluginPageEvent>.broadcast(sync: true);
+
+  @override
+  void publishSettingsPages(String pagesJson) => published = pagesJson;
+
+  @override
+  Stream<DenialPluginPageEvent> get pluginPageEvents => events.stream;
+}
+
+ProviderContainer _container(
+  _Router router, {
+  DateTime Function()? clock,
+  DenialBridge? bridge,
+}) {
   final container = ProviderContainer(
     overrides: [
       routerAddressProvider.overrideWithValue(
@@ -94,6 +115,7 @@ ProviderContainer _container(_Router router, {DateTime Function()? clock}) {
       ),
       routerTransportProvider.overrideWithValue(router.call),
       quotaClockProvider.overrideWithValue(clock ?? () => now),
+      if (bridge != null) denialBridgeProvider.overrideWithValue(bridge),
     ],
   );
   addTearDown(container.dispose);
@@ -537,6 +559,40 @@ void main() {
     expect(offline.reading, isNotNull);
     watch.close();
     await tester.pump();
+  });
+
+  testWidgets('the page reads the router only while Settings shows it', (
+    tester,
+  ) async {
+    final router = _Router();
+    final bridge = _Bridge();
+    addTearDown(bridge.events.close);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: _container(router, bridge: bridge),
+        child: const ShellSettingsPagesBinding(
+          pages: [QuotaSettingsPage()],
+          child: SizedBox.shrink(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(minutes: 10));
+    expect(router.reads, 0);
+    expect(bridge.published, contains('Reading quota'));
+    expect(bridge.published, contains('denial_quota.routerUrl'));
+
+    bridge.events.add(const DenialPluginPagesRead());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(router.reads, 1);
+    expect(bridge.published, contains('Now on work'));
+
+    // Settings went away: twelve seconds later nobody reads any more.
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pump(const Duration(minutes: 10));
+    expect(router.reads, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('a router URL is http or https with a host', () {
