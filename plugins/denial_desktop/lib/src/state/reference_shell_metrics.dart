@@ -293,6 +293,8 @@ class ReferenceShellMetrics {
   /// on the screen's bottom edge, or on the keyboard as far as it is open,
   /// centred across, never above the status bar. The strip it keeps empty
   /// for the home gesture goes under the keyboard, which is drawn over it.
+  /// One that `fillsScreen` may reach the screen's top (`SystemOverlayHints`)
+  /// and stays as it is: it lays its card out around the keyboard itself.
   static Rect systemOverlayRect(
     Size viewSize,
     Size surface,
@@ -300,6 +302,7 @@ class ReferenceShellMetrics {
     bool stripOverHalves = false,
     required bool shortcuts,
     required OskShape shape,
+    bool fillsScreen = false,
   }) {
     final bottom = edgePanelRect(
       viewSize,
@@ -308,8 +311,12 @@ class ReferenceShellMetrics {
       shortcuts: shortcuts,
       shape: shape,
     ).top;
-    final under = systemOverlayGestureStrip * keyboardProgress.clamp(0.0, 1.0);
-    final top = statusBarHeight.clamp(0.0, bottom).toDouble();
+    final under = fillsScreen
+        ? 0.0
+        : systemOverlayGestureStrip * keyboardProgress.clamp(0.0, 1.0);
+    final top = fillsScreen
+        ? 0.0
+        : statusBarHeight.clamp(0.0, bottom).toDouble();
     return Rect.fromLTWH(
       (viewSize.width - surface.width) / 2.0,
       (bottom + under - surface.height).clamp(top, double.infinity).toDouble(),
