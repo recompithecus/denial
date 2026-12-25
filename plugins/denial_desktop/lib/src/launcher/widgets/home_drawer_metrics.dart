@@ -138,10 +138,20 @@ class HomeDrawerMetrics {
     return labels ? icon + labelGap + 2 * line : icon;
   }
 
-  /// Where a tile at [tile] draws its icon, in the same coordinates.
-  Rect iconRectIn(Rect tile) => ownTiles
-      ? Rect.fromLTWH(tile.center.dx - icon / 2, tile.top, icon, icon)
-      : HomeTileMetrics.iconRectIn(tile);
+  /// How wide an own tile draws its icon in its [icon] box while home draws
+  /// one [homeIconSize] wide: the user's icon size scales the theme's too.
+  double ownIconSize(double homeIconSize) =>
+      icon * homeIconSize / HomeTileMetrics.icon;
+
+  /// Where a tile at [tile] draws its icon, in the same coordinates, while
+  /// home draws one [homeIconSize] wide.
+  Rect iconRectIn(Rect tile, double homeIconSize) => ownTiles
+      ? Rect.fromCenter(
+          center: Offset(tile.center.dx, tile.top + icon / 2),
+          width: ownIconSize(homeIconSize),
+          height: ownIconSize(homeIconSize),
+        )
+      : HomeTileMetrics.iconRectIn(tile, homeIconSize);
 
   /// The side space for a drawer [width] wide.
   double edgeFor(double width) => width < narrowWidth ? narrowEdge : edge;
