@@ -9,6 +9,7 @@ import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
 import 'package:denial_desktop/src/widgets/connectivity/bluetooth_detail_surface.dart';
 import 'package:denial_desktop/src/widgets/connectivity/wifi_detail_surface.dart';
+import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
@@ -75,6 +76,22 @@ final _packages = <String, (Map<String, Object?>, Color?)>{
       'states': {'accentFills': false},
     },
     const Color(0xff5c5c5c),
+  ),
+  // A reviewer's, for the tiles: the main ink at half its strength.
+  'the main ink painted as the accent': (
+    {
+      ...packageScheme('#000000', '#80ffffff'),
+      'accent': {'contrast': 1},
+      'states': {
+        'accentFills': false,
+        'pressTier': true,
+        'hover': 1,
+        'veil': 1,
+        'opaqueTiers': true,
+      },
+      'shade': {'dialogTileFill': 0},
+    },
+    const Color(0xff808080),
   ),
   for (final fills in [true, false])
     'tiers that let a black panel through${fills ? '' : ', no accent fills'}': (
@@ -383,6 +400,57 @@ void main() {
         }
       }
       expect(faults, isEmpty, reason: faults.join('\n'));
+    });
+  }
+
+  for (final MapEntry(key: package, value: (section, accent))
+      in _packages.entries) {
+    testWidgets('the tile of an answer, a network or a device: $package', (
+      tester,
+    ) async {
+      final tokens = tokensOf(section).withSurfaces(ShellSurfaces.opaque);
+      Future<_Look> tile(bool on) async {
+        await pumpSurface(
+          tester,
+          (
+            name: 'tile',
+            overrides: () => const [],
+            then: null,
+            build: (size, props) => _under(
+              accent,
+              Builder(
+                builder: (context) => ShellTheme(
+                  data: context.checkedTheme,
+                  child: Center(
+                    child: SizedBox(
+                      width: 280,
+                      height: 72,
+                      // One glyph and no words that tell the two apart.
+                      child: QuickTile(
+                        wide: true,
+                        icon: const IconData(0x25a0),
+                        title: 'Harbour',
+                        active: on,
+                        onTap: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          protectedPhone,
+          tokens,
+          face: 'Real',
+          colors: tokens.colors.dark,
+        );
+        await tester.pump(const Duration(seconds: 1));
+        final look = await _look(tester, _head('Harbour'));
+        await settleSurface(tester);
+        return look;
+      }
+
+      expect(_differ(await tile(true), await tile(false)), isTrue);
     });
   }
 
