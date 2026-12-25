@@ -65,7 +65,7 @@ Future<void> _settle(WidgetTester tester) async {
 /// A mouse resting on [target] for the rest of the scene.
 Future<void> _hover(WidgetTester tester, Finder target) async {
   final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-  addTearDown(mouse.removePointer);
+  holdPointer(mouse.removePointer);
   await mouse.addPointer(location: Offset.zero);
   await mouse.moveTo(tester.getCenter(target));
   await _settle(tester);

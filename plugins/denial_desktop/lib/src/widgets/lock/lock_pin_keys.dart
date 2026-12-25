@@ -112,9 +112,32 @@ class _PinDigitKey extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = context.shellTokens.lock;
     final foreground = _PinInk.of(context);
+    final theme = context.shellTheme;
+    final rest = glass
+        ? foreground.withValues(alpha: 0)
+        : _PinInk.fill(
+            context,
+            _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
+          );
+    final pressed = _PinInk.fill(
+      context,
+      _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
+    );
+    final surface = _PinInk.surfaceOf(context);
+    final grounds = [
+      Color.alphaBlend(rest, surface),
+      if (enabled) Color.alphaBlend(pressed, surface),
+    ];
+    // A key that takes no digit now is fainter than one may be that does.
+    final least = enabled ? 3.0 : 1.8;
     final ink = enabled
         ? foreground
-        : foreground.withValues(alpha: math.max(look.keyDisabledInk, 0.25));
+        : theme.fadedInk(
+            foreground,
+            math.max(look.keyDisabledInk, 0.25),
+            grounds,
+            least: least,
+          );
     final digitShare = look.digitShare.clamp(0.3, 0.9).toDouble();
     return _PinKeyPress(
       size: size,
@@ -122,19 +145,7 @@ class _PinDigitKey extends StatelessWidget {
       label: '$digit',
       onPressed: onPressed,
       builder: (context, press) => CustomPaint(
-        painter: _PinKeyFillPainter(
-          press: press,
-          rest: glass
-              ? foreground.withValues(alpha: 0)
-              : _PinInk.fill(
-                  context,
-                  _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
-                ),
-          pressed: _PinInk.fill(
-            context,
-            _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
-          ),
-        ),
+        painter: _PinKeyFillPainter(press: press, rest: rest, pressed: pressed),
         // Its label stays inside the key, the digit the larger part of it.
         child: Center(
           child: FittedBox(
@@ -159,8 +170,11 @@ class _PinDigitKey extends StatelessWidget {
                       : Text(
                           letters,
                           style: ShellText.base.copyWith(
-                            color: ink.withValues(
-                              alpha: ink.a * look.lettersInk,
+                            color: theme.fadedInk(
+                              ink,
+                              look.lettersInk,
+                              grounds,
+                              least: least,
                             ),
                             fontSize: size * math.min(look.lettersShare, 0.25),
                             height: 1.25,

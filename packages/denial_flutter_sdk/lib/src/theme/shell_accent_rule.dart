@@ -115,20 +115,144 @@ Color shellTintUnder(Color tint, List<Color> inks, Color surface) {
   return tint.withValues(alpha: 0);
 }
 
-/// [accent] as an ink, for a cursor, a glyph or a word: itself while it
-/// reaches 3:1 on every surface of [colors], else moved in tone until it
-/// does. A theme may suggest an accent, or set surfaces, on which the chosen
-/// one is lost.
-Color shellAccentInk(Color accent, ShellColorScheme colors) {
-  final surfaces = [
+/// [ink] at [share] of its strength, while it can be read so on each of
+/// [grounds], the opaque colours it is drawn on; else whole, and the
+/// stronger of white and black where that is lost too. For what a theme or
+/// the shell draws fainter than the ink it was checked in.
+Color shellFadedInk(
+  Color ink,
+  double share,
+  List<Color> grounds, {
+  double least = 3,
+}) {
+  bool read(Color ink) =>
+      grounds.every((ground) => shellDrawnContrast(ink, ground) >= least);
+  final faded = ink.withValues(alpha: ink.a * share);
+  if (read(faded)) return faded;
+  return read(ink) ? ink : _strongest(grounds);
+}
+
+/// How the one chosen, or the one that is on, is drawn.
+typedef ShellMark = ({Color fill, Color ink});
+
+/// The mark of the one chosen, or the one that is on, over [ground]: [own]
+/// with [ink] on it where it is 1.14:1 from the ground, and from [off], its
+/// fill while it is off, and the ink 3:1 from it. A theme may set a veil to
+/// nothing, or the fill to the ground's own colour, and no share of an ink
+/// says how far it is from the ground. All of these are compared as they are
+/// painted: an ink that lets its fill through is another colour than it says.
+/// Then:
+///
+/// * nothing more, where the ink can be told from the one it has at [rest];
+/// * a veil of the ink, as light as is 1.2:1 from both;
+/// * and where none leaves the ink at 3:1, the two change places: the ink is
+///   the fill, and the ground's colour is written on it.
+ShellMark shellMarkOn(
+  Color own, {
+  required Color ground,
+  required Color ink,
+  Color? off,
+  Color? rest,
+}) {
+  final under = ground.withValues(alpha: 1);
+  final beside = off == null ? under : Color.alphaBlend(off, under);
+  bool read(Color fill) =>
+      shellDrawnContrast(ink, Color.alphaBlend(fill, under)) >= 3;
+  bool shows(Color fill, double least) {
+    final drawn = Color.alphaBlend(fill, under);
+    return shellContrast(drawn, under) >= least &&
+        shellContrast(drawn, beside) >= least &&
+        read(fill);
+  }
+
+  if (shows(own, 1.14)) return (fill: own, ink: ink);
+  final whole = Color.alphaBlend(ink, under);
+  final lit = Color.alphaBlend(ink, Color.alphaBlend(own, under));
+  if (rest != null &&
+      _apart(lit, Color.alphaBlend(rest, beside)) &&
+      read(own)) {
+    return (fill: own, ink: ink);
+  }
+  for (var share = 0.16; share < 0.6; share += 0.02) {
+    final veil = ink.withValues(alpha: share);
+    if (shows(veil, 1.2)) return (fill: veil, ink: ink);
+  }
+  return (
+    fill: shellContrast(whole, under) >= 3 ? whole : _strongest([under]),
+    ink: under,
+  );
+}
+
+/// Whether two opaque colours, inks as they are painted, can be told from
+/// each other, in tone or in hue: an accent beside a grey as light as it is.
+bool _apart(Color a, Color b) =>
+    (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() >= 0.2;
+
+/// Whether each of [inks] can be read all the way from [top] to [bottom]: one
+/// that is read on both may still be the colour of the middle.
+bool shellReadAcross(Color top, Color bottom, Iterable<Color> inks) {
+  for (var at = 0; at <= 8; at++) {
+    final ground = Color.lerp(top, bottom, at / 8)!.withValues(alpha: 1);
+    if (inks.any((ink) => shellDrawnContrast(ink, ground) < 3)) return false;
+  }
+  return true;
+}
+
+/// White or black, the one with the more contrast on the worst of
+/// [grounds].
+Color _strongest(List<Color> grounds) {
+  double worst(Color ink) => grounds.fold(
+    21,
+    (least, ground) => math.min(least, shellContrast(ink, ground)),
+  );
+  const white = ShellMediaColors.contrastLight;
+  const black = ShellMediaColors.darkness;
+  return worst(white) >= worst(black) ? white : black;
+}
+
+/// What [colors]' surfaces look like where they are painted: each whole,
+/// and over each other as see-through as it is, or as [card] draws it. The
+/// lowest counts as opaque: behind it is the wallpaper, which no theme knows.
+List<Color> shellGrounds(
+  ShellColorScheme colors, {
+  Color Function(Color surface)? card,
+}) {
+  final whole = {
     for (final surface in colors.textSurfaces.values)
       surface.withValues(alpha: 1),
-  ];
-  bool read(Color ink) =>
-      surfaces.every((surface) => shellDrawnContrast(ink, surface) >= 3);
-  if (read(accent)) return accent;
-  final hsl = HSLColor.fromColor(accent.withValues(alpha: 1));
-  for (var step = 1; step <= 100; step++) {
+  };
+  final over = {
+    for (final surface in colors.textSurfaces.values) ...[
+      if (surface.a < 1) surface,
+      if (card?.call(surface) case final drawn? when drawn.a < 1) drawn,
+    ],
+  };
+  return {
+    ...whole,
+    for (final surface in over)
+      for (final under in whole) Color.alphaBlend(surface, under),
+  }.toList();
+}
+
+/// [own] as an ink, for a cursor, a glyph or a word: itself while it reaches
+/// 3:1 on each of [grounds], else moved in tone until it does. A theme may
+/// suggest an accent, or set surfaces, on which it is lost. Null when no
+/// tone of it can be read on all of them.
+Color? shellInkOnAll(Color own, List<Color> grounds) {
+  if (grounds.every((ground) => shellDrawnContrast(own, ground) >= 3)) {
+    return own;
+  }
+  final lights = [for (final ground in grounds) ground.computeLuminance()];
+  bool read(Color ink) {
+    final light = ink.computeLuminance() + 0.05;
+    return lights.every(
+      (ground) =>
+          math.max(light, ground + 0.05) / math.min(light, ground + 0.05) >= 3,
+    );
+  }
+
+  final hsl = HSLColor.fromColor(own.withValues(alpha: 1));
+  for (var step = 0; step <= 100; step++) {
     for (final way in [step, -step]) {
       final lightness = hsl.lightness + way / 100;
       if (lightness < 0 || lightness > 1) continue;
@@ -136,8 +260,13 @@ Color shellAccentInk(Color accent, ShellColorScheme colors) {
       if (read(moved)) return moved;
     }
   }
-  return colors.panelText;
+  return null;
 }
+
+/// [accent] as an ink on [colors]' surfaces ([shellInkOnAll]), else the
+/// panel's ink.
+Color shellAccentInk(Color accent, ShellColorScheme colors) =>
+    shellInkOnAll(accent, shellGrounds(colors)) ?? colors.panelText;
 
 /// [color] moved in lightness, hue and saturation kept, until it reaches
 /// [floor] against [background].
