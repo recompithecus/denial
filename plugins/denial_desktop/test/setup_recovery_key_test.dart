@@ -19,7 +19,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:material_ui/material_ui.dart' show Icons, MaterialApp;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -490,6 +490,39 @@ void main() {
       await _end(tester);
     });
   }
+
+  testWidgets('the arrow points the way the button goes', (tester) async {
+    addTearDown(tester.view.reset);
+    await _toTheKey(tester, long, 2);
+    final position = _scroll(tester);
+    bool points(IconData icon) => find
+        .descendant(of: _rest, matching: find.byIcon(icon))
+        .evaluate()
+        .isNotEmpty;
+    final ways = <bool>[];
+    Future<void> press() async {
+      final up = points(Icons.arrow_upward_rounded);
+      expect(points(Icons.arrow_downward_rounded), !up);
+      final before = position.pixels;
+      _activate(tester, _rest);
+      await _wait(tester);
+      expect(position.pixels, up ? lessThan(before) : greaterThan(before));
+      ways.add(up);
+    }
+
+    expect(points(Icons.arrow_downward_rounded), isTrue);
+    // Past groups nobody has seen.
+    position.jumpTo(position.maxScrollExtent);
+    await _wait(tester);
+    for (var i = 0; i < 24 && _rest.evaluate().isNotEmpty; i++) {
+      await press();
+    }
+    expect(_done, findsOneWidget);
+    // Back to them, and on from there.
+    expect(ways.first, isTrue);
+    expect(ways.last, isFalse);
+    await _end(tester);
+  });
 
   testWidgets('Tab and Enter read all of a long key', (tester) async {
     addTearDown(tester.view.reset);

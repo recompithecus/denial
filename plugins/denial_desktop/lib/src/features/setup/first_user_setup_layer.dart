@@ -166,13 +166,20 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
 
   /// A line of it only fits without the header.
   var _keyAlone = false;
+
+  /// The next unseen group of it is further up.
+  var _keyBack = false;
   final _keyPage = GlobalKey<_RecoveryKeyPageState>();
 
   /// Runs while the end of the key has only just come: a second tap on the
   /// button that showed it must not leave the page, which never comes back.
   Timer? _keyTurned;
 
-  void _keyLooked({required bool read, required bool alone}) {
+  void _keyLooked({
+    required bool read,
+    required bool alone,
+    required bool back,
+  }) {
     // Its page may still be on its way out.
     if (_recoveryKey == null) return;
     if (alone != _keyAlone) {
@@ -180,6 +187,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       setState(() => _keyAlone = alone);
       if (!_keyReady) return;
     }
+    if (back != _keyBack) setState(() => _keyBack = back);
     if (_keyReady && read && !_keyRead) {
       _keyTurned = Timer(const Duration(milliseconds: 700), () {});
     }
@@ -572,7 +580,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     setState(() {
       // With a key, until its page has been laid out.
       _busy = made.key != null;
-      _keyReady = _keyRead = _keyAlone = false;
+      _keyReady = _keyRead = _keyAlone = _keyBack = false;
       _recoveryKey = made.key;
       if (made.key == null) {
         _error = context.l10n.setupRecoveryFailed(made.message);
@@ -948,7 +956,11 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       case _Step.recovery:
         return _SetupButton(
           label: _keyRead ? l10n.setupRecoveryDone : l10n.setupRecoveryRest,
-          icon: _keyRead ? null : Icons.arrow_downward_rounded,
+          icon: _keyRead
+              ? null
+              : _keyBack
+              ? Icons.arrow_upward_rounded
+              : Icons.arrow_downward_rounded,
           primary: true,
           busy: _busy,
           onPressed: _busy ? null : _keyPressed,

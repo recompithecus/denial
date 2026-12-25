@@ -20,9 +20,15 @@ class _RecoveryKeyPage extends StatefulWidget {
   /// Setup's own header has given its room to this page.
   final bool alone;
 
-  /// Told after each look: whether every group has been [read], and whether
-  /// a line of digits only fits with the header's room ([alone]).
-  final void Function({required bool read, required bool alone}) onLook;
+  /// Told after each look: whether every group has been [read], whether a line
+  /// of digits only fits with the header's room ([alone]), and whether
+  /// [showRest] goes [back] up.
+  final void Function({
+    required bool read,
+    required bool alone,
+    required bool back,
+  })
+  onLook;
 
   @override
   State<_RecoveryKeyPage> createState() => _RecoveryKeyPageState();
@@ -119,9 +125,11 @@ class _RecoveryKeyPageState extends State<_RecoveryKeyPage> {
       // The one beside it has come as far.
       if (_read < _groups.length && _place(_read).top != place.top) _passed = 0;
     }
+    final read = _read == _groups.length;
     widget.onLook(
-      read: _read == _groups.length,
+      read: read,
       alone: view - (widget.alone ? _Header.room : 0) < bottom - top,
+      back: !read && _next() < position.pixels,
     );
   }
 
@@ -155,10 +163,9 @@ class _RecoveryKeyPageState extends State<_RecoveryKeyPage> {
     );
   }
 
-  /// Goes to the first group that has not been seen, which may be further up,
-  /// by a screen at most and always by some.
-  void showRest() {
-    if (!_scroll.hasClients || _read == _groups.length) return;
+  /// Where [showRest] goes: to the first group that has not been seen, which
+  /// may be further up, by a screen at most and always by some.
+  double _next() {
     final position = _scroll.position;
     final view = position.viewportDimension;
     final (:top, :bottom) = _place(_read);
@@ -188,9 +195,15 @@ class _RecoveryKeyPageState extends State<_RecoveryKeyPage> {
       final (up: _, :down) = _untilCut(top - view, bottom - view, view);
       by = down < view ? view - down : view;
     }
-    final to = (position.pixels + by)
+    return (position.pixels + by)
         .clamp(0.0, position.maxScrollExtent)
         .toDouble();
+  }
+
+  void showRest() {
+    if (!_scroll.hasClients || _read == _groups.length) return;
+    final position = _scroll.position;
+    final to = _next();
     if (MediaQuery.disableAnimationsOf(context)) {
       position.jumpTo(to);
     } else {
