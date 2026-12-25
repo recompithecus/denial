@@ -24,6 +24,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'capture_scenes.dart';
 import 'desk_scenes.dart';
 import 'floating_scenes.dart';
 import 'flow_scenes.dart';

@@ -229,6 +229,10 @@ class _PressableState extends State<_Pressable> {
 /// One of Edit, Share and Delete: a row as tall as a notification's action,
 /// an icon in the secondary ink and a label. Nothing is filled until it is
 /// pressed or under the pointer.
+///
+/// Delete takes the capture at one tap, so nothing here is drawn from a theme
+/// package's files, and the colours are the theme's checked ones: no action
+/// can look like the one beside it.
 class ScreenshotPreviewRow extends StatelessWidget {
   const ScreenshotPreviewRow({
     required this.icon,
@@ -247,13 +251,17 @@ class ScreenshotPreviewRow extends StatelessWidget {
       ScreenshotPreviewMetrics.rowHeight ==
           MobileNotificationMetrics.actionHeight,
     );
+    return ShellTrustedControls(child: Builder(builder: _build));
+  }
+
+  Widget _build(BuildContext context) {
     final colors = context.shellColors;
     return _Pressable(
       label: label,
       onTap: onTap,
       child: Row(
         children: [
-          ShellIcon(
+          ShellBuiltInIcon(
             icon,
             size: ScreenshotPreviewMetrics.rowIcon,
             color: colors.textSecondary,
@@ -322,7 +330,8 @@ class ScreenshotPreviewActions extends StatelessWidget {
 }
 
 /// One line where the card was: "Screenshot deleted" with Undo, or what
-/// went wrong, without.
+/// went wrong, without. Undo is the only way back, so it is guarded as the
+/// rows are.
 class ScreenshotPreviewDeletedStrip extends StatelessWidget {
   const ScreenshotPreviewDeletedStrip({
     required this.mobile,
@@ -339,7 +348,10 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
   final VoidCallback? onUndo;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ShellTrustedControls(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final colors = context.shellColors;
     final l10n = context.l10n;
     final onUndo = this.onUndo;
@@ -377,7 +389,7 @@ class ScreenshotPreviewDeletedStrip extends StatelessWidget {
                       fontSize: ShellText.base.fontSize,
                       color: context.shellTokens.states.accentFills
                           ? colors.panelText
-                          : context.shellTheme.onMark,
+                          : context.shellTheme.accentInk,
                     ),
                   ),
                 ),

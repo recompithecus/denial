@@ -21,6 +21,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `confirm` | Yes, done, or picked | Lucide `check` |
 | `delete` | Delete for good | Lucide `trash-2` |
 | `disclosure` | This row opens a page | Lucide `chevron-right` |
+| `edit` | Edit | Lucide `pencil` |
 | `error` | Something went wrong | Lucide `circle-alert` |
 | `expand` | Show more | Lucide `chevron-down` |
 | `fingerprint` | Fingerprint | Lucide `fingerprint` |
@@ -47,12 +48,14 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `restart` | Restart the device | drawn here |
 | `restart-shell` | Restart Denial, not the device | Lucide `refresh-cw` |
 | `retry` | Try again, or refresh | Lucide `rotate-cw` |
+| `review-details` | Look at what was found | Lucide `text-search` |
 | `scan-stop` | Stop looking | drawn here |
 | `scanning` | Looking for networks | Lucide `radar` |
 | `search` | Search | Lucide `search` |
 | `secured` | A secure connection asks for you | Lucide `shield-check` |
 | `send` | Send | Lucide `send-horizontal` |
 | `service-unavailable` | The service does not answer | Lucide `cloud-off` |
+| `share` | Share | Lucide `share-2` |
 | `sign-in` | Sign in to the network | Lucide `log-in` |
 | `sign-out` | Sign out | Lucide `log-out` |
 | `sim` | SIM card | Lucide `card-sim` |

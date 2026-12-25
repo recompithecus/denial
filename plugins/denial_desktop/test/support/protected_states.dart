@@ -348,6 +348,12 @@ final protectedStates =
           null,
         ),
       },
+      'a capture\'s actions': (captureScene, protectedPhone, null),
+      'a capture\'s Delete under a finger': (
+        captureScene,
+        protectedPhone,
+        (tester) => _holdWords(tester, 'Delete'),
+      ),
       for (final shape in ShellKeyboardShape.values) ...{
         'the ${shape.name} keyboard\'s accents': (
           keyboardScene(shape),

@@ -39,6 +39,9 @@ BoxDecoration screenshotPreviewDecoration(
 /// theirs: the fill over the phone card's glass, or the desk banner's blur.
 /// [fade] fades glass and fill together without isolating the blur in an
 /// opacity group, which would leave nothing behind it to blur.
+///
+/// Its colours are the theme's checked ones, as those of the actions on it: a
+/// panel may run between two colours with a middle no ink is read on.
 class ScreenshotPreviewSurface extends StatelessWidget {
   const ScreenshotPreviewSurface({
     required this.mobile,
@@ -52,7 +55,10 @@ class ScreenshotPreviewSurface extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ShellCheckedControls(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final radius = BorderRadius.circular(theme.panelRadius);
     final surface = DecoratedBox(
