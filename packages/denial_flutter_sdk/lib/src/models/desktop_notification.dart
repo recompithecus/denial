@@ -7,8 +7,14 @@ enum DesktopNotificationUrgency { low, normal, critical }
 class DesktopNotificationAction {
   const DesktopNotificationAction({required this.key, required this.label});
 
+  /// The key of KDE's reply action: a card shows it as a text field, and what
+  /// the user sends goes to the app as `NotificationReplied`.
+  static const replyKey = 'inline-reply';
+
   final String key;
   final String label;
+
+  bool get isReply => key == replyKey;
 }
 
 /// One message of a conversation, as the sender showed it.
@@ -71,6 +77,7 @@ class DesktopNotification {
     this.timeMs = 0,
     this.messages = const [],
     this.clearable = true,
+    this.answered = 0,
   });
 
   final int id;
@@ -121,6 +128,10 @@ class DesktopNotification {
   /// False when the user can't dismiss it; it leaves when its app closes it.
   final bool clearable;
 
+  /// How many replies its app has taken. What the user typed is a draft until
+  /// this rises or the notification closes.
+  final int answered;
+
   /// Ongoing notifications belong in history, without a heads-up banner.
   bool get historyOnly => resident || expireTimeoutMs == 0;
 
@@ -138,6 +149,9 @@ class DesktopNotification {
   bool get opensApp =>
       desktopEntry.isNotEmpty ||
       actions.any((action) => action.key == 'default');
+
+  /// The user can answer on the card itself.
+  bool get takesReply => actions.any((action) => action.isReply);
 
   /// How long a desktop banner stays up; null keeps it until dismissed.
   /// The notification itself stays in history either way.

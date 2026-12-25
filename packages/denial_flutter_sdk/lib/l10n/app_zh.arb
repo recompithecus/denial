@@ -315,6 +315,7 @@
   "notificationNew": "新通知",
   "notificationOpen": "打开 {summary}",
   "notificationProgress": "进度：{percent}%",
+  "notificationReplySend": "发送",
   "notificationSemantics": "{applicationName}：{summary}",
   "notificationSemanticsWithBody": "{applicationName}：{summary}。{body}",
   "notificationsAllQuiet": "一切安静",

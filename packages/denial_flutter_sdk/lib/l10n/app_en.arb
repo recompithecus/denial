@@ -1580,6 +1580,10 @@
       }
     }
   },
+  "notificationReplySend": "Send",
+  "@notificationReplySend": {
+    "description": "Button that sends the words typed in the reply field of a notification."
+  },
   "notificationSemantics": "{applicationName}: {summary}",
   "@notificationSemantics": {
     "description": "English UI text for notificationSemantics.",
