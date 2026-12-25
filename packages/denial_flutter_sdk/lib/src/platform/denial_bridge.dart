@@ -40,6 +40,7 @@ export 'bridge/input_deck_client.dart' show InputDeckSnapshot;
 export 'bridge/weather_client.dart'
     show ShellWeatherCondition, ShellWeatherSnapshot;
 import 'bridge/platform_transport.dart';
+import 'bridge/plugin_pages_client.dart';
 import 'bridge/rotation_client.dart';
 import 'bridge/session_client.dart';
 import 'bridge/settings_document_client.dart';
@@ -254,6 +255,17 @@ class DenialBridge {
 
   void publishSettingsPages(String pagesJson) =>
       _events.publishSettingsPages(pagesJson);
+
+  /// Settings reading the plugins' pages, and the buttons it presses there.
+  Stream<DenialPluginPageEvent> get pluginPageEvents =>
+      _events.pluginPages.events;
+
+  /// The plugin's answer to the press that came with [requestId].
+  void answerPluginPagePress(
+    int requestId,
+    DenialPluginPageOutcome outcome,
+    String message,
+  ) => _events.pluginPages.answer(requestId, outcome, message);
 
   void publishWindowRules(String rulesJson) =>
       _events.publishWindowRules(rulesJson);

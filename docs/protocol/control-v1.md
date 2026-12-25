@@ -258,6 +258,7 @@ for mutations, after the native live update and persistent commit succeed.
 | `settings.input.get` | none | Input-device availability/preferences and read-only `input_deck` touch-output discovery |
 | `settings.touchpad.apply` | revision plus a `touchpad` object | Apply touchpad preferences and commit them |
 | `settings.plugins.get` | none | The running plugins' settings pages |
+| `settings.plugins.act` | `{"page":"…","row":"…","action":"…","requestId":"…"}` | Presses a button on such a page and returns the plugin's answer |
 | `settings.shortcuts.get` | none | Bindings, supported actions/inputs, and revision |
 | `settings.shortcuts.validate` | `shortcut` and optional `existing_shortcut` | Canonical validation result without mutation |
 | `settings.shortcuts.add` | revision and `shortcut` | Add and commit a binding |
@@ -428,7 +429,8 @@ Errors use this envelope:
 
 Defined codes are `invalid_request`, `unsupported_version`,
 `unknown_method`, `invalid_params`, `busy`, `timeout`, `unavailable`,
-`stale_configuration`, `invalid_configuration`, `unsupported`,
+`stale_configuration`, `invalid_configuration`, `unsupported`, `locked`,
+`not_found`,
 `apply_failed`, `persistence_failed`, and `rejected`.
 
 After `stale_configuration`, a client must query again and must not silently
@@ -666,6 +668,71 @@ titles and labels in the shell's language. A row is
 `{value,label}`) or `text`. The user's value is `plugins.<row id>` in the
 settings document, where the ID is one key, dot included. Without it the value
 is `initial`.
+
+A row of kind `page` opens a page of its own. It has `rows`, of the kinds above,
+and no value. Its optional `on` is `{id,initial}`, a switch that turns what the
+page is about on and off: it comes first on the page, and the other rows show
+while it is on.
+
+Five more kinds show the plugin's state or act on it. Their `initial` is `null`
+and the settings document keeps nothing for them. A `?` marks a field that may
+be left out.
+
+| `kind` | Further fields |
+| --- | --- |
+| `heading` | `trailing`, `icon?` |
+| `meters` | `bars`: an array of bars |
+| `actions` | `buttons`: an array of `{id,label,selected,enabled}` |
+| `action` | `button`: `{id,label,enabled}`, `note`, `noteTone`, `icon?`, `confirm?` |
+| `notice` | `text`, `tone` |
+
+- A bar is `{label,remaining,value,reset,tone,pace?,refilled?}`. `remaining` is
+  what is left, from 0 to 100, `value` and `reset` the words beside the bar.
+  `pace`, on the same scale, is what an even spend would leave: the bar is cut
+  there, with what is left over past it and what ran out early up to it.
+  Without it the bar is plain. `refilled` is how many points an action adds, on
+  `confirm.after` bars only.
+- `tone` and `noteTone` are `none`, `warning` (some will expire unspent) or
+  `bad` (it runs out early, or has).
+- `icon` is SVG path data in a 24 by 24 box.
+- `confirm` is `{title,line,before,after,confirmLabel,held?}`: what to ask
+  before the press, with the bars now and after it. `held` says why it cannot
+  be done now; the button is then off.
+
+A `heading` starts a group: `label` at the left, `trailing` at the right. A
+`meters` row starts a card with its `label` and, at the right, its
+`description`. The `actions` and `action` rows after it belong to the card,
+until the next `meters` or `heading`. A single button in `actions` stands on
+the card's first line. Of more, the last stands apart and the others are one
+choice. An `action` row is one button as a whole: `label` and `note` are what
+it shows, `button.label` its name for a screen reader.
+
+A client that does not know a kind leaves out that page.
+
+While a client reads the pages, the shell knows that one shows, and a page may
+fetch its state. Read them every two seconds while a page shows, and not
+otherwise.
+
+`settings.plugins.act` presses the button `action` in the row `row` of the page
+`page`:
+
+```json
+{"version":1,"id":14,"method":"settings.plugins.act","params":{
+  "page":"example.settings","row":"account/refill","action":"refill",
+  "requestId":"0b8c7d0e-6a1f-4c2b-9d3e-1f2a3b4c5d6e"}}
+```
+
+The result is `{"result":"done","message":""}`. `result` is `done`, `refused`
+(nothing changed) or `uncertain` (nobody can say). `message` is one short
+sentence for the user, and may be empty when it is done.
+
+`requestId` is a lowercase UUID v4. Make one for each press, and one for each
+confirmation when it opens. To try again after `uncertain`, a `timeout` or a
+closed connection, send the same one: the plugin then does it at most once.
+Denial waits 60 seconds for the plugin and then answers with the error
+`timeout`; `unavailable` means that the shell restarted in between. The errors
+`invalid_params`, `locked` (the session is locked), `not_found` (no running
+plugin has the page) and `busy` mean that the plugin did not get the press.
 
 ### Plugin compositions in `ui status`
 

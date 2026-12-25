@@ -136,6 +136,22 @@ class DenialWireCodec {
     generated.PluginSettingsPagesObjectBuilder(pagesJson: pagesJson),
   );
 
+  /// A plugin's answer to the press sent under [requestId].
+  Uint8List? encodePluginPageResponse(
+    int requestId,
+    generated.PluginPageOutcome outcome,
+    String message,
+  ) => requestId <= 0
+      ? null
+      : _encodeEnvelope(
+          generated.PayloadTypeId.PluginPageResponse,
+          generated.PluginPageResponseObjectBuilder(
+            outcome: outcome,
+            message: message,
+          ),
+          requestId: requestId,
+        );
+
   Uint8List? encodeWindowRules(String rulesJson) => _encodeEnvelope(
     generated.PayloadTypeId.PluginWindowRules,
     generated.PluginWindowRulesObjectBuilder(rulesJson: rulesJson),

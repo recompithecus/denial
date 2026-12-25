@@ -155,6 +155,8 @@ pub(super) struct RuntimeState {
     pub(super) plugin_actions: plugin_actions::ActionCatalog,
     /// The running plugins' settings pages.
     pub(super) plugin_settings_pages: Vec<serde_json::Value>,
+    /// Buttons pressed on them that wait for their plugin.
+    pub(super) plugin_page_presses: plugin_pages::PluginPagePresses,
     /// The color tuning editor shows again once the restarted shell
     /// publishes its actions.
     pub(super) reopen_color_tuning: bool,
