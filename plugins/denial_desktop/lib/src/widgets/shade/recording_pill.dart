@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/state.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../screenshot_preview/recording_time.dart';
@@ -228,7 +229,7 @@ class _RecordingPillState extends ConsumerState<RecordingPill> {
           Text(
             recordingTimeLabel(elapsed),
             maxLines: 1,
-            style: ShellText.statusClock.copyWith(
+            style: context.textRoles.statusClock.copyWith(
               fontSize: RecordingPillMetrics.fontSize,
               color: RecordingPillMetrics.ink,
               fontFeatures: const [FontFeature.tabularFigures()],
