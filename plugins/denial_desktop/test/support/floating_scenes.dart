@@ -25,8 +25,9 @@ import 'surface_scenes.dart';
 
 /// The compositor offering a turn, a selection and a password prompt.
 class _Bridge extends DenialBridge {
-  _Bridge({this.pinLength = 0});
+  _Bridge({this.pinLength = 0, this.fingerprint = false});
   final int pinLength;
+  final bool fingerprint;
 
   @override
   Stream<int> get rotationOffers => Stream.value(1);
@@ -41,7 +42,7 @@ class _Bridge extends DenialBridge {
         id: 1,
         pinLength: pinLength,
         passwordAllowed: true,
-        fingerprint: false,
+        fingerprint: fingerprint,
         app: 'Vault',
         title: 'Unlock the vault',
         description: 'Your password opens it.',
@@ -83,14 +84,20 @@ class _Level extends SystemLevelHudController {
   );
 }
 
-class _Wifi extends NetworkConnectivityController {
+class SceneWifi extends NetworkConnectivityController {
+  SceneWifi({this.on = true, this.joined = true});
+
+  /// The radio, and whether the first network is the one in use.
+  final bool on;
+  final bool joined;
+
   @override
   NetworkConnectivityState build() => NetworkConnectivityState(
     snapshot: NetworkSnapshot(
       serviceAvailable: true,
       wifiDeviceAvailable: true,
       wirelessHardwareEnabled: true,
-      wirelessEnabled: true,
+      wirelessEnabled: on,
       status: NetworkConnectivityStatus.online,
       networks: [
         for (final (index, name) in ['Harbour', 'Harbour 5G', 'Cafe'].indexed)
@@ -103,7 +110,7 @@ class _Wifi extends NetworkConnectivityController {
             devicePath: '/device',
             networkPath: '/network/$index',
             savedNetworkPath: index == 0 ? '/saved' : null,
-            connected: index == 0,
+            connected: joined && index == 0,
             available: true,
           ),
       ],
@@ -123,12 +130,18 @@ class _Wifi extends NetworkConnectivityController {
 
 /// Two devices, the first connected.
 class SceneBluetooth extends BluetoothController {
+  SceneBluetooth({this.on = true, this.joined = true});
+
+  /// The radio, and whether the first device is connected.
+  final bool on;
+  final bool joined;
+
   @override
   BluetoothState build() => BluetoothState(
     serviceAvailable: true,
     available: true,
     adapterName: 'phone',
-    powered: true,
+    powered: on,
     discovering: false,
     pairable: true,
     devices: [
@@ -139,7 +152,7 @@ class SceneBluetooth extends BluetoothController {
           address: '00:00:00:00:00:0$index',
           name: name,
           icon: 'audio-headset',
-          connected: index == 0,
+          connected: joined && index == 0,
           paired: true,
           trusted: true,
           blocked: false,
@@ -222,15 +235,19 @@ Future<void> _shown(WidgetTester tester, Size size, SurfaceProps props) async {
   }
 }
 
-/// An app that wants a password, or a PIN of [pinLength].
-SurfaceScene verificationScene({int pinLength = 0}) => (
-  name: 'verification',
-  overrides: () => [
-    denialBridgeProvider.overrideWithValue(_Bridge(pinLength: pinLength)),
-  ],
-  build: (size, props) => const UserVerificationSheet(),
-  then: _shown,
-);
+/// An app that wants a password, or a PIN of [pinLength], after the
+/// [fingerprint] it waits for first.
+SurfaceScene verificationScene({int pinLength = 0, bool fingerprint = false}) =>
+    (
+      name: 'verification',
+      overrides: () => [
+        denialBridgeProvider.overrideWithValue(
+          _Bridge(pinLength: pinLength, fingerprint: fingerprint),
+        ),
+      ],
+      build: (size, props) => const UserVerificationSheet(),
+      then: _shown,
+    );
 
 const _phone = Size(608, 1344);
 
@@ -306,7 +323,9 @@ final List<({SurfaceScene scene, Size size})> floatingScenes = [
       size: size,
       scene: (
         name: name,
-        overrides: () => [networkConnectivityProvider.overrideWith(_Wifi.new)],
+        overrides: () => [
+          networkConnectivityProvider.overrideWith(SceneWifi.new),
+        ],
         build: (size, props) =>
             WifiDetailSurface(onClose: () {}, quickSettings: dialog),
         then: _shown,

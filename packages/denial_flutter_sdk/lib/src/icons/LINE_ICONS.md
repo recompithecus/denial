@@ -24,6 +24,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `error` | Something went wrong | Lucide `circle-alert` |
 | `expand` | Show more | Lucide `chevron-down` |
 | `fingerprint` | Fingerprint | Lucide `fingerprint` |
+| `folder-remove-from` | Take out of the folder | Lucide `folder-minus` |
 | `go` | Go on | Lucide `arrow-right` |
 | `headphones` | Headphones | Lucide `headphones` |
 | `hibernate` | Hibernate: save everything and switch off | Lucide `snowflake` |

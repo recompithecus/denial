@@ -73,11 +73,16 @@ Color _fieldInk(BuildContext context, Color own) => context.shellTheme.inkOn(
   [context.shellColors.surfaceContainerLow, _fieldFill(context)],
 );
 
-/// The ink of a primary button that cannot be pressed yet, over [sheet]:
-/// faint, and never gone.
-Color _waitingInk(BuildContext context, Color own, Color sheet) => context
-    .shellTheme
-    .inkOn(own, [sheet, context.shellTheme.accentPalette.subtle], least: 1.8);
+/// The ink of a button that cannot be pressed yet, on [fill] over [sheet]:
+/// the third ink at [share], faint and never gone.
+Color _waitingInk(
+  BuildContext context,
+  Color sheet,
+  Color fill, {
+  double share = 1,
+}) => context.shellTheme.fadedInk(context.shellColors.textTertiary, share, [
+  Color.alphaBlend(fill, sheet.withValues(alpha: 1)),
+], least: 1.8);
 
 class _MobileLockPrimaryButton extends StatelessWidget {
   const _MobileLockPrimaryButton({
@@ -115,8 +120,8 @@ class _MobileLockPrimaryButton extends StatelessWidget {
                     ? context.shellTheme.onAction
                     : _waitingInk(
                         context,
-                        context.shellColors.textTertiary,
                         context.shellColors.surfaceContainerLow,
+                        accent.subtle,
                       ),
                 fontWeight: context.nameWeight(FontWeight.w700),
               ),
@@ -158,13 +163,14 @@ class _LockActionButtonState extends State<_LockActionButton> {
         ? (widget.primary
               ? context.shellTheme.onAction
               : context.shellColors.textPrimary)
-        : widget.primary
-        ? _waitingInk(
+        : _waitingInk(
             context,
-            context.shellColors.textTertiary.withValues(alpha: 0.55),
             context.shellTheme.panelColor(context.shellColors.panelBackground),
-          )
-        : context.shellColors.textTertiary.withValues(alpha: 0.55);
+            widget.primary
+                ? accent.subtle
+                : context.shellColors.surfaceContainerHigh,
+            share: 0.55,
+          );
     return Semantics(
       button: true,
       enabled: widget.enabled,

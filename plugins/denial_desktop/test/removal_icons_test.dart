@@ -15,6 +15,7 @@ import 'support/flow_scenes.dart';
 import 'support/floating_scenes.dart';
 import 'support/hostile_font.dart';
 import 'support/hostile_icons.dart';
+import 'support/protected_scenes.dart' show NoStores;
 import 'support/surface_scenes.dart';
 
 const _phone = Size(608, 1344);
@@ -80,6 +81,11 @@ final _scenes = <String, (SurfaceScene, Size, List<IconData>)>{
     surfaceScenes.firstWhere((it) => it.name == 'home-hold'),
     _phone,
     [Icons.remove_circle_outline_rounded],
+  ),
+  'an app held in its folder': (
+    folderHoldScene,
+    _phone,
+    [Icons.folder_off_rounded],
   ),
   'a home page': (
     surfaceScenes.firstWhere((it) => it.name == 'editor'),
@@ -165,6 +171,7 @@ void main() {
           overrides: () => [
             ...scene.overrides(),
             desktopAppDetailsReaderProvider.overrideWithValue(_Details()),
+            appStorePagesProvider.overrideWithValue(const NoStores()),
           ],
           then: scene.then,
           build: scene.build,

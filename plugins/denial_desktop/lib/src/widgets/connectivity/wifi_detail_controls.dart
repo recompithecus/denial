@@ -125,6 +125,7 @@ class _WifiSignInNotice extends StatelessWidget {
             _WifiInlineButton(
               label: actionLabel,
               icon: Icons.open_in_new_rounded,
+              fill: palette.mutedContainer,
               onPressed: onSignIn,
             ),
           ],
@@ -222,6 +223,7 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final on = context.shellTheme.switchedOn;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -258,7 +260,9 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
             height: 36,
             decoration: BoxDecoration(
               color: widget.active
-                  ? context.shellTheme.accentPalette.container
+                  ? widget.enabled
+                        ? on.fill
+                        : context.shellTheme.accentPalette.container
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
               border: context.shellTheme.flowBorder(focused: _focused),
@@ -276,9 +280,7 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
                     size: 18,
                     color: widget.enabled
                         ? widget.active
-                              ? context.shellTheme.onGlyph(
-                                  context.shellTheme.accentPalette.onContainer,
-                                )
+                              ? on.ink
                               : context.shellColors.textSecondary
                         : context.shellTheme.inactiveInk,
                   ),
@@ -296,6 +298,7 @@ class _WifiInlineButton extends StatefulWidget {
     required this.onPressed,
     this.enabled = true,
     this.on = false,
+    this.fill,
   });
 
   final String label;
@@ -305,6 +308,9 @@ class _WifiInlineButton extends StatefulWidget {
 
   /// On the row of what is connected, in the fill of that.
   final bool on;
+
+  /// What else it lies on: a notice's fill.
+  final Color? fill;
 
   @override
   State<_WifiInlineButton> createState() => _WifiInlineButtonState();
@@ -358,12 +364,15 @@ class _WifiInlineButtonState extends State<_WifiInlineButton> {
               widget.icon,
               size: 17,
               color: widget.enabled
-                  ? !widget.on
-                        ? context.shellColors.textSecondary
-                        : context.shellTheme.inkOn(
-                            context.shellColors.textSecondary,
-                            [context.shellTheme.accentPalette.container],
-                          )
+                  ? context.shellTheme.inkOn(
+                      context.shellColors.textSecondary,
+                      [
+                        widget.fill ??
+                            (widget.on
+                                ? context.shellTheme.accentPalette.container
+                                : context.shellColors.panelBackground),
+                      ],
+                    )
                   : context.shellTheme.inactiveInk,
             ),
           ),

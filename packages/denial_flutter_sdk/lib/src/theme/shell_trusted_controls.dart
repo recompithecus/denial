@@ -13,7 +13,9 @@ import 'shell_theme_roles.dart';
 /// and the shell cannot check either. The icons are Denial's own, in the kind
 /// the theme picks (`components.glyphs`). The text is in the user's font, or
 /// in the family the theme names if the system has it. Colours, sizes and
-/// corners stay the theme's: those are checked.
+/// corners come from the theme's checked copy ([ShellThemeData.checked]): a
+/// widget below asks `context.shellTheme` and gets no value that hides a
+/// control.
 ///
 /// Wrap the whole surface, not its parts: a style read above it is not
 /// covered. The tree is the same with and without a package, so what someone
@@ -25,31 +27,92 @@ class ShellTrustedControls extends StatelessWidget {
 
   /// [style] as text below the scope has it, for one that measures the text
   /// before it is built.
-  static TextStyle textOf(BuildContext context, TextStyle style) =>
-      _own(style, context.shellTheme.trusted.text.base);
+  static TextStyle textOf(BuildContext context, TextStyle style) {
+    final own = context.shellTheme.trusted.text.base;
+    return _rebased(_own(style, own), context.shellTheme.text.base, own);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.shellTheme.trusted;
-    final text = DefaultTextStyle.of(context);
     return ShellIconScope(
       family: null,
       lines: theme.bareGlyphs,
-      child: ShellTheme(
-        data: theme,
-        child: DefaultTextStyle(
-          style: _own(text.style, theme.text.base),
-          textAlign: text.textAlign,
-          softWrap: text.softWrap,
-          overflow: text.overflow,
-          maxLines: text.maxLines,
-          textWidthBasis: text.textWidthBasis,
-          textHeightBehavior: text.textHeightBehavior,
-          child: child,
-        ),
+      child: _CheckedScope(data: theme, child: child),
+    );
+  }
+}
+
+/// The theme's checked copy ([ShellThemeData.checked]) for a control on a
+/// surface whose icons and fonts are otherwise the theme's: a menu's rows.
+class ShellCheckedControls extends StatelessWidget {
+  const ShellCheckedControls({super.key, required this.child});
+
+  final Widget child;
+
+  /// The text style at [context] as it is below the scope, for one that
+  /// measures the text before it is built.
+  static TextStyle textOf(BuildContext context) => _rebased(
+    DefaultTextStyle.of(context).style,
+    context.shellTheme.text.base,
+    context.shellTheme.checked.text.base,
+  );
+
+  @override
+  Widget build(BuildContext context) =>
+      _CheckedScope(data: context.shellTheme.checked, child: child);
+}
+
+/// Hands [data] down, and the text style from above it as [data] has it: a
+/// style that names no size, line height or spacing takes them from there.
+class _CheckedScope extends StatelessWidget {
+  const _CheckedScope({required this.data, required this.child});
+
+  final ShellThemeData data;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = context.shellTheme.text.base;
+    final text = DefaultTextStyle.of(context);
+    return ShellTheme(
+      data: data,
+      child: DefaultTextStyle(
+        style: _rebased(_own(text.style, data.text.base), raw, data.text.base),
+        textAlign: text.textAlign,
+        softWrap: text.softWrap,
+        overflow: text.overflow,
+        maxLines: text.maxLines,
+        textWidthBasis: text.textWidthBasis,
+        textHeightBehavior: text.textHeightBehavior,
+        child: child,
       ),
     );
   }
+}
+
+/// [style] with what it has from [raw], the theme's own base, as [checked]
+/// has it.
+TextStyle _rebased(TextStyle style, TextStyle raw, TextStyle checked) {
+  T? of<T>(T? own, T? raw, T? checked) =>
+      own == raw && raw != checked ? checked : null;
+  final color = of(style.color, raw.color, checked.color);
+  final size = of(style.fontSize, raw.fontSize, checked.fontSize);
+  final height = of(style.height, raw.height, checked.height);
+  final spacing = of(
+    style.letterSpacing,
+    raw.letterSpacing,
+    checked.letterSpacing,
+  );
+  if (color == null && size == null && height == null && spacing == null) {
+    return style;
+  }
+  return style.copyWith(
+    color: color,
+    fontSize: size,
+    height: height,
+    letterSpacing: spacing,
+  );
 }
 
 /// [style], in the font of [own] where its own is a package's. Written out,
