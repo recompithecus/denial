@@ -39,7 +39,7 @@ final _scenes = <String, SurfaceScene>{
   'the hold menu': removable(
     surfaceScenes.firstWhere((it) => it.name == 'home-hold'),
   ),
-  'an app\'s menu': removable(_named(deskScenes, 'app-menu-touch')),
+  'an app\'s menu': removable(_named(deskScenes, 'app-menu')),
   'the power menu': _named(deskScenes, 'power-menu'),
   'Wi-Fi': _named(floatingScenes, 'wifi-dialog'),
   'Bluetooth': _named(floatingScenes, 'bluetooth-dialog'),

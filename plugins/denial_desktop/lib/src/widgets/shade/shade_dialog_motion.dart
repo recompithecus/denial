@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/popups.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 
 /// Opens a dialog of the shade out of the tile or slider that [control] is
 /// the context of, and closes it back into that.
