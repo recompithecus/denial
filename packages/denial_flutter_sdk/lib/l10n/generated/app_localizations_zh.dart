@@ -3426,6 +3426,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSystemBarUnavailable => '显示信息尚不可用。';
 
   @override
+  String get systemBarDoNotDisturb => '免打扰';
+
+  @override
+  String get systemBarTrayApps => '托盘中的应用';
+
+  @override
+  String get systemBarMore => '更多';
+
+  @override
   String get settingsTwoHours => '2 小时';
 
   @override

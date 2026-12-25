@@ -13,6 +13,7 @@ import 'shell_shade_tokens.dart';
 import 'shell_space_scale.dart';
 import 'shell_state_style.dart';
 import 'shell_theme_fields.dart';
+import 'shell_top_bar_tokens.dart';
 import 'shell_type_scale.dart';
 
 part 'shell_theme_codec_home.dart';
@@ -47,6 +48,7 @@ ShellDesignTokens shellDesignTokens(
     _notificationTokens,
   ),
   recents: f.object('recents', d.recents, _recentsTokens),
+  topBar: f.object('topBar', d.topBar, _topBarTokens),
 );
 
 ShellTypeScale _typeScale(ShellThemeFields f, ShellTypeScale d) =>
@@ -199,4 +201,22 @@ ShellRecentsTokens _recentsTokens(ShellThemeFields f, ShellRecentsTokens d) =>
       sampleBlend: f.field('sampleBlend', d.sampleBlend, As.duration),
       chevron: f.field('chevron', d.chevron, As.length),
       bad: f.field('bad', d.bad, As.color),
+    );
+
+ShellTopBarTokens _topBarTokens(ShellThemeFields f, ShellTopBarTokens d) =>
+    ShellTopBarTokens(
+      style: f.field('style', d.style, const Choice(ShellTopBarStyle.values)),
+      item: f.field('item', d.item, As.length),
+      itemInset: f.field('itemInset', d.itemInset, As.length),
+      itemGap: f.field('itemGap', d.itemGap, As.length),
+      edgeInset: f.field('edgeInset', d.edgeInset, As.length),
+      groupGap: f.field('groupGap', d.groupGap, As.length),
+      glyph: f.field('glyph', d.glyph, As.length),
+      trayIcon: f.field('trayIcon', d.trayIcon, As.length),
+      songWidth: f.field('songWidth', d.songWidth, As.length),
+      menuWidth: f.field('menuWidth', d.menuWidth, As.length),
+      menuRow: f.field('menuRow', d.menuRow, As.length),
+      menuInset: f.field('menuInset', d.menuInset, As.length),
+      menuGap: f.field('menuGap', d.menuGap, As.length),
+      dashboardAtTime: f.field('dashboardAtTime', d.dashboardAtTime, As.flag),
     );
