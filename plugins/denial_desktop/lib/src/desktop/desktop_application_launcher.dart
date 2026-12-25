@@ -191,7 +191,7 @@ class _DesktopApplicationLauncherHostState
       ),
       ref.watch(localFlutterApplicationRegistryProvider),
     );
-    return plugin.build(
+    final launcher = plugin.build(
       context,
       launcher: LauncherContext(
         applications: _applications,

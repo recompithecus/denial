@@ -98,7 +98,6 @@ class NotificationCard extends StatelessWidget {
     final banner = !compact && !mobile;
 
     final panelSurface = banner || mobile;
-    final bare = mobile && BareMobileCards.of(context);
     final radius = mobile
         ? MobileUiMetrics.notificationCorners(context)
         : BorderRadius.circular(
@@ -474,6 +473,18 @@ class NotificationCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The phone cards in it have no background of their own, neither glass nor
+/// fill: they are on something that has one.
+class BareMobileCards extends InheritedWidget {
+  const BareMobileCards({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BareMobileCards>() != null;
+
+  @override
+  bool updateShouldNotify(BareMobileCards oldWidget) => false;
 }
 
 /// A phone card's glass under [surface]: the enclosing
