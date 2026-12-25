@@ -1,0 +1,9 @@
+{
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "d3596e8cfe044edb8bf67cf2d67e5276cfbc8ad7", "short": "d3596e8c", "branch": "scratch/ui-sheet-export2", "tag": null, "subject": "ui-sheet: export the shell's destructive colour"},
+ "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "dce3b15a303e428ac2e86887e8d6dfc8bc4f4e55", "short": "dce3b15a", "branch": "integration", "tag": "integration/2026-12-23-dce3b15a303e", "subject": "Write integration status"},
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "a030f2ae7c2e8bbe01f79688b339670b679d1c70", "short": "a030f2ae", "branch": "main", "tag": null, "subject": "Rules checked: say why \"two weights\" has no picture; Recents: how the web differs"},
+ "generated": "2026-12-25T07:23Z",
+ "host": "GitHub Actions",
+ "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
+ "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
+}

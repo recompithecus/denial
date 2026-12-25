@@ -1,0 +1,226 @@
+{
+  "quick-tiles--denial--dark": {
+    "component": "quick-tiles",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 180.0
+  },
+  "brightness-bar--denial--dark": {
+    "component": "brightness-bar",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "shade-actions--denial--dark": {
+    "component": "shade-actions",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "app-menu--denial--dark": {
+    "component": "app-menu",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "app-menu-armed--denial--dark": {
+    "component": "app-menu-armed",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "undo-bar--denial--dark": {
+    "component": "undo-bar",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 560.0,
+    "height": 140.0
+  },
+  "notification--denial--dark": {
+    "component": "notification",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 200.0
+  },
+  "notification-desk--denial--dark": {
+    "component": "notification-desk",
+    "theme": "denial",
+    "appearance": "dark",
+    "width": 420.0,
+    "height": 200.0
+  },
+  "quick-tiles--denial--light": {
+    "component": "quick-tiles",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 180.0
+  },
+  "brightness-bar--denial--light": {
+    "component": "brightness-bar",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "shade-actions--denial--light": {
+    "component": "shade-actions",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "app-menu--denial--light": {
+    "component": "app-menu",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "app-menu-armed--denial--light": {
+    "component": "app-menu-armed",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "undo-bar--denial--light": {
+    "component": "undo-bar",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 560.0,
+    "height": 140.0
+  },
+  "notification--denial--light": {
+    "component": "notification",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 200.0
+  },
+  "notification-desk--denial--light": {
+    "component": "notification-desk",
+    "theme": "denial",
+    "appearance": "light",
+    "width": 420.0,
+    "height": 200.0
+  },
+  "quick-tiles--design-language--dark": {
+    "component": "quick-tiles",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 180.0
+  },
+  "brightness-bar--design-language--dark": {
+    "component": "brightness-bar",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "shade-actions--design-language--dark": {
+    "component": "shade-actions",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "app-menu--design-language--dark": {
+    "component": "app-menu",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "app-menu-armed--design-language--dark": {
+    "component": "app-menu-armed",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "undo-bar--design-language--dark": {
+    "component": "undo-bar",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 560.0,
+    "height": 140.0
+  },
+  "notification--design-language--dark": {
+    "component": "notification",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 400.0,
+    "height": 200.0
+  },
+  "notification-desk--design-language--dark": {
+    "component": "notification-desk",
+    "theme": "design-language",
+    "appearance": "dark",
+    "width": 420.0,
+    "height": 200.0
+  },
+  "quick-tiles--design-language--light": {
+    "component": "quick-tiles",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 180.0
+  },
+  "brightness-bar--design-language--light": {
+    "component": "brightness-bar",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "shade-actions--design-language--light": {
+    "component": "shade-actions",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 110.0
+  },
+  "app-menu--design-language--light": {
+    "component": "app-menu",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "app-menu-armed--design-language--light": {
+    "component": "app-menu-armed",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 420.0
+  },
+  "undo-bar--design-language--light": {
+    "component": "undo-bar",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 560.0,
+    "height": 140.0
+  },
+  "notification--design-language--light": {
+    "component": "notification",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 400.0,
+    "height": 200.0
+  },
+  "notification-desk--design-language--light": {
+    "component": "notification-desk",
+    "theme": "design-language",
+    "appearance": "light",
+    "width": 420.0,
+    "height": 200.0
+  }
+}
