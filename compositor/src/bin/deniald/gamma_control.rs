@@ -591,15 +591,18 @@ impl GammaController {
     }
 }
 
-/// What a gamma pass leaves the caller: the dimmer states the shell asked
-/// for, LUTs for the outputs' flips to carry, and the outputs whose LUT was
-/// set at once.
+/// What a gamma pass leaves the caller: the dimmer states the shell hears,
+/// LUTs for the outputs' flips to carry, and the outputs whose LUT was set
+/// at once.
 pub(super) struct GammaSync {
     pub(super) states: Vec<SoftwareDimmingState>,
     pub(super) flips: Vec<(OutputId, property::Handle, u64)>,
     pub(super) set_now: Vec<OutputId>,
 }
 
+/// Applies the shell's `internal_requests` and the control socket's. The
+/// states the shell hears are the state after each of its own requests,
+/// then after each level the control socket set.
 pub(super) fn synchronize_gamma_control(
     drm: &DrmDevice,
     scanouts: &[Scanout],
@@ -661,11 +664,16 @@ pub(super) fn synchronize_gamma_control(
             frontend.gamma_control_failed(output);
         }
     }
+    let mut settled = Vec::new();
     {
         for ((request, reply), state) in pending_controls
             .into_iter()
             .zip(states.iter().skip(internal_requests.len()).copied())
         {
+            // The shell shows the level Settings set, as it shows its own.
+            if state.supported && matches!(request, SoftwareDimmingRequest::Set { .. }) {
+                settled.push(state);
+            }
             let result = if state.supported {
                 match request {
                     SoftwareDimmingRequest::Read { .. } => Ok(serde_json::json!({
@@ -695,6 +703,7 @@ pub(super) fn synchronize_gamma_control(
         }
     }
     states.truncate(internal_requests.len());
+    states.extend(settled);
     GammaSync {
         states,
         flips: outcome.flips,
@@ -1271,6 +1280,22 @@ mod tests {
         assert!(retried_after_change, "a new client ramp must be attempted");
         assert!(outcome.failed_external.is_empty());
         assert!(outcome.failed_outputs.is_empty());
+    }
+
+    #[test]
+    fn software_dimming_starts_at_none_each_session() {
+        // Nothing keeps the level: a new deniald starts without dimming,
+        // and extra dim with it.
+        let output = OutputId(7);
+        let mut session = GammaController::default();
+        assert_eq!(session.internal_level(output), 1.0);
+        session.apply_with(
+            [],
+            &[SoftwareDimmingRequest::Set { output, level: 0.4 }],
+            |_, _| Ok(()),
+        );
+        assert_eq!(session.internal_level(output), 0.4);
+        assert_eq!(GammaController::default().internal_level(output), 1.0);
     }
 
     #[test]
