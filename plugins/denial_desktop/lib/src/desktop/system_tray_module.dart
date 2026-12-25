@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/applications.dart';
+import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -53,6 +54,7 @@ class SystemTrayModule extends ConsumerWidget {
   const SystemTrayModule({
     required this.horizontal,
     this.wrap = false,
+    this.titles = false,
     required this.accent,
     required this.items,
     this.onInvoke,
@@ -64,6 +66,9 @@ class SystemTrayModule extends ConsumerWidget {
 
   final bool horizontal;
   final bool wrap;
+
+  /// Rows of a menu, each item's name beside its icon.
+  final bool titles;
   final Color accent;
   final List<SystemTrayItem> items;
   final SystemTrayInvoke? onInvoke;
@@ -91,14 +96,17 @@ class SystemTrayModule extends ConsumerWidget {
         (item, entryId) => ref
             .read(systemTrayProvider.notifier)
             .activateMenuEntry(item, entryId);
+    // In one strip an icon's own box is the room around it.
+    final spaced = !wrap && !titles && !ShellTopBarLook.of(context).isLine;
     final buttons = <Widget>[
       for (var index = 0; index < items.length; index += 1) ...[
-        if (index > 0 && !wrap)
+        if (index > 0 && spaced)
           SizedBox(width: horizontal ? 4 : 0, height: horizontal ? 0 : 4),
         _SystemTrayButton(
           key: systemTrayItemButtonKey(items[index].id),
           item: items[index],
           accent: accent,
+          titled: titles,
           onInvoke: invoke,
           onLoadMenu: loadMenu,
           onLoadSubmenu: loadSubmenu,
@@ -108,7 +116,13 @@ class SystemTrayModule extends ConsumerWidget {
     ];
     return ShellInputRegion(
       debugLabel: 'System tray',
-      child: wrap
+      child: titles
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: buttons,
+            )
+          : wrap
           ? Wrap(spacing: 8, runSpacing: 8, children: buttons)
           : Flex(
               direction: horizontal ? Axis.horizontal : Axis.vertical,
@@ -123,6 +137,7 @@ class _SystemTrayButton extends ConsumerStatefulWidget {
   const _SystemTrayButton({
     required this.item,
     required this.accent,
+    required this.titled,
     required this.onInvoke,
     required this.onLoadMenu,
     required this.onLoadSubmenu,
@@ -132,6 +147,7 @@ class _SystemTrayButton extends ConsumerStatefulWidget {
 
   final SystemTrayItem item;
   final Color accent;
+  final bool titled;
   final SystemTrayInvoke onInvoke;
   final SystemTrayMenuLoader onLoadMenu;
   final SystemTraySubmenuLoader onLoadSubmenu;
@@ -450,9 +466,10 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
   MenuStyle _menuStyle(BuildContext context) {
     final accent = ShellTheme.of(context).accentPalette;
     final viewHeight = _menuArea?.height ?? MediaQuery.sizeOf(context).height;
+    final look = ShellTopBarLook.of(context);
     return MenuStyle(
       backgroundColor: WidgetStatePropertyAll<Color>(
-        context.shellColors.panelBackgroundBottom,
+        look.isLine ? look.ground : context.shellColors.panelBackgroundBottom,
       ),
       shadowColor: WidgetStatePropertyAll<Color>(context.shellColors.shadow),
       surfaceTintColor: WidgetStatePropertyAll<Color>(
@@ -467,11 +484,16 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         Size(320, (viewHeight - 16).clamp(120, 560).toDouble()),
       ),
       side: WidgetStatePropertyAll<BorderSide>(
-        BorderSide(color: accent.outline, width: 1),
+        BorderSide(
+          color: look.isLine ? context.shellColors.hairline : accent.outline,
+          width: 1,
+        ),
       ),
       shape: WidgetStatePropertyAll<OutlinedBorder>(
         RoundedRectangleBorder(
-          borderRadius: context.shellTheme.outerBorderRadius(10),
+          borderRadius: look.isLine
+              ? BorderRadius.all(look.menuCorner)
+              : context.shellTheme.outerBorderRadius(10),
         ),
       ),
       visualDensity: VisualDensity.compact,
@@ -483,6 +505,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     required bool destructive,
   }) {
     final accent = ShellTheme.of(context).accentPalette;
+    final look = ShellTopBarLook.of(context);
     return ButtonStyle(
       foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
         if (states.contains(WidgetState.disabled)) {
@@ -503,7 +526,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.focused)) {
-          return accent.subtle;
+          return look.isLine ? look.lit : accent.subtle;
         }
         return ShellMediaColors.transparentDark;
       }),
@@ -639,43 +662,55 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
                   ),
                   onSecondaryTapDown: (details) =>
                       unawaited(_openContextMenu(details.globalPosition)),
-                  child: SizedBox.square(
-                    dimension: 22,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: <Widget>[
-                        Center(
-                          child: SizedBox.square(
-                            key: systemTrayItemIconKey(item.id),
-                            dimension: 18,
-                            child: Opacity(
-                              opacity: passive ? 0.52 : 1,
-                              child: RepaintBoundary(
-                                child: _SystemTrayIcon(item: item),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (attention)
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: widget.accent,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const SizedBox.square(dimension: 4),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  child: widget.titled
+                      ? ShellTopBarMenuRow(
+                          leading: _icon(item, attention, passive),
+                          title: label,
+                          acts: true,
+                        )
+                      : _icon(item, attention, passive),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _icon(SystemTrayItem item, bool attention, bool passive) {
+    final look = ShellTopBarLook.of(context);
+    final (box, icon) = look.isLine
+        ? (look.bar.item, look.bar.trayIcon)
+        : (22.0, 18.0);
+    return SizedBox.square(
+      dimension: box,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Center(
+            child: SizedBox.square(
+              key: systemTrayItemIconKey(item.id),
+              dimension: icon,
+              child: Opacity(
+                opacity: passive ? 0.52 : 1,
+                child: RepaintBoundary(child: _SystemTrayIcon(item: item)),
+              ),
+            ),
+          ),
+          if (attention)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: const SizedBox.square(dimension: 4),
+              ),
+            ),
+        ],
       ),
     );
   }
