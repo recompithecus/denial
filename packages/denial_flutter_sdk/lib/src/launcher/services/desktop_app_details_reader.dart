@@ -5,9 +5,12 @@ import 'package:path/path.dart' as p;
 
 import '../models/desktop_app_details.dart';
 import '../runtime_paths.dart';
+import 'appimage_file.dart';
+import 'desktop_exec_parser.dart';
 
 /// Reads what an app's menu needs from its desktop entry and the catalog
-/// does not hold: who installed the app.
+/// does not hold: who installed the app, Flatpak, Droidloom or an AppImage
+/// in the user's home.
 class DesktopAppDetailsReader {
   const DesktopAppDetailsReader({required this._paths});
 
@@ -22,13 +25,31 @@ class DesktopAppDetailsReader {
     } on FormatException {
       return DesktopAppDetails.none;
     }
+    final entry = desktopEntryGroup(lines);
     return DesktopAppDetails(
-      installer: installerOf(
-        desktopEntryGroup(lines),
-        app.desktopPath,
-        userHome: _paths.homeDir,
-      ),
+      installer:
+          installerOf(entry, app.desktopPath, userHome: _paths.homeDir) ??
+          await appImageInstallerOf(
+            argv: const DesktopExecParser().parse(app.exec, app),
+            desktopPath: app.desktopPath,
+            icon: entry['Icon']?.trim(),
+            homepage: homepageOf(entry),
+            paths: _paths,
+          ),
     );
+  }
+
+  /// No key for an app's website is standard; these are the ones AppImage
+  /// tools write. `URL` belongs to link entries, which some tools reuse.
+  static String? homepageOf(Map<String, String> entry) {
+    for (final key in const ['X-AppImage-Homepage', 'X-AppImage-URL', 'URL']) {
+      final value = entry[key]?.trim();
+      final uri = value == null ? null : Uri.tryParse(value);
+      if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
+        return value;
+      }
+    }
+    return null;
   }
 
   /// The keys of the `[Desktop Entry]` group; a repeated group adds to the
@@ -54,8 +75,8 @@ class DesktopAppDetailsReader {
   }
 
   /// Flatpak marks the entries it exports with `X-Flatpak`, Droidloom with
-  /// `X-Droidloom-Package`. Nothing else says which installer may remove an
-  /// app, so every other app has none.
+  /// `X-Droidloom-Package`. An AppImage is known by the file its command
+  /// runs ([appImageInstallerOf]); every other app has no installer.
   static DesktopAppInstaller? installerOf(
     Map<String, String> entry,
     String desktopPath, {

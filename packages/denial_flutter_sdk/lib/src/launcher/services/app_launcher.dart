@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import '../../models/denial_window.dart';
 import '../../platform/denial_bridge.dart';
 import '../models/desktop_app.dart';
+import '../models/desktop_app_details.dart';
 import 'desktop_exec_parser.dart';
 
 class AppLauncher {
@@ -97,6 +98,22 @@ class AppLauncher {
       argv,
       launchRequestId: launchRequestId,
     );
+  }
+
+  /// Opens an app's page: a link through the host's handler for its
+  /// scheme, an Android store's page in that store.
+  bool openStorePage(AppStorePage page) {
+    return _bridge.launchApplication(switch (page) {
+      StoreLink(:final uri) || WebsiteLink(:final uri) => ['xdg-open', uri],
+      AndroidStoreLink(:final uri, :final store, :final androidUser) => [
+        'droidloomctl',
+        'launch',
+        store,
+        uri,
+        '--user',
+        '$androidUser',
+      ],
+    });
   }
 
   String? _executableFrom(List<String> argv) {
