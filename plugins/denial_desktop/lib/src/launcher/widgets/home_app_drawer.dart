@@ -328,7 +328,11 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     final tile = grid
         .tileAt(0, scroll: _scroll.hasClients ? _scroll.offset : 0)
         .shift(box.localToGlobal(_translation.value));
-    _launch(first, HomeDrawerMetrics.of(context).iconRectIn(tile));
+    _launch(
+      first,
+      HomeDrawerMetrics.of(context)
+          .iconRectIn(tile, ref.read(homeIconSizeProvider)),
+    );
   }
 
   void _activate(LauncherSourceHit hit) {
