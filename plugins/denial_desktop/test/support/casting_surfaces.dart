@@ -50,8 +50,9 @@ List<Rect> castingRects() {
         // Its spring moves it a little for a while yet.
         final hud = painter as dynamic;
         found.add(hud.motion.capsule(hud.rest, 608.0) as Rect);
-      case Material(:final shape?)
-          when '${shape.runtimeType}' == '_TrayMenuShape':
+      case Material(:final shape?) when '${shape.runtimeType}' == '_MenuShape':
+        found.add(rectOf(element));
+      case final panel when '${panel.runtimeType}' == '_GrowingPanel':
         found.add(rectOf(element));
     }
   }
