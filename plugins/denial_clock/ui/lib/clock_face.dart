@@ -8,6 +8,7 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 
+part 'clock_grow_up.dart';
 part 'lock_clock_faces.dart';
 
 /// The pieces of the clock face, for drawing them on separate layers.
@@ -30,7 +31,52 @@ class HomeClockWidget extends StatelessWidget {
       HomeClockPart.date,
       HomeClockPart.status,
     },
+    this.timeSize,
+    this.dateStyle,
+    this.dateGap,
   });
+
+  /// The classic time's size in a box of [box]: what it takes when
+  /// [timeSize] is null.
+  static double classicTimeSize(Size box) => math
+      .min(box.width * 0.36, box.height * 0.42)
+      .clamp(46.0, 124.0)
+      .toDouble();
+
+  /// The classic time's digits over its font size: Roboto Flex's capital
+  /// height (1456 of 2048 units), which its lining figures share.
+  static const double timeDigitShare = 1456 / 2048;
+
+  /// The classic time [text] at [timeSize], set [stretch] times larger as
+  /// [timeStretch] sets it: the height and baseline its line lays out with
+  /// (half of them stand above its box once it grows), its digits' height
+  /// once grown, and its width. [inherited] is the text style around it.
+  static ({double height, double baseline, double digits, double width})
+  classicTimeLine(
+    double timeSize, {
+    String text = '0',
+    double stretch = 1.0,
+    TextStyle? inherited,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final style = _timeStyle(timeSize, stretch);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: inherited?.merge(style) ?? style),
+      textDirection: TextDirection.ltr,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    final line = (
+      height: painter.height,
+      baseline: painter.computeDistanceToActualBaseline(
+        TextBaseline.alphabetic,
+      ),
+      digits: timeDigitShare * textScaler.scale(style.fontSize!),
+      width: painter.width,
+    );
+    painter.dispose();
+    return line;
+  }
 
   final HomeClockInfo clock;
   final LockClockStyle style;
@@ -58,6 +104,17 @@ class HomeClockWidget extends StatelessWidget {
   /// Parts to paint. The others keep their space, so two faces with
   /// complementary parts stack into one clock.
   final Set<HomeClockPart> parts;
+
+  /// Classic: the time's size; null takes [classicTimeSize] of the box.
+  final double? timeSize;
+
+  /// Classic: the date's size, weight and line height; null scales them
+  /// with the time. [dateColor] stays its ink.
+  final TextStyle? dateStyle;
+
+  /// Classic, details above: the date to the top of the time's digits;
+  /// null puts a gap scaled with the time above the time's line.
+  final double? dateGap;
 
   @override
   Widget build(BuildContext context) {
@@ -99,10 +156,7 @@ class HomeClockWidget extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final timeSize = math
-            .min(constraints.maxWidth * 0.36, constraints.maxHeight * 0.42)
-            .clamp(46.0, 124.0)
-            .toDouble();
+        final timeSize = this.timeSize ?? classicTimeSize(constraints.biggest);
         final detailScale = (timeSize / 58).clamp(0.9, 1.28).toDouble();
         Widget part(HomeClockPart kind, Widget child) => parts.contains(kind)
             ? child
@@ -128,10 +182,20 @@ class HomeClockWidget extends StatelessWidget {
             letterSpacing: 0,
           ),
         );
-        final dateLine = line(
-          localizedLongDate(context, clock.now),
-          _scaled(15, detailScale, 13, 19),
-        );
+        final dateStyle = this.dateStyle;
+        final dateLine = dateStyle == null
+            ? line(
+                localizedLongDate(context, clock.now),
+                _scaled(15, detailScale, 13, 19),
+              )
+            : Text(
+                localizedLongDate(context, clock.now),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: dateStyle.copyWith(color: dateColor, letterSpacing: 0),
+              );
         final caption = this.caption;
         final date = part(
           HomeClockPart.date,
@@ -172,7 +236,13 @@ class HomeClockWidget extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: _GrowUp(
                       factor: timeStretch,
-                      gap: dateGap,
+                      gap: this.dateGap ?? dateGap,
+                      // A set gap ends at the digits, not the line's top.
+                      digits: this.dateGap == null
+                          ? null
+                          : timeDigitShare *
+                                MediaQuery.textScalerOf(context)
+                                    .scale(timeSize * timeStretch),
                       // The details take the column's width: the time's
                       // FittedBox lays its child out unbounded.
                       lead: detailsAbove
@@ -586,152 +656,4 @@ Color _temperatureColor(int deciC) {
     return ShellTelemetryColors.warning;
   }
   return ShellTelemetryColors.nominal;
-}
-
-/// Lays [time] out at its own size but takes 1/[factor] of its height, with
-/// the baseline scaled to match: type set [factor] times larger lays out like
-/// the plain size and grows upward from where it stands, painting above the
-/// box. [lead] rides [gap] above the grown time.
-class _GrowUp extends MultiChildRenderObjectWidget {
-  _GrowUp({
-    required this.factor,
-    required this.gap,
-    required Widget time,
-    Widget? lead,
-  }) : super(children: [time, ?lead]);
-
-  final double factor;
-  final double gap;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrowUp(factor, gap);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderGrowUp renderObject) {
-    renderObject
-      ..factor = factor
-      ..gap = gap;
-  }
-}
-
-class _GrowUpParentData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderGrowUp extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _GrowUpParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _GrowUpParentData> {
-  _RenderGrowUp(this._factor, this._gap);
-
-  double _factor;
-  double _gap;
-
-  set factor(double value) {
-    if (value == _factor) {
-      return;
-    }
-    _factor = value;
-    markNeedsLayout();
-  }
-
-  set gap(double value) {
-    if (value == _gap) {
-      return;
-    }
-    _gap = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _GrowUpParentData) {
-      child.parentData = _GrowUpParentData();
-    }
-  }
-
-  BoxConstraints _childConstraints(BoxConstraints constraints) =>
-      BoxConstraints(maxWidth: constraints.maxWidth);
-
-  double _widest(double Function(RenderBox child) width) {
-    var result = 0.0;
-    for (var child = firstChild; child != null; child = childAfter(child)) {
-      result = math.max(result, width(child));
-    }
-    return result;
-  }
-
-  @override
-  double computeMinIntrinsicWidth(double height) =>
-      _widest((child) => child.getMinIntrinsicWidth(double.infinity));
-
-  @override
-  double computeMaxIntrinsicWidth(double height) =>
-      _widest((child) => child.getMaxIntrinsicWidth(double.infinity));
-
-  @override
-  double computeMinIntrinsicHeight(double width) =>
-      (firstChild?.getMinIntrinsicHeight(width) ?? 0.0) / _factor;
-
-  @override
-  double computeMaxIntrinsicHeight(double width) =>
-      (firstChild?.getMaxIntrinsicHeight(width) ?? 0.0) / _factor;
-
-  @override
-  Size computeDryLayout(covariant BoxConstraints constraints) {
-    final time = firstChild;
-    if (time == null) {
-      return constraints.smallest;
-    }
-    final childConstraints = _childConstraints(constraints);
-    final size = time.getDryLayout(childConstraints);
-    final width = _widest(
-      (child) => child.getDryLayout(childConstraints).width,
-    );
-    return constraints.constrain(Size(width, size.height / _factor));
-  }
-
-  @override
-  void performLayout() {
-    final time = firstChild;
-    if (time == null) {
-      size = constraints.smallest;
-      return;
-    }
-    final childConstraints = _childConstraints(constraints);
-    time.layout(childConstraints, parentUsesSize: true);
-    final lead = childAfter(time);
-    lead?.layout(childConstraints, parentUsesSize: true);
-    size = constraints.constrain(
-      Size(
-        math.max(time.size.width, lead?.size.width ?? 0.0),
-        time.size.height / _factor,
-      ),
-    );
-    final baseline =
-        time.getDistanceToBaseline(TextBaseline.alphabetic, onlyReal: true) ??
-        time.size.height;
-    final top = baseline / _factor - baseline;
-    (time.parentData! as _GrowUpParentData).offset = Offset(
-      (size.width - time.size.width) / 2,
-      top,
-    );
-    if (lead != null) {
-      (lead.parentData! as _GrowUpParentData).offset = Offset(
-        (size.width - lead.size.width) / 2,
-        top - _gap - lead.size.height,
-      );
-    }
-  }
-
-  @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
-      defaultComputeDistanceToFirstActualBaseline(baseline);
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }
