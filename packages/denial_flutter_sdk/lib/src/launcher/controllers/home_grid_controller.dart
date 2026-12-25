@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:isolate';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,6 +60,10 @@ final homeClockProvider = Provider<HomeClockInfo>((ref) {
     temperatureUnit: temperatureUnit,
   );
 }, isAutoDispose: true);
+
+/// Where an app was on home, for Undo: its cell in each orientation that
+/// held it on its own (not in a folder).
+typedef HomePlace = ({String id, Map<HomeOrientation, int> cells});
 
 class HomeGridState {
   HomeGridState({
@@ -566,14 +571,87 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     _save(slots);
   }
 
-  /// Takes the app with item id [id] off home, while the drawer is on: the
-  /// drawer keeps it, and dragging it from there puts it back.
-  void removeFromHome(String id) {
+  /// Where the app with item id [id] is on home in each orientation, on
+  /// its own; null when no orientation holds it so.
+  HomePlace? placeOf(String id) {
     final current = state.asData?.value;
-    if (current == null || !current.drawer) return;
+    if (current == null) return null;
+    final cells = <HomeOrientation, int>{
+      for (final MapEntry(:key, :value) in _layouts.entries)
+        if (value.indexWhere((slot) => slot?.id == id) case final index
+            when index >= 0)
+          key: index,
+    };
+    final shown = current.slots.indexWhere((slot) => slot?.id == id);
+    final orientation = _orientation;
+    if (orientation != null) {
+      if (shown >= 0) {
+        cells[orientation] = shown;
+      } else {
+        cells.remove(orientation);
+      }
+    } else if (shown >= 0) {
+      return (id: id, cells: {HomeOrientation.values.first: shown});
+    }
+    return cells.isEmpty ? null : (id: id, cells: cells);
+  }
+
+  /// Puts an app back where [place] says, in every orientation: Undo after
+  /// Remove from home or Hide app. The app may be off home, or back on it
+  /// after its entry came back; it goes to its cell in the shown
+  /// orientation, or the first free one after it, and to its cell in each
+  /// other orientation whose saved layout has that cell free.
+  void restoreToHome(HomePlace place) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    final id = place.id;
+    final app =
+        current.offHome.where((each) => each.id == id).firstOrNull ??
+        current.slots.where((slot) => slot?.id == id).firstOrNull;
+    if (app == null) return;
+    final orientation = _orientation;
+    final index =
+        (orientation == null ? null : place.cells[orientation]) ??
+        place.cells.values.first;
+    final without = [
+      for (final slot in current.slots) slot?.id == id ? null : slot,
+    ];
+    final placed = HomeGridLayout.placeItemAt(without, index, app);
+    final slots = identical(placed, without)
+        ? HomeGridLayout.placeItemAfter(without, index, app)
+        : placed;
+    for (final MapEntry(key: other, value: cell) in place.cells.entries) {
+      final saved = _layouts[other];
+      if (other == orientation || saved == null) continue;
+      if (saved.any((slot) => slot?.id == id)) continue;
+      if (cell < saved.length && saved[cell] != null) continue;
+      _layouts[other] = [
+        for (var i = 0; i < math.max(saved.length, cell + 1); i += 1)
+          i == cell
+              ? HomeLayoutSlot(id: id)
+              : (i < saved.length ? saved[i] : null),
+      ];
+    }
+    _offHome = [..._offHome.where((each) => each != id)];
+    state = AsyncData(
+      current.copyWith(
+        slots: slots,
+        offHome: [...current.offHome.where((each) => each.id != id)],
+      ),
+    );
+    _save(slots);
+  }
+
+  /// Takes the app with item id [id] off home, while the drawer is on: the
+  /// drawer keeps it, and dragging it from there puts it back. Returns
+  /// where it was, for Undo.
+  HomePlace? removeFromHome(String id) {
+    final current = state.asData?.value;
+    if (current == null || !current.drawer) return null;
+    final place = placeOf(id);
     final index = current.slots.indexWhere((slot) => slot?.id == id);
     final app = index < 0 ? null : current.slots[index];
-    if (app == null || !app.isApp) return;
+    if (app == null || !app.isApp) return null;
     final slots = [...current.slots]..[index] = null;
     _offHome = [..._offHome.where((each) => each != id), id];
     state = AsyncData(
@@ -583,6 +661,7 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
       ),
     );
     _save(slots);
+    return place;
   }
 
   /// Puts the app with item id [id], off home, back on it at [index], or
