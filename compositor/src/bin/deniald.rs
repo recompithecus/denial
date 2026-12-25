@@ -102,6 +102,8 @@ mod output_topology;
 mod plugin_actions;
 #[path = "deniald/plugin_bundle.rs"]
 mod plugin_bundle;
+#[path = "deniald/plugin_pages.rs"]
+mod plugin_pages;
 #[path = "deniald/portal_ipc.rs"]
 mod portal_ipc;
 #[path = "deniald/presentation_clock.rs"]

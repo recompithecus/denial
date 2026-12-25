@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'settings.dart';
 
+part 'src/settings/settings_live_rows.dart';
+
 /// A page in Settings with a plugin's options. Settings draws it and the
 /// user's choice reaches the running shell at once.
 @ExtensionPoint(cardinality: ContributionCardinality.zeroOrMore)

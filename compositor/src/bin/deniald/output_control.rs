@@ -49,6 +49,8 @@ const CLIENT_IO_TIMEOUT: Duration = Duration::from_secs(3);
 const APPLY_TIMEOUT: Duration = Duration::from_secs(15);
 const SHELL_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 const SETTINGS_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
+/// A plugin may ask a service on the network before it answers a press.
+const PLUGIN_PAGE_PRESS_TIMEOUT: Duration = Duration::from_secs(60);
 const SYSTEM_CONTROL_TIMEOUT: Duration = Duration::from_secs(5);
 const UI_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -667,6 +669,7 @@ pub(super) enum SettingsControlCommand {
         mouse: MouseSettings,
     },
     ReadPluginPages,
+    PressPluginPage(super::plugin_pages::PluginPagePress),
     ReadShortcuts,
     ValidateShortcut {
         shortcut: ShortcutBinding,
@@ -2410,6 +2413,25 @@ fn handle_connection(
         "settings.plugins.get" => {
             queue_settings(request.id, SettingsControlCommand::ReadPluginPages, events)
         }
+        "settings.plugins.act" => {
+            match parse_settings_params::<super::plugin_pages::PluginPagePress>(
+                request.id,
+                request.params,
+            ) {
+                Ok(press) if press.valid() => queue_settings_within(
+                    request.id,
+                    SettingsControlCommand::PressPluginPage(press),
+                    events,
+                    PLUGIN_PAGE_PRESS_TIMEOUT,
+                ),
+                Ok(_) => error_response(
+                    Some(request.id),
+                    "invalid_params",
+                    "page, row, action and requestId must name one press",
+                ),
+                Err(response) => response,
+            }
+        }
         "settings.shortcuts.get" => {
             queue_settings(request.id, SettingsControlCommand::ReadShortcuts, events)
         }
@@ -2894,6 +2916,15 @@ fn queue_settings(
     command: SettingsControlCommand,
     events: &SyncSender<ControlEvent>,
 ) -> Value {
+    queue_settings_within(id, command, events, SETTINGS_COMMAND_TIMEOUT)
+}
+
+fn queue_settings_within(
+    id: u64,
+    command: SettingsControlCommand,
+    events: &SyncSender<ControlEvent>,
+    timeout: Duration,
+) -> Value {
     let (reply, result) = mpsc::sync_channel(1);
     let pending = PendingSettingsControl { command, reply };
     match events.try_send(ControlEvent::Settings(pending)) {
@@ -2905,7 +2936,7 @@ fn queue_settings(
             "unavailable",
             "the compositor control queue is unavailable",
         ),
-        Ok(()) => match result.recv_timeout(SETTINGS_COMMAND_TIMEOUT) {
+        Ok(()) => match result.recv_timeout(timeout) {
             Ok(Ok(document)) => success_response(id, document),
             Ok(Err(error)) => error_response(Some(id), &error.code, error.message),
             Err(mpsc::RecvTimeoutError::Timeout) => error_response(
