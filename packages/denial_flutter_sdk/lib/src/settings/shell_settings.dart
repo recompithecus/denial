@@ -358,8 +358,10 @@ class ShellAppearanceSettings {
     this.liquidAnimations = true,
     this.hideGesturePills = false,
     this.appsRealGlass = true,
+    this.liveWallpaperOn = LiveWallpaperPlaces.both,
     this.windowTransparencyAccepted = false,
     this.homeLabelSize = defaultHomeLabelSize,
+    this.homeIconScale = 1,
     this.focusedWindowBorderEnabled = true,
     this.focusedWindowBorderWidth = defaultFocusedWindowBorderWidth,
     this.focusedWindowOpacity = 1,
@@ -411,6 +413,10 @@ class ShellAppearanceSettings {
   /// default.
   final bool appsRealGlass;
 
+  /// Where a phone shows its wallpaper client, such as a video
+  /// (`appearance.liveWallpaperOn`). On home and the lock screen by default.
+  final LiveWallpaperPlaces liveWallpaperOn;
+
   /// Whether the user accepted, in Settings, that translucent windows are heavy
   /// on a machine with little memory. Until then the window opacity does not
   /// apply there (`appearance.windowTransparencyAccepted`).
@@ -421,6 +427,11 @@ class ShellAppearanceSettings {
   final double homeLabelSize;
 
   static const double defaultHomeLabelSize = 13;
+
+  /// The size of the icons on a phone's home screen and drawer, relative to
+  /// their full size (`appearance.homeIconScale`). The grid and the names
+  /// stay as they are.
+  final double homeIconScale;
   final bool focusedWindowBorderEnabled;
 
   /// How wide the focused window's border is, in logical pixels. The desktop
@@ -459,8 +470,10 @@ class ShellAppearanceSettings {
     bool? liquidAnimations,
     bool? hideGesturePills,
     bool? appsRealGlass,
+    LiveWallpaperPlaces? liveWallpaperOn,
     bool? windowTransparencyAccepted,
     double? homeLabelSize,
+    double? homeIconScale,
     bool? focusedWindowBorderEnabled,
     double? focusedWindowBorderWidth,
     double? focusedWindowOpacity,
@@ -493,9 +506,11 @@ class ShellAppearanceSettings {
       liquidAnimations: liquidAnimations ?? this.liquidAnimations,
       hideGesturePills: hideGesturePills ?? this.hideGesturePills,
       appsRealGlass: appsRealGlass ?? this.appsRealGlass,
+      liveWallpaperOn: liveWallpaperOn ?? this.liveWallpaperOn,
       windowTransparencyAccepted:
           windowTransparencyAccepted ?? this.windowTransparencyAccepted,
       homeLabelSize: homeLabelSize ?? this.homeLabelSize,
+      homeIconScale: homeIconScale ?? this.homeIconScale,
       focusedWindowBorderEnabled:
           focusedWindowBorderEnabled ?? this.focusedWindowBorderEnabled,
       focusedWindowBorderWidth:
@@ -531,8 +546,10 @@ class ShellAppearanceSettings {
       'liquidAnimations': liquidAnimations,
       'hideGesturePills': hideGesturePills,
       'appsRealGlass': appsRealGlass,
+      'liveWallpaperOn': liveWallpaperOn.name,
       'windowTransparencyAccepted': windowTransparencyAccepted,
       'homeLabelSize': homeLabelSize,
+      'homeIconScale': homeIconScale,
       'focusedWindowBorderEnabled': focusedWindowBorderEnabled,
       'focusedWindowBorderWidth': focusedWindowBorderWidth,
       'focusedWindowOpacity': focusedWindowOpacity,
@@ -564,8 +581,10 @@ class ShellAppearanceSettings {
         other.liquidAnimations == liquidAnimations &&
         other.hideGesturePills == hideGesturePills &&
         other.appsRealGlass == appsRealGlass &&
+        other.liveWallpaperOn == liveWallpaperOn &&
         other.windowTransparencyAccepted == windowTransparencyAccepted &&
         other.homeLabelSize == homeLabelSize &&
+        other.homeIconScale == homeIconScale &&
         other.focusedWindowBorderEnabled == focusedWindowBorderEnabled &&
         other.focusedWindowBorderWidth == focusedWindowBorderWidth &&
         other.focusedWindowOpacity == focusedWindowOpacity &&
@@ -596,8 +615,10 @@ class ShellAppearanceSettings {
       liquidAnimations,
       hideGesturePills,
       appsRealGlass,
+      liveWallpaperOn,
       windowTransparencyAccepted,
       homeLabelSize,
+      homeIconScale,
     ),
     Object.hash(focusedWindowBorderEnabled, focusedWindowBorderWidth),
     focusedWindowOpacity,
@@ -630,6 +651,7 @@ class ShellAnimationSettings {
     this.panelTravel = 32,
     this.animateLockScreen = true,
     this.shadeStyle = MobileShadeStyle.sheet,
+    this.homeWallpaperZoom = true,
   });
 
   final DesktopWindowCloseEffect windowCloseEffect;
@@ -640,12 +662,17 @@ class ShellAnimationSettings {
   /// The phone shade's motion (`animations.shadeStyle`).
   final MobileShadeStyle shadeStyle;
 
+  /// Whether the phone's home wallpaper is a little enlarged under an app and
+  /// settles as the app goes home (`animations.homeWallpaperZoom`).
+  final bool homeWallpaperZoom;
+
   ShellAnimationSettings copyWith({
     DesktopWindowCloseEffect? windowCloseEffect,
     double? durationScale,
     double? panelTravel,
     bool? animateLockScreen,
     MobileShadeStyle? shadeStyle,
+    bool? homeWallpaperZoom,
   }) {
     return ShellAnimationSettings(
       windowCloseEffect: windowCloseEffect ?? this.windowCloseEffect,
@@ -653,6 +680,7 @@ class ShellAnimationSettings {
       panelTravel: panelTravel ?? this.panelTravel,
       animateLockScreen: animateLockScreen ?? this.animateLockScreen,
       shadeStyle: shadeStyle ?? this.shadeStyle,
+      homeWallpaperZoom: homeWallpaperZoom ?? this.homeWallpaperZoom,
     );
   }
 
@@ -663,6 +691,7 @@ class ShellAnimationSettings {
       'panelTravel': panelTravel,
       'animateLockScreen': animateLockScreen,
       'shadeStyle': shadeStyle.name,
+      'homeWallpaperZoom': homeWallpaperZoom,
     };
   }
 
@@ -673,7 +702,8 @@ class ShellAnimationSettings {
         other.durationScale == durationScale &&
         other.panelTravel == panelTravel &&
         other.animateLockScreen == animateLockScreen &&
-        other.shadeStyle == shadeStyle;
+        other.shadeStyle == shadeStyle &&
+        other.homeWallpaperZoom == homeWallpaperZoom;
   }
 
   @override
@@ -683,6 +713,7 @@ class ShellAnimationSettings {
     panelTravel,
     animateLockScreen,
     shadeStyle,
+    homeWallpaperZoom,
   );
 }
 
@@ -967,25 +998,144 @@ class ShellOverlaySettings {
   );
 }
 
+/// Where a phone shows its wallpaper client, such as a video
+/// (`appearance.liveWallpaperOn`). Elsewhere the picture under it shows.
+enum LiveWallpaperPlaces {
+  both,
+  home,
+  lock;
+
+  bool get onHome => this != LiveWallpaperPlaces.lock;
+  bool get onLock => this != LiveWallpaperPlaces.home;
+}
+
+/// What the always-on display shows beside the fingerprint mark
+/// (`lockScreen.alwaysOnContent`).
+enum AlwaysOnContent {
+  /// The lock screen's picture, darkened, with its subject, the time and the
+  /// date.
+  wallpaper,
+
+  /// The time and the date on black.
+  clock,
+
+  /// The picture the app [ShellLockScreenSettings.alwaysOnApp] draws, with
+  /// the time and the date on black. Without one, as [clock].
+  app,
+}
+
+/// Where the lock screen's own picture sits
+/// (`lockScreen.wallpaperPlacement`): covering the screen, the point [x], [y]
+/// kept in place (-1 to 1, as `Alignment`), enlarged by [zoom] about it.
+@immutable
+class LockWallpaperPlacement {
+  const LockWallpaperPlacement({this.x = 0, this.y = 0, this.zoom = 1});
+
+  static const double maximumZoom = 4;
+
+  final double x;
+  final double y;
+  final double zoom;
+
+  LockWallpaperPlacement copyWith({double? x, double? y, double? zoom}) =>
+      LockWallpaperPlacement(
+        x: x ?? this.x,
+        y: y ?? this.y,
+        zoom: zoom ?? this.zoom,
+      );
+
+  Map<String, Object> toJson() => <String, Object>{
+    'x': x,
+    'y': y,
+    'zoom': zoom,
+  };
+
+  factory LockWallpaperPlacement.fromJson(Object? value) {
+    final json = _map(value);
+    return LockWallpaperPlacement(
+      x: _number(json['x'], 0, -1, 1),
+      y: _number(json['y'], 0, -1, 1),
+      zoom: _number(json['zoom'], 1, 1, maximumZoom),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is LockWallpaperPlacement &&
+      other.x == x &&
+      other.y == y &&
+      other.zoom == zoom;
+
+  @override
+  int get hashCode => Object.hash(x, y, zoom);
+}
+
 /// Which side of a tablet's landscape lock screen keeps the PIN pad.
 enum LockPadSide { left, right }
 
 /// Visual layout for the lock screen clock.
 enum LockClockStyle { classic, editorial, stacked, compact, mono }
 
+/// What a button at the bottom of the phone's lock screen starts:
+/// `none`, `flashlight`, `camera` or `app:<desktop entry id>`.
+@immutable
+class LockShortcut {
+  const LockShortcut._(this.value);
+
+  const LockShortcut.app(String desktopEntry)
+    : value = '$_appPrefix$desktopEntry';
+
+  static const none = LockShortcut._('none');
+  static const flashlight = LockShortcut._('flashlight');
+  static const camera = LockShortcut._('camera');
+  static const _appPrefix = 'app:';
+
+  /// As the settings keep it.
+  final String value;
+
+  /// Null for a value no shortcut has.
+  static LockShortcut? parse(Object? value) => switch (value) {
+    'none' => none,
+    'flashlight' => flashlight,
+    'camera' => camera,
+    final String app
+        when app.startsWith(_appPrefix) && app.length > _appPrefix.length =>
+      LockShortcut._(app),
+    _ => null,
+  };
+
+  /// The desktop entry of the app it opens, for `app:<id>` alone.
+  String? get app =>
+      value.startsWith(_appPrefix) ? value.substring(_appPrefix.length) : null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LockShortcut && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+}
+
 @immutable
 class ShellLockScreenSettings {
   const ShellLockScreenSettings({
     this.useSystemWallpaper = true,
     this.wallpaper = '',
+    this.wallpaperPlacement = const LockWallpaperPlacement(),
+    this.alwaysOnContent,
+    this.alwaysOnApp = '',
     this.dimAmount = 0.24,
     this.blurRadius = 8,
     this.clockStyle = LockClockStyle.classic,
     this.clockScale = 1,
     this.showSystemStatus = true,
+    this.showClockBattery = true,
     this.fingerprintUnlock = true,
     this.callsApp = defaultCallsApp,
     this.clockApp = defaultClockApp,
+    this.shortcutLeft = LockShortcut.flashlight,
+    this.shortcutRight = LockShortcut.camera,
+    this.cameraApp = defaultCameraApp,
     this.tabletPadSide = LockPadSide.right,
     this.tabletClockX = 0.5,
     this.tabletClockY = defaultTabletClockY,
@@ -994,6 +1144,7 @@ class ShellLockScreenSettings {
 
   static const defaultCallsApp = 'org.denialwm.Calls';
   static const defaultClockApp = 'org.denialwm.Clock';
+  static const defaultCameraApp = 'org.denialwm.Camera';
 
   /// Where a tablet's clock sits by default: a little above a third of the
   /// screen, as on a phone.
@@ -1006,11 +1157,27 @@ class ShellLockScreenSettings {
 
   /// Persisted wallpaper resource. Empty follows the desktop wallpaper.
   final String wallpaper;
+
+  /// Where [wallpaper] sits. A followed wallpaper keeps its own place.
+  final LockWallpaperPlacement wallpaperPlacement;
+
+  /// What the always-on display shows; deniald reads it too. Null, the key
+  /// is missing: an app's picture when one offers it, the clock alone over a
+  /// moving wallpaper, else the wallpaper.
+  final AlwaysOnContent? alwaysOnContent;
+
+  /// The desktop entry, without `.desktop`, of the app that draws the
+  /// always-on display with [AlwaysOnContent.app]. deniald hands the shell
+  /// that app's picture and no other's.
+  final String alwaysOnApp;
   final double dimAmount;
   final double blurRadius;
   final LockClockStyle clockStyle;
   final double clockScale;
   final bool showSystemStatus;
+
+  /// The battery line with the clock; off with [showSystemStatus] too.
+  final bool showClockBattery;
 
   /// The lock screen offers the fingerprint reader; Denial reads this
   /// itself and keeps the reader unarmed when it is off.
@@ -1023,6 +1190,15 @@ class ShellLockScreenSettings {
   /// The desktop entry of the clock app. While its `alarm.ringing` notification
   /// stands, this app's window shows over the lock screen and takes touch there.
   final String clockApp;
+
+  /// What the lock screen's bottom left and bottom right buttons start.
+  final LockShortcut shortcutLeft;
+  final LockShortcut shortcutRight;
+
+  /// The desktop entry of the app [LockShortcut.camera] opens. Denial shows
+  /// it over the lock screen when the entry says `X-Denial-LockScreen=camera`;
+  /// any other app opens once the phone is unlocked.
+  final String cameraApp;
 
   /// A tablet in landscape keeps a third of its lock screen for the PIN pad,
   /// on this side; the clock and notifications use the other two thirds.
@@ -1039,14 +1215,21 @@ class ShellLockScreenSettings {
   ShellLockScreenSettings copyWith({
     bool? useSystemWallpaper,
     String? wallpaper,
+    LockWallpaperPlacement? wallpaperPlacement,
+    AlwaysOnContent? alwaysOnContent,
+    String? alwaysOnApp,
     double? dimAmount,
     double? blurRadius,
     LockClockStyle? clockStyle,
     double? clockScale,
     bool? showSystemStatus,
+    bool? showClockBattery,
     bool? fingerprintUnlock,
     String? callsApp,
     String? clockApp,
+    LockShortcut? shortcutLeft,
+    LockShortcut? shortcutRight,
+    String? cameraApp,
     LockPadSide? tabletPadSide,
     double? tabletClockX,
     double? tabletClockY,
@@ -1055,14 +1238,21 @@ class ShellLockScreenSettings {
     return ShellLockScreenSettings(
       useSystemWallpaper: useSystemWallpaper ?? this.useSystemWallpaper,
       wallpaper: wallpaper ?? this.wallpaper,
+      wallpaperPlacement: wallpaperPlacement ?? this.wallpaperPlacement,
+      alwaysOnContent: alwaysOnContent ?? this.alwaysOnContent,
+      alwaysOnApp: alwaysOnApp ?? this.alwaysOnApp,
       dimAmount: dimAmount ?? this.dimAmount,
       blurRadius: blurRadius ?? this.blurRadius,
       clockStyle: clockStyle ?? this.clockStyle,
       clockScale: clockScale ?? this.clockScale,
       showSystemStatus: showSystemStatus ?? this.showSystemStatus,
+      showClockBattery: showClockBattery ?? this.showClockBattery,
       fingerprintUnlock: fingerprintUnlock ?? this.fingerprintUnlock,
       callsApp: callsApp ?? this.callsApp,
       clockApp: clockApp ?? this.clockApp,
+      shortcutLeft: shortcutLeft ?? this.shortcutLeft,
+      shortcutRight: shortcutRight ?? this.shortcutRight,
+      cameraApp: cameraApp ?? this.cameraApp,
       tabletPadSide: tabletPadSide ?? this.tabletPadSide,
       tabletClockX: tabletClockX ?? this.tabletClockX,
       tabletClockY: tabletClockY ?? this.tabletClockY,
@@ -1074,14 +1264,21 @@ class ShellLockScreenSettings {
     return <String, Object>{
       'useSystemWallpaper': useSystemWallpaper,
       'wallpaper': wallpaper,
+      'wallpaperPlacement': wallpaperPlacement.toJson(),
+      'alwaysOnContent': ?alwaysOnContent?.name,
+      'alwaysOnApp': alwaysOnApp,
       'dimAmount': dimAmount,
       'blurRadius': blurRadius,
       'clockStyle': clockStyle.name,
       'clockScale': clockScale,
       'showSystemStatus': showSystemStatus,
+      'showClockBattery': showClockBattery,
       'fingerprintUnlock': fingerprintUnlock,
       'callsApp': callsApp,
       'clockApp': clockApp,
+      'shortcutLeft': shortcutLeft.value,
+      'shortcutRight': shortcutRight.value,
+      'cameraApp': cameraApp,
       'tabletPadSide': tabletPadSide.name,
       'tabletClockX': tabletClockX,
       'tabletClockY': tabletClockY,
@@ -1094,14 +1291,21 @@ class ShellLockScreenSettings {
     return other is ShellLockScreenSettings &&
         other.useSystemWallpaper == useSystemWallpaper &&
         other.wallpaper == wallpaper &&
+        other.wallpaperPlacement == wallpaperPlacement &&
+        other.alwaysOnContent == alwaysOnContent &&
+        other.alwaysOnApp == alwaysOnApp &&
         other.dimAmount == dimAmount &&
         other.blurRadius == blurRadius &&
         other.clockStyle == clockStyle &&
         other.clockScale == clockScale &&
         other.showSystemStatus == showSystemStatus &&
+        other.showClockBattery == showClockBattery &&
         other.fingerprintUnlock == fingerprintUnlock &&
         other.callsApp == callsApp &&
         other.clockApp == clockApp &&
+        other.shortcutLeft == shortcutLeft &&
+        other.shortcutRight == shortcutRight &&
+        other.cameraApp == cameraApp &&
         other.tabletPadSide == tabletPadSide &&
         other.tabletClockX == tabletClockX &&
         other.tabletClockY == tabletClockY &&
@@ -1112,14 +1316,20 @@ class ShellLockScreenSettings {
   int get hashCode => Object.hash(
     useSystemWallpaper,
     wallpaper,
+    wallpaperPlacement,
+    alwaysOnContent,
+    alwaysOnApp,
     dimAmount,
     blurRadius,
     clockStyle,
     clockScale,
-    showSystemStatus,
+    Object.hash(showSystemStatus, showClockBattery),
     fingerprintUnlock,
     callsApp,
     clockApp,
+    shortcutLeft,
+    shortcutRight,
+    cameraApp,
     tabletPadSide,
     tabletClockX,
     tabletClockY,
@@ -1487,6 +1697,15 @@ const double vibrationStrengthMinimum = 0.25;
 const double vibrationStrengthMaximum = 2;
 const double vibrationStrengthDefault = 1;
 
+const double ringVolumeMinimum = 0;
+const double ringVolumeMaximum = 1;
+const double ringVolumeDefault = 0.8;
+const double notificationVolumeDefault = 0.6;
+
+/// An alarm at 0 would wake nobody.
+const double alarmVolumeMinimum = 0.15;
+const double alarmVolumeDefault = 0.8;
+
 @immutable
 class ShellSoundSettings {
   const ShellSoundSettings({
@@ -1494,6 +1713,9 @@ class ShellSoundSettings {
     this.swipeVibration = false,
     this.vibration = true,
     this.vibrationStrength = vibrationStrengthDefault,
+    this.ringVolume = ringVolumeDefault,
+    this.notificationVolume = notificationVolumeDefault,
+    this.alarmVolume = alarmVolumeDefault,
   });
 
   /// The on-screen keyboard's keys pulse the vibration motor.
@@ -1510,17 +1732,32 @@ class ShellSoundSettings {
   /// How strongly, as a share of the phone's calibrated feel.
   final double vibrationStrength;
 
+  /// Incoming-call ring volume, 0 (silent) to 1 (full).
+  final double ringVolume;
+
+  /// Volume of messages and notifications, 0 (silent) to 1 (full).
+  final double notificationVolume;
+
+  /// Volume of alarms and timers, [alarmVolumeMinimum] to 1 (full).
+  final double alarmVolume;
+
   ShellSoundSettings copyWith({
     bool? keyboardVibration,
     bool? swipeVibration,
     bool? vibration,
     double? vibrationStrength,
+    double? ringVolume,
+    double? notificationVolume,
+    double? alarmVolume,
   }) {
     return ShellSoundSettings(
       keyboardVibration: keyboardVibration ?? this.keyboardVibration,
       swipeVibration: swipeVibration ?? this.swipeVibration,
       vibration: vibration ?? this.vibration,
       vibrationStrength: vibrationStrength ?? this.vibrationStrength,
+      ringVolume: ringVolume ?? this.ringVolume,
+      notificationVolume: notificationVolume ?? this.notificationVolume,
+      alarmVolume: alarmVolume ?? this.alarmVolume,
     );
   }
 
@@ -1529,6 +1766,9 @@ class ShellSoundSettings {
     'swipeVibration': swipeVibration,
     'vibration': vibration,
     'vibrationStrength': vibrationStrength,
+    'ringVolume': ringVolume,
+    'notificationVolume': notificationVolume,
+    'alarmVolume': alarmVolume,
   };
 
   factory ShellSoundSettings.fromJson(Object? value) {
@@ -1550,6 +1790,24 @@ class ShellSoundSettings {
         vibrationStrengthMinimum,
         vibrationStrengthMaximum,
       ),
+      ringVolume: _number(
+        json['ringVolume'],
+        defaults.ringVolume,
+        ringVolumeMinimum,
+        ringVolumeMaximum,
+      ),
+      notificationVolume: _number(
+        json['notificationVolume'],
+        defaults.notificationVolume,
+        0,
+        1,
+      ),
+      alarmVolume: _number(
+        json['alarmVolume'],
+        defaults.alarmVolume,
+        alarmVolumeMinimum,
+        1,
+      ),
     );
   }
 
@@ -1559,7 +1817,10 @@ class ShellSoundSettings {
         other.keyboardVibration == keyboardVibration &&
         other.swipeVibration == swipeVibration &&
         other.vibration == vibration &&
-        other.vibrationStrength == vibrationStrength;
+        other.vibrationStrength == vibrationStrength &&
+        other.ringVolume == ringVolume &&
+        other.notificationVolume == notificationVolume &&
+        other.alarmVolume == alarmVolume;
   }
 
   @override
@@ -1568,6 +1829,9 @@ class ShellSoundSettings {
     swipeVibration,
     vibration,
     vibrationStrength,
+    ringVolume,
+    notificationVolume,
+    alarmVolume,
   );
 }
 
@@ -2374,6 +2638,11 @@ class ShellSettings {
         appsRealGlass: appearanceJson['appsRealGlass'] is bool
             ? appearanceJson['appsRealGlass'] as bool
             : defaults.appearance.appsRealGlass,
+        liveWallpaperOn: _enumValue(
+          LiveWallpaperPlaces.values,
+          appearanceJson['liveWallpaperOn'],
+          defaults.appearance.liveWallpaperOn,
+        ),
         windowTransparencyAccepted:
             appearanceJson['windowTransparencyAccepted'] is bool
             ? appearanceJson['windowTransparencyAccepted'] as bool
@@ -2383,6 +2652,12 @@ class ShellSettings {
           defaults.appearance.homeLabelSize,
           11,
           18,
+        ),
+        homeIconScale: _number(
+          appearanceJson['homeIconScale'],
+          defaults.appearance.homeIconScale,
+          0.7,
+          1,
         ),
         focusedWindowBorderEnabled:
             appearanceJson['focusedWindowBorderEnabled'] is bool
@@ -2557,6 +2832,9 @@ class ShellSettings {
           animationsJson['shadeStyle'],
           defaults.animations.shadeStyle,
         ),
+        homeWallpaperZoom: animationsJson['homeWallpaperZoom'] is bool
+            ? animationsJson['homeWallpaperZoom'] as bool
+            : defaults.animations.homeWallpaperZoom,
       ),
       lockScreen: ShellLockScreenSettings(
         useSystemWallpaper: lockJson['useSystemWallpaper'] is bool
@@ -2565,6 +2843,16 @@ class ShellSettings {
         wallpaper: lockJson['wallpaper'] is String
             ? lockJson['wallpaper'] as String
             : defaults.lockScreen.wallpaper,
+        wallpaperPlacement: LockWallpaperPlacement.fromJson(
+          lockJson['wallpaperPlacement'],
+        ),
+        alwaysOnContent: _nullableEnumValue(
+          AlwaysOnContent.values,
+          lockJson['alwaysOnContent'],
+        ),
+        alwaysOnApp: lockJson['alwaysOnApp'] is String
+            ? lockJson['alwaysOnApp'] as String
+            : defaults.lockScreen.alwaysOnApp,
         dimAmount: _number(
           lockJson['dimAmount'],
           defaults.lockScreen.dimAmount,
@@ -2591,6 +2879,9 @@ class ShellSettings {
         showSystemStatus: lockJson['showSystemStatus'] is bool
             ? lockJson['showSystemStatus'] as bool
             : defaults.lockScreen.showSystemStatus,
+        showClockBattery: lockJson['showClockBattery'] is bool
+            ? lockJson['showClockBattery'] as bool
+            : defaults.lockScreen.showClockBattery,
         fingerprintUnlock: lockJson['fingerprintUnlock'] is bool
             ? lockJson['fingerprintUnlock'] as bool
             : defaults.lockScreen.fingerprintUnlock,
@@ -2604,6 +2895,17 @@ class ShellSettings {
                 (lockJson['clockApp'] as String).isNotEmpty
             ? lockJson['clockApp'] as String
             : defaults.lockScreen.clockApp,
+        shortcutLeft:
+            LockShortcut.parse(lockJson['shortcutLeft']) ??
+            defaults.lockScreen.shortcutLeft,
+        shortcutRight:
+            LockShortcut.parse(lockJson['shortcutRight']) ??
+            defaults.lockScreen.shortcutRight,
+        cameraApp:
+            lockJson['cameraApp'] is String &&
+                (lockJson['cameraApp'] as String).isNotEmpty
+            ? lockJson['cameraApp'] as String
+            : defaults.lockScreen.cameraApp,
         tabletPadSide: _enumValue(
           LockPadSide.values,
           lockJson['tabletPadSide'],
