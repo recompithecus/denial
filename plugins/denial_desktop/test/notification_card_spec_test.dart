@@ -6,7 +6,6 @@
 import 'package:denial_desktop/src/widgets/notification_banner.dart';
 import 'package:denial_desktop/src/widgets/shell_closing.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
