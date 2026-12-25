@@ -1,5 +1,6 @@
 // The reply field on a card: what he typed goes whole to the notification it
 // was typed on, once, and is kept until the app has it.
+import 'package:denial_desktop/src/widgets/notification_banner.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,56 @@ const _cards = ShellDesignTokens(
     actionsAlwaysShown: true,
   ),
 );
+
+/// The same, with the accent only on what is on and no lines in flow.
+const _neutral = ShellDesignTokens(
+  id: 'reply-neutral',
+  states: ShellStateStyle(accentFills: false, inFlowOutlines: false),
+  notifications: ShellNotificationTokens(
+    actionStyle: ShellNotificationActionStyle.words,
+    actionsAlwaysShown: true,
+  ),
+);
+
+/// Its cards have the theme's own corners: 21 at the scenes' roundness 1.2 is
+/// 25.2 on the screen.
+const _cornered = ShellDesignTokens(
+  id: 'reply-corners',
+  radii: ShellRadiusScale(notification: 21),
+  notifications: ShellNotificationTokens(
+    grouping: ShellNotificationGrouping.appGroup,
+    actionStyle: ShellNotificationActionStyle.words,
+    actionsAlwaysShown: true,
+    themeCorners: true,
+  ),
+);
+
+/// The corners on the screen of every surface as wide as a card: not the
+/// field's, nor a button's.
+List<double> _cardCorners(WidgetTester tester) {
+  final corners = <double>[];
+  final boxes = find.descendant(
+    of: find.byWidgetPredicate(
+      (widget) =>
+          widget is MobileNotificationCard ||
+          widget is MobileNotificationAppGroup,
+    ),
+    matching: find.byType(DecoratedBox),
+  );
+  for (final element in boxes.evaluate()) {
+    final decoration = (element.widget as DecoratedBox).decoration;
+    if (decoration is! BoxDecoration) continue;
+    final radius = decoration.borderRadius?.resolve(TextDirection.ltr);
+    final box = element.renderObject! as RenderBox;
+    final shown = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    if (radius == null || shown.width < surfacePortrait.width * 0.8) continue;
+    corners.add(radius.topLeft.x * shown.width / box.size.width);
+  }
+  return corners;
+}
 
 final _field = find.byType(EditableText);
 final _laure = surfaceChatNote(1, 'Laure', 'Dinner at 7?');
@@ -227,4 +278,72 @@ void main() {
     expect(tester.getRect(_words('Reply').last).bottom, greaterThan(bottom - 420));
     await settleSurface(tester);
   });
+
+  for (final (name, tokens, own) in [
+    ('Denial\'s field is in its accent', ShellDesignTokens.denial, true),
+    ('so is one in a theme that fills with it', _cards, true),
+    (
+      'a theme that keeps the accent for what is on has a neutral field',
+      _neutral,
+      false,
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      await pumpSurface(
+        tester,
+        historyOfScene('reply-look', [_laure]),
+        surfacePortrait,
+        tokens,
+      );
+      final action = _words('Reply');
+      if (action.evaluate().isEmpty) {
+        await _tap(tester, _words('Dinner at 7?'));
+      }
+      await _tap(tester, _words('Reply'));
+      final theme = ShellTheme.of(tester.element(_field));
+      final editor = tester.widget<EditableText>(_field);
+      final box = tester
+          .widgetList<Container>(
+            find.ancestor(of: _field, matching: find.byType(Container)),
+          )
+          .map((container) => container.decoration)
+          .whereType<BoxDecoration>()
+          .first;
+      final line = (box.border! as Border).top;
+      expect(line.style, BorderStyle.solid);
+      expect(line.width, 1);
+      if (own) {
+        expect(line.color, theme.accent);
+        expect(editor.cursorColor, theme.accent);
+        expect(editor.selectionColor, theme.accentPalette.container);
+      } else {
+        expect(line.color, theme.colors.textSecondary);
+        expect(editor.cursorColor, theme.colors.panelText);
+      }
+      await settleSurface(tester);
+    });
+  }
+
+  for (final (place, scene) in [
+    ('a banner', bannerLayer),
+    ('a single card', historyOfScene('reply-single', [_laure])),
+    (
+      'a group',
+      historyOfScene('reply-group', [
+        _laure,
+        surfaceChatNote(2, 'Laure', 'Or at 8?'),
+      ]),
+    ),
+  ]) {
+    testWidgets('$place keeps its corners with the field open', (tester) async {
+      await pumpSurface(tester, scene, surfacePortrait, _cornered);
+      if (place == 'a banner') await surfaceShows(tester, _laure);
+      await _tap(tester, _words('Reply').first);
+      expect(_field, findsOneWidget);
+      final corners = _cardCorners(tester);
+      expect(corners, isNotEmpty);
+      expect(corners, everyElement(closeTo(25.2, 0.05)));
+      await settleSurface(tester);
+    });
+  }
 }
