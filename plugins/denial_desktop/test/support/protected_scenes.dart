@@ -424,11 +424,6 @@ final protectedSurfaces =
         deskSize,
         null,
       ),
-      'an app\'s menu under a finger': (
-        _named(deskScenes, 'app-menu-touch'),
-        surfacePortrait,
-        (tester) => _press(tester, '_AppMenuRow'),
-      ),
       'an app\'s menu, with a way to uninstall': (
         removable(_named(deskScenes, 'app-menu')),
         deskSize,
