@@ -223,6 +223,7 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final on = context.shellTheme.switchedOn;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -259,7 +260,9 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
             height: 36,
             decoration: BoxDecoration(
               color: widget.active
-                  ? context.shellTheme.accentPalette.container
+                  ? widget.enabled
+                        ? on.fill
+                        : context.shellTheme.accentPalette.container
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
               border: context.shellTheme.flowBorder(focused: _focused),
@@ -277,9 +280,7 @@ class _WifiIconButtonState extends State<_WifiIconButton> {
                     size: 18,
                     color: widget.enabled
                         ? widget.active
-                              ? context.shellTheme.onGlyph(
-                                  context.shellTheme.accentPalette.onContainer,
-                                )
+                              ? on.ink
                               : context.shellColors.textSecondary
                         : context.shellTheme.inactiveInk,
                   ),

@@ -139,7 +139,9 @@ typedef ShellMark = ({Color fill, Color ink});
 /// with [ink] on it where it is 1.14:1 from the ground, and from [off], its
 /// fill while it is off, and the ink 3:1 from it. A theme may set a veil to
 /// nothing, or the fill to the ground's own colour, and no share of an ink
-/// says how far it is from the ground. Then:
+/// says how far it is from the ground. All of these are compared as they are
+/// painted: an ink that lets its fill through is another colour than it says.
+/// Then:
 ///
 /// * nothing more, where the ink can be told from the one it has at [rest];
 /// * a veil of the ink, as light as is 1.2:1 from both;
@@ -164,22 +166,25 @@ ShellMark shellMarkOn(
   }
 
   if (shows(own, 1.14)) return (fill: own, ink: ink);
-  if (rest != null && _apart(ink, rest) && read(own)) {
+  final whole = Color.alphaBlend(ink, under);
+  final lit = Color.alphaBlend(ink, Color.alphaBlend(own, under));
+  if (rest != null &&
+      _apart(lit, Color.alphaBlend(rest, beside)) &&
+      read(own)) {
     return (fill: own, ink: ink);
   }
   for (var share = 0.16; share < 0.6; share += 0.02) {
     final veil = ink.withValues(alpha: share);
     if (shows(veil, 1.2)) return (fill: veil, ink: ink);
   }
-  final whole = Color.alphaBlend(ink, under);
   return (
     fill: shellContrast(whole, under) >= 3 ? whole : _strongest([under]),
     ink: under,
   );
 }
 
-/// Whether two inks can be told from each other, in tone or in hue: an
-/// accent beside a grey as light as it is.
+/// Whether two opaque colours, inks as they are painted, can be told from
+/// each other, in tone or in hue: an accent beside a grey as light as it is.
 bool _apart(Color a, Color b) =>
     (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() >= 0.2;
 

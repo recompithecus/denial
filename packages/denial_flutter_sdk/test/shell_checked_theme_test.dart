@@ -110,6 +110,51 @@ void main() {
     }
   });
 
+  test('a mark is told by what is painted, not by what a colour says', () {
+    const black = Color(0xff000000);
+    const accent = Color(0xff5c5c5c);
+    // Both come out as the accent on black.
+    const same = Color(0x5cffffff);
+    final theme = _theme({
+      'closing': {'words': true},
+    });
+    ShellMark mark(
+      Color own,
+      Color ground,
+      Color ink, {
+      Color? off,
+      Color? rest,
+    }) => theme.markOn(own, ground: ground, ink: ink, off: off, rest: rest);
+    Color over(Color color, Color ground) => Color.alphaBlend(color, ground);
+
+    for (final (ink, rest) in [(accent, same), (same, accent), (same, same)]) {
+      final (:fill, ink: written) = mark(black, black, ink, rest: rest);
+      expect(shellContrast(over(fill, black), black), greaterThan(1.13));
+      expect(
+        shellDrawnContrast(written, over(fill, black)),
+        greaterThanOrEqualTo(3),
+      );
+    }
+    // An ink that is another one as painted needs no fill.
+    const lilac = Color(0xffd0bcff);
+    expect(mark(black, black, lilac, rest: same), (fill: black, ink: lilac));
+    // A fill that comes out as the one it had while off is none.
+    const white = Color(0xffffffff);
+    const veil = Color(0x40ffffff);
+    final grey = over(veil, black);
+    final (:fill, ink: _) = mark(veil, black, white, off: grey, rest: white);
+    expect(shellContrast(over(fill, black), grey), greaterThan(1.13));
+    // A surface that lets the panel through is what comes out of the two.
+    expect(theme.painted(white), white);
+    expect(
+      theme.painted(const Color(0xe6ffffff)),
+      over(
+        const Color(0xe6ffffff),
+        theme.colors.panelBackground.withValues(alpha: 1),
+      ),
+    );
+  });
+
   test('a fainter ink is whole again where it would be lost', () {
     const ink = Color(0xff000000);
     const ground = Color(0xffff6b6b);

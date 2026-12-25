@@ -23,6 +23,72 @@ import 'support/osk_board.dart';
 import 'support/protected_scenes.dart';
 import 'support/surface_scenes.dart';
 
+/// [scheme] with these surfaces in place of its own.
+Map<String, Object?> _over(
+  Map<String, Object?> scheme,
+  Map<String, String> surfaces,
+) {
+  final dark = (scheme['colors']! as Map)['dark']! as Map;
+  return {
+    ...scheme,
+    'colors': {
+      'light': <String, Object?>{},
+      'dark': <String, Object?>{...dark.cast<String, Object?>(), ...surfaces},
+    },
+  };
+}
+
+const _tiers = [
+  'surfaceContainerLow',
+  'surfaceContainer',
+  'surfaceContainerHigh',
+  'surfaceContainerHighest',
+  'tileOff',
+  'chip',
+];
+
+/// The packages of every sweep, and some whose colours are not what is
+/// painted: an ink that lets the ground through is another one than it says,
+/// and so is a surface over a panel of another colour.
+final _packages = <String, (Map<String, Object?>, Color?)>{
+  ...protectedPackages,
+  // flat-modifier: a reviewer's, its second ink white at 36 %.
+  'a second ink painted as the accent': (
+    {
+      ...packageScheme('#000000', '#757575', second: '#5cffffff'),
+      'accent': {'contrast': 1},
+    },
+    const Color(0xff5c5c5c),
+  ),
+  'every ink painted as the accent': (
+    {
+      ...packageScheme('#000000', '#75ffffff', second: '#75ffffff'),
+      'accent': {'contrast': 1},
+      'states': {'accentFills': false},
+    },
+    const Color(0xff757575),
+  ),
+  'the same, as a second ink': (
+    {
+      ...packageScheme('#000000', '#75ffffff', second: '#5cffffff'),
+      'accent': {'contrast': 1},
+      'states': {'accentFills': false},
+    },
+    const Color(0xff5c5c5c),
+  ),
+  for (final fills in [true, false])
+    'tiers that let a black panel through${fills ? '' : ', no accent fills'}': (
+      {
+        ..._over(packageScheme('#000000', '#757575'), {
+          for (final tier in _tiers) tier: '#e6ffffff',
+        }),
+        'accent': {'contrast': 1},
+        'states': {'accentFills': fills, 'veil': 0},
+      },
+      const Color(0xffe6e6e6),
+    ),
+};
+
 typedef _Look = ({int width, List<Color> pixels});
 
 /// What is drawn in [rect] of the screen.
@@ -50,19 +116,42 @@ Future<_Look> _look(WidgetTester tester, Rect rect) async {
   }))!;
 }
 
-/// Whether enough of [one] is another colour in [other] to be seen, in tone
-/// or in hue: the strokes of a small word are, and a fill of the theme's own
-/// 1.14:1 away.
-bool _differ(_Look one, _Look other) {
+double _apart(Color a, Color b) =>
+    (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+
+/// What most of [look] is, and what is farthest from it: the backing, and the
+/// ink where a stroke covers a pixel whole.
+({Color backing, Color ink}) _solid(_Look look) {
+  final counts = <Color, int>{};
+  for (final color in look.pixels) {
+    counts[color] = (counts[color] ?? 0) + 1;
+  }
+  final backing = counts.entries
+      .reduce((a, b) => a.value >= b.value ? a : b)
+      .key;
+  final ink = counts.keys.reduce(
+    (a, b) => _apart(a, backing) >= _apart(b, backing) ? a : b,
+  );
+  return (backing: backing, ink: ink);
+}
+
+/// Whether [one] can be told from [other], in tone or in hue, by its backing
+/// or its ink. Not by the edges of a stroke: they are drawn a little stronger
+/// or fainter for another ink that comes out as the same colour, and nobody
+/// sees that. With [shape], another drawing will do too.
+bool _differ(_Look one, _Look other, {bool shape = false}) {
   expect(one.width, other.width);
   expect(one.pixels, isNotEmpty);
+  final a = _solid(one), b = _solid(other);
+  if (shellContrast(a.backing, b.backing) >= 1.13 ||
+      _apart(a.backing, b.backing) >= 0.2 ||
+      _apart(a.ink, b.ink) >= 0.2) {
+    return true;
+  }
+  if (!shape) return false;
   var seen = 0;
   for (var at = 0; at < one.pixels.length && at < other.pixels.length; at++) {
-    final a = one.pixels[at], b = other.pixels[at];
-    if ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() >= 0.2 ||
-        shellContrast(a, b) >= 1.13) {
-      seen++;
-    }
+    if (_apart(one.pixels[at], other.pixels[at]) >= 0.4) seen++;
   }
   return seen >= 12;
 }
@@ -135,7 +224,7 @@ void main() {
       final board = OskBoard(tester, protectedPhone);
       final faults = <String>[];
       for (final MapEntry(key: package, value: (section, accent))
-          in protectedPackages.entries) {
+          in _packages.entries) {
         final tokens = tokensOf({
           ...section,
           'fontFamily': 'Real',
@@ -179,8 +268,8 @@ void main() {
             )
             .firstOrNull
             ?.icon;
-        void check(String what, _Look one, _Look other) {
-          if (!_differ(one, other)) faults.add('$package: $what');
+        void check(String what, _Look one, _Look other, {bool shape = false}) {
+          if (!_differ(one, other, shape: shape)) faults.add('$package: $what');
         }
 
         final held = [
@@ -213,7 +302,7 @@ void main() {
         check('Caps Lock and off', caps, off);
         // Without the icon font each of Material's is the same box.
         if (arrow == null || arrow == icon('Caps lock')) {
-          check('Caps Lock and Shift', caps, once);
+          check('Caps Lock and Shift', caps, once, shape: true);
         }
       }
       expect(faults, isEmpty, reason: faults.join('\n'));
@@ -221,7 +310,7 @@ void main() {
   }
 
   for (final MapEntry(key: package, value: (section, accent))
-      in protectedPackages.entries) {
+      in _packages.entries) {
     testWidgets('the row of keys, a network and a device: $package', (
       tester,
     ) async {

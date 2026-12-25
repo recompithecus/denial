@@ -242,6 +242,12 @@ class ShellThemeData {
       ? ink.withValues(alpha: ink.a * share)
       : shellFadedInk(ink, share, grounds, least: least);
 
+  /// [surface] as it is painted on a panel, which shows through it where it is
+  /// not opaque.
+  Color painted(Color surface) => surface.a == 1
+      ? surface
+      : Color.alphaBlend(surface, colors.panelBackground.withValues(alpha: 1));
+
   /// How the one chosen, or what is on, is drawn over [ground]
   /// ([shellMarkOn]).
   ShellMark markOn(

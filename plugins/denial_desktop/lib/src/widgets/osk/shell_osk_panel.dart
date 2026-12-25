@@ -2823,7 +2823,7 @@ class _OskKeyCap extends StatelessWidget {
     // On, a key can be told from what it is while it is off.
     final mark = theme.markOn(
       accentPalette.container,
-      ground: restBackground,
+      ground: theme.painted(restBackground),
       ink: accentPalette.onContainer,
     );
     final baseBackground = highlighted
@@ -2842,7 +2842,9 @@ class _OskKeyCap extends StatelessWidget {
           : control == null || isPressed
           ? colors.panelText
           : colors.textSecondary;
-      return theme.inkOn(ink, [isPressed ? pressedBackground : baseBackground]);
+      return theme.inkOn(ink, [
+        theme.painted(isPressed ? pressedBackground : baseBackground),
+      ]);
     }
 
     final icon = switch (control) {
@@ -2925,7 +2927,9 @@ class _OskKeyCap extends StatelessWidget {
     final pressedContentColor = isLabeledSpace
         ? (deck
               ? foregroundFor(true)
-              : theme.inkOn(colors.textSecondary, [pressedBackground]))
+              : theme.inkOn(colors.textSecondary, [
+                  theme.painted(pressedBackground),
+                ]))
         : foregroundFor(true);
     final staticChild = unpressedContentColor == pressedContentColor
         ? Center(child: buildContent(unpressedContentColor))
@@ -3087,7 +3091,8 @@ class _KeyPopup extends StatelessWidget {
       height: 1,
     );
     final theme = context.shellTheme;
-    final ground = context.shellColors.surfaceContainerHighest;
+    final surface = context.shellColors.surfaceContainerHighest;
+    final ground = theme.painted(surface);
     final picked = theme.markOn(
       theme.accentPalette.container,
       ground: ground,
@@ -3101,7 +3106,7 @@ class _KeyPopup extends StatelessWidget {
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: ground,
+            color: surface,
             borderRadius: context.shellTheme.borderRadius(14),
             border: Border.all(color: context.shellColors.hairline),
             boxShadow: const [

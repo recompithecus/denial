@@ -45,8 +45,8 @@ class _SheetKeyCap extends StatelessWidget {
               : colors.textSecondary;
           final (:fill, :ink) = selected
               ? context.shellTheme.markOn(
-                  tier,
-                  ground: tier,
+                  context.shellTheme.painted(tier),
+                  ground: context.shellTheme.painted(tier),
                   ink: _SheetStyle.accentOf(context),
                   rest: rest,
                 )
