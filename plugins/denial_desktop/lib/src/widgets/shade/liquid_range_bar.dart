@@ -48,6 +48,7 @@ class LiquidRangeBar extends StatefulWidget {
     this.onChangeStart,
     this.onLongPress,
     this.iconScale = 1,
+    this.least = 0,
     this.valueText,
     this.readout,
     this.detent,
@@ -61,6 +62,9 @@ class LiquidRangeBar extends StatefulWidget {
   final VoidCallback? onChangeStart;
   final VoidCallback? onLongPress;
   final double iconScale;
+
+  /// The lowest level that can be set.
+  final double least;
 
   /// What a level reads as to a screen reader; a percentage without it.
   final String Function(double value)? valueText;
@@ -152,8 +156,8 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     if (drag == null) {
       _dragTravel += details.delta.dy;
       final raw = _dragStart - _dragTravel / math.max(1.0, height);
-      _motion.follow(raw, height, _reach);
-      widget.onChanged(raw.clamp(0.0, 1.0).toDouble());
+      _motion.follow(raw, height, _reach, widget.least);
+      widget.onChanged(raw.clamp(widget.least, 1.0).toDouble());
       return;
     }
     final crossing = drag.move(details.delta.dy, height);
@@ -165,6 +169,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
       drag.value,
       height,
       _reach,
+      widget.least,
       held: _motion.reduced ? 0 : -drag.detent.stretch(drag.pull),
       tension: drag.tension,
     );
@@ -175,7 +180,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
         _haptics.textureTick();
       case DetentCrossing.none:
     }
-    widget.onChanged(drag.value.clamp(0.0, 1.0).toDouble());
+    widget.onChanged(drag.value.clamp(widget.least, 1.0).toDouble());
   }
 
   /// The tick of the stop: a tap when the level breaks through it, a
@@ -202,7 +207,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
   void _tapped(TapUpDetails details, double height) {
     if (height <= 0) return;
     final value = (1 - details.localPosition.dy / height)
-        .clamp(0.0, 1.0)
+        .clamp(widget.least, 1.0)
         .toDouble();
     widget.onChangeStart?.call();
     _crossed(_motion.target, value);
@@ -212,7 +217,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
   }
 
   void _adjust(double delta) {
-    var next = (_motion.target + delta).clamp(0.0, 1.0).toDouble();
+    var next = (_motion.target + delta).clamp(widget.least, 1.0).toDouble();
     final at = widget.detent?.at;
     // The stop: one step down lands on it, the next goes past.
     if (at != null && delta < 0 && _motion.target > at + 1e-4 && next < at) {
@@ -275,32 +280,34 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
               onVerticalDragUpdate: (details) => _dragUpdated(details, height),
               onVerticalDragEnd: (_) => _dragEnded(),
               onVerticalDragCancel: _dragEnded,
-              child: Stack(
-                clipBehavior: Clip.none,
-                fit: StackFit.expand,
-                children: [
-                  _LiquidBarOuter(
-                    motion: _motion,
-                    boxSize: constraints.biggest,
-                    grouped: BackdropGroup.of(context) != null,
-                    canBlur: theme.effectivePanelOpacity < 1,
-                    radius: radius,
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: _LiquidBarPainter(
-                          motion: _motion,
-                          colors: palette,
-                          radius: radius,
-                          icon: widget.icon,
-                          belowIcon: widget.detent?.belowIcon,
-                          readout: widget.readout,
-                          iconSize: 24 * widget.iconScale,
-                          textDirection: Directionality.of(context),
+              child: RepaintBoundary(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    _LiquidBarOuter(
+                      motion: _motion,
+                      boxSize: constraints.biggest,
+                      grouped: BackdropGroup.of(context) != null,
+                      canBlur: theme.effectivePanelOpacity < 1,
+                      radius: radius,
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _LiquidBarPainter(
+                            motion: _motion,
+                            colors: palette,
+                            radius: radius,
+                            icon: widget.icon,
+                            belowIcon: widget.detent?.belowIcon,
+                            readout: widget.readout,
+                            iconSize: 24 * widget.iconScale,
+                            textDirection: Directionality.of(context),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -520,13 +527,14 @@ class _LiquidBarMotion extends ChangeNotifier {
   void follow(
     double raw,
     double height,
-    double reach, {
+    double reach,
+    double least, {
     double held = 0,
     double tension = 0,
   }) {
     _height = height;
     _tension = tension;
-    final value = raw.clamp(0.0, 1.0).toDouble();
+    final value = raw.clamp(least, 1.0).toDouble();
     final dt = math.max(_frameDt, 1 / 240);
     _level.velocity = LiquidTuning.fingerVelocity(
       _level.velocity,
@@ -534,7 +542,7 @@ class _LiquidBarMotion extends ChangeNotifier {
     );
     _level.value = value;
     _level.target = value;
-    final over = raw > 1 ? raw - 1 : (raw < 0 ? raw : 0.0);
+    final over = raw > 1 ? raw - 1 : (raw < least ? raw - least : 0.0);
     // After a break the stretch rings back on its own.
     if (over != 0 || held != 0 || !_ringing) {
       final stretch = over != 0
