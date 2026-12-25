@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/state.dart';
+import 'package:denial_flutter_sdk/theme_engine.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../state/phone_desk.dart';
+import '../../state/reference_shell_controller.dart';
 import '../screenshot_preview/recording_time.dart';
 
 /// The recording pill's sizes, in logical pixels.
@@ -43,14 +46,57 @@ abstract final class RecordingPillMetrics {
   static const Duration appear = Duration(milliseconds: 240);
   static const Duration vanish = Duration(milliseconds: 150);
   static const double restScale = 0.35;
+
+  /// How long the pill stays once a theme engine starts to draw the top of
+  /// the screen: the island shows its place for four seconds first.
+  static const Duration handOver = Duration(milliseconds: 4500);
 }
 
-/// Whether the status strip shows the pill in the clock's place now.
-final recordingPillVisibleProvider = Provider<bool>(
-  (ref) =>
-      RecordingPillMetrics.shownWhileRecording &&
-      ref.watch(screenRecordingProvider.select((state) => state.recording)),
+/// Whether what a theme engine draws at the top of the screen has been there
+/// long enough to show a recording. Mix's island first shows where it sits
+/// ([RecordingPillMetrics.handOver]) when it is turned on.
+final _topSettledProvider = NotifierProvider<_TopSettled, bool>(
+  _TopSettled.new,
+  dependencies: [shellLookProvider],
 );
+
+class _TopSettled extends Notifier<bool> {
+  bool? _drawn;
+
+  @override
+  bool build() {
+    final before = _drawn;
+    final drawn = ref.watch(
+      shellLookProvider.select(
+        (look) => look.of(ShellPieces.topOverlay) != null,
+      ),
+    );
+    _drawn = drawn;
+    if (!drawn || before != false) return drawn;
+    final settles = Timer(RecordingPillMetrics.handOver, () => state = true);
+    ref.onDispose(settles.cancel);
+    return false;
+  }
+}
+
+/// Whether the status strip shows the pill in the clock's place now: while
+/// the screen is recorded, unless a theme engine draws the top of the screen
+/// (Mix's island), which has a mark of its own. The lock screen covers that
+/// drawing, and a desk shows it in one part only, so the pill is there then.
+bool _pillShown(BuildContext context, WidgetRef ref) {
+  final recording = ref.watch(
+    screenRecordingProvider.select((state) => state.recording),
+  );
+  final settled = ref.watch(_topSettledProvider);
+  final drawn = ShellPieceSlot.drawn(ref, ShellPieces.topOverlay) && settled;
+  final here = showsTransientOverlay(context, ref);
+  final locked = ref.watch(
+    referenceShellProvider.select((state) => state.lockLayerVisible),
+  );
+  return RecordingPillMetrics.shownWhileRecording &&
+      recording &&
+      (!drawn || !here || locked);
+}
 
 /// The status strip's clock, out of sight while the pill has its place.
 class RecordingPillClock extends ConsumerWidget {
@@ -60,7 +106,7 @@ class RecordingPillClock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final recording = ref.watch(recordingPillVisibleProvider);
+    final recording = _pillShown(context, ref);
     final reduced = MediaQuery.disableAnimationsOf(context);
     return AnimatedOpacity(
       opacity: recording ? 0 : 1,
@@ -79,15 +125,28 @@ class RecordingPillClock extends ConsumerWidget {
 /// its target, [RecordingPillMetrics.target] wide at least, stops the
 /// recording. [centerY] is where the strip's row is centred, from the
 /// target's top.
-class RecordingPillSlot extends ConsumerWidget {
+class RecordingPillSlot extends ConsumerStatefulWidget {
   const RecordingPillSlot({required this.centerY, super.key});
 
   final double centerY;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recording = ref.watch(recordingPillVisibleProvider);
-    final reduced = MediaQuery.disableAnimationsOf(context);
+  ConsumerState<RecordingPillSlot> createState() => _RecordingPillSlotState();
+}
+
+class _RecordingPillSlotState extends ConsumerState<RecordingPillSlot> {
+  late bool _wasRecording = ref.read(screenRecordingProvider).recording;
+
+  @override
+  Widget build(BuildContext context) {
+    final recording = _pillShown(context, ref);
+    final running = ref.watch(
+      screenRecordingProvider.select((state) => state.recording),
+    );
+    // It takes over from another mark at once: a recording always has one.
+    final reduced =
+        MediaQuery.disableAnimationsOf(context) || running && _wasRecording;
+    _wasRecording = running;
     return AnimatedSwitcher(
       duration: reduced ? Duration.zero : RecordingPillMetrics.appear,
       reverseDuration: reduced ? Duration.zero : RecordingPillMetrics.vanish,
@@ -111,7 +170,7 @@ class RecordingPillSlot extends ConsumerWidget {
         ),
       ),
       child: recording
-          ? _RecordingPillTarget(key: _pillKey, centerY: centerY)
+          ? _RecordingPillTarget(key: _pillKey, centerY: widget.centerY)
           : const SizedBox.shrink(key: _restKey),
     );
   }
