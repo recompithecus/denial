@@ -1,0 +1,446 @@
+import 'package:flutter/widgets.dart';
+
+import 'tokens.dart';
+
+/// [value] as a log line quotes it: one line, at most 80 characters.
+String themeQuote(Object? value) {
+  final line = '$value'.replaceAll(RegExp(r'[\x00-\x1f\x7f]+'), ' ');
+  return line.length <= 80 ? line : '${line.substring(0, 79)}…';
+}
+
+/// The fields of one JSON object in a theme file.
+///
+/// A token class lists its fields once, as calls on this interface
+/// (shell_theme_codec.dart). [ShellThemeReader] answers each call from the
+/// file and [ShellThemeWriter] records it, so what a theme can be read from
+/// and what it is written as are the same list.
+abstract interface class ShellThemeFields {
+  /// The value [key] names, as [kind] reads it. Left out, it is [current];
+  /// a field that needs a value and has none refuses the section.
+  T field<T>(String key, T? current, ShellThemeValue<T> kind);
+
+  /// The object [key] names; its own fields left out keep [current]'s.
+  T object<T extends Object>(
+    String key,
+    T current,
+    T Function(ShellThemeFields fields, T current) read,
+  );
+
+  /// As [object], for one a theme may go without: null in the file is none.
+  T? optionalObject<T extends Object>(
+    String key,
+    T? current,
+    T Function(ShellThemeFields fields, T? current) read,
+  );
+
+  /// Refuses the section, saying [why], unless the fields just read are
+  /// right together.
+  void check(bool right, String why);
+}
+
+/// Reads fields from decoded JSON. Throws a [FormatException] that names the
+/// field when a value is of the wrong type or out of range.
+class ShellThemeReader implements ShellThemeFields {
+  ShellThemeReader(this._json, this._path, this._unknown);
+
+  final Map<String, Object?> _json;
+  final String _path;
+  final List<String> _unknown;
+  final Set<String> _known = <String>{};
+
+  /// Reads [json] at [path] with [read]; the names of fields nobody asked
+  /// for join [unknown].
+  static T readObject<T>(
+    Object? json,
+    String path,
+    List<String> unknown,
+    T Function(ShellThemeFields fields) read,
+  ) {
+    if (json is! Map<String, Object?>) {
+      throw FormatException(
+        '$path: expected an object, found ${themeQuote(json)}',
+      );
+    }
+    final reader = ShellThemeReader(json, path, unknown);
+    final value = read(reader);
+    unknown.addAll(
+      json.keys
+          .where((key) => !reader._known.contains(key))
+          .map((key) => '$path.${themeQuote(key)}'),
+    );
+    return value;
+  }
+
+  @override
+  T field<T>(String key, T? current, ShellThemeValue<T> kind) {
+    _known.add(key);
+    if (!_json.containsKey(key)) {
+      if (current is T) return current;
+      throw FormatException('$_path.$key: missing, and Denial has none');
+    }
+    final json = _json[key];
+    if (kind.accepts(json)) return kind.read(json);
+    throw FormatException(
+      '$_path.$key: expected ${kind.what}, found ${themeQuote(json)}',
+    );
+  }
+
+  @override
+  T object<T extends Object>(
+    String key,
+    T current,
+    T Function(ShellThemeFields fields, T current) read,
+  ) {
+    _known.add(key);
+    if (!_json.containsKey(key)) return current;
+    return readObject(
+      _json[key],
+      '$_path.$key',
+      _unknown,
+      (fields) => read(fields, current),
+    );
+  }
+
+  @override
+  T? optionalObject<T extends Object>(
+    String key,
+    T? current,
+    T Function(ShellThemeFields fields, T? current) read,
+  ) {
+    _known.add(key);
+    if (!_json.containsKey(key)) return current;
+    if (_json[key] == null) return null;
+    return readObject(
+      _json[key],
+      '$_path.$key',
+      _unknown,
+      (fields) => read(fields, current),
+    );
+  }
+
+  @override
+  void check(bool right, String why) {
+    if (!right) throw FormatException('$_path: $why');
+  }
+}
+
+/// Records every field's current value as JSON.
+class ShellThemeWriter implements ShellThemeFields {
+  final Map<String, Object?> json = <String, Object?>{};
+
+  @override
+  T field<T>(String key, T? current, ShellThemeValue<T> kind) {
+    final value = current as T;
+    json[key] = kind.write(value);
+    return value;
+  }
+
+  @override
+  T object<T extends Object>(
+    String key,
+    T current,
+    T Function(ShellThemeFields fields, T current) read,
+  ) {
+    final writer = ShellThemeWriter();
+    read(writer, current);
+    json[key] = writer.json;
+    return current;
+  }
+
+  @override
+  T? optionalObject<T extends Object>(
+    String key,
+    T? current,
+    T Function(ShellThemeFields fields, T? current) read,
+  ) {
+    if (current == null) {
+      json[key] = null;
+      return null;
+    }
+    return object<T>(key, current, read);
+  }
+
+  @override
+  void check(bool right, String why) {}
+}
+
+/// One kind of value: how it looks in a file, both ways.
+abstract class ShellThemeValue<T> {
+  const ShellThemeValue(this.what);
+
+  /// What a file must hold, for the message when it does not.
+  final String what;
+
+  bool accepts(Object? json);
+
+  /// The value of [json], which [accepts] took.
+  T read(Object? json);
+  Object? write(T value);
+}
+
+/// The kinds of value a theme file holds.
+abstract final class As {
+  static const length = _Number('a length from 0 to 10000', 0, 10000);
+  static const textSize = _Number('a text size from 1 to 200', 1, 200);
+  static const signed = _Number('a number from -100 to 100', -100, 100);
+  static const share = _Number('a share from 0 to 1', 0, 1);
+  static const ratio = _Number('a ratio from 0.01 to 10', 0.01, 10);
+
+  /// Zero keeps the colour the user chose.
+  static const contrast = _Number(
+    'a contrast from 1 to 21, or 0',
+    1,
+    21,
+    orZero: true,
+  );
+  static const stiffness = _Number(
+    'a stiffness over 0, to 10000',
+    0,
+    10000,
+    over: true,
+  );
+  static const damping = _Number(
+    'a damping over 0, to 1000',
+    0,
+    1000,
+    over: true,
+  );
+
+  /// A digit's share of its key. Stricter than other shares: outside it a
+  /// digit is too small to read or leaves its key.
+  static const digit = _Number('a share from 0.3 to 0.9', 0.3, 0.9);
+
+  /// The widest a drawer's tile may be. Stricter than other lengths: a
+  /// screen has no room for the columns of a narrower one.
+  static const tileWidth = _Number('a width from 24 to 10000', 24, 10000);
+
+  /// A greatest length; null is no limit.
+  static const limit = _Limit();
+  static const count = _Whole('a whole number from 1 to 1000', 1, 1000);
+  static const flag = _Flag();
+  static const duration = _Milliseconds();
+  static const weight = _Weight();
+  static const color = _Color();
+  static const family = _Family();
+  static const families = _Families();
+  static const features = _Features();
+  static const decoration = _NoDecoration();
+}
+
+/// A value of [kind], or null for none.
+class Optional<T extends Object> extends ShellThemeValue<T?> {
+  const Optional(this.kind) : super('a value or null');
+
+  final ShellThemeValue<T> kind;
+
+  @override
+  String get what => '${kind.what}, or null';
+  @override
+  bool accepts(Object? json) => json == null || kind.accepts(json);
+  @override
+  T? read(Object? json) => json == null ? null : kind.read(json);
+  @override
+  Object? write(T? value) => value == null ? null : kind.write(value);
+}
+
+/// One of an enum's names: `"strip"`, or `{"kind": "strip"}`.
+class Choice<T extends Enum> extends ShellThemeValue<T> {
+  const Choice(this.values) : super('a choice');
+
+  final List<T> values;
+
+  static Object? _name(Object? json) =>
+      json is Map<String, Object?> ? json['kind'] : json;
+
+  @override
+  String get what => 'one of ${values.map((value) => value.name).join(', ')}';
+  @override
+  bool accepts(Object? json) =>
+      values.any((value) => value.name == _name(json));
+  @override
+  T read(Object? json) =>
+      values.firstWhere((value) => value.name == _name(json));
+  @override
+  Object? write(T value) => value.name;
+}
+
+/// [value] without the `.0` of a whole number.
+num _short(double value) =>
+    value == value.truncateToDouble() ? value.toInt() : value;
+
+class _Number extends ShellThemeValue<double> {
+  const _Number(
+    super.what,
+    this.least,
+    this.most, {
+    this.over = false,
+    this.orZero = false,
+  });
+
+  final double least;
+  final double most;
+
+  /// Whether the value must be over [least], not at it.
+  final bool over;
+
+  /// Whether zero is taken too, under [least].
+  final bool orZero;
+
+  @override
+  bool accepts(Object? json) =>
+      json is num &&
+      json.isFinite &&
+      ((over ? json > least : json >= least) || orZero && json == 0) &&
+      json <= most;
+  @override
+  double read(Object? json) => (json! as num).toDouble();
+  @override
+  Object? write(double value) => _short(value);
+}
+
+class _Limit extends ShellThemeValue<double> {
+  const _Limit() : super('a length from 0 to 10000, or null for no limit');
+
+  @override
+  bool accepts(Object? json) => json == null || As.length.accepts(json);
+  @override
+  double read(Object? json) =>
+      json == null ? double.infinity : As.length.read(json);
+  @override
+  Object? write(double value) => value.isInfinite ? null : _short(value);
+}
+
+/// A whole number from [least] to [most], written `90` or `90.0`.
+bool _isWhole(Object? json, int least, int most) =>
+    json is num && json >= least && json <= most && json == json.truncate();
+
+class _Whole extends ShellThemeValue<int> {
+  const _Whole(super.what, this.least, this.most);
+
+  final int least;
+  final int most;
+
+  @override
+  bool accepts(Object? json) => _isWhole(json, least, most);
+  @override
+  int read(Object? json) => (json! as num).toInt();
+  @override
+  Object? write(int value) => value;
+}
+
+class _Flag extends ShellThemeValue<bool> {
+  const _Flag() : super('true or false');
+
+  @override
+  bool accepts(Object? json) => json is bool;
+  @override
+  bool read(Object? json) => json! as bool;
+  @override
+  Object? write(bool value) => value;
+}
+
+class _Milliseconds extends ShellThemeValue<Duration> {
+  const _Milliseconds() : super('whole milliseconds from 0 to 60000');
+
+  @override
+  bool accepts(Object? json) => _isWhole(json, 0, 60000);
+  @override
+  Duration read(Object? json) => Duration(milliseconds: (json! as num).toInt());
+  @override
+  Object? write(Duration value) => value.inMilliseconds;
+}
+
+class _Weight extends ShellThemeValue<FontWeight> {
+  const _Weight() : super('a font weight from 1 to 1000');
+
+  @override
+  bool accepts(Object? json) => _isWhole(json, 1, 1000);
+  @override
+  FontWeight read(Object? json) => FontWeight((json! as num).toInt());
+  @override
+  Object? write(FontWeight value) => value.value;
+}
+
+class _Color extends ShellThemeValue<Color> {
+  const _Color() : super('a colour, "#RRGGBB" or "#AARRGGBB"');
+
+  static final RegExp _hex = RegExp(r'^#(?:[0-9a-fA-F]{2})?[0-9a-fA-F]{6}$');
+
+  @override
+  bool accepts(Object? json) => json is String && _hex.hasMatch(json);
+  @override
+  Color read(Object? json) => Color(
+    int.parse((json! as String).substring(1).padLeft(8, 'f'), radix: 16),
+  );
+  @override
+  Object? write(Color value) {
+    final hex = value.toARGB32().toRadixString(16).padLeft(8, '0');
+    return '#${hex.startsWith('ff') ? hex.substring(2) : hex}';
+  }
+}
+
+class _Family extends ShellThemeValue<String> {
+  const _Family() : super('a font family');
+
+  @override
+  bool accepts(Object? json) =>
+      json is String &&
+      json.length <= maximumShellFontFamilyLength &&
+      !json.runes.any((rune) => rune < 0x20 || rune == 0x7f);
+  @override
+  String read(Object? json) => json! as String;
+  @override
+  Object? write(String value) => value;
+}
+
+class _Families extends ShellThemeValue<List<String>> {
+  const _Families() : super('a list of font families');
+
+  @override
+  bool accepts(Object? json) => json is List && json.every(As.family.accepts);
+  @override
+  List<String> read(Object? json) => List.unmodifiable(json! as List);
+  @override
+  Object? write(List<String> value) => value;
+}
+
+/// OpenType features as in CSS's `font-feature-settings`, `=` between a tag
+/// and a value other than 1: `["tnum", "ss01=2"]`.
+class _Features extends ShellThemeValue<List<FontFeature>> {
+  const _Features() : super('a list of font features such as "tnum"');
+
+  static final RegExp _feature = RegExp(
+    r'^([\x20-\x3c\x3e-\x7e]{4})(?:=(\d{1,5}))?$',
+  );
+
+  @override
+  bool accepts(Object? json) =>
+      json is List &&
+      json.every((item) => item is String && _feature.hasMatch(item));
+  @override
+  List<FontFeature> read(Object? json) => [
+    for (final item in (json! as List).cast<String>())
+      if (_feature.firstMatch(item) case final match?)
+        FontFeature(match[1]!, int.parse(match[2] ?? '1')),
+  ];
+  @override
+  Object? write(List<FontFeature> value) => [
+    for (final feature in value)
+      feature.value == 1
+          ? feature.feature
+          : '${feature.feature}=${feature.value}',
+  ];
+}
+
+/// The shell's text is never decorated: `"none"` says so where a style would
+/// otherwise inherit one.
+class _NoDecoration extends ShellThemeValue<TextDecoration> {
+  const _NoDecoration() : super('"none"');
+
+  @override
+  bool accepts(Object? json) => json == 'none';
+  @override
+  TextDecoration read(Object? json) => TextDecoration.none;
+  @override
+  Object? write(TextDecoration value) => 'none';
+}
