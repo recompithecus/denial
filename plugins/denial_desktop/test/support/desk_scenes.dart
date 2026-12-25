@@ -1,6 +1,8 @@
 // The desk's floating surfaces, and the phone's popups the phone scenes
 // leave out, as scenes for pumpSurface: over a wallpaper of two tones, so
 // that an outline, a shadow and see-through fills show.
+import 'dart:async';
+
 import 'package:denial_desktop/src/desktop/desktop_app_menu.dart';
 import 'package:denial_desktop/src/desktop/desktop_app_menu_extras.dart';
 import 'package:denial_desktop/src/desktop/desktop_audio_device_dropdown.dart';
@@ -248,11 +250,21 @@ final List<({SurfaceScene scene, Size size})> deskScenes = [
       overrides: _none,
       build: (size, props) => _over(ShellDensity.pointer, const _AppMenu()),
       then: (tester, size, props) async {
-        await tester.runAsync(
-          () => tester
+        var opened = false;
+        unawaited(
+          tester
               .state<_AppMenuState>(find.byType(_AppMenu))
-              .open(const Offset(300, 200)),
+              .open(const Offset(300, 200))
+              .whenComplete(() => opened = true),
         );
+        // It reads the app's files, then waits for a frame.
+        for (var turn = 0; !opened && turn < 100; turn++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(opened, isTrue);
         await _settle(tester);
         await _hover(tester, find.byType(MenuItemButton).first);
       },
@@ -381,9 +393,7 @@ class _AppMenuState extends ConsumerState<_AppMenu> {
 
   Future<void> open(Offset position) async {
     await _extras.load(_app);
-    final opened = _menu.currentState!.open(_app, position);
-    WidgetsBinding.instance.scheduleFrame();
-    await opened;
+    await _menu.currentState!.open(_app, position);
   }
 
   @override
