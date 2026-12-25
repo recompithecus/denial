@@ -1,4 +1,3 @@
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:flutter/widgets.dart';
 
 import 'home_drawer_metrics.dart';
@@ -36,7 +35,9 @@ class HomeDrawerTileFace extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: label.copyWith(color: ShellColorScheme.dark.textSecondary),
+              style: label.copyWith(
+                color: HomeDrawerMetrics.colorsOf(context).textSecondary,
+              ),
             ),
           ],
         ],

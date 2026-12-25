@@ -124,6 +124,7 @@ class NotificationCard extends StatelessWidget {
             child: _NotificationIconButton(
               label: l10n.notificationDismiss,
               icon: Icons.close_rounded,
+              removes: true,
               visualScale: visual(1),
               tertiary: true,
               onPressed: onDismiss!,
@@ -194,6 +195,7 @@ class NotificationCard extends StatelessWidget {
         ? mobileCardGlass(
             context,
             surface: surface,
+            floating: floating,
             radius: radius,
             cachedBackdrop: cachedBackdrop,
             groupedBackdrop: groupedBackdrop,
@@ -240,7 +242,7 @@ class NotificationCard extends StatelessWidget {
       return mobileCardDecoration(context, radius, floating: floating);
     }
     final theme = ShellTheme.of(context);
-    return BoxDecoration(
+    return ShellSurfaceDecoration(
       color: panelSurface
           ? null
           : theme.cardColor(context.shellColors.surfaceContainerLow),
@@ -263,11 +265,13 @@ class NotificationCard extends StatelessWidget {
               (theme.transparencyMode == ShellTransparencyMode.glass ||
                   !MobileNotificationMetrics.of(context).outline)
           ? null
-          : Border.all(
-              color: panelSurface
-                  ? context.shellColors.hairline
-                  : context.shellColors.hairlineSoft,
-            ),
+          : panelSurface
+          ? context.floatingBorder
+          : context.shellTheme.flowBorder(),
+      // A banner's shadow is cast by what clips it, NotificationBannerView.
+      boxShadow: panelSurface
+          ? null
+          : theme.flowShadow(ShellDensity.of(context)),
     );
   }
 
@@ -499,6 +503,7 @@ class NotificationCard extends StatelessWidget {
           _NotificationIconButton(
             label: l10n.notificationDismiss,
             icon: Icons.close_rounded,
+            removes: true,
             visualScale: visual(1),
             onPressed: onDismiss!,
           ),
@@ -510,14 +515,38 @@ class NotificationCard extends StatelessWidget {
 /// A phone card's glass under [surface]: the enclosing
 /// [WindowBackdropCache]'s frost when [cachedBackdrop] finds one, a live
 /// blur otherwise. [fade] fades glass and content apart, as
-/// [NotificationCard.fade] describes.
+/// [NotificationCard.fade] describes. The theme's shadow
+/// lies outside it, for the glass clips [surface] to its shape.
 Widget mobileCardGlass(
   BuildContext context, {
   required Widget surface,
   required BorderRadius radius,
+  bool floating = false,
   bool cachedBackdrop = false,
   bool groupedBackdrop = false,
   Animation<double>? fade,
+}) => ShellFloating(
+  borderRadius: radius,
+  inFlow: !floating,
+  opacity:
+      fade ?? NotificationReveal.maybeOf(context) ?? kAlwaysCompleteAnimation,
+  child: _cardGlass(
+    context,
+    surface: surface,
+    radius: radius,
+    cachedBackdrop: cachedBackdrop,
+    groupedBackdrop: groupedBackdrop,
+    fade: fade,
+  ),
+);
+
+Widget _cardGlass(
+  BuildContext context, {
+  required Widget surface,
+  required BorderRadius radius,
+  required bool cachedBackdrop,
+  required bool groupedBackdrop,
+  required Animation<double>? fade,
 }) {
   final theme = ShellTheme.of(context);
   final cache = cachedBackdrop && theme.effectivePanelOpacity < 1.0
@@ -587,6 +616,8 @@ BoxDecoration mobileCardDecoration(
     borderRadius: radius,
     border: theme.transparencyMode == ShellTransparencyMode.glass || !outline
         ? null
-        : Border.all(color: context.shellColors.hairline),
+        : floating
+        ? context.floatingBorder
+        : context.shellTheme.flowBorder(own: context.shellColors.hairline),
   );
 }

@@ -5345,6 +5345,24 @@ abstract class AppLocalizations {
   /// **'Vertical'**
   String get settingsWorkspaceSwitchingVertical;
 
+  /// Opens the desktop bar's menu of the parts that do not fit it.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get systemBarMore;
+
+  /// Opens the power page of Settings from the desktop bar's battery menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Power settings'**
+  String get systemBarPowerSettings;
+
+  /// The active workspace and how many there are, on a narrow desktop bar.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} of {total}'**
+  String systemBarWorkspacePosition(int active, int total);
+
   /// Accessible and visible label for a numbered workspace.
   ///
   /// In en, this message translates to:

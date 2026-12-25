@@ -98,11 +98,14 @@ class _NotificationTransitionState extends State<_NotificationTransition>
           : null,
     );
     final surface = RepaintBoundary(
-      child: ShellBackdropBlur(
-        separateChild: true,
-        blur: theme.effectivePanelOpacity < 1.0,
+      child: ShellFloating(
         borderRadius: BorderRadius.circular(theme.panelRadius),
-        child: card,
+        child: ShellBackdropBlur(
+          separateChild: true,
+          blur: theme.effectivePanelOpacity < 1.0,
+          borderRadius: BorderRadius.circular(theme.panelRadius),
+          child: card,
+        ),
       ),
     );
     final swipe = widget.onDismiss == null
@@ -112,18 +115,26 @@ class _NotificationTransitionState extends State<_NotificationTransition>
             onDismiss: () => widget.onDismiss!(widget.notification.id),
             child: surface,
           );
-    final transition = ClipRect(
-      child: SizeTransition(
-        sizeFactor: _curved,
-        alignment: widget.entryOffset.dy > 0
-            ? AlignmentDirectional.bottomStart
-            : AlignmentDirectional.topStart,
-        child: SlideTransition(
-          position: position,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: IgnorePointer(ignoring: !interactive, child: swipe),
-          ),
+    final shadows = context.floatingShadow();
+    final transition = AnimatedBuilder(
+      animation: _curved,
+      builder: (context, child) => ClipRect(
+        clipper: shadows.isEmpty
+            ? null
+            : ShellShadowRoom(shadows, _curved.value),
+        child: Align(
+          alignment: widget.entryOffset.dy > 0
+              ? AlignmentDirectional.bottomStart
+              : AlignmentDirectional.topStart,
+          heightFactor: math.max(_curved.value, 0),
+          child: child,
+        ),
+      ),
+      child: SlideTransition(
+        position: position,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: IgnorePointer(ignoring: !interactive, child: swipe),
         ),
       ),
     );

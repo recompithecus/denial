@@ -265,7 +265,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
             child: Center(
               child: Text(
                 l10n.lockEditorNotifications,
-                style: ShellText.cardTitle.copyWith(color: outline),
+                style: context.textRoles.cardTitle.copyWith(color: outline),
               ),
             ),
           ),
@@ -317,7 +317,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                   ),
                 ),
                 const Spacer(),
-                const Icon(
+                const ShellIcon(
                   Icons.dialpad_rounded,
                   size: 56,
                   color: ShellMediaColors.lightForeground,
@@ -325,7 +325,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                 const SizedBox(height: 12),
                 Text(
                   l10n.lockEditorPinPad,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: ShellMediaColors.lightForeground,
                   ),
                 ),
@@ -337,7 +337,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
                 ),
                 const SizedBox(height: 10),
                 _LockEditorButton(
-                  icon: Icons.restart_alt_rounded,
+                  icon: ShellIcons.reset,
                   label: l10n.lockEditorReset,
                   onPressed: _reset,
                 ),
@@ -377,7 +377,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            const ShellIcon(
               Icons.screen_rotation_rounded,
               size: 48,
               color: ShellMediaColors.lightForeground,
@@ -386,7 +386,7 @@ class _LockScreenEditorLayerState extends ConsumerState<LockScreenEditorLayer> {
             Text(
               context.l10n.lockEditorPortrait,
               textAlign: TextAlign.center,
-              style: ShellText.cardTitle.copyWith(
+              style: context.textRoles.cardTitle.copyWith(
                 color: ShellMediaColors.lightForeground,
               ),
             ),
@@ -435,8 +435,10 @@ class _LockEditorButton extends StatelessWidget {
                 ? accent.container
                 : context.shellColors.surfaceContainerHigh,
             borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              own: primary
+                  ? context.shellTheme.actionLine
+                  : context.shellColors.hairline,
             ),
           ),
           child: Padding(
@@ -445,14 +447,16 @@ class _LockEditorButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 20, color: foreground),
+                ShellIcon(icon, size: 20, color: foreground),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(color: foreground),
+                    style: context.textRoles.cardTitle.copyWith(
+                      color: foreground,
+                    ),
                   ),
                 ),
               ],

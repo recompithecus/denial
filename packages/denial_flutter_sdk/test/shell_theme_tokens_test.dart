@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/src/settings/shell_settings.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
@@ -43,6 +44,41 @@ void main() {
     expect(theme.highlightInset(ShellDensity.pointer), 12 / 4);
     expect(theme.surface(ShellSurfaceTier.tier2).a, 1);
     expect(theme, isNot(const ShellThemeData(cornerRadiusScale: 1.2)));
+  });
+
+  test('a theme settles opaque or glass over the user\'s setting', () {
+    ShellThemeData theme(ShellSurfaces? surfaces, ShellTransparencyMode user) =>
+        ShellThemeData(
+          transparencyMode: user,
+          panelOpacity: 0.5,
+          cardOpacity: 0.4,
+          tokens: ShellDesignTokens(id: 'made-of', surfaces: surfaces),
+        );
+    for (final user in ShellTransparencyMode.values) {
+      final own = theme(null, user);
+      expect(own.transparencyMode, user);
+
+      final opaque = theme(ShellSurfaces.opaque, user);
+      expect(opaque.transparencyMode, ShellTransparencyMode.off);
+      expect(opaque.backdropBlurEnabled, isFalse);
+      expect(opaque.windowGlassShading, isNull);
+      expect(opaque.effectivePanelOpacity, 1);
+      expect(opaque.panelColor(opaque.colors.panelBackground).a, 1);
+      expect(opaque.cardColor(opaque.colors.surfaceContainer).a, 1);
+      for (final tier in ShellSurfaceTier.values) {
+        expect(opaque.surface(tier).a, 1, reason: '$tier under $user');
+      }
+
+      final glass = theme(ShellSurfaces.glass, user);
+      expect(glass.transparencyMode, ShellTransparencyMode.glass);
+      expect(glass.windowGlassShading, isNotNull);
+
+      // The user's own choice is still there for the next theme.
+      expect(
+        opaque.copyWith(tokens: ShellDesignTokens.denial).transparencyMode,
+        user,
+      );
+    }
   });
 
   test('a highlight follows its row and never drops below nested', () {
@@ -102,6 +138,24 @@ void main() {
     expect(reduced, isTrue);
   });
 
+  test('the accent can be the theme\'s, and says so in the settings', () {
+    final settings = ShellSettings.fromJson(<String, dynamic>{
+      'appearance': <String, dynamic>{'accentSource': 'theme'},
+    });
+    expect(settings.appearance.accentSource, ShellAccentSource.theme);
+    final json = settings.toJson()['appearance'] as Map<String, Object?>;
+    expect(json['accentSource'], 'theme');
+    // Picking a theme leaves the source alone.
+    expect(
+      settings.appearance.copyWith(theme: 'quiet').accentSource,
+      ShellAccentSource.theme,
+    );
+    expect(
+      const ShellSettings().appearance.copyWith(theme: 'quiet').accentSource,
+      const ShellSettings().appearance.accentSource,
+    );
+  });
+
   test('appearance.theme defaults to denial and survives a save', () {
     final settings = ShellSettings.fromJson(<String, dynamic>{});
     expect(settings.appearance.theme, 'denial');
@@ -127,5 +181,28 @@ void main() {
       });
       expect(loaded.appearance.theme, 'denial', reason: '$bad');
     }
+  });
+
+  test('an ink is judged as it is drawn, over every fill under it', () {
+    const surface = Color(0xff343a45);
+    const faint = Color(0x60ffffff);
+    // By its raw colour it would pass; what shows through it does not.
+    expect(shellContrast(faint, surface), greaterThan(4.5));
+    expect(shellDrawnContrast(faint, surface), lessThan(3.1));
+    final tint = faint.withValues(alpha: 0.18);
+    final ink = shellInkOn(faint, [surface, tint]);
+    expect(ink, isNot(faint));
+    expect(
+      shellDrawnContrast(ink, Color.alphaBlend(tint, surface)),
+      greaterThanOrEqualTo(3),
+    );
+    // Its own while it can be read, and the lowest fill counts as opaque.
+    const red = Color(0xffff5c6c);
+    expect(shellInkOn(red, const [Color(0xe6101319)]), red);
+    expect(shellInkOn(red, const [red]), const Color(0xff000000));
+    expect(
+      shellInkOn(const Color(0xff202020), const [Color(0xff101010)]),
+      const Color(0xffffffff),
+    );
   });
 }

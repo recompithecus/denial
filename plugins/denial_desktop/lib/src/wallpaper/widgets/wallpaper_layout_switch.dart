@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,22 +142,25 @@ class _WallpaperLayoutButtonState extends State<_WallpaperLayoutButton> {
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-              border: Border.all(
-                color: highlighted || selected
-                    ? accent.primary
+              border: context.shellTheme.flowBorder(
+                focused: highlighted,
+                own: selected
+                    ? context.shellTheme.actionLine
                     : context.shellColors.hairline,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(widget.icon, size: 18, color: foreground),
+                ShellIcon(widget.icon, size: 18, color: foreground),
                 const SizedBox(width: 6),
                 Text(
                   widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ShellText.cardTitle.copyWith(color: foreground),
+                  style: context.textRoles.cardTitle.copyWith(
+                    color: foreground,
+                  ),
                 ),
               ],
             ),

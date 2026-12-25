@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,7 +82,7 @@ class OverviewCardLabel extends ConsumerWidget {
           SizedBox.square(
             dimension: iconSize,
             child: icon != null
-                ? FittedBox(child: Icon(icon, color: colors.textPrimary))
+                ? FittedBox(child: ShellIcon(icon, color: colors.textPrimary))
                 : AppIconImage(iconPath: application.iconPath),
           ),
           const SizedBox(width: 12),
@@ -117,7 +118,7 @@ class OverviewCardLabel extends ConsumerWidget {
         SizedBox.square(
           dimension: compactIcon,
           child: app.icon != null
-              ? FittedBox(child: Icon(app.icon, color: textColor))
+              ? FittedBox(child: ShellIcon(app.icon, color: textColor))
               : AppIconImage(iconPath: app.iconPath),
         ),
       );
