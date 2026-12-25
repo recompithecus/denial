@@ -80,8 +80,10 @@ void main() {
     for (final name in ['Signal', 'Syncthing', '1Password']) {
       expect(find.text(name), findsOneWidget);
     }
+    // The plugins' marks stay on the bar, as glyphs.
     for (final mark in ['Silent mode', 'Caffeine']) {
-      expect(find.text(mark), findsOneWidget);
+      expect(_part('mark-$mark'), findsOneWidget);
+      expect(find.text(mark), findsNothing);
     }
     await _tap(tester, _tray(2));
     await _tap(tester, find.text('Open 1Password'));
@@ -117,8 +119,10 @@ void main() {
       ),
     );
     expect(icon.color, ShellTheme.of(context).accentInk);
-    await _tap(tester, _part('mark-Silent mode'));
+    // Its words beside it, and in the menu a click opens.
     expect(find.text('Silent mode'), findsOneWidget);
+    await _tap(tester, _part('mark-Silent mode'));
+    expect(find.text('Silent mode'), findsNWidgets(2));
     await settleSurface(tester);
   });
 
