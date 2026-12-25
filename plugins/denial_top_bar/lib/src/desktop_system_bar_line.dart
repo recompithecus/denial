@@ -3,8 +3,9 @@ part of 'desktop_system_bar.dart';
 /// What the strip gives up when it runs out of room, in this order. The
 /// function behind each stays: load and tray move into the "More" menu, the
 /// song is in the music menu, the date in the dashboard, the charge in the
-/// power settings and Do Not Disturb keeps its glyph.
-enum _LineFold { song, date, load, dndWords, tray, percent }
+/// power settings, and Do Not Disturb and the plugins' marks keep their
+/// glyphs. The marks move into "More" last of all.
+enum _LineFold { song, date, load, stateWords, tray, percent, marks }
 
 /// The bar as one opaque strip ([ShellTopBarStyle.line]): workspaces first,
 /// then room, then everything else with the time last.
@@ -93,7 +94,12 @@ class _LineSystemBarState extends ConsumerState<_LineSystemBar> {
               final measure = _LineMeasure(context, look, facts);
               return side.isHorizontal
                   ? _across(context, look, facts, measure, box.maxWidth)
-                  : _down(context, look, facts, measure.traysIn(box.maxHeight));
+                  : _down(
+                      context,
+                      look,
+                      facts,
+                      measure.foldsDown(box.maxHeight),
+                    );
             },
           ),
         ),
@@ -111,17 +117,25 @@ class _LineSystemBarState extends ConsumerState<_LineSystemBar> {
     final bar = look.bar;
     final folds = measure.foldsFor(room);
     final loadFolded = facts.loads.isNotEmpty && folds.contains(_LineFold.load);
-    final trayFolded = facts.hasTray && folds.contains(_LineFold.tray);
+    final trayFolded = facts.tray > 0 && folds.contains(_LineFold.tray);
+    final marksFolded =
+        facts.marks.isNotEmpty && folds.contains(_LineFold.marks);
+    final words = !folds.contains(_LineFold.stateWords);
     final groups = <Widget>[
-      if (facts.doNotDisturb)
-        _LineDoNotDisturb(words: !folds.contains(_LineFold.dndWords)),
-      if (facts.marks.isNotEmpty && !trayFolded)
+      if (facts.statesShown(folds) > 0)
         Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final mark in facts.marks)
-              _LineMark(monitorId: monitorId, side: side, mark: mark),
+            if (facts.doNotDisturb) _LineDoNotDisturb(words: words),
+            if (!marksFolded)
+              for (final mark in facts.marks)
+                _LineMark(
+                  monitorId: monitorId,
+                  side: side,
+                  mark: mark,
+                  words: words,
+                ),
           ],
         ),
       if (facts.song != null)
@@ -133,13 +147,13 @@ class _LineSystemBarState extends ConsumerState<_LineSystemBar> {
       if (facts.loads.isNotEmpty && !loadFolded)
         _LineLoad(monitorId: monitorId, side: side),
       if (facts.tray > 0 && !trayFolded) _LineTray(side: side),
-      if (loadFolded || trayFolded)
+      if (loadFolded || trayFolded || marksFolded)
         _LineMore(
           monitorId: monitorId,
           side: side,
           load: loadFolded,
-          tray: trayFolded && facts.tray > 0,
-          marks: trayFolded ? facts.marks : const [],
+          tray: trayFolded,
+          marks: marksFolded ? facts.marks : const [],
         ),
       Row(
         mainAxisSize: MainAxisSize.min,
@@ -205,10 +219,12 @@ class _LineSystemBarState extends ConsumerState<_LineSystemBar> {
     BuildContext context,
     _LineLook look,
     _LineFacts facts,
-    bool trayFits,
+    Set<_LineFold> folds,
   ) {
     final bar = look.bar;
-    final trayFolded = facts.hasTray && !trayFits;
+    final trayFolded = facts.tray > 0 && folds.contains(_LineFold.tray);
+    final marksFolded =
+        facts.marks.isNotEmpty && folds.contains(_LineFold.marks);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: bar.edgeInset),
       child: Column(
@@ -226,18 +242,18 @@ class _LineSystemBarState extends ConsumerState<_LineSystemBar> {
           ),
           if (facts.doNotDisturb)
             const _LineDoNotDisturb(words: false, inset: 0),
-          if (!trayFolded)
+          if (!marksFolded)
             for (final mark in facts.marks)
               _LineMark(monitorId: monitorId, side: side, mark: mark),
           if (facts.song != null) _LineMusic(monitorId: monitorId, side: side),
           if (facts.tray > 0 && !trayFolded) _LineTray(side: side),
-          if (facts.loads.isNotEmpty || trayFolded)
+          if (facts.loads.isNotEmpty || trayFolded || marksFolded)
             _LineMore(
               monitorId: monitorId,
               side: side,
               load: facts.loads.isNotEmpty,
-              tray: trayFolded && facts.tray > 0,
-              marks: trayFolded ? facts.marks : const [],
+              tray: trayFolded,
+              marks: marksFolded ? facts.marks : const [],
             ),
           if (facts.battery != null)
             const _LineBattery(percent: false, inset: 0),
@@ -294,8 +310,11 @@ class _LineFacts {
   /// How many apps are in the tray.
   final int tray;
 
-  /// The tray and the marks fold together.
-  bool get hasTray => tray > 0 || marks.isNotEmpty;
+  /// How many things that are on the strip itself shows.
+  int statesShown(Set<_LineFold> folds) =>
+      (doNotDisturb ? 1 : 0) +
+      (folds.contains(_LineFold.marks) ? 0 : marks.length);
+
   final int? battery;
   final String date;
   final String time;
@@ -348,16 +367,18 @@ class _LineMeasure {
         text(context, words, style ?? look.words);
     bool folded(_LineFold fold) => folds.contains(fold);
     final strings = context.pluginStrings;
+    double state(String label) => _item(
+      _bar.glyph +
+          (folded(_LineFold.stateWords)
+              ? 0
+              : _bar.itemGap + math.min(_bar.songWidth, words(label))),
+    );
     final groups = <double>[
-      if (facts.doNotDisturb)
-        _item(
-          _bar.glyph +
-              (folded(_LineFold.dndWords)
-                  ? 0
-                  : _bar.itemGap + words(strings.doNotDisturb)),
-        ),
-      if (facts.marks.isNotEmpty && !folded(_LineFold.tray))
-        facts.marks.length * _item(_bar.glyph),
+      if (facts.statesShown(folds) > 0)
+        (facts.doNotDisturb ? state(strings.doNotDisturb) : 0) +
+            (folded(_LineFold.marks)
+                ? 0
+                : facts.marks.fold(0, (sum, mark) => sum + state(mark.label))),
       if (facts.song case final song?)
         _item(
           _bar.glyph +
@@ -369,7 +390,8 @@ class _LineMeasure {
         _item(_LineLoad.length(context, look, facts.loads)),
       if (facts.tray > 0 && !folded(_LineFold.tray)) facts.tray * _bar.item,
       if (facts.loads.isNotEmpty && folded(_LineFold.load) ||
-          facts.hasTray && folded(_LineFold.tray))
+          facts.tray > 0 && folded(_LineFold.tray) ||
+          facts.marks.isNotEmpty && folded(_LineFold.marks))
         _item(words(strings.moreItems)),
       (facts.battery == null
               ? 0
@@ -388,20 +410,29 @@ class _LineMeasure {
     return groups.fold<double>(0, (sum, group) => sum + _bar.groupGap + group);
   }
 
-  /// Whether the tray's icons fit a strip [room] high on a side edge.
-  bool traysIn(double room) {
-    final items =
-        facts.workspaces +
-        facts.tray +
-        facts.marks.length +
-        (facts.doNotDisturb ? 1 : 0) +
-        (facts.song == null ? 0 : 1) +
-        (facts.loads.isEmpty ? 0 : 1) +
-        (facts.battery == null ? 0 : 1);
-    return items * _bar.item +
-            _LineClock.stackHeight(context, look, facts.time) +
-            2 * _bar.edgeInset <=
-        room;
+  /// What gives way on a strip [room] high on a side edge: the tray, then
+  /// the marks.
+  Set<_LineFold> foldsDown(double room) {
+    bool fits(Set<_LineFold> folds) {
+      final tray = facts.tray > 0 && folds.contains(_LineFold.tray);
+      final marks = facts.marks.isNotEmpty && folds.contains(_LineFold.marks);
+      final items =
+          facts.workspaces +
+          (tray ? 0 : facts.tray) +
+          facts.statesShown(folds) +
+          (facts.song == null ? 0 : 1) +
+          (facts.loads.isEmpty && !tray && !marks ? 0 : 1) +
+          (facts.battery == null ? 0 : 1);
+      return items * _bar.item +
+              _LineClock.stackHeight(context, look, facts.time) +
+              2 * _bar.edgeInset <=
+          room;
+    }
+
+    return const [
+      <_LineFold>{},
+      {_LineFold.tray},
+    ].firstWhere(fits, orElse: () => const {_LineFold.tray, _LineFold.marks});
   }
 }
 

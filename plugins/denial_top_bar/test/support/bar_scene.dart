@@ -64,6 +64,7 @@ Future<FakeBarServices> pumpBar(
   double roundness = 1,
   double textScale = 1,
   List<ShellStatusMark> marks = const [],
+  String fontFamily = '',
   Widget Function(String app, double size)? icon,
 }) async {
   tester.view
@@ -87,6 +88,7 @@ Future<FakeBarServices> pumpBar(
             tokens: tokens,
             transparencyMode: ShellTransparencyMode.off,
             cornerRadiusScale: roundness,
+            fontFamily: fontFamily,
           ),
           child: RepaintBoundary(
             key: barBoard,

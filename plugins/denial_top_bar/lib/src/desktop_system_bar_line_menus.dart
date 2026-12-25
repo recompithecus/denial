@@ -225,17 +225,20 @@ class _LineMenuPanel extends StatelessWidget {
   }
 }
 
-/// What a plugin shows as on: its glyph in the accent. A click names it.
+/// What a plugin shows as on, drawn as Do Not Disturb is. A click names it,
+/// for when there is no room for its words.
 class _LineMark extends StatelessWidget {
   const _LineMark({
     required this.monitorId,
     required this.side,
     required this.mark,
+    this.words = false,
   });
 
   final int monitorId;
   final PanelEdge side;
   final StatusMarkState mark;
+  final bool words;
 
   @override
   Widget build(BuildContext context) => _LineMenuItem(
@@ -245,7 +248,7 @@ class _LineMark extends StatelessWidget {
     label: mark.label,
     inset: side.isHorizontal ? null : 0,
     menu: (_) => _LineMenuRow(title: mark.label),
-    child: _LineGlyph(icon: mark.icon, on: true),
+    child: _LineGlyph.state(icon: mark.icon, words: words ? mark.label : null),
   );
 }
 
@@ -612,16 +615,11 @@ class _LineMoreMenu extends ConsumerWidget {
             ),
             child: Text(context.pluginStrings.trayApps, style: look.quiet),
           ),
-          ShellTrayItemScope(
+          _LineTrayHost(
+            horizontal: false,
             builder: _trayRow,
-            icon: look.bar.trayIcon,
             menuAlignment: AlignmentDirectional.topEnd,
             menuOffset: Offset(look.bar.menuGap, 0),
-            child: context.trayServices.buildSystemTray(
-              context,
-              horizontal: false,
-              foregroundColor: look.on,
-            ),
           ),
         ],
       ],

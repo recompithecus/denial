@@ -80,13 +80,21 @@ class _LineItemState extends State<_LineItem> {
 
 /// A glyph and, with room for them, its words.
 class _LineGlyph extends StatelessWidget {
-  const _LineGlyph({required this.icon, this.words, this.on = false});
+  const _LineGlyph({required this.icon, this.words, this.on = false})
+    : _onWords = false;
+
+  /// What is on for as long as the strip shows it, Do Not Disturb or a
+  /// plugin's mark: its words are in the accent too.
+  const _LineGlyph.state({required this.icon, this.words})
+    : on = true,
+      _onWords = true;
 
   final IconData icon;
   final String? words;
 
-  /// Draws the glyph, and [_LineDoNotDisturb]'s words, in the accent.
+  /// Draws the glyph in the accent.
   final bool on;
+  final bool _onWords;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +115,9 @@ class _LineGlyph extends StatelessWidget {
               words,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: look.words,
+              style: _onWords
+                  ? look.words.copyWith(color: look.on)
+                  : look.words,
             ),
           ),
         ],
@@ -234,26 +244,15 @@ class _LineDoNotDisturb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = _LineLook.of(context);
     final label = context.pluginStrings.doNotDisturb;
     return _LineItem(
       key: const ValueKey<String>('system-bar-do-not-disturb'),
       label: label,
       inset: inset,
       onPressed: context.desktopServices.openDashboard,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _LineGlyph(icon: Icons.bedtime_rounded, on: true),
-          if (words) ...[
-            SizedBox(width: look.bar.itemGap),
-            Text(
-              label,
-              maxLines: 1,
-              style: look.words.copyWith(color: look.on),
-            ),
-          ],
-        ],
+      child: _LineGlyph.state(
+        icon: Icons.bedtime_rounded,
+        words: words ? label : null,
       ),
     );
   }
@@ -382,20 +381,15 @@ class _LineTray extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = _LineLook.of(context);
     final gap = look.bar.menuGap;
-    return ShellTrayItemScope(
+    return _LineTrayHost(
+      horizontal: side.isHorizontal,
       builder: side.isHorizontal ? _across : _down,
-      icon: look.bar.trayIcon,
       menuAlignment: switch (side) {
         PanelEdge.left => AlignmentDirectional.topEnd,
         PanelEdge.bottom || PanelEdge.right => AlignmentDirectional.topStart,
         _ => AlignmentDirectional.bottomStart,
       },
       menuOffset: side.isHorizontal ? Offset(0, gap) : Offset(gap, 0),
-      child: context.trayServices.buildSystemTray(
-        context,
-        horizontal: side.isHorizontal,
-        foregroundColor: look.on,
-      ),
     );
   }
 
@@ -409,6 +403,40 @@ class _LineTray extends StatelessWidget {
     height: _LineLook.of(context).bar.item,
     child: _LineTrayItem(item: item, child: item.icon),
   );
+}
+
+/// The host's tray, laid out by [builder]. The host gets a context under the
+/// scope, so that one which reads it there finds it.
+class _LineTrayHost extends StatelessWidget {
+  const _LineTrayHost({
+    required this.horizontal,
+    required this.builder,
+    required this.menuAlignment,
+    required this.menuOffset,
+  });
+
+  final bool horizontal;
+  final Widget Function(BuildContext, ShellTrayItemView) builder;
+  final AlignmentGeometry menuAlignment;
+  final Offset menuOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LineLook.of(context);
+    return ShellTrayItemScope(
+      builder: builder,
+      icon: look.bar.trayIcon,
+      menuAlignment: menuAlignment,
+      menuOffset: menuOffset,
+      child: Builder(
+        builder: (context) => context.trayServices.buildSystemTray(
+          context,
+          horizontal: horizontal,
+          foregroundColor: look.on,
+        ),
+      ),
+    );
+  }
 }
 
 /// One app of the tray, lit as the bar's own items are.
