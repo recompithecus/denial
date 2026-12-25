@@ -707,6 +707,21 @@ final seconds = showSeconds.watch(ref);
 `SliderOption`, `ChoiceOption` and `TextOption` work the same way. All of them
 are in `plugin_settings.dart`.
 
+A page whose rows show live state also implements `ShellLiveSettingsPage`
+(`live_settings_page.dart`). The shell calls its `watchRows` with a `ref`
+instead of `rows`, and gives Settings the page again whenever what it watches
+changes:
+
+```dart
+@override
+List<SettingsRow> watchRows(BuildContext context, WidgetRef ref) => [
+  SettingsRow(
+    ChoiceOption('example_plugin.address', initial: ref.watch(addressProvider)),
+    label: 'Address',
+  ),
+];
+```
+
 ## Choose where new windows open
 
 `ShellWindowRules` in `window_rules.dart` gives the compositor rules it applies
