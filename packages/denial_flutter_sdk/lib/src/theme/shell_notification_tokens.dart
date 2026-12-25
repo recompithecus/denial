@@ -65,6 +65,7 @@ class ShellNotificationTokens {
     this.groupRowSpacing = 16.5,
     this.groupRows = 3,
     this.lockGroupRows = 1,
+    this.themeCorners = false,
   });
 
   /// Denial's cards.
@@ -174,6 +175,12 @@ class ShellNotificationTokens {
   final double groupRowSpacing;
   final int groupRows;
   final int lockGroupRows;
+
+  /// Cards, groups and banners take the theme's notification radius
+  /// ([ShellRadiusScale.notification]) at the user's roundness, the same on
+  /// screen in the shade, on the lock and over an app. Denial's cards keep
+  /// the panel's shape standalone and the quick tiles' in the shade.
+  final bool themeCorners;
 }
 
 /// A phone card's fill: the panels' gradient, or the first tier of fill.
