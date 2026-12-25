@@ -433,7 +433,10 @@ whole multi-monitor scene. Register interactive overlay bounds with
 its attention indicator; application-supplied icon colors remain intact.
 Subscribe to `trayItemIds` and pass an ordered `itemIds` subset to
 `buildSystemTray` when splitting tray icons between inline and overflow areas.
-Omitting the subset renders all items; removed IDs are ignored. Keep activation
+Omitting the subset renders all items; removed IDs are ignored. With
+`titles: true` the items are rows of a menu, named beside their icons, and
+`trayWantsAttention` says whether one of them asks for the user. `doNotDisturb`
+is read-only. Keep activation
 and context menus in the shared renderer rather than duplicating native handling.
 
 `toggleDesktop()` and `desktopVisible` expose the reference desktop's temporary

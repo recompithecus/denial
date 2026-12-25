@@ -12,125 +12,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/applications.dart';
+import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
-@immutable
-class SystemTrayIconRequest {
-  const SystemTrayIconRequest({
-    required this.iconName,
-    required this.iconThemePath,
-  });
-
-  final String iconName;
-  final String iconThemePath;
-
-  @override
-  bool operator ==(Object other) {
-    return other is SystemTrayIconRequest &&
-        other.iconName == iconName &&
-        other.iconThemePath == iconThemePath;
-  }
-
-  @override
-  int get hashCode => Object.hash(iconName, iconThemePath);
-}
-
-const int _maxResolvedTrayIconPaths = 256;
-const int _resolveTrayIconOperation = 1;
-
-final _systemTrayIconResolverProvider = Provider<_SystemTrayIconResolver>((
-  ref,
-) {
-  final resolver = _SystemTrayIconResolver(
-    environment: ref.watch(runtimePathsProvider).environment,
-  );
-  ref.onDispose(resolver.dispose);
-  return resolver;
-});
-
-final systemTrayIconPathProvider =
-    FutureProvider.family<String?, SystemTrayIconRequest>(
-      (ref, request) =>
-          ref.watch(_systemTrayIconResolverProvider).resolve(request),
-      isAutoDispose: true,
-    );
-
-class _SystemTrayIconResolver {
-  _SystemTrayIconResolver({required Map<String, String> environment})
-    : _environment = Map<String, String>.of(environment),
-      _worker = BackgroundWorker(
-        entrypoint: _runSystemTrayIconResolver,
-        debugName: 'denial-system-tray-icon-resolver',
-      );
-
-  final Map<String, String> _environment;
-  final BackgroundWorker _worker;
-
-  Future<String?> resolve(SystemTrayIconRequest request) async {
-    try {
-      return await _worker.invoke<String?>(
-        operation: _resolveTrayIconOperation,
-        payload: <Object?>[
-          _environment,
-          request.iconName,
-          request.iconThemePath,
-        ],
-        decode: (response) => response as String?,
-      );
-    } on Object {
-      return null;
-    }
-  }
-
-  void dispose() {
-    unawaited(_worker.close());
-  }
-}
-
-@pragma('vm:entry-point')
-void _runSystemTrayIconResolver(List<SendPort> bootstrap) {
-  DesktopAppsRepository? repository;
-  final resolved = <(String, String), String>{};
-  serveBackgroundWorker(bootstrap, (operation, payload) {
-    if (operation != _resolveTrayIconOperation ||
-        payload is! List<Object?> ||
-        payload.length != 3 ||
-        payload[0] is! Map ||
-        payload[1] is! String ||
-        payload[2] is! String) {
-      throw ArgumentError.value(payload, 'payload');
-    }
-    repository ??= DesktopAppsRepository(
-      paths: RuntimePaths(
-        environment: Map<String, String>.from(payload[0]! as Map),
-      ),
-    );
-    final iconName = payload[1]! as String;
-    final iconThemePath = payload[2]! as String;
-    final key = (iconName, iconThemePath);
-    final path =
-        resolved.remove(key) ??
-        repository!.resolveTrayIcon(
-          iconName: iconName,
-          iconThemePath: iconThemePath,
-        );
-    // Only found icons are remembered. An app may write its icon file after
-    // it announces the name, or an icon theme may arrive later: a miss
-    // remembered for the session would leave that app's icon blank until
-    // the shell restarts.
-    if (path != null) {
-      resolved[key] = path;
-      if (resolved.length > _maxResolvedTrayIconPaths) {
-        resolved.remove(resolved.keys.first);
-      }
-    }
-    return path;
-  });
-}
+part 'system_tray_icon.dart';
+part 'system_tray_menu_session.dart';
 
 typedef SystemTrayInvoke = FutureOr<bool> Function(
   SystemTrayItem item,
@@ -160,125 +50,11 @@ const systemTrayMenuDismissLayerKey = ValueKey<String>(
   'system-tray-menu-dismiss-layer',
 );
 
-class _SystemTrayMenuSession {
-  const _SystemTrayMenuSession({required this.owner, required this.dismiss});
-
-  final Object owner;
-  final VoidCallback dismiss;
-}
-
-final _systemTrayMenuSessionProvider =
-    NotifierProvider<_SystemTrayMenuSessionController, _SystemTrayMenuSession?>(
-      _SystemTrayMenuSessionController.new,
-    );
-
-class _SystemTrayMenuSessionController
-    extends Notifier<_SystemTrayMenuSession?> {
-  final Set<int> _menuPointerDowns = <int>{};
-
-  @override
-  _SystemTrayMenuSession? build() => null;
-
-  void show(Object owner, VoidCallback dismiss) {
-    final previous = state;
-    if (previous != null && !identical(previous.owner, owner)) {
-      previous.dismiss();
-    }
-    state = _SystemTrayMenuSession(owner: owner, dismiss: dismiss);
-  }
-
-  void clear(Object owner) {
-    if (identical(state?.owner, owner)) {
-      state = null;
-    }
-  }
-
-  void dismiss() {
-    final current = state;
-    if (current == null) {
-      return;
-    }
-    state = null;
-    current.dismiss();
-  }
-
-  void noteMenuPointerDown(int pointer) {
-    _menuPointerDowns.add(pointer);
-  }
-
-  bool takeMenuPointerDown(int pointer) {
-    return _menuPointerDowns.remove(pointer);
-  }
-}
-
-/// Passively observes client and Flutter clicks while an application menu is
-/// open.
-///
-/// This surface owns no pointer area. The compositor reports client clicks
-/// ([shellClientPointerPressesProvider]), while Flutter's global pointer route
-/// observes shell clicks after hit testing. The original target receives
-/// either event without requiring a second click.
-class SystemTrayMenuDismissLayer extends ConsumerStatefulWidget {
-  const SystemTrayMenuDismissLayer({super.key});
-
-  @override
-  ConsumerState<SystemTrayMenuDismissLayer> createState() =>
-      _SystemTrayMenuDismissLayerState();
-}
-
-class _SystemTrayMenuDismissLayerState
-    extends ConsumerState<SystemTrayMenuDismissLayer> {
-  late final _SystemTrayMenuSessionController _menuSessions;
-
-  @override
-  void initState() {
-    super.initState();
-    _menuSessions = ref.read(_systemTrayMenuSessionProvider.notifier);
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointerEvent);
-  }
-
-  void _handlePointerEvent(PointerEvent event) {
-    if (event is! PointerDownEvent ||
-        ref.read(_systemTrayMenuSessionProvider) == null) {
-      return;
-    }
-    scheduleMicrotask(() {
-      if (!mounted || _menuSessions.takeMenuPointerDown(event.pointer)) {
-        return;
-      }
-      _menuSessions.dismiss();
-    });
-  }
-
-  @override
-  void dispose() {
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(
-      _handlePointerEvent,
-    );
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final active = ref.watch(_systemTrayMenuSessionProvider) != null;
-    ref.listen(shellClientPointerPressesProvider, (_, _) {
-      _menuSessions.dismiss();
-    });
-    return ShellInputRegion(
-      debugLabel: 'System tray menu dismissal',
-      active: active,
-      pointerPolicy: ShellPointerPolicy.none,
-      keyboardPolicy: ShellKeyboardPolicy.capture,
-      observeClientPointerPresses: true,
-      child: const SizedBox.shrink(key: systemTrayMenuDismissLayerKey),
-    );
-  }
-}
-
 class SystemTrayModule extends ConsumerWidget {
   const SystemTrayModule({
     required this.horizontal,
     this.wrap = false,
+    this.titles = false,
     required this.accent,
     required this.items,
     this.onInvoke,
@@ -290,6 +66,9 @@ class SystemTrayModule extends ConsumerWidget {
 
   final bool horizontal;
   final bool wrap;
+
+  /// Rows of a menu, each item's name beside its icon.
+  final bool titles;
   final Color accent;
   final List<SystemTrayItem> items;
   final SystemTrayInvoke? onInvoke;
@@ -317,14 +96,17 @@ class SystemTrayModule extends ConsumerWidget {
         (item, entryId) => ref
             .read(systemTrayProvider.notifier)
             .activateMenuEntry(item, entryId);
+    // In one strip an icon's own box is the room around it.
+    final spaced = !wrap && !titles && !ShellTopBarLook.of(context).isLine;
     final buttons = <Widget>[
       for (var index = 0; index < items.length; index += 1) ...[
-        if (index > 0 && !wrap)
+        if (index > 0 && spaced)
           SizedBox(width: horizontal ? 4 : 0, height: horizontal ? 0 : 4),
         _SystemTrayButton(
           key: systemTrayItemButtonKey(items[index].id),
           item: items[index],
           accent: accent,
+          titled: titles,
           onInvoke: invoke,
           onLoadMenu: loadMenu,
           onLoadSubmenu: loadSubmenu,
@@ -334,7 +116,13 @@ class SystemTrayModule extends ConsumerWidget {
     ];
     return ShellInputRegion(
       debugLabel: 'System tray',
-      child: wrap
+      child: titles
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: buttons,
+            )
+          : wrap
           ? Wrap(spacing: 8, runSpacing: 8, children: buttons)
           : Flex(
               direction: horizontal ? Axis.horizontal : Axis.vertical,
@@ -349,6 +137,7 @@ class _SystemTrayButton extends ConsumerStatefulWidget {
   const _SystemTrayButton({
     required this.item,
     required this.accent,
+    required this.titled,
     required this.onInvoke,
     required this.onLoadMenu,
     required this.onLoadSubmenu,
@@ -358,6 +147,7 @@ class _SystemTrayButton extends ConsumerStatefulWidget {
 
   final SystemTrayItem item;
   final Color accent;
+  final bool titled;
   final SystemTrayInvoke onInvoke;
   final SystemTrayMenuLoader onLoadMenu;
   final SystemTraySubmenuLoader onLoadSubmenu;
@@ -676,9 +466,10 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
   MenuStyle _menuStyle(BuildContext context) {
     final accent = ShellTheme.of(context).accentPalette;
     final viewHeight = _menuArea?.height ?? MediaQuery.sizeOf(context).height;
+    final look = ShellTopBarLook.of(context);
     return MenuStyle(
       backgroundColor: WidgetStatePropertyAll<Color>(
-        context.shellColors.panelBackgroundBottom,
+        look.isLine ? look.ground : context.shellColors.panelBackgroundBottom,
       ),
       shadowColor: WidgetStatePropertyAll<Color>(context.shellColors.shadow),
       surfaceTintColor: WidgetStatePropertyAll<Color>(
@@ -693,11 +484,16 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         Size(320, (viewHeight - 16).clamp(120, 560).toDouble()),
       ),
       side: WidgetStatePropertyAll<BorderSide>(
-        BorderSide(color: accent.outline, width: 1),
+        BorderSide(
+          color: look.isLine ? context.shellColors.hairline : accent.outline,
+          width: 1,
+        ),
       ),
       shape: WidgetStatePropertyAll<OutlinedBorder>(
         RoundedRectangleBorder(
-          borderRadius: context.shellTheme.outerBorderRadius(10),
+          borderRadius: look.isLine
+              ? BorderRadius.all(look.menuCorner)
+              : context.shellTheme.outerBorderRadius(10),
         ),
       ),
       visualDensity: VisualDensity.compact,
@@ -709,6 +505,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     required bool destructive,
   }) {
     final accent = ShellTheme.of(context).accentPalette;
+    final look = ShellTopBarLook.of(context);
     return ButtonStyle(
       foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
         if (states.contains(WidgetState.disabled)) {
@@ -729,7 +526,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
       backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.focused)) {
-          return accent.subtle;
+          return look.isLine ? look.lit : accent.subtle;
         }
         return ShellMediaColors.transparentDark;
       }),
@@ -865,43 +662,55 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
                   ),
                   onSecondaryTapDown: (details) =>
                       unawaited(_openContextMenu(details.globalPosition)),
-                  child: SizedBox.square(
-                    dimension: 22,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: <Widget>[
-                        Center(
-                          child: SizedBox.square(
-                            key: systemTrayItemIconKey(item.id),
-                            dimension: 18,
-                            child: Opacity(
-                              opacity: passive ? 0.52 : 1,
-                              child: RepaintBoundary(
-                                child: _SystemTrayIcon(item: item),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (attention)
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: widget.accent,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const SizedBox.square(dimension: 4),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  child: widget.titled
+                      ? ShellTopBarMenuRow(
+                          leading: _icon(item, attention, passive),
+                          title: label,
+                          acts: true,
+                        )
+                      : _icon(item, attention, passive),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _icon(SystemTrayItem item, bool attention, bool passive) {
+    final look = ShellTopBarLook.of(context);
+    final (box, icon) = look.isLine
+        ? (look.bar.item, look.bar.trayIcon)
+        : (22.0, 18.0);
+    return SizedBox.square(
+      dimension: box,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Center(
+            child: SizedBox.square(
+              key: systemTrayItemIconKey(item.id),
+              dimension: icon,
+              child: Opacity(
+                opacity: passive ? 0.52 : 1,
+                child: RepaintBoundary(child: _SystemTrayIcon(item: item)),
+              ),
+            ),
+          ),
+          if (attention)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: const SizedBox.square(dimension: 4),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -912,136 +721,3 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
     super.dispose();
   }
 }
-
-class _SystemTrayIcon extends ConsumerWidget {
-  const _SystemTrayIcon({required this.item});
-
-  final SystemTrayItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    String? path;
-    if (item.iconName.isNotEmpty) {
-      path = ref
-          .watch(
-            systemTrayIconPathProvider(
-              SystemTrayIconRequest(
-                iconName: item.iconName,
-                iconThemePath: item.iconThemePath,
-              ),
-            ),
-          )
-          .value;
-    }
-    if (path != null) {
-      return AppIconImage(iconPath: path);
-    }
-    final pixmap = item.iconPixmap;
-    return pixmap == null
-        ? const AppIconImage(iconPath: null)
-        : _RawTrayIcon(pixmap: pixmap);
-  }
-}
-
-class _RawTrayIcon extends StatefulWidget {
-  const _RawTrayIcon({required this.pixmap});
-
-  final SystemTrayIconPixmap pixmap;
-
-  @override
-  State<_RawTrayIcon> createState() => _RawTrayIconState();
-}
-
-class _RawTrayIconState extends State<_RawTrayIcon> {
-  ui.Image? _decoded;
-  int _generation = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_decode());
-  }
-
-  @override
-  void didUpdateWidget(covariant _RawTrayIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.pixmap.width != widget.pixmap.width ||
-        oldWidget.pixmap.height != widget.pixmap.height ||
-        !listEquals(oldWidget.pixmap.rgba, widget.pixmap.rgba)) {
-      unawaited(_decode());
-    }
-  }
-
-  Future<void> _decode() async {
-    final generation = ++_generation;
-    final pixmap = widget.pixmap;
-    if (pixmap.width <= 0 ||
-        pixmap.height <= 0 ||
-        pixmap.width > 512 ||
-        pixmap.height > 512 ||
-        pixmap.rgba.length != pixmap.width * pixmap.height * 4 ||
-        pixmap.rgba.length > 512 * 1024) {
-      _replace(null, generation);
-      return;
-    }
-    ui.ImmutableBuffer? buffer;
-    ui.ImageDescriptor? descriptor;
-    ui.Codec? codec;
-    ui.Image? decoded;
-    try {
-      buffer = await ui.ImmutableBuffer.fromUint8List(pixmap.rgba);
-      descriptor = ui.ImageDescriptor.raw(
-        buffer,
-        width: pixmap.width,
-        height: pixmap.height,
-        rowBytes: pixmap.width * 4,
-        pixelFormat: ui.PixelFormat.rgba8888,
-      );
-      codec = await descriptor.instantiateCodec();
-      decoded = (await codec.getNextFrame()).image;
-    } on Object {
-      decoded?.dispose();
-      decoded = null;
-    } finally {
-      codec?.dispose();
-      descriptor?.dispose();
-      buffer?.dispose();
-    }
-    _replace(decoded, generation);
-  }
-
-  void _replace(ui.Image? image, int generation) {
-    if (!mounted || generation != _generation) {
-      image?.dispose();
-      return;
-    }
-    final previous = _decoded;
-    setState(() => _decoded = image);
-    previous?.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final decoded = _decoded;
-    return decoded == null
-        ? const AppIconImage(iconPath: null)
-        : RawImage(
-            image: decoded,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.medium,
-          );
-  }
-
-  @override
-  void dispose() {
-    _generation += 1;
-    _decoded?.dispose();
-    super.dispose();
-  }
-}
-
-String _statusSemantics(SystemTrayStatus status) => switch (status) {
-  SystemTrayStatus.passive => 'Passive',
-  SystemTrayStatus.active => 'Active',
-  SystemTrayStatus.needsAttention => 'Needs attention',
-};

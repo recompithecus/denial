@@ -3681,6 +3681,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Display information is not available yet.';
 
   @override
+  String get systemBarDoNotDisturb => 'Do Not Disturb';
+
+  @override
+  String get systemBarTrayApps => 'Apps in the tray';
+
+  @override
+  String get systemBarMore => 'More';
+
+  @override
   String get settingsTwoHours => '2 hours';
 
   @override

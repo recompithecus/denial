@@ -6536,6 +6536,24 @@ abstract class AppLocalizations {
   /// **'Display information is not available yet.'**
   String get settingsSystemBarUnavailable;
 
+  /// Shown in the system bar while Do Not Disturb is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Do Not Disturb'**
+  String get systemBarDoNotDisturb;
+
+  /// Heading over the tray''s apps in the system bar''s menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps in the tray'**
+  String get systemBarTrayApps;
+
+  /// Opens the system bar items that did not fit.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get systemBarMore;
+
   /// English UI text for settingsTwoHours.
   ///
   /// In en, this message translates to:
