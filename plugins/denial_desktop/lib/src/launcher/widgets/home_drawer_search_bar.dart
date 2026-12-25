@@ -9,8 +9,11 @@ import 'package:denial_flutter_sdk/rendering.dart' show ShellMouseCursors;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import 'home_drawer_metrics.dart';
+
 /// The app drawer's search field: a pill of the shell's glass, live like the
-/// keyboard's, so the apps that scroll under it show through frosted.
+/// keyboard's, so the apps that scroll under it show through frosted. Its
+/// sizes and text are the theme's ([HomeDrawerMetrics]).
 class HomeDrawerSearchBar extends StatelessWidget {
   const HomeDrawerSearchBar({
     super.key,
@@ -19,7 +22,6 @@ class HomeDrawerSearchBar extends StatelessWidget {
     required this.onSubmit,
   });
 
-  static const double height = 72;
   static const double maxWidth = 560;
 
   final TextEditingController controller;
@@ -35,6 +37,8 @@ class HomeDrawerSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
+    final metrics = HomeDrawerMetrics.of(context);
+    final height = metrics.fieldHeight;
     final accent = theme.accentPalette;
     final radius = theme.borderRadius(height / 2);
     final frosted =
@@ -50,10 +54,9 @@ class HomeDrawerSearchBar extends StatelessWidget {
           )
         : ShellMediaColors.glassSurfaceStrong;
     final l10n = context.l10n;
-    final style = ShellText.base.copyWith(
-      color: ShellMediaColors.lightForeground,
-      fontSize: 21,
-    );
+    final style = ShellText.base
+        .merge(metrics.fieldText)
+        .copyWith(color: ShellMediaColors.lightForeground);
     return Semantics(
       textField: true,
       label: l10n.desktopSearchApplications,
@@ -83,13 +86,13 @@ class HomeDrawerSearchBar extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(width: 24),
-                      const Icon(
+                      SizedBox(width: metrics.fieldInset),
+                      Icon(
                         Icons.search_rounded,
-                        size: 30,
+                        size: metrics.glyph,
                         color: ShellMediaColors.lightForegroundSecondary,
                       ),
-                      const SizedBox(width: 16),
+                      SizedBox(width: metrics.glyphGap),
                       Expanded(
                         child: Stack(
                           alignment: AlignmentDirectional.centerStart,
@@ -104,6 +107,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                                     style: style.copyWith(
                                       color: ShellMediaColors
                                           .lightForegroundSecondary,
+                                      fontWeight: metrics.placeholderWeight,
                                     ),
                                   ),
                                 ),
@@ -119,11 +123,11 @@ class HomeDrawerSearchBar extends StatelessWidget {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: controller.clear,
-                            child: const SizedBox.square(
-                              dimension: height,
+                            child: SizedBox.square(
+                              dimension: metrics.clearTarget,
                               child: Icon(
                                 Icons.close_rounded,
-                                size: 28,
+                                size: metrics.glyph,
                                 color:
                                     ShellMediaColors.lightForegroundSecondary,
                               ),
@@ -131,7 +135,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                           ),
                         )
                       else
-                        const SizedBox(width: 24),
+                        SizedBox(width: metrics.fieldInset),
                     ],
                   ),
                 );

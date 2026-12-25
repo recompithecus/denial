@@ -15,10 +15,11 @@ class MobileNotificationCard extends StatefulWidget {
     this.onExpandGroup,
     this.onDefaultAction,
     this.onAction,
+    this.onDismiss,
     this.fade,
+    this.floating = false,
+    this.onHide,
   });
-
-  static const horizontalMargin = MobileNotificationMetrics.horizontalMargin;
 
   final DesktopNotification notification;
   final NotificationPreviewMode previewMode;
@@ -34,6 +35,17 @@ class MobileNotificationCard extends StatefulWidget {
 
   final VoidCallback? onDefaultAction;
   final ValueChanged<String>? onAction;
+
+  /// The cross in the card's corner, when the theme draws one
+  /// ([ShellNotificationTokens.dismissButton]), or its "Clear" where the
+  /// theme closes with words; it swipes away either way.
+  final VoidCallback? onDismiss;
+
+  /// A banner's "Hide", where the theme closes with words.
+  final VoidCallback? onHide;
+
+  /// A banner over an app: [NotificationCard.floating].
+  final bool floating;
 
   /// The card's own fade, glass included: [NotificationCard.fade].
   final Animation<double>? fade;
@@ -66,7 +78,11 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       showActions:
           _expanded ||
           widget.notification.incomingCall ||
-          widget.notification.ringingAlarm,
+          widget.notification.ringingAlarm ||
+          MobileNotificationMetrics.of(context).actionsAlwaysShown,
+      onDismiss: _closes(context) ? widget.onDismiss : null,
+      onHide: context.shellTokens.closing.words ? widget.onHide : null,
+      floating: widget.floating,
       previewMode: widget.previewMode,
       fade: widget.fade,
       onDefaultAction: canOpen ? widget.onDefaultAction : null,
@@ -92,6 +108,11 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
     );
   }
 
+  /// Whether the card draws a way to clear it: a cross or a word.
+  bool _closes(BuildContext context) =>
+      MobileNotificationMetrics.of(context).dismissButton ||
+      context.shellTokens.closing.words;
+
   Widget _buildGroup(BuildContext context, DesktopNotificationGroup group) {
     final card = NotificationCard(
       notification: widget.notification,
@@ -104,6 +125,7 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       fade: widget.fade,
       group: group,
       onExpandGroup: widget.interactive ? widget.onExpandGroup : null,
+      onDismiss: context.shellTokens.closing.words ? widget.onDismiss : null,
     );
     return widget.surfaceBuilder?.call(context, card) ?? card;
   }
@@ -144,11 +166,15 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onPressed,
           child: SizedBox.square(
-            dimension: metrics.visual(MobileNotificationMetrics.detailsExtent),
+            dimension: metrics.visual(
+              MobileNotificationMetrics.of(context).detailsExtent,
+            ),
             child: Icon(
               expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
               color: context.shellColors.textSecondary,
-              size: metrics.visual(MobileNotificationMetrics.detailsIcon),
+              size: metrics.visual(
+                MobileNotificationMetrics.of(context).detailsIcon,
+              ),
             ),
           ),
         ),
