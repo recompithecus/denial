@@ -1,7 +1,7 @@
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/widgets.dart';
 
-import 'shell_accent_rule.dart' show shellInkOn;
+import 'shell_accent_rule.dart' show ShellMark, shellInkOn;
 import 'shell_component_tokens.dart';
 import 'shell_state_style.dart';
 import 'shell_theme.dart';
@@ -107,6 +107,16 @@ extension ShellThemeRoles on ShellThemeData {
   /// The glyph of a row or a button whose thing is on, a joined network or a
   /// connected device: [own] is the ink of Denial's accent fill.
   Color onGlyph(Color own) => _fills ? own : accentInk;
+
+  /// A round button on a panel that is on, such as the one of a radio: its
+  /// fill and its glyph, told from those it has while it is off.
+  ShellMark get switchedOn => markOn(
+    accentPalette.container,
+    ground: painted(colors.panelBackground),
+    ink: onGlyph(accentPalette.onContainer),
+    off: colors.surfaceContainerHigh,
+    rest: colors.textSecondary,
+  );
 
   /// The fill of a round button that is all disc: [own], or the lower tier
   /// where glyphs have no plates.

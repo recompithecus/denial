@@ -33,8 +33,10 @@ class _PinDotsState extends State<_PinDots> {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
+    final ground = _PinInk.surfaceOf(context);
+    final theme = context.shellTheme;
     final ink = widget.error
-        ? ShellTelemetryColors.danger
+        ? theme.inkOn(ShellTelemetryColors.danger, [ground])
         : _PinInk.of(context);
     return Semantics(
       label: context.l10n.lockPinProgress(widget.filled, widget.length),
@@ -53,6 +55,8 @@ class _PinDotsState extends State<_PinDots> {
                   child: _PinDot(
                     filled: index < widget.filled,
                     ink: ink!,
+                    // An empty dot is all outline.
+                    rest: theme.fadedInk(ink, 0.55, [ground]),
                     still: still,
                     drainDelay: index < _previous
                         ? _stagger * (_previous - 1 - index)
@@ -71,12 +75,14 @@ class _PinDot extends StatefulWidget {
   const _PinDot({
     required this.filled,
     required this.ink,
+    required this.rest,
     required this.still,
     required this.drainDelay,
   });
 
   final bool filled;
   final Color ink;
+  final Color rest;
   final bool still;
   final Duration drainDelay;
 
@@ -143,6 +149,7 @@ class _PinDotState extends State<_PinDot> with TickerProviderStateMixin {
           disc: _disc,
           ripple: _ripple,
           ink: widget.ink,
+          rest: widget.rest,
           stroke: look.dotStroke,
         ),
       ),
@@ -156,6 +163,7 @@ class _PinDotPainter extends CustomPainter {
     required this.disc,
     required this.ripple,
     required this.ink,
+    required this.rest,
     required this.stroke,
   }) : super(repaint: Listenable.merge([fill, ripple]));
 
@@ -163,6 +171,9 @@ class _PinDotPainter extends CustomPainter {
   final Animation<double> disc;
   final Animation<double> ripple;
   final Color ink;
+
+  /// The outline of a dot that is empty.
+  final Color rest;
 
   /// The outline's and ripple's width.
   final double stroke;
@@ -184,7 +195,7 @@ class _PinDotPainter extends CustomPainter {
         ..isAntiAlias = true
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
-        ..color = ink.withValues(alpha: ink.a * (0.55 + 0.45 * level)),
+        ..color = Color.lerp(rest, ink, level)!,
     );
     final discRadius = radius * disc.value;
     if (discRadius > 0.0) {
@@ -217,5 +228,6 @@ class _PinDotPainter extends CustomPainter {
       oldDelegate.disc != disc ||
       oldDelegate.ripple != ripple ||
       oldDelegate.ink != ink ||
+      oldDelegate.rest != rest ||
       oldDelegate.stroke != stroke;
 }

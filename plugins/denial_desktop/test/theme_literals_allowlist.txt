@@ -37,7 +37,7 @@ lib/src/features/mobile/mobile_selection_overlay_layer.dart duration 2
 lib/src/features/mobile/mobile_selection_overlay_layer.dart size 1
 lib/src/features/mobile/mobile_split_window_stage.dart duration 1
 lib/src/features/mobile/mobile_system_overlay_layer.dart duration 1
-lib/src/features/setup/first_user_setup_layer.dart duration 3
+lib/src/features/setup/first_user_setup_layer.dart duration 4
 lib/src/features/setup/first_user_setup_layer.dart radius 4
 lib/src/features/setup/first_user_setup_layer.dart size 14
 lib/src/launcher/app_menu_actions.dart duration 1

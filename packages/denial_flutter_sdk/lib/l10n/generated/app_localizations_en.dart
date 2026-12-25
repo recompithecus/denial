@@ -5605,6 +5605,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupRecoveryDone => 'I wrote it down';
 
   @override
+  String get setupRecoveryRest => 'Show the rest';
+
+  @override
   String setupEncryptionReason(String reason) {
     return 'What went wrong: $reason';
   }

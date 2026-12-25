@@ -209,6 +209,8 @@ abstract final class ShellIconMeanings {
     (Icons.apps, 'apps', false),
     (Icons.apps_rounded, 'apps', false),
     (Icons.arrow_back_rounded, 'back', false),
+    (Icons.arrow_downward_rounded, 'expand', false),
+    (Icons.arrow_upward_rounded, 'collapse', false),
     (Icons.arrow_forward_rounded, 'go', false),
     (Icons.auto_mode_rounded, 'level-auto', false),
     (Icons.backspace_outlined, 'key-backspace', false),

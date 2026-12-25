@@ -186,8 +186,8 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
   @override
   Widget build(BuildContext context) {
     final metrics = widget.metrics;
-    final theme = ShellTheme.of(context);
-    final colors = context.shellColors;
+    final theme = context.checkedTheme;
+    final colors = theme.colors;
     final size = AppMenuPanel.sizeOf(context, widget.options, metrics);
     final box = context.findRenderObject();
     final origin = box is RenderBox && box.hasSize

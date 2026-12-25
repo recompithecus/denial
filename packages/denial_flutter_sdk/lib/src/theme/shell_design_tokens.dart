@@ -121,26 +121,51 @@ class ShellDesignTokens {
   ShellDesignTokens besides(ShellDesignTokens plain) =>
       _with(surfaces: surfaces, withoutPackageFonts: plain);
 
+  /// This theme with the sizes of a checked copy.
+  ShellDesignTokens sized({
+    required ShellTypeScale type,
+    required ShellSpaceScale space,
+    required ShellStateStyle states,
+    required ShellShadeTokens shade,
+    required ShellHomeTokens home,
+    required ShellLockTokens lock,
+  }) => _with(
+    surfaces: surfaces,
+    withoutPackageFonts: withoutPackageFonts,
+    type: type,
+    space: space,
+    states: states,
+    shade: shade,
+    home: home,
+    lock: lock,
+  );
+
   ShellDesignTokens _with({
     String? fontFamily,
+    ShellTypeScale? type,
+    ShellSpaceScale? space,
+    ShellStateStyle? states,
+    ShellShadeTokens? shade,
+    ShellHomeTokens? home,
+    ShellLockTokens? lock,
     required ShellSurfaces? surfaces,
     required ShellDesignTokens? withoutPackageFonts,
   }) => ShellDesignTokens(
     id: id,
     fontFamily: fontFamily ?? this.fontFamily,
     colors: colors,
-    type: type,
-    space: space,
+    type: type ?? this.type,
+    space: space ?? this.space,
     radii: radii,
     surfaces: surfaces,
-    states: states,
+    states: states ?? this.states,
     elevation: elevation,
     motion: motion,
-    shade: shade,
+    shade: shade ?? this.shade,
     accent: accent,
     closing: closing,
-    home: home,
-    lock: lock,
+    home: home ?? this.home,
+    lock: lock ?? this.lock,
     notifications: notifications,
     recents: recents,
     components: components,

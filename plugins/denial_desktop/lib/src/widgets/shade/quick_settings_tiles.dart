@@ -61,6 +61,43 @@ class QuickTile extends StatefulWidget {
   final bool isAction;
   final String? semanticLabel;
 
+  /// How tall a wide tile must be for its words, in the reader's text size,
+  /// and for the button at its end: [least] where that is enough, as it is
+  /// in Denial without a theme.
+  static double wideHeight(
+    BuildContext context, {
+    required double least,
+    required bool subtitle,
+    required bool details,
+  }) {
+    final theme = context.shellTheme;
+    if (theme.isPlain) return least;
+    final shade = theme.tokens.shade;
+    double line(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: 'Ág',
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final words =
+        line(shade.title) +
+        (subtitle ? shade.lineGap + line(shade.subtitle) : 0);
+    return math.max(
+      least,
+      shade.wideTilePadding.vertical +
+          math.max(words, details ? shade.detailsExpandSize : 0),
+    );
+  }
+
   @override
   State<QuickTile> createState() => _QuickTileState();
 }
@@ -150,10 +187,10 @@ class _QuickTileState extends State<QuickTile>
     );
     // Without accent fills a tile that is on keeps the ink of one that is
     // off; only its glyph takes the accent.
-    final on = states.accentFills
+    var on = states.accentFills
         ? _TileInk(
             foreground: context.shellTheme.onAction,
-            secondary: context.shellTheme.onAction.withValues(alpha: 0.78),
+            secondary: theme.fadedInk(theme.onAction, 0.78, [theme.action]),
           )
         : _TileInk(
             foreground: theme.colors.panelText,
@@ -161,6 +198,29 @@ class _QuickTileState extends State<QuickTile>
             glyph: theme.accentInk,
           );
     final pressable = states.pressTier && widget.enabled;
+    final ground = under.first.withValues(alpha: 1);
+    final own = states.accentFills
+        ? theme.action
+        : theme.surface(ShellSurfaceTier.tier2);
+    // Where someone allows or connects, a tile that is on is never like one
+    // that is off, whatever its words say.
+    final mark = theme.isChecked
+        ? theme.markOn(
+            own,
+            ground: ground,
+            // At rest: a finger on it must not change what is on.
+            off: _offFill(context, pressed: false),
+            ink: on.glyph,
+            rest: off.glyph,
+          )
+        : (fill: own, ink: on.glyph);
+    _onFill = mark.fill == own ? own : Color.alphaBlend(mark.fill, ground);
+    if (_onFill != own) {
+      on = _TileInk(
+        foreground: theme.inkOn(mark.ink, [_onFill]),
+        secondary: theme.inkOn(mark.ink, [_onFill]),
+      );
+    }
     final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
 
     return Semantics(
@@ -223,10 +283,13 @@ class _QuickTileState extends State<QuickTile>
     );
   }
 
+  /// The fill of the tile while it is on.
+  Color _onFill = const Color(0x00000000);
+
   /// The fill of the tile while it is off.
-  Color _offFill(BuildContext context) {
+  Color _offFill(BuildContext context, {bool? pressed}) {
     final theme = context.shellTheme;
-    return _press.value
+    return pressed ?? _press.value
         ? theme.surface(ShellSurfaceTier.tier2)
         : QuickTileDialogGrid.maybeOf(context) != null
         ? theme.colors.panelText.withValues(
@@ -361,9 +424,7 @@ class _QuickTileState extends State<QuickTile>
         : context.shellColors.textSecondary;
     final colors = _TileSurfaceColors(
       off: _offFill(context),
-      on: states.accentFills
-          ? context.shellTheme.action
-          : theme.surface(ShellSurfaceTier.tier2),
+      on: _onFill,
       offBorder: _focused
           ? focus
           : outlined

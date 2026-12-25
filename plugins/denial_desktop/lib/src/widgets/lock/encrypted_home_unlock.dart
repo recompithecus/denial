@@ -187,6 +187,7 @@ class _EncryptedHomeUnlockState extends ConsumerState<EncryptedHomeUnlock> {
                         length: length,
                         filled: _digits.length,
                         ink: ShellMediaColors.lightForeground,
+                        surface: ShellMediaColors.darkness,
                         deleteLabel: l10n.lockPinDelete,
                         error: failed && _digits.isEmpty,
                         enabled:

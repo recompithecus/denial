@@ -160,7 +160,7 @@ class _ShadeActionsState extends State<ShadeActions>
   }) {
     if (raw <= 0.0) {
       return SizedBox.square(
-        dimension: context.shellTokens.shade.roundButtonSize,
+        dimension: context.checkedTheme.tokens.shade.roundButtonSize,
       );
     }
     final (opacity, scale) = _shape(raw, entering: entering);
@@ -183,7 +183,7 @@ class _ShadeActionsState extends State<ShadeActions>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final shade = context.shellTokens.shade;
+    final shade = context.checkedTheme.tokens.shade;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -286,7 +286,7 @@ class _RoundButtonState extends State<_RoundButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
-    final theme = ShellTheme.of(context);
+    final theme = context.checkedTheme;
     final shade = theme.tokens.shade;
     final states = theme.tokens.states;
     final radius = theme.borderRadius(shade.roundButtonRadius);
@@ -296,24 +296,20 @@ class _RoundButtonState extends State<_RoundButton> {
     // button a tier up, in ink.
     final filled = widget.primary && states.accentFills;
     final fillColor = filled
-        ? context.shellTheme.action
+        ? theme.action
         : widget.primary
         ? theme.surface(ShellSurfaceTier.tier2)
         : states.opaqueTiers
         ? theme.surface(ShellSurfaceTier.tier1)
-        : theme.cardColor(context.shellColors.chip);
+        : theme.cardColor(theme.colors.chip);
     final borderColor = _focused
-        ? (states.accentFills
-              ? context.shellTheme.focusLine
-              : context.shellColors.textSecondary)
+        ? (states.accentFills ? theme.focusLine : theme.colors.textSecondary)
         : widget.primary ||
               !states.inFlowOutlines ||
               theme.transparencyMode == ShellTransparencyMode.glass
         ? null
-        : context.shellColors.hairlineSoft;
-    final iconColor = filled
-        ? context.shellTheme.onAction
-        : context.shellColors.panelText;
+        : theme.colors.hairlineSoft;
+    final iconColor = filled ? theme.onAction : theme.colors.panelText;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: fade(fillColor),
