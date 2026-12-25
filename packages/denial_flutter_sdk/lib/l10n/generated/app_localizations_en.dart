@@ -1262,6 +1262,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get oskShift => 'Shift';
 
   @override
+  String get oskDictation => 'Dictation';
+
+  @override
+  String get oskDictationMicOff => 'Microphone access is off';
+
+  @override
+  String get oskDictationNoModel => 'No speech model installed';
+
+  @override
+  String get oskDictationUnreachable => 'Speech server unreachable';
+
+  @override
+  String get oskDictationFailed => 'Dictation failed';
+
+  @override
   String get oskShortcutKeys => 'Shortcut keys';
 
   @override
