@@ -241,7 +241,7 @@ class _DesktopAppTile extends StatefulWidget {
   final bool singleLineName;
   final VoidCallback onTap;
 
-  /// A right click, at its position in global coordinates.
+  /// A right click or a hold, at its position in global coordinates.
   final ValueChanged<Offset> onMenu;
 
   @override
@@ -301,6 +301,8 @@ class _DesktopAppTileState extends State<_DesktopAppTile> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
+            onLongPressStart: (details) =>
+                widget.onMenu(details.globalPosition),
             child: AnimatedContainer(
               duration: Motion.tile,
               curve: Motion.standard,
