@@ -284,6 +284,24 @@ fn x11_is_widget(window_type: Option<WmWindowType>, asks_above: bool, skips_task
         )
 }
 
+/// Whether an X11 window's type alone says it has no frame.
+#[cfg(feature = "xwayland")]
+fn x11_type_is_frameless(window_type: Option<WmWindowType>) -> bool {
+    matches!(
+        window_type,
+        Some(WmWindowType::Desktop | WmWindowType::Dock | WmWindowType::Splash)
+    )
+}
+
+/// Whether an X11 window takes keyboard focus (ICCCM 4.1.7). A window that
+/// sets `WM_HINTS.input` to false and does not offer `WM_TAKE_FOCUS` (the
+/// No Input model) is never focused or activated, as an on-screen keyboard
+/// or a click-through overlay asks.
+#[cfg(feature = "xwayland")]
+pub(super) fn x11_input_model_takes_focus(model: WmInputModel) -> bool {
+    model != WmInputModel::None
+}
+
 /// Notes the client's own request to stay above or not. True when it changed.
 #[cfg(feature = "xwayland")]
 pub(super) fn note_x11_asks_above(surface: &X11Surface, above: bool) -> bool {
@@ -399,37 +417,6 @@ fn x11_draws_own_shape(surface: &X11Surface) -> bool {
         })
 }
 
-/// EWMH window types that a window manager never frames: popups and
-/// menus, tooltips and notifications, docks and panels, the desktop, and
-/// splash screens.
-#[cfg(feature = "xwayland")]
-fn window_type_is_frameless(window_type: Option<WmWindowType>) -> bool {
-    matches!(
-        window_type,
-        Some(
-            WmWindowType::Combo
-                | WmWindowType::Desktop
-                | WmWindowType::Dnd
-                | WmWindowType::Dock
-                | WmWindowType::DropdownMenu
-                | WmWindowType::Menu
-                | WmWindowType::Notification
-                | WmWindowType::PopupMenu
-                | WmWindowType::Splash
-                | WmWindowType::Tooltip
-        )
-    )
-}
-
-/// Whether an X11 window takes keyboard focus (ICCCM 4.1.7). A window that
-/// sets `WM_HINTS.input` to false and does not offer `WM_TAKE_FOCUS` (the
-/// No Input model) is never focused or activated, as an on-screen keyboard
-/// or a click-through overlay asks.
-#[cfg(feature = "xwayland")]
-pub(super) fn x11_input_model_takes_focus(model: WmInputModel) -> bool {
-    model != WmInputModel::None
-}
-
 #[cfg(feature = "xwayland")]
 fn x11_click_through(surface: &X11Surface) -> bool {
     surface
@@ -504,10 +491,8 @@ impl<'a> ManagedWindow<'a> {
                                 toplevel_client_window_state(&attributes)
                             })
                             .unwrap_or_default();
-                        let client_title_bar = states
-                            .data_map
-                            .get::<ClientTitleBar>()
-                            .is_some_and(|draws| draws.0.load(Ordering::Relaxed));
+                        let client_title_bar =
+                            client_draws_title_bar(states.data_map.get::<ClientTitleBar>());
                         (minimum_size, maximum_size, client_state, client_title_bar)
                     });
                 ManagedWindowFacts {
@@ -527,6 +512,18 @@ impl<'a> ManagedWindow<'a> {
             #[cfg(feature = "xwayland")]
             ManagedWindowProtocol::X11(surface) => {
                 let auxiliary = !matches!(surface.window_type(), None | Some(WmWindowType::Normal));
+                let protocol_popup = matches!(
+                    surface.window_type(),
+                    Some(
+                        WmWindowType::Combo
+                            | WmWindowType::Dnd
+                            | WmWindowType::DropdownMenu
+                            | WmWindowType::Menu
+                            | WmWindowType::Notification
+                            | WmWindowType::PopupMenu
+                            | WmWindowType::Tooltip
+                    )
+                );
                 ManagedWindowFacts {
                     client_state: ClientWindowState {
                         fullscreen: surface.is_fullscreen(),
@@ -535,14 +532,15 @@ impl<'a> ManagedWindow<'a> {
                     },
                     // Motif hints take only Denial's title bar away
                     // (`client_title_bar`), except from a bar or widget that
-                    // draws its own shape. Window types a window manager
-                    // never frames and override-redirect surfaces are
+                    // draws its own shape. The desktop, docks and splash screens
+                    // have no frame at all. Protocol-level popups and override-redirect surfaces are
                     // excluded from the managed toplevel frame, and so is a
                     // window that lets clicks through part of its rectangle:
                     // a frame around a desktop pet's transparent area would
                     // float on the screen.
                     server_side_decorated: !surface.is_override_redirect()
-                        && !window_type_is_frameless(surface.window_type())
+                        && !protocol_popup
+                        && !x11_type_is_frameless(surface.window_type())
                         && !x11_click_through(surface)
                         && !x11_draws_own_shape(surface),
                     client_title_bar: motif_hides_title_bar(surface.motif_hints().decorations),
@@ -1083,9 +1081,17 @@ pub(super) fn toplevel_has_state(
 }
 
 /// Whether the client draws its own title bar, as it asked with
-/// xdg-decoration (`set_client_title_bar`).
+/// xdg-decoration (`set_client_title_bar`). Absent while the client has not
+/// used xdg-decoration for the window.
 #[derive(Default)]
 struct ClientTitleBar(AtomicBool);
+
+/// Whether a window's client draws its own title bar. By xdg-decoration, a
+/// client that negotiates nothing keeps decorating itself: GTK, and Firefox
+/// with it, does not speak the protocol and draws its own.
+fn client_draws_title_bar(negotiated: Option<&ClientTitleBar>) -> bool {
+    negotiated.is_none_or(|draws| draws.0.load(Ordering::Relaxed))
+}
 
 pub(super) fn set_client_title_bar(surface: &ToplevelSurface, draws: bool) {
     with_states(surface.wl_surface(), |states| {
@@ -1101,43 +1107,12 @@ pub(super) fn set_client_title_bar(surface: &ToplevelSurface, draws: bool) {
 mod tests {
     use super::*;
 
-    #[cfg(feature = "xwayland")]
     #[test]
-    fn panels_splashes_and_popups_are_frameless_but_dialogs_and_utilities_are_not() {
-        for frameless in [
-            WmWindowType::Desktop,
-            WmWindowType::Dock,
-            WmWindowType::Splash,
-            WmWindowType::Notification,
-            WmWindowType::Tooltip,
-            WmWindowType::PopupMenu,
-            WmWindowType::DropdownMenu,
-            WmWindowType::Menu,
-            WmWindowType::Combo,
-            WmWindowType::Dnd,
-        ] {
-            assert!(window_type_is_frameless(Some(frameless)), "{frameless:?}");
-        }
-        for framed in [
-            WmWindowType::Normal,
-            WmWindowType::Dialog,
-            WmWindowType::Utility,
-            WmWindowType::Toolbar,
-        ] {
-            assert!(!window_type_is_frameless(Some(framed)), "{framed:?}");
-        }
-        assert!(!window_type_is_frameless(None));
-    }
-
-    #[cfg(feature = "xwayland")]
-    #[test]
-    fn only_the_no_input_model_refuses_keyboard_focus() {
-        assert!(!x11_input_model_takes_focus(WmInputModel::None));
-        assert!(x11_input_model_takes_focus(WmInputModel::Passive));
-        assert!(x11_input_model_takes_focus(WmInputModel::LocallyActive));
-        // Globally Active: input false, but WM_TAKE_FOCUS lets the client
-        // decide; Smithay sends it the message.
-        assert!(x11_input_model_takes_focus(WmInputModel::GloballyActive));
+    fn a_client_that_negotiates_no_decoration_draws_its_title_bar() {
+        assert!(client_draws_title_bar(None));
+        let negotiated = |draws| ClientTitleBar(AtomicBool::new(draws));
+        assert!(client_draws_title_bar(Some(&negotiated(true))));
+        assert!(!client_draws_title_bar(Some(&negotiated(false))));
     }
 
     #[cfg(feature = "xwayland")]
@@ -1164,6 +1139,29 @@ mod tests {
         assert!(x11_is_widget(Some(WmWindowType::Normal), true, false));
         assert!(x11_is_widget(Some(WmWindowType::Normal), false, true));
         assert!(x11_is_widget(Some(WmWindowType::Dock), false, false));
+    }
+
+    #[cfg(feature = "xwayland")]
+    #[test]
+    fn only_the_desktop_docks_and_splash_screens_are_frameless_by_type() {
+        assert!(x11_type_is_frameless(Some(WmWindowType::Desktop)));
+        assert!(x11_type_is_frameless(Some(WmWindowType::Dock)));
+        assert!(x11_type_is_frameless(Some(WmWindowType::Splash)));
+        assert!(!x11_type_is_frameless(Some(WmWindowType::Normal)));
+        assert!(!x11_type_is_frameless(Some(WmWindowType::Dialog)));
+        assert!(!x11_type_is_frameless(Some(WmWindowType::Utility)));
+        assert!(!x11_type_is_frameless(None));
+    }
+
+    #[cfg(feature = "xwayland")]
+    #[test]
+    fn only_the_no_input_model_refuses_keyboard_focus() {
+        assert!(!x11_input_model_takes_focus(WmInputModel::None));
+        assert!(x11_input_model_takes_focus(WmInputModel::Passive));
+        assert!(x11_input_model_takes_focus(WmInputModel::LocallyActive));
+        // Globally Active: input false, but WM_TAKE_FOCUS lets the client
+        // decide; Smithay sends it the message.
+        assert!(x11_input_model_takes_focus(WmInputModel::GloballyActive));
     }
 
     #[test]
