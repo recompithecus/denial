@@ -15,6 +15,7 @@ class HomeAppTile extends StatelessWidget {
   const HomeAppTile({
     super.key,
     required this.item,
+    required this.iconSize,
     required this.labelSize,
     this.merging = false,
     this.iconHidden = false,
@@ -23,6 +24,9 @@ class HomeAppTile extends StatelessWidget {
   });
 
   final HomeGridItem item;
+
+  /// The size of its icon, centered in [HomeTileMetrics.iconBox].
+  final double iconSize;
 
   /// The text size of its name.
   final double labelSize;
@@ -83,10 +87,11 @@ class HomeAppTile extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (allowMerge && item.isApp) _MergePlate(visible: merging),
+                if (allowMerge && item.isApp)
+                  _MergePlate(visible: merging, iconSize: iconSize),
                 if (!iconHidden)
                   SizedBox.square(
-                    dimension: HomeTileMetrics.icon,
+                    dimension: iconSize,
                     child: allowMerge && item.isFolder
                         ? AnimatedScale(
                             // A folder about to take an app swells to receive it.
@@ -148,9 +153,10 @@ class HomeTileLabelScope extends InheritedWidget {
 
 /// The folder plate that grows behind an app a dragged app rests on.
 class _MergePlate extends StatelessWidget {
-  const _MergePlate({required this.visible});
+  const _MergePlate({required this.visible, required this.iconSize});
 
   final bool visible;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -161,9 +167,9 @@ class _MergePlate extends StatelessWidget {
         scale: visible ? 1 : 0.86,
         duration: Motion.scaled(const Duration(milliseconds: 200)),
         curve: Curves.easeOutBack,
-        child: const SizedBox.square(
-          dimension: HomeTileMetrics.icon * 1.18,
-          child: HomeFolderPlate(),
+        child: SizedBox.square(
+          dimension: iconSize * 1.18,
+          child: const HomeFolderPlate(),
         ),
       ),
     );

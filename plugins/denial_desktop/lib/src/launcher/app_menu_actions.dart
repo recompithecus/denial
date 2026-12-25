@@ -6,69 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 
 import '../desktop/settings_application.dart';
-import 'app_menu_style.dart';
-
-/// What the desk launcher's app menu offers, in its order: the app's own
-/// shortcuts, then the system's. Home's hold menu
-/// ([HomeAppMenuLayer]) takes Hide app and Uninstall from here too.
-enum AppMenuOptionKind {
-  shortcut,
-  info,
-
-  /// The app's page in the store it came from.
-  store,
-
-  /// The app's own website, for an app no store carries.
-  website,
-  hide,
-  uninstall,
-}
-
-@immutable
-class AppMenuOption {
-  const AppMenuOption(this.kind, {this.action});
-
-  final AppMenuOptionKind kind;
-
-  /// The shortcut a [AppMenuOptionKind.shortcut] row runs.
-  final DesktopAppAction? action;
-
-  /// Asks for a second tap, which the row turns red for.
-  bool get destructive => kind == AppMenuOptionKind.uninstall;
-
-  @override
-  bool operator ==(Object other) =>
-      other is AppMenuOption && other.kind == kind && other.action == action;
-
-  @override
-  int get hashCode => Object.hash(kind, action);
-}
-
-/// The options for [app] (null for an app with no desktop entry) with the
-/// [details] its entry gives. Hiding needs a desktop entry; uninstalling
-/// needs an installer that can remove the app; a store page or website
-/// needs one to open.
-List<AppMenuOption> appMenuOptions({
-  required DesktopApp? app,
-  required DesktopAppDetails details,
-}) {
-  return List.unmodifiable([
-    for (final action in (app?.actions ?? const <DesktopAppAction>[]).take(
-      AppMenuMetrics.maxShortcuts,
-    ))
-      AppMenuOption(AppMenuOptionKind.shortcut, action: action),
-    const AppMenuOption(AppMenuOptionKind.info),
-    if (details.storePage case final page?)
-      AppMenuOption(
-        page is WebsiteLink
-            ? AppMenuOptionKind.website
-            : AppMenuOptionKind.store,
-      ),
-    if (app != null) const AppMenuOption(AppMenuOptionKind.hide),
-    if (app != null && details.installer != null)
-      const AppMenuOption(AppMenuOptionKind.uninstall),
-  ]);
-}
 
 /// The details of [app]'s desktop entry, with where its page opens, or
 /// none.
