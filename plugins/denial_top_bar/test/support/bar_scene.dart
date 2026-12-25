@@ -5,6 +5,7 @@ import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_sdk/system.dart';
 import 'package:denial_top_bar/denial_top_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,6 +49,33 @@ const barStates = <String, BarFacts>{
   ),
   'menu': BarFacts(),
 };
+
+/// Whether the [BarMark] of a name shows; every one does at first.
+final barMarkOn = StateProvider.family<bool, String>((ref, label) => true);
+
+/// A mark as a plugin gives it.
+class BarMark implements ShellStatusMark {
+  const BarMark(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  String get id => 'test.$label';
+
+  @override
+  StatusMarkState? watch(BuildContext context, WidgetRef ref) =>
+      ref.watch(barMarkOn(label))
+      ? StatusMarkState(icon: icon, label: label)
+      : null;
+}
+
+/// Three marks at once.
+const barMarks = <ShellStatusMark>[
+  BarMark(Icons.vpn_lock_rounded, 'Tailscale'),
+  BarMark(Icons.coffee_outlined, 'Caffeine'),
+  BarMark(Icons.mode_fan_off_outlined, 'Silent mode'),
+];
 
 const barBoard = ValueKey<String>('bar-board');
 

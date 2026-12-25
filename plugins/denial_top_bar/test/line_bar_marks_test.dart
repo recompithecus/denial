@@ -5,12 +5,10 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:denial_flutter_sdk/panels.dart';
-import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
@@ -20,28 +18,6 @@ const _line = ShellDesignTokens(id: 'line', topBar: ShellTopBarTokens.line);
 
 /// Words as wide as real ones: the test font's letters are all squares.
 const _face = 'Real';
-
-final _on = StateProvider.family<bool, String>((ref, label) => true);
-
-class _Mark implements ShellStatusMark {
-  const _Mark(this.icon, this.label);
-
-  final IconData icon;
-  final String label;
-
-  @override
-  String get id => 'test.$label';
-
-  @override
-  StatusMarkState? watch(BuildContext context, WidgetRef ref) =>
-      ref.watch(_on(label)) ? StatusMarkState(icon: icon, label: label) : null;
-}
-
-const _marks = <ShellStatusMark>[
-  _Mark(Icons.vpn_lock_rounded, 'Tailscale'),
-  _Mark(Icons.coffee_outlined, 'Caffeine'),
-  _Mark(Icons.mode_fan_off_outlined, 'Silent mode'),
-];
 
 const _labels = ['Tailscale', 'Caffeine', 'Silent mode'];
 
@@ -71,7 +47,7 @@ void main() {
       const Size(1920, 200),
       tokens: _line,
       facts: full,
-      marks: _marks,
+      marks: barMarks,
     );
     final theme = ShellTheme.of(tester.element(_key('bar-board')));
     TextStyle style(String words) =>
@@ -97,7 +73,7 @@ void main() {
       size,
       tokens: _line,
       facts: full,
-      marks: _marks,
+      marks: barMarks,
       fontFamily: _face,
     );
     expect(tester.takeException(), isNull);
@@ -132,7 +108,7 @@ void main() {
       const facts = BarFacts();
       await pumpBar(tester, size, tokens: _line, facts: facts);
       final bare = tester.getRect(_key('system-bar-media'));
-      await pumpBar(tester, size, tokens: _line, facts: facts, marks: _marks);
+      await pumpBar(tester, size, tokens: _line, facts: facts, marks: barMarks);
       for (final label in _labels) {
         expect(_mark(label), findsOneWidget);
       }
@@ -140,7 +116,7 @@ void main() {
         tester.element(_key('bar-board')),
       );
       for (final label in _labels) {
-        container.read(_on(label).notifier).state = false;
+        container.read(barMarkOn(label).notifier).state = false;
       }
       await tester.pumpAndSettle();
       for (final label in _labels) {
@@ -154,7 +130,7 @@ void main() {
     tester,
   ) async {
     final many = [
-      for (var i = 0; i < 14; i += 1) _Mark(Icons.coffee_outlined, 'Mark $i'),
+      for (var i = 0; i < 14; i += 1) BarMark(Icons.coffee_outlined, 'Mark $i'),
     ];
     await pumpBar(
       tester,
@@ -181,7 +157,7 @@ void main() {
         tokens: _line,
         side: PanelEdge.left,
         facts: full,
-        marks: _marks,
+        marks: barMarks,
       );
       expect(tester.takeException(), isNull);
       for (final label in _labels) {
@@ -217,7 +193,7 @@ void main() {
             tokens: tokens,
             colors: mode == 'dark' ? tokens.colors.dark : tokens.colors.light,
             facts: full,
-            marks: _marks,
+            marks: barMarks,
           );
           final theme = ShellTheme.of(tester.element(_key('bar-board')));
           final ground = theme
