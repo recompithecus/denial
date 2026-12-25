@@ -31,6 +31,36 @@ final firstUserHelperProvider = Provider<String?>((ref) {
   return helper != null && helper.startsWith('/') ? helper : null;
 });
 
+/// What setup asks of the helper, each as the function of its name does it.
+/// A test gives its own: none may run the helper.
+class FirstUserSystem {
+  const FirstUserSystem();
+
+  Future<bool> setZone(String helper, String zone) =>
+      setFirstUserZone(helper, zone);
+
+  Future<FirstUserResult> make(String helper, FirstUserAccount account) =>
+      makeFirstUser(helper, account);
+
+  Future<EncryptionResult> encrypt(
+    String helper,
+    String pin, {
+    bool withoutTrustZone = false,
+  }) => encryptFirstUser(helper, pin, withoutTrustZone: withoutTrustZone);
+
+  Future<({String? key, String message})> recoveryKey(String helper) =>
+      makeRecoveryKey(helper);
+
+  FingerprintSettingsSession fingerprints(String helper) =>
+      firstUserFingerprints(helper);
+
+  Future<String?> start(String helper) => startFirstUser(helper);
+}
+
+final firstUserSystemProvider = Provider<FirstUserSystem>(
+  (ref) => const FirstUserSystem(),
+);
+
 enum SetupLanguage {
   english('en'),
   simplifiedChinese('zh');
