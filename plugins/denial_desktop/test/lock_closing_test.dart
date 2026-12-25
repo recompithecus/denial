@@ -2,7 +2,9 @@
 // app: "Clear" and "Clear all" clear in one tap without asking for the
 // PIN; a long list builds as it scrolls and scrolls to its last card; a
 // swipe up beside the list (on the clock) still asks for the PIN; hidden
-// content stays hidden in every group; Denial keeps its three groups.
+// content stays hidden in every group; Denial shows every group, and a
+// theme can keep fewer.
+import 'package:denial_desktop/src/widgets/lock/lock_card_edges.dart';
 import 'package:denial_desktop/src/widgets/notification_banner.dart';
 import 'package:denial_desktop/src/widgets/shell_closing.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -18,6 +20,12 @@ final _everyApp = ShellDesignTokens(
   notifications: wordsTokens.notifications,
   closing: wordsTokens.closing,
   lock: const ShellLockTokens(notesGroups: null),
+);
+
+/// At most three apps on the lock.
+const _threeApps = ShellDesignTokens(
+  id: 'three-apps-test',
+  lock: ShellLockTokens(notesGroups: 3),
 );
 
 bool _pinShown(WidgetTester tester) => find
@@ -156,18 +164,21 @@ void main() {
       await settleSurface(tester);
     });
 
-    testWidgets('$side: Denial keeps three groups', (tester) async {
-      await pumpSurface(
-        tester,
-        lockOfScene('lock-twenty', surfaceApps(20)),
-        size,
-        ShellDesignTokens.denial,
-      );
-      final list = tester.widget<ListView>(
-        find.ancestor(of: _cards.first, matching: find.byType(ListView)),
-      );
-      expect(list.childrenDelegate.estimatedChildCount, 3);
-      await settleSurface(tester);
-    });
+    for (final (name, tokens, count) in [
+      ('Denial shows every group', ShellDesignTokens.denial, 20),
+      ('a theme can keep three groups', _threeApps, 3),
+    ]) {
+      testWidgets('$side: $name', (tester) async {
+        await pumpSurface(
+          tester,
+          lockOfScene('lock-twenty', surfaceApps(20)),
+          size,
+          tokens,
+        );
+        final list = tester.widget<LockCardList>(find.byType(LockCardList));
+        expect(list.delegate.estimatedChildCount, count);
+        await settleSurface(tester);
+      });
+    }
   }
 }
