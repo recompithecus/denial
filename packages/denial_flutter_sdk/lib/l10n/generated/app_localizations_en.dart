@@ -5779,6 +5779,91 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDrawerRecent => 'Recent';
 
   @override
+  String get homeDrawerSearchAppsAndPhotos => 'Search apps and photos';
+
+  @override
+  String get homeDrawerNothingFound => 'No apps or photos found';
+
+  @override
+  String get homeDrawerClosestMatches => 'Closest matches';
+
+  @override
+  String homeDrawerPhotosIndexing(int done, int total) {
+    return '$done of $total photos can be searched so far.';
+  }
+
+  @override
+  String homeDrawerPhotosTextAfterCharge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Text in $count new photos is searchable after the next charge.',
+      one: 'Text in 1 new photo is searchable after the next charge.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerPhotosTextReading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Reading the text in $count new photos.',
+      one: 'Reading the text in 1 new photo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerMoreApps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more apps',
+      one: '1 more app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerMorePhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more photos',
+      one: '1 more photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerPhoto(String name) {
+    return 'Photo $name';
+  }
+
+  @override
+  String homeDrawerPhotoWithText(String name, String word) {
+    return 'Photo $name, with the text $word';
+  }
+
+  @override
+  String homeDrawerPhotoText(String word) {
+    return 'Text: $word';
+  }
+
+  @override
+  String get homeDrawerMoreLikeThis => 'More like this';
+
+  @override
+  String get homeDrawerOpenWith => 'Open with…';
+
+  @override
+  String get homeDrawerLikeThisPhoto => 'Like this photo';
+
+  @override
+  String get homeDrawerLeaveLikeThis => 'Leave More like this';
+
+  @override
   String get homeAppMenuAppInfo => 'App info';
 
   @override

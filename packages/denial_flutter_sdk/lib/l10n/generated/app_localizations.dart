@@ -10288,6 +10288,96 @@ abstract class AppLocalizations {
   /// **'Recent'**
   String get homeDrawerRecent;
 
+  /// App drawer: placeholder of the search field when the phone's photo search is installed; it finds apps and photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Search apps and photos'**
+  String get homeDrawerSearchAppsAndPhotos;
+
+  /// App drawer: line when a search finds no app and the photo index has no photos at all.
+  ///
+  /// In en, this message translates to:
+  /// **'No apps or photos found'**
+  String get homeDrawerNothingFound;
+
+  /// App drawer: label above the photos shown when no photo clearly fits the search: the nearest ones there are.
+  ///
+  /// In en, this message translates to:
+  /// **'Closest matches'**
+  String get homeDrawerClosestMatches;
+
+  /// App drawer: quiet line above the photos while the phone still indexes them.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} photos can be searched so far.'**
+  String homeDrawerPhotosIndexing(int done, int total);
+
+  /// App drawer: quiet line above the photos: the text in new photos is read only while the phone charges.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Text in 1 new photo is searchable after the next charge.} other{Text in {count} new photos is searchable after the next charge.}}'**
+  String homeDrawerPhotosTextAfterCharge(int count);
+
+  /// App drawer: quiet line above the photos while the phone charges and reads the text in new photos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Reading the text in 1 new photo.} other{Reading the text in {count} new photos.}}'**
+  String homeDrawerPhotosTextReading(int count);
+
+  /// App drawer: accessible label of the tile at the end of the row of found apps that shows the rest.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more app} other{{count} more apps}}'**
+  String homeDrawerMoreApps(int count);
+
+  /// App drawer: accessible label of the tile at the end of the found photos that shows the rest.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more photo} other{{count} more photos}}'**
+  String homeDrawerMorePhotos(int count);
+
+  /// App drawer: accessible label of a found photo, with its file name.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {name}'**
+  String homeDrawerPhoto(String name);
+
+  /// App drawer: accessible label of a photo found by a word written in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {name}, with the text {word}'**
+  String homeDrawerPhotoWithText(String name, String word);
+
+  /// App drawer photo preview: the word in the photo that the search matched.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: {word}'**
+  String homeDrawerPhotoText(String word);
+
+  /// App drawer photo preview: button that searches for photos like this one.
+  ///
+  /// In en, this message translates to:
+  /// **'More like this'**
+  String get homeDrawerMoreLikeThis;
+
+  /// App drawer photo preview: button that asks which app opens the photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with…'**
+  String get homeDrawerOpenWith;
+
+  /// App drawer search field while it shows photos like one photo (More like this), beside that photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Like this photo'**
+  String get homeDrawerLikeThisPhoto;
+
+  /// App drawer: accessible label of the clear button while the field shows photos like one photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave More like this'**
+  String get homeDrawerLeaveLikeThis;
+
   /// Row of the menu a hold on a home app opens: opens Settings on that app, where it can be uninstalled.
   ///
   /// In en, this message translates to:
