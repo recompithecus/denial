@@ -1,8 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "6b10f14a3ee7d1a78cb361cfb17661db9031bc8c", "short": "6b10f14a", "branch": "integration/2026-12-25-6b10f14a3ee7", "tag": null, "subject": "Write integration status"},
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "0ed9fd8dad70905b15984a89306c332a2ef5317c", "short": "0ed9fd8d", "branch": "integration/2026-12-25-0ed9fd8dad70", "tag": null, "subject": "Write integration status"},
  "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "12cddace5f231dae1d473a206c30272659ad1a38", "short": "12cddace", "branch": "integration", "tag": "integration/2026-12-25-12cddace5f23", "subject": "Write integration status"},
  "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "b7147461d4e3718ecd3a72820e8384653a15afc6", "short": "b7147461", "branch": "main", "tag": null, "subject": "Merge the theme package: theme.json and its icons"},
- "generated": "2026-12-25T18:50Z",
+ "generated": "2026-12-25T18:56Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
