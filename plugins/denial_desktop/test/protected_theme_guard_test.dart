@@ -35,6 +35,7 @@ const _files = [
   'widgets/osk/osk_balloon.dart',
   'widgets/osk/osk_glyphs.dart',
   'widgets/osk/osk_sheet_look.dart',
+  'widgets/osk/osk_strip_keys.dart',
   'widgets/osk/shell_osk_panel.dart',
   'widgets/osk/shell_osk_host.dart',
   'widgets/session/mobile_power_menu.dart',

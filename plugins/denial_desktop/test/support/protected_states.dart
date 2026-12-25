@@ -350,12 +350,14 @@ final protectedStates =
       },
       for (final shape in ShellKeyboardShape.values) ...{
         'the ${shape.name} keyboard\'s accents': (
-          keyboardScene(shape),
+          // The held key's balloon would lie over the terminal row.
+          keyboardScene(shape, shortcuts: false),
           protectedPhone,
           (tester) => _hold(tester, 'e'),
         ),
         'the ${shape.name} keyboard with something to paste': (
-          keyboardScene(shape, clipboard: 'Dinner at seven'),
+          // The terminal row takes the strip this chip is in.
+          keyboardScene(shape, shortcuts: false, clipboard: 'Dinner at seven'),
           protectedPhone,
           null,
         ),

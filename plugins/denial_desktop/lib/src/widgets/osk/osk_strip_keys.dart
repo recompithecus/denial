@@ -232,7 +232,8 @@ class _StripKeysState extends State<_StripKeys> {
 
 /// A row key in the theme's shape. The flat one has two tiers of fill, the
 /// lighter for keys that type. A pressed key swaps tiers; so does a held Ctrl
-/// or Alt, which also takes the accent: it stays down until the next key.
+/// or Alt, which also takes the accent: it stays down until the next key. Where
+/// neither shows, it is marked as every other key that is on.
 class _StripKeyCap extends StatefulWidget {
   const _StripKeyCap({
     required this.spec,
@@ -304,12 +305,25 @@ class _StripKeyCapState extends State<_StripKeyCap> {
         ),
       );
     }
-    final lifted = _pressed || widget.held;
-    final foreground = widget.held
-        ? _SheetStyle.accentOf(context)
-        : letterTier || _pressed
+    final theme = context.shellTheme;
+    final style = _SheetStyle.of(context);
+    Color tier({required bool lifted}) =>
+        letterTier != lifted ? style.tier2 : style.tier1;
+    final lifted = tier(lifted: _pressed || widget.held);
+    final rest = letterTier || _pressed
         ? colors.panelText
         : colors.textSecondary;
+    // Off, it lies on the other tier: the two are compared as they are painted.
+    final off = theme.painted(tier(lifted: false));
+    final own = theme.painted(lifted);
+    final mark = widget.held
+        ? theme.markOn(
+            own,
+            ground: off,
+            ink: _SheetStyle.accentOf(context),
+            rest: rest,
+          )
+        : (fill: own, ink: rest);
     return Semantics(
       button: true,
       selected: widget.held,
@@ -318,10 +332,8 @@ class _StripKeyCapState extends State<_StripKeyCap> {
       child: _gestures(
         DecoratedBox(
           decoration: BoxDecoration(
-            color: letterTier != lifted
-                ? _SheetStyle.of(context).tier2
-                : _SheetStyle.of(context).tier1,
-            borderRadius: _SheetStyle.of(context).keyRadius,
+            color: mark.fill == own ? lifted : Color.alphaBlend(mark.fill, off),
+            borderRadius: style.keyRadius,
             // A darker lower edge: a cap that presses.
             boxShadow: const [
               BoxShadow(color: ShellMediaColors.shadow, offset: Offset(0, 1)),
@@ -329,7 +341,7 @@ class _StripKeyCapState extends State<_StripKeyCap> {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) =>
-                Center(child: _face(context, constraints.biggest, foreground)),
+                Center(child: _face(context, constraints.biggest, mark.ink)),
           ),
         ),
       ),
