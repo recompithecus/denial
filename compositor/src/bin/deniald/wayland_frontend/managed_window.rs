@@ -284,6 +284,12 @@ fn x11_is_widget(window_type: Option<WmWindowType>, asks_above: bool, skips_task
         )
 }
 
+/// Whether an X11 window's type alone says it has no frame.
+#[cfg(feature = "xwayland")]
+fn x11_type_is_frameless(window_type: Option<WmWindowType>) -> bool {
+    matches!(window_type, Some(WmWindowType::Dock | WmWindowType::Splash))
+}
+
 /// Notes the client's own request to stay above or not. True when it changed.
 #[cfg(feature = "xwayland")]
 pub(super) fn note_x11_asks_above(surface: &X11Surface, above: bool) -> bool {
@@ -473,10 +479,8 @@ impl<'a> ManagedWindow<'a> {
                                 toplevel_client_window_state(&attributes)
                             })
                             .unwrap_or_default();
-                        let client_title_bar = states
-                            .data_map
-                            .get::<ClientTitleBar>()
-                            .is_some_and(|draws| draws.0.load(Ordering::Relaxed));
+                        let client_title_bar =
+                            client_draws_title_bar(states.data_map.get::<ClientTitleBar>());
                         (minimum_size, maximum_size, client_state, client_title_bar)
                     });
                 ManagedWindowFacts {
@@ -516,13 +520,15 @@ impl<'a> ManagedWindow<'a> {
                     },
                     // Motif hints take only Denial's title bar away
                     // (`client_title_bar`), except from a bar or widget that
-                    // draws its own shape. Protocol-level popups and override-redirect surfaces are
+                    // draws its own shape. Docks and splash screens have no
+                    // frame at all. Protocol-level popups and override-redirect surfaces are
                     // excluded from the managed toplevel frame, and so is a
                     // window that lets clicks through part of its rectangle:
                     // a frame around a desktop pet's transparent area would
                     // float on the screen.
                     server_side_decorated: !surface.is_override_redirect()
                         && !protocol_popup
+                        && !x11_type_is_frameless(surface.window_type())
                         && !x11_click_through(surface)
                         && !x11_draws_own_shape(surface),
                     client_title_bar: motif_hides_title_bar(surface.motif_hints().decorations),
@@ -1059,9 +1065,17 @@ pub(super) fn toplevel_has_state(
 }
 
 /// Whether the client draws its own title bar, as it asked with
-/// xdg-decoration (`set_client_title_bar`).
+/// xdg-decoration (`set_client_title_bar`). Absent while the client has not
+/// used xdg-decoration for the window.
 #[derive(Default)]
 struct ClientTitleBar(AtomicBool);
+
+/// Whether a window's client draws its own title bar. By xdg-decoration, a
+/// client that negotiates nothing keeps decorating itself: GTK, and Firefox
+/// with it, does not speak the protocol and draws its own.
+fn client_draws_title_bar(negotiated: Option<&ClientTitleBar>) -> bool {
+    negotiated.is_none_or(|draws| draws.0.load(Ordering::Relaxed))
+}
 
 pub(super) fn set_client_title_bar(surface: &ToplevelSurface, draws: bool) {
     with_states(surface.wl_surface(), |states| {
@@ -1076,6 +1090,14 @@ pub(super) fn set_client_title_bar(surface: &ToplevelSurface, draws: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_client_that_negotiates_no_decoration_draws_its_title_bar() {
+        assert!(client_draws_title_bar(None));
+        let negotiated = |draws| ClientTitleBar(AtomicBool::new(draws));
+        assert!(client_draws_title_bar(Some(&negotiated(true))));
+        assert!(!client_draws_title_bar(Some(&negotiated(false))));
+    }
 
     #[cfg(feature = "xwayland")]
     #[test]
@@ -1101,6 +1123,17 @@ mod tests {
         assert!(x11_is_widget(Some(WmWindowType::Normal), true, false));
         assert!(x11_is_widget(Some(WmWindowType::Normal), false, true));
         assert!(x11_is_widget(Some(WmWindowType::Dock), false, false));
+    }
+
+    #[cfg(feature = "xwayland")]
+    #[test]
+    fn only_docks_and_splash_screens_are_frameless_by_type() {
+        assert!(x11_type_is_frameless(Some(WmWindowType::Dock)));
+        assert!(x11_type_is_frameless(Some(WmWindowType::Splash)));
+        assert!(!x11_type_is_frameless(Some(WmWindowType::Normal)));
+        assert!(!x11_type_is_frameless(Some(WmWindowType::Dialog)));
+        assert!(!x11_type_is_frameless(Some(WmWindowType::Utility)));
+        assert!(!x11_type_is_frameless(None));
     }
 
     #[test]

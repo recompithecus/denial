@@ -357,8 +357,10 @@ class ShellAppearanceSettings {
     this.liquidAnimations = true,
     this.hideGesturePills = false,
     this.appsRealGlass = true,
+    this.liveWallpaperOn = LiveWallpaperPlaces.both,
     this.windowTransparencyAccepted = false,
     this.homeLabelSize = defaultHomeLabelSize,
+    this.homeIconScale = 1,
     this.focusedWindowBorderEnabled = true,
     this.focusedWindowBorderWidth = defaultFocusedWindowBorderWidth,
     this.focusedWindowOpacity = 1,
@@ -406,6 +408,10 @@ class ShellAppearanceSettings {
   /// default.
   final bool appsRealGlass;
 
+  /// Where a phone shows its wallpaper client, such as a video
+  /// (`appearance.liveWallpaperOn`). On home and the lock screen by default.
+  final LiveWallpaperPlaces liveWallpaperOn;
+
   /// Whether the user accepted, in Settings, that translucent windows are heavy
   /// on a machine with little memory. Until then the window opacity does not
   /// apply there (`appearance.windowTransparencyAccepted`).
@@ -416,6 +422,11 @@ class ShellAppearanceSettings {
   final double homeLabelSize;
 
   static const double defaultHomeLabelSize = 13;
+
+  /// The size of the icons on a phone's home screen and drawer, relative to
+  /// their full size (`appearance.homeIconScale`). The grid and the names
+  /// stay as they are.
+  final double homeIconScale;
   final bool focusedWindowBorderEnabled;
 
   /// How wide the focused window's border is, in logical pixels. The desktop
@@ -453,8 +464,10 @@ class ShellAppearanceSettings {
     bool? liquidAnimations,
     bool? hideGesturePills,
     bool? appsRealGlass,
+    LiveWallpaperPlaces? liveWallpaperOn,
     bool? windowTransparencyAccepted,
     double? homeLabelSize,
+    double? homeIconScale,
     bool? focusedWindowBorderEnabled,
     double? focusedWindowBorderWidth,
     double? focusedWindowOpacity,
@@ -486,9 +499,11 @@ class ShellAppearanceSettings {
       liquidAnimations: liquidAnimations ?? this.liquidAnimations,
       hideGesturePills: hideGesturePills ?? this.hideGesturePills,
       appsRealGlass: appsRealGlass ?? this.appsRealGlass,
+      liveWallpaperOn: liveWallpaperOn ?? this.liveWallpaperOn,
       windowTransparencyAccepted:
           windowTransparencyAccepted ?? this.windowTransparencyAccepted,
       homeLabelSize: homeLabelSize ?? this.homeLabelSize,
+      homeIconScale: homeIconScale ?? this.homeIconScale,
       focusedWindowBorderEnabled:
           focusedWindowBorderEnabled ?? this.focusedWindowBorderEnabled,
       focusedWindowBorderWidth:
@@ -523,8 +538,10 @@ class ShellAppearanceSettings {
       'liquidAnimations': liquidAnimations,
       'hideGesturePills': hideGesturePills,
       'appsRealGlass': appsRealGlass,
+      'liveWallpaperOn': liveWallpaperOn.name,
       'windowTransparencyAccepted': windowTransparencyAccepted,
       'homeLabelSize': homeLabelSize,
+      'homeIconScale': homeIconScale,
       'focusedWindowBorderEnabled': focusedWindowBorderEnabled,
       'focusedWindowBorderWidth': focusedWindowBorderWidth,
       'focusedWindowOpacity': focusedWindowOpacity,
@@ -555,8 +572,10 @@ class ShellAppearanceSettings {
         other.liquidAnimations == liquidAnimations &&
         other.hideGesturePills == hideGesturePills &&
         other.appsRealGlass == appsRealGlass &&
+        other.liveWallpaperOn == liveWallpaperOn &&
         other.windowTransparencyAccepted == windowTransparencyAccepted &&
         other.homeLabelSize == homeLabelSize &&
+        other.homeIconScale == homeIconScale &&
         other.focusedWindowBorderEnabled == focusedWindowBorderEnabled &&
         other.focusedWindowBorderWidth == focusedWindowBorderWidth &&
         other.focusedWindowOpacity == focusedWindowOpacity &&
@@ -586,8 +605,10 @@ class ShellAppearanceSettings {
       liquidAnimations,
       hideGesturePills,
       appsRealGlass,
+      liveWallpaperOn,
       windowTransparencyAccepted,
       homeLabelSize,
+      homeIconScale,
     ),
     Object.hash(focusedWindowBorderEnabled, focusedWindowBorderWidth),
     focusedWindowOpacity,
@@ -620,6 +641,7 @@ class ShellAnimationSettings {
     this.panelTravel = 32,
     this.animateLockScreen = true,
     this.shadeStyle = MobileShadeStyle.sheet,
+    this.homeWallpaperZoom = true,
   });
 
   final DesktopWindowCloseEffect windowCloseEffect;
@@ -630,12 +652,17 @@ class ShellAnimationSettings {
   /// The phone shade's motion (`animations.shadeStyle`).
   final MobileShadeStyle shadeStyle;
 
+  /// Whether the phone's home wallpaper is a little enlarged under an app and
+  /// settles as the app goes home (`animations.homeWallpaperZoom`).
+  final bool homeWallpaperZoom;
+
   ShellAnimationSettings copyWith({
     DesktopWindowCloseEffect? windowCloseEffect,
     double? durationScale,
     double? panelTravel,
     bool? animateLockScreen,
     MobileShadeStyle? shadeStyle,
+    bool? homeWallpaperZoom,
   }) {
     return ShellAnimationSettings(
       windowCloseEffect: windowCloseEffect ?? this.windowCloseEffect,
@@ -643,6 +670,7 @@ class ShellAnimationSettings {
       panelTravel: panelTravel ?? this.panelTravel,
       animateLockScreen: animateLockScreen ?? this.animateLockScreen,
       shadeStyle: shadeStyle ?? this.shadeStyle,
+      homeWallpaperZoom: homeWallpaperZoom ?? this.homeWallpaperZoom,
     );
   }
 
@@ -653,6 +681,7 @@ class ShellAnimationSettings {
       'panelTravel': panelTravel,
       'animateLockScreen': animateLockScreen,
       'shadeStyle': shadeStyle.name,
+      'homeWallpaperZoom': homeWallpaperZoom,
     };
   }
 
@@ -663,7 +692,8 @@ class ShellAnimationSettings {
         other.durationScale == durationScale &&
         other.panelTravel == panelTravel &&
         other.animateLockScreen == animateLockScreen &&
-        other.shadeStyle == shadeStyle;
+        other.shadeStyle == shadeStyle &&
+        other.homeWallpaperZoom == homeWallpaperZoom;
   }
 
   @override
@@ -673,6 +703,7 @@ class ShellAnimationSettings {
     panelTravel,
     animateLockScreen,
     shadeStyle,
+    homeWallpaperZoom,
   );
 }
 
@@ -955,6 +986,17 @@ class ShellOverlaySettings {
     systemHud,
     openOverFullscreen,
   );
+}
+
+/// Where a phone shows its wallpaper client, such as a video
+/// (`appearance.liveWallpaperOn`). Elsewhere the picture under it shows.
+enum LiveWallpaperPlaces {
+  both,
+  home,
+  lock;
+
+  bool get onHome => this != LiveWallpaperPlaces.lock;
+  bool get onLock => this != LiveWallpaperPlaces.home;
 }
 
 @immutable
@@ -1317,6 +1359,15 @@ const double vibrationStrengthMinimum = 0.25;
 const double vibrationStrengthMaximum = 2;
 const double vibrationStrengthDefault = 1;
 
+const double ringVolumeMinimum = 0;
+const double ringVolumeMaximum = 1;
+const double ringVolumeDefault = 0.8;
+const double notificationVolumeDefault = 0.6;
+
+/// An alarm at 0 would wake nobody.
+const double alarmVolumeMinimum = 0.15;
+const double alarmVolumeDefault = 0.8;
+
 @immutable
 class ShellSoundSettings {
   const ShellSoundSettings({
@@ -1324,6 +1375,9 @@ class ShellSoundSettings {
     this.swipeVibration = false,
     this.vibration = true,
     this.vibrationStrength = vibrationStrengthDefault,
+    this.ringVolume = ringVolumeDefault,
+    this.notificationVolume = notificationVolumeDefault,
+    this.alarmVolume = alarmVolumeDefault,
   });
 
   /// The on-screen keyboard's keys pulse the vibration motor.
@@ -1340,17 +1394,32 @@ class ShellSoundSettings {
   /// How strongly, as a share of the phone's calibrated feel.
   final double vibrationStrength;
 
+  /// Incoming-call ring volume, 0 (silent) to 1 (full).
+  final double ringVolume;
+
+  /// Volume of messages and notifications, 0 (silent) to 1 (full).
+  final double notificationVolume;
+
+  /// Volume of alarms and timers, [alarmVolumeMinimum] to 1 (full).
+  final double alarmVolume;
+
   ShellSoundSettings copyWith({
     bool? keyboardVibration,
     bool? swipeVibration,
     bool? vibration,
     double? vibrationStrength,
+    double? ringVolume,
+    double? notificationVolume,
+    double? alarmVolume,
   }) {
     return ShellSoundSettings(
       keyboardVibration: keyboardVibration ?? this.keyboardVibration,
       swipeVibration: swipeVibration ?? this.swipeVibration,
       vibration: vibration ?? this.vibration,
       vibrationStrength: vibrationStrength ?? this.vibrationStrength,
+      ringVolume: ringVolume ?? this.ringVolume,
+      notificationVolume: notificationVolume ?? this.notificationVolume,
+      alarmVolume: alarmVolume ?? this.alarmVolume,
     );
   }
 
@@ -1359,6 +1428,9 @@ class ShellSoundSettings {
     'swipeVibration': swipeVibration,
     'vibration': vibration,
     'vibrationStrength': vibrationStrength,
+    'ringVolume': ringVolume,
+    'notificationVolume': notificationVolume,
+    'alarmVolume': alarmVolume,
   };
 
   factory ShellSoundSettings.fromJson(Object? value) {
@@ -1380,6 +1452,24 @@ class ShellSoundSettings {
         vibrationStrengthMinimum,
         vibrationStrengthMaximum,
       ),
+      ringVolume: _number(
+        json['ringVolume'],
+        defaults.ringVolume,
+        ringVolumeMinimum,
+        ringVolumeMaximum,
+      ),
+      notificationVolume: _number(
+        json['notificationVolume'],
+        defaults.notificationVolume,
+        0,
+        1,
+      ),
+      alarmVolume: _number(
+        json['alarmVolume'],
+        defaults.alarmVolume,
+        alarmVolumeMinimum,
+        1,
+      ),
     );
   }
 
@@ -1389,7 +1479,10 @@ class ShellSoundSettings {
         other.keyboardVibration == keyboardVibration &&
         other.swipeVibration == swipeVibration &&
         other.vibration == vibration &&
-        other.vibrationStrength == vibrationStrength;
+        other.vibrationStrength == vibrationStrength &&
+        other.ringVolume == ringVolume &&
+        other.notificationVolume == notificationVolume &&
+        other.alarmVolume == alarmVolume;
   }
 
   @override
@@ -1398,6 +1491,9 @@ class ShellSoundSettings {
     swipeVibration,
     vibration,
     vibrationStrength,
+    ringVolume,
+    notificationVolume,
+    alarmVolume,
   );
 }
 
@@ -2165,6 +2261,11 @@ class ShellSettings {
         appsRealGlass: appearanceJson['appsRealGlass'] is bool
             ? appearanceJson['appsRealGlass'] as bool
             : defaults.appearance.appsRealGlass,
+        liveWallpaperOn: _enumValue(
+          LiveWallpaperPlaces.values,
+          appearanceJson['liveWallpaperOn'],
+          defaults.appearance.liveWallpaperOn,
+        ),
         windowTransparencyAccepted:
             appearanceJson['windowTransparencyAccepted'] is bool
             ? appearanceJson['windowTransparencyAccepted'] as bool
@@ -2174,6 +2275,12 @@ class ShellSettings {
           defaults.appearance.homeLabelSize,
           11,
           18,
+        ),
+        homeIconScale: _number(
+          appearanceJson['homeIconScale'],
+          defaults.appearance.homeIconScale,
+          0.7,
+          1,
         ),
         focusedWindowBorderEnabled:
             appearanceJson['focusedWindowBorderEnabled'] is bool
@@ -2348,6 +2455,9 @@ class ShellSettings {
           animationsJson['shadeStyle'],
           defaults.animations.shadeStyle,
         ),
+        homeWallpaperZoom: animationsJson['homeWallpaperZoom'] is bool
+            ? animationsJson['homeWallpaperZoom'] as bool
+            : defaults.animations.homeWallpaperZoom,
       ),
       lockScreen: _lockScreenFromJson(lockJson, defaults.lockScreen),
       power: ShellPowerSettings(
@@ -2737,6 +2847,16 @@ ShellLockScreenSettings _lockScreenFromJson(
     wallpaper: lockJson['wallpaper'] is String
         ? lockJson['wallpaper'] as String
         : defaults.wallpaper,
+    wallpaperPlacement: LockWallpaperPlacement.fromJson(
+      lockJson['wallpaperPlacement'],
+    ),
+    alwaysOnContent: _nullableEnumValue(
+      AlwaysOnContent.values,
+      lockJson['alwaysOnContent'],
+    ),
+    alwaysOnApp: lockJson['alwaysOnApp'] is String
+        ? lockJson['alwaysOnApp'] as String
+        : defaults.alwaysOnApp,
     dimAmount: _number(lockJson['dimAmount'], defaults.dimAmount, 0, 0.85),
     blurRadius: _number(lockJson['blurRadius'], defaults.blurRadius, 0, 32),
     clockStyle: _enumValue(
@@ -2748,6 +2868,9 @@ ShellLockScreenSettings _lockScreenFromJson(
     showSystemStatus: lockJson['showSystemStatus'] is bool
         ? lockJson['showSystemStatus'] as bool
         : defaults.showSystemStatus,
+    showClockBattery: lockJson['showClockBattery'] is bool
+        ? lockJson['showClockBattery'] as bool
+        : defaults.showClockBattery,
     fingerprintUnlock: lockJson['fingerprintUnlock'] is bool
         ? lockJson['fingerprintUnlock'] as bool
         : defaults.fingerprintUnlock,
@@ -2761,6 +2884,15 @@ ShellLockScreenSettings _lockScreenFromJson(
             (lockJson['clockApp'] as String).isNotEmpty
         ? lockJson['clockApp'] as String
         : defaults.clockApp,
+    shortcutLeft:
+        LockShortcut.parse(lockJson['shortcutLeft']) ?? defaults.shortcutLeft,
+    shortcutRight:
+        LockShortcut.parse(lockJson['shortcutRight']) ?? defaults.shortcutRight,
+    cameraApp:
+        lockJson['cameraApp'] is String &&
+            (lockJson['cameraApp'] as String).isNotEmpty
+        ? lockJson['cameraApp'] as String
+        : defaults.cameraApp,
     tabletPadSide: _enumValue(
       LockPadSide.values,
       lockJson['tabletPadSide'],
