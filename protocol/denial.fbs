@@ -321,7 +321,9 @@ enum DesktopNotificationUrgency : ubyte {
 enum DesktopNotificationCommandKind : ubyte {
   Dismiss = 0,
   InvokeAction = 1,
-  InvokeDefault = 2
+  InvokeDefault = 2,
+  // The user's answer, typed on a notification with an `inline-reply` action.
+  Reply = 3
 }
 
 enum XEmbedTrayEventKind : ubyte {
@@ -1102,6 +1104,9 @@ table DesktopNotification {
   // False for notifications the user can't dismiss; they leave only when the
   // app closes them.
   clearable:bool = true;
+  // How many replies its app has taken. The shell keeps what the user typed
+  // until this rises or the notification closes.
+  answered:uint;
 }
 
 table DesktopNotificationEvent {
@@ -1115,6 +1120,8 @@ table DesktopNotificationCommand {
   kind:DesktopNotificationCommandKind = Dismiss;
   notification_id:uint;
   action_key:string;
+  // For Reply only.
+  reply_text:string;
 }
 
 // A bounded snapshot of one legacy XEmbed icon hosted inside Xwayland. Pixels

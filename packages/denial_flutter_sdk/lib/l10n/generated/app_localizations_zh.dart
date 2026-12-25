@@ -1080,6 +1080,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get notificationReplySend => '发送';
+
+  @override
   String notificationSemantics(String applicationName, String summary) {
     return '$applicationName：$summary';
   }
