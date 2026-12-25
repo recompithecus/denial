@@ -1,19 +1,17 @@
 // The shell components the UI sheet shows, each the real widget with the
-// data a person would see. Only the app menu's panel frame is rebuilt here:
-// it is private to desktop_app_menu.dart, so it is copied from there.
+// data a person would see. Only the app menu is put together here, of its own
+// rows and styles: it draws nothing until a MenuAnchor opens it.
+import 'package:denial_desktop/src/desktop/desktop_menu_style.dart';
 import 'package:denial_desktop/src/launcher/app_menu_actions.dart';
-import 'package:denial_desktop/src/launcher/app_menu_style.dart';
-import 'package:denial_desktop/src/launcher/widgets/app_menu_panel.dart';
 import 'package:denial_desktop/src/launcher/widgets/app_undo_bar.dart';
 import 'package:denial_desktop/src/state/mobile_quick_tile_layout.dart';
 import 'package:denial_desktop/src/widgets/shade/liquid_range_bar.dart';
 import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
 import 'package:denial_desktop/src/widgets/notification_banner.dart';
-import 'package:denial_flutter_sdk/applications.dart';
+import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/theme.dart';
-import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:material_ui/material_ui.dart';
 
 /// The shade's grid at a phone's shade width (350 lp), as the shade lays
 /// it out.
@@ -103,56 +101,48 @@ Widget brightnessBar(ShellThemeData theme) => SizedBox(
   ),
 );
 
-const List<AppMenuOption> menuOptions = [
-  AppMenuOption(
-    AppMenuOptionKind.shortcut,
-    action: DesktopAppAction(
-      id: 'new-window',
-      name: 'New window',
-      exec: 'true',
-    ),
-  ),
-  AppMenuOption(AppMenuOptionKind.info),
-  AppMenuOption(AppMenuOptionKind.hide),
-  AppMenuOption(AppMenuOptionKind.uninstall),
-];
-
-/// The app menu at a finger's size, its second row pressed (focused) or
-/// Uninstall armed.
-Widget appMenu({int? focused, bool armed = false}) => Builder(
+/// The launcher's app menu, App info under the pointer or Uninstall armed.
+Widget appMenu({bool pointed = false, bool armed = false}) => Builder(
   builder: (context) {
-    const metrics = AppMenuMetrics.phone;
-    final theme = context.shellTheme;
-    final colors = theme.colors;
-    final size = AppMenuPanel.sizeOf(context, menuOptions, metrics);
-    final shape = BorderRadius.circular(theme.scaledRadius(metrics.baseRadius));
-    // The frame of desktop_app_menu.dart's _DesktopAppMenu.
-    return SizedBox.fromSize(
-      size: size,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: shape,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              theme.panelColor(colors.panelBackground),
-              theme.panelColor(colors.panelBackgroundBottom),
+    final l10n = context.l10n;
+    Widget row(String label, {bool pointed = false, bool armed = false}) =>
+        MenuItemButton(
+          style: desktopMenuButtonStyle(context, destructive: armed),
+          statesController: WidgetStatesController({
+            if (pointed) WidgetState.hovered,
+          }),
+          onPressed: _none,
+          child: DesktopMenuLabel(label),
+        );
+    // The panel a MenuAnchor makes of this style.
+    final style = desktopMenuStyle(context, viewHeight: 420);
+    T of<T extends Object>(WidgetStateProperty<T?>? property) =>
+        property!.resolve(const {})!;
+    return Material(
+      color: of(style.backgroundColor),
+      shadowColor: of(style.shadowColor),
+      surfaceTintColor: of(style.surfaceTintColor),
+      elevation: of(style.elevation),
+      shape: of(style.shape).copyWith(side: of(style.side)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: of(style.padding),
+        child: IntrinsicWidth(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row('New window'),
+              const DesktopMenuDivider(),
+              row(l10n.homeAppMenuAppInfo, pointed: pointed),
+              row(l10n.homeAppMenuHide),
+              row(
+                armed
+                    ? l10n.homeAppMenuClickToUninstall
+                    : l10n.homeAppMenuUninstall,
+                armed: armed,
+              ),
             ],
-          ),
-          border: Border.all(color: colors.hairline),
-          boxShadow: metrics.shadow,
-        ),
-        child: ClipRRect(
-          borderRadius: shape,
-          child: AppMenuPanel(
-            options: menuOptions,
-            metrics: metrics,
-            appIconPath: null,
-            armed: armed,
-            focused: focused,
-            onFocus: (_) {},
-            onChoose: (_) {},
           ),
         ),
       ),

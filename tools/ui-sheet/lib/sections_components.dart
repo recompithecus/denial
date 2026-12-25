@@ -27,12 +27,12 @@ const List<Part> shellParts = [
   (
     id: 'app-menu',
     title: 'Menu at a row',
-    shows: 'The long-press app menu, App info pressed.',
+    shows: 'The launcher\'s app menu, App info under the pointer.',
   ),
   (
     id: 'app-menu-armed',
     title: 'Armed destructive row',
-    shows: 'The same menu after one tap on Uninstall.',
+    shows: 'The same menu after one click on Uninstall.',
   ),
   (
     id: 'undo-bar',

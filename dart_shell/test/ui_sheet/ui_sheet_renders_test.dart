@@ -26,7 +26,7 @@ final List<_Component> _components = [
   (
     id: 'app-menu',
     size: const Size(400, 420),
-    build: (_) => appMenu(focused: 1),
+    build: (_) => appMenu(pointed: true),
   ),
   (
     id: 'app-menu-armed',
