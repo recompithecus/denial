@@ -313,6 +313,8 @@ abstract final class ShellIconMeanings {
     (Icons.manage_search_rounded, 'review-details', false),
     (Icons.memory_outlined, 'processor', false),
     (Icons.memory_rounded, 'processor', false),
+    (Icons.mic_off_rounded, 'microphone-off', false),
+    (Icons.mic_rounded, 'microphone', false),
     (Icons.mouse_rounded, 'mouse', false),
     (Icons.music_note_outlined, 'music', false),
     (Icons.music_note_rounded, 'music', false),
