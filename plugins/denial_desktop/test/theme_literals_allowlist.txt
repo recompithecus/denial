@@ -39,8 +39,7 @@ lib/src/features/mobile/mobile_split_window_stage.dart duration 1
 lib/src/features/mobile/mobile_system_overlay_layer.dart duration 1
 lib/src/features/setup/first_user_setup_layer.dart duration 4
 lib/src/features/setup/first_user_setup_layer.dart radius 4
-lib/src/features/setup/first_user_setup_layer.dart size 13
-lib/src/features/setup/setup_recovery_key.dart size 1
+lib/src/features/setup/first_user_setup_layer.dart size 14
 lib/src/launcher/app_menu_actions.dart duration 1
 lib/src/launcher/app_menu_style.dart duration 6
 lib/src/launcher/home_drag_controller.dart duration 3
