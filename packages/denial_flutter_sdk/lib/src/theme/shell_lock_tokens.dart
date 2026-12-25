@@ -113,9 +113,8 @@ class ShellLockTokens {
     this.statusInFaceInk = false,
     this.notesBottomShare = 0.7,
     this.notesOverrun = 0,
-    this.notesFade = 0,
     this.cards,
-    this.notesGroups = 3,
+    this.notesGroups,
   });
 
   /// Denial's lock screen.
@@ -228,10 +227,9 @@ class ShellLockTokens {
   final bool statusInFaceInk;
 
   /// A phone's notifications end at this share of the screen's height plus
-  /// [notesOverrun], and the last one fades out over [notesFade]; 0 cuts it.
+  /// [notesOverrun].
   final double notesBottomShare;
   final double notesOverrun;
-  final double notesFade;
 
   /// The cards on the lock screen; null takes the theme's
   /// [ShellNotificationTokens], the shade's.
