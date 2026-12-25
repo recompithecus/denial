@@ -5,11 +5,13 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
 
+import '../widgets/home_drawer_metrics.dart';
 import 'photo_glyphs.dart';
 
 /// The drawer is a dark sheet in every appearance: its photo parts take the
 /// dark scheme's roles.
-const ShellColorScheme drawerScheme = ShellColorScheme.dark;
+ShellColorScheme drawerSchemeOf(BuildContext context) =>
+    HomeDrawerMetrics.colorsOf(context);
 
 /// The photo grid's sizes, from the theme's touch unit `u`. Proposals of the
 /// photo search mock-up (photo-search-mock-up, DIRECTION.md, 22 Dec 2026);
@@ -113,7 +115,8 @@ class HomeDrawerPhotoTile extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 ColoredBox(
-                  color: drawerScheme.surfaceContainer.withValues(alpha: 1),
+                  color: drawerSchemeOf(context).surfaceContainer
+                      .withValues(alpha: 1),
                 ),
                 HomeDrawerThumbnail(thumbnail: thumbnail),
                 if (text) HomeDrawerTextLabel(word: hit.word),
@@ -122,7 +125,7 @@ class HomeDrawerPhotoTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: radius,
                       border: Border.all(
-                        color: theme.accent,
+                        color: theme.focusLine,
                         width: HomeDrawerPhotoMetrics.ringWidth,
                       ),
                     ),
@@ -182,7 +185,8 @@ class HomeDrawerTextLabel extends StatelessWidget {
         alignment: AlignmentDirectional.bottomStart,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: drawerScheme.panelBackground.withValues(alpha: 0.82),
+            color: drawerSchemeOf(context).panelBackground
+                .withValues(alpha: 0.82),
             borderRadius: BorderRadius.circular(radius),
           ),
           child: Padding(
@@ -193,7 +197,7 @@ class HomeDrawerTextLabel extends StatelessWidget {
                 PhotoGlyph(
                   PhotoGlyphShape.text,
                   size: 14,
-                  color: drawerScheme.textSecondary,
+                  color: drawerSchemeOf(context).textSecondary,
                 ),
                 const SizedBox(width: 4),
                 Flexible(
@@ -203,7 +207,7 @@ class HomeDrawerTextLabel extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.base
                         .merge(HomeDrawerPhotoMetrics.noteText(context))
-                        .copyWith(color: drawerScheme.panelText),
+                        .copyWith(color: drawerSchemeOf(context).panelText),
                   ),
                 ),
               ],
@@ -243,8 +247,8 @@ class HomeDrawerMoreTile extends StatelessWidget {
         ? theme.tokens.radii.nested(theme.baseRadius(ShellDensity.touch))
         : size! * 0.24;
     final fill = tier == 2
-        ? drawerScheme.surfaceContainerHighest
-        : drawerScheme.surfaceContainer;
+        ? drawerSchemeOf(context).surfaceContainerHighest
+        : drawerSchemeOf(context).surfaceContainer;
     Widget plate = DecoratedBox(
       decoration: BoxDecoration(
         color: fill.withValues(alpha: 1),
@@ -263,7 +267,7 @@ class HomeDrawerMoreTile extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
               )
-              .copyWith(color: drawerScheme.textSecondary),
+              .copyWith(color: drawerSchemeOf(context).textSecondary),
         ),
       ),
     );
@@ -296,7 +300,7 @@ class HomeDrawerPhotoPlace extends StatelessWidget {
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: drawerScheme.surfaceContainer.withValues(alpha: 1),
+          color: drawerSchemeOf(context).surfaceContainer.withValues(alpha: 1),
           borderRadius: BorderRadius.circular(
             theme.tokens.radii.nested(theme.baseRadius(ShellDensity.touch)),
           ),
@@ -322,7 +326,7 @@ class HomeDrawerPhotoNote extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: ShellText.base
           .merge(HomeDrawerPhotoMetrics.noteText(context))
-          .copyWith(color: drawerScheme.textTertiary),
+          .copyWith(color: drawerSchemeOf(context).textTertiary),
     );
     return header ? Semantics(header: true, child: line) : line;
   }
