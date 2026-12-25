@@ -13,7 +13,10 @@ import 'home_drawer_tile.dart';
 
 /// The line under the field when a search finds nothing.
 class HomeDrawerNothingFound extends StatelessWidget {
-  const HomeDrawerNothingFound({super.key});
+  const HomeDrawerNothingFound({super.key, this.text});
+
+  /// Today's words when null: no app found.
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +24,7 @@ class HomeDrawerNothingFound extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: metrics.emptyTop),
       child: Text(
-        context.l10n.desktopNoApplicationsFound,
+        text ?? context.l10n.desktopNoApplicationsFound,
         textAlign: TextAlign.center,
         style: ShellText.base
             .merge(metrics.emptyText)
@@ -34,13 +37,16 @@ class HomeDrawerNothingFound extends StatelessWidget {
 /// The line between the apps a search found and what plugins found: two
 /// kinds of result.
 class HomeDrawerSectionLine extends StatelessWidget {
-  const HomeDrawerSectionLine({super.key});
+  const HomeDrawerSectionLine({super.key, this.gap});
+
+  /// Above and below the line; the drawer's section gap when null.
+  final double? gap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.symmetric(
-        vertical: HomeDrawerMetrics.of(context).sectionGap,
+        vertical: gap ?? HomeDrawerMetrics.of(context).sectionGap,
       ),
       child: const SizedBox(
         height: 1,
