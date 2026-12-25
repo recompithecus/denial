@@ -32,6 +32,7 @@ export 'src/theme/motion.dart'
 export 'src/theme/shell_accent_rule.dart'
     show
         ShellAccentRule,
+        ShellMark,
         shellAccentInk,
         shellContrast,
         shellDrawnContrast,
@@ -61,7 +62,8 @@ export 'src/theme/shell_lock_tokens.dart'
     show ShellLockCentredFace, ShellLockGlyphPlacement, ShellLockTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
 export 'src/theme/shell_built_in_icon.dart' show ShellBuiltInIcon;
-export 'src/theme/shell_trusted_controls.dart' show ShellTrustedControls;
+export 'src/theme/shell_trusted_controls.dart'
+    show ShellCheckedControls, ShellTrustedControls;
 export 'src/theme/shell_closing_tokens.dart' show ShellClosingTokens;
 export 'src/theme/shell_color_tokens.dart' show ShellColorTokens;
 export 'src/theme/shell_notification_tokens.dart'

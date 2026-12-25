@@ -207,7 +207,12 @@ class _ResponseButtonState extends State<_ResponseButton> {
     if (grid != null) {
       return Expanded(
         child: SizedBox(
-          height: grid.capsule,
+          height: QuickTile.wideHeight(
+            context,
+            least: grid.capsule,
+            subtitle: false,
+            details: false,
+          ),
           child: QuickTile(
             wide: true,
             isAction: true,

@@ -5321,6 +5321,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupRecoveryDone => '我已写下';
 
   @override
+  String get setupRecoveryRest => '显示其余数字';
+
+  @override
   String setupEncryptionReason(String reason) {
     return '出错原因：$reason';
   }

@@ -26,9 +26,17 @@ const pinSizes = <String, Size>{
 const leastKey = 48.0;
 
 class _Locked extends AuthenticationController {
-  _Locked({this.rejected = false, this.password = false, this.wrong});
+  _Locked({
+    this.rejected = false,
+    this.password = false,
+    this.over = false,
+    this.wrong,
+  });
   final bool rejected;
   final bool password;
+
+  /// The password was refused, and nothing asks for the next one yet.
+  final bool over;
   final String? wrong;
   @override
   AuthenticationState build() {
@@ -37,11 +45,11 @@ class _Locked extends AuthenticationController {
       synchronized: true,
       locked: true,
       available: true,
-      busy: password,
+      busy: password && !over,
       attemptId: 0,
       cooldown: Duration.zero,
       statusMessage: null,
-      prompt: password
+      prompt: password && !over
           ? const AuthenticationPrompt(
               attemptId: 0,
               sequence: 1,
@@ -74,6 +82,7 @@ SurfaceScene pinScene({
   bool sim = false,
   bool rejected = false,
   bool password = false,
+  bool over = false,
   String? wrong,
   Color wallpaper = const Color(0xff000000),
   int notes = 0,
@@ -84,7 +93,12 @@ SurfaceScene pinScene({
     // Its notifications; the lock's state is this scene's own.
     ...lockOfScene('pin', surfaceApps(notes)).overrides().skip(1),
     authenticationProvider.overrideWith(
-      () => _Locked(rejected: rejected, password: password, wrong: wrong),
+      () => _Locked(
+        rejected: rejected,
+        password: password,
+        over: over,
+        wrong: wrong,
+      ),
     ),
     referenceShellProfileProvider.overrideWithValue(
       ReferenceShellProfile.mobile,

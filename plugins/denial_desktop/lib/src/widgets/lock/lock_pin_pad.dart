@@ -79,14 +79,17 @@ class _PinInk extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<_PinInk>()?.color ??
       ShellMediaColors.lightForeground;
 
+  static Color surfaceOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PinInk>()?.surface ??
+      ShellMediaColors.darkness;
+
   /// A key's fill, the keys' ink at [alpha], no stronger than its label can
   /// be read on.
   static Color fill(BuildContext context, double alpha) {
-    final pad = context.dependOnInheritedWidgetOfExactType<_PinInk>();
     final ink = of(context);
     return context.shellTheme.tintUnder(ink.withValues(alpha: alpha), [
       ink,
-    ], pad?.surface ?? ShellMediaColors.darkness);
+    ], surfaceOf(context));
   }
 
   @override
@@ -107,6 +110,7 @@ class PinKeypad extends StatelessWidget {
     required this.onDigit,
     required this.onDelete,
     required this.onClear,
+    this.surface,
     this.error = false,
     this.enabled = true,
   });
@@ -114,6 +118,10 @@ class PinKeypad extends StatelessWidget {
   final int length;
   final int filled;
   final Color ink;
+
+  /// What the pad lies on; when null the theme's background, or for an [ink]
+  /// that is not to be read there, what that ink is meant for.
+  final Color? surface;
   final String deleteLabel;
   final ValueChanged<int> onDigit;
   final VoidCallback onDelete;
@@ -121,12 +129,20 @@ class PinKeypad extends StatelessWidget {
   final bool error;
   final bool enabled;
 
+  Color _ground(BuildContext context) {
+    final background = context.checkedTheme.colors.background;
+    if (shellDrawnContrast(ink, background.withValues(alpha: 1)) >= 3) {
+      return background;
+    }
+    return shellInkOn(ink, [ink]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ShellTrustedControls(
       child: _PinInk(
         color: ink,
-        surface: context.shellColors.background,
+        surface: surface ?? _ground(context),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Four rows of keys and the dots fill the height at most.

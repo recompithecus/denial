@@ -187,7 +187,8 @@ const removers = <({String file, String words})>[
   (
     file: '$_src/launcher/widgets/home_app_menu_layer.dart',
     words:
-        'final removes = row == _Row.removeFromHome || row == _Row.uninstall;',
+        'final removes = row == _Row.removeFromFolder || row == '
+        '_Row.removeFromHome || row == _Row.uninstall;',
   ),
   (
     file: '$_src/launcher/widgets/home_app_menu_layer.dart',

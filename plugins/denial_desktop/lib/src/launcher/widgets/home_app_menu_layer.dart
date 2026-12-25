@@ -85,7 +85,7 @@ enum _Row {
 
 class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     with TickerProviderStateMixin {
-  /// The theme's hold menu, read again whenever the theme changes.
+  /// The theme's hold menu, checked, read again whenever the theme changes.
   ShellHoldMenuTokens _look = ShellHomeTokens.denial.holdMenu;
   double get _width => _look.width;
   double get _rowHeight => _look.row;
@@ -139,7 +139,7 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final look = context.shellTokens.home.holdMenu;
+    final look = context.checkedTheme.tokens.home.holdMenu;
     if (!identical(look, _look)) {
       _look = look;
       _open.duration = Motion.scaled(look.open);
@@ -400,106 +400,110 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
     final iconGlobal = HomeDragController.visualRectFor(shown, shown.anchor);
     final icon = iconGlobal.shift(-origin);
     final tile = (shown.anchor - shown.grip - origin) & shown.size;
-    final colors = context.shellColors;
-    final theme = ShellTheme.of(context);
+    final theme = context.checkedTheme;
+    final colors = theme.colors;
     final radius = theme.scaledRadius(_radius);
     final shape = BorderRadius.circular(radius);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final menu = _place(constraints.biggest, icon, tile, content);
-        final scrolls = menu.height < content + _padding * 2;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            // Home dims beneath; a press here puts the app back.
-            IgnorePointer(
-              ignoring: _leaving,
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: _pressOutside,
-                child: FadeTransition(
-                  opacity: _dimming,
-                  child: ColoredBox(color: _dim),
+    return ShellCheckedControls(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final menu = _place(constraints.biggest, icon, tile, content);
+          final scrolls = menu.height < content + _padding * 2;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Home dims beneath; a press here puts the app back.
+              IgnorePointer(
+                ignoring: _leaving,
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: _pressOutside,
+                  child: FadeTransition(
+                    opacity: _dimming,
+                    child: ColoredBox(color: _dim),
+                  ),
                 ),
               ),
-            ),
-            // One island: frost, shadow and rows grow out of the icon
-            // together, the rows revealed inside it.
-            FadeTransition(
-              opacity: _fade,
-              child: RetainedWindowMotion(
-                progress: _open,
-                begin: iconGlobal,
-                beginIsGlobal: true,
-                end: menu,
-                beginRadius:
-                    iconGlobal.width * HomeTileMetrics.iconRadiusFraction,
-                endRadius: radius,
-                transformChild: false,
-                shadows: _look.shadow == ShellHoldMenuTokens.denialShadow
-                    ? context.floatingShadow(own: [_look.shadow])
-                    : [_look.shadow],
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    HomeFrost(
-                      overlay: theme.panelColor(colors.panelBackground),
-                    ),
-                    Positioned.fromRect(
-                      rect: menu,
-                      child: IgnorePointer(
-                        ignoring: _leaving,
-                        child: FadeTransition(
-                          opacity: _content,
-                          child: RepaintBoundary(
-                            child: _Island(
-                              shape: shape,
-                              padding: _padding,
-                              scrolls: scrolls,
-                              children: [
-                                for (final action in actions)
-                                  _MenuRow(
-                                    label: action.name,
-                                    icon: AppIconImage(
-                                      iconPath:
-                                          action.iconPath ??
-                                          shown.item.app?.iconPath,
+              // One island: frost, shadow and rows grow out of the icon
+              // together, the rows revealed inside it.
+              FadeTransition(
+                opacity: _fade,
+                child: RetainedWindowMotion(
+                  progress: _open,
+                  begin: iconGlobal,
+                  beginIsGlobal: true,
+                  end: menu,
+                  beginRadius:
+                      iconGlobal.width * HomeTileMetrics.iconRadiusFraction,
+                  endRadius: radius,
+                  transformChild: false,
+                  shadows: _look.shadow == ShellHoldMenuTokens.denialShadow
+                      ? context.floatingShadow(own: [_look.shadow])
+                      : [_look.shadow],
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      HomeFrost(
+                        overlay: theme.panelColor(colors.panelBackground),
+                      ),
+                      Positioned.fromRect(
+                        rect: menu,
+                        child: IgnorePointer(
+                          ignoring: _leaving,
+                          child: FadeTransition(
+                            opacity: _content,
+                            child: RepaintBoundary(
+                              child: _Island(
+                                shape: shape,
+                                padding: _padding,
+                                scrolls: scrolls,
+                                children: [
+                                  for (final action in actions)
+                                    _MenuRow(
+                                      label: action.name,
+                                      icon: AppIconImage(
+                                        iconPath:
+                                            action.iconPath ??
+                                            shown.item.app?.iconPath,
+                                      ),
+                                      height: _rowHeight,
+                                      onTap: () => _run(action),
                                     ),
-                                    height: _rowHeight,
-                                    onTap: () => _run(action),
-                                  ),
-                                if (divided)
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: _look.rowInset,
-                                      vertical: (_dividerHeight - 1) / 2,
+                                  if (divided)
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: _look.rowInset,
+                                        vertical: (_dividerHeight - 1) / 2,
+                                      ),
+                                      child: SizedBox(
+                                        height: 1,
+                                        child: ColoredBox(
+                                          color: colors.hairline,
+                                        ),
+                                      ),
                                     ),
-                                    child: SizedBox(
-                                      height: 1,
-                                      child: ColoredBox(color: colors.hairline),
-                                    ),
-                                  ),
-                                for (final row in rows) _menuRow(row),
-                              ],
+                                  for (final row in rows) _menuRow(row),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
   /// One of the shell's rows under the app's shortcuts.
   Widget _menuRow(_Row row) {
     final l10n = context.l10n;
-    final colors = context.shellColors;
+    final theme = context.checkedTheme;
     final glyph = switch (row) {
       _Row.appInfo => Icons.info_outline_rounded,
       _Row.removeFromFolder => Icons.folder_off_rounded,
@@ -510,10 +514,20 @@ class _HomeAppMenuLayerState extends ConsumerState<HomeAppMenuLayer>
       _Row.uninstall => Icons.delete_outline_rounded,
     };
     final ink = row == _Row.uninstall && _armed
-        ? AppMenuStyle.destructive
-        : colors.panelText;
+        // At rest, and under a finger.
+        ? theme.fadedInk(AppMenuStyle.destructive, 1, [
+            theme.colors.panelBackground.withValues(alpha: 1),
+            Color.alphaBlend(
+              _MenuRow.pressed(theme),
+              theme.colors.panelBackground.withValues(alpha: 1),
+            ),
+          ])
+        : theme.colors.panelText;
     // What removes something at the first tap, or asks for the second.
-    final removes = row == _Row.removeFromHome || row == _Row.uninstall;
+    final removes =
+        row == _Row.removeFromFolder ||
+        row == _Row.removeFromHome ||
+        row == _Row.uninstall;
     final shown = _MenuRow(
       label: switch (row) {
         _Row.appInfo => l10n.homeAppMenuAppInfo,
@@ -601,6 +615,13 @@ class _MenuRow extends StatefulWidget {
   final double height;
   final VoidCallback onTap;
 
+  /// Ink over a pressed row, no stronger than its words can be read on.
+  static Color pressed(ShellThemeData theme) => theme.tintUnder(
+    theme.colors.panelText.withValues(alpha: theme.tokens.home.holdMenu.press),
+    [theme.colors.panelText],
+    theme.colors.panelBackground,
+  );
+
   @override
   State<_MenuRow> createState() => _MenuRowState();
 }
@@ -614,8 +635,9 @@ class _MenuRowState extends State<_MenuRow> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.shellColors;
-    final look = context.shellTokens.home.holdMenu;
+    final theme = context.checkedTheme;
+    final colors = theme.colors;
+    final look = theme.tokens.home.holdMenu;
     return Semantics(
       button: true,
       label: widget.label,
@@ -632,17 +654,13 @@ class _MenuRowState extends State<_MenuRow> {
           duration: Motion.scaled(look.pressDuration),
           height: widget.height,
           padding: EdgeInsets.symmetric(horizontal: look.rowInset),
-          decoration: context.shellTheme.highlightFill(
+          decoration: theme.highlightFill(
             ShellDensity.of(context),
             // Controls inside an island take the foreground at 8 %.
             color: _pressed
-                ? context.shellTheme.tintUnder(
-                    colors.panelText.withValues(alpha: look.press),
-                    [colors.panelText],
-                    colors.panelBackground,
-                  )
+                ? _MenuRow.pressed(theme)
                 : colors.panelText.withValues(alpha: 0),
-            radius: context.shellTheme.scaledRadius(look.rowRadius),
+            radius: theme.scaledRadius(look.rowRadius),
           ),
           child: Row(
             children: [
