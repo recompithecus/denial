@@ -19,6 +19,8 @@ class NotificationCard extends StatelessWidget {
     this.onAction,
     this.fade,
     this.cornerControl,
+    this.floating = false,
+    this.onHide,
   });
 
   final DesktopNotification notification;
@@ -54,6 +56,13 @@ class NotificationCard extends StatelessWidget {
   /// A phone card's control in its bottom right corner, such as the
   /// details chevron; the copy keeps clear of it.
   final Widget? cornerControl;
+
+  /// A phone's banner, over an app: the theme's banner fill and edge.
+  final bool floating;
+
+  /// A banner's "Hide", where the theme closes with words: it hides the
+  /// banner and leaves the notification in the list.
+  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -94,126 +103,67 @@ class NotificationCard extends StatelessWidget {
         : BorderRadius.circular(
             banner ? theme.panelRadius : theme.nestedPanelRadius,
           );
-    final copy = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (stack != null) ...[
-          _NotificationGroupHeader(
-            notification: notification,
-            count: stack.members.length,
-            mobile: mobile,
-          ),
-          SizedBox(
-            height: mobile ? visual(MobileNotificationMetrics.copySpacing) : 4,
-          ),
-        ],
-        _NotificationBody(
-          notification: notification,
-          summary: mobile && !fullPreview ? appName : summary,
-          body: mobile && !fullPreview ? l10n.notificationNew : body,
-          fullPreview: fullPreview,
-          compact: compact,
-          mobile: mobile,
-          expanded: expanded,
-        ),
-        if (stack != null && fullPreview)
-          for (final record in stack.members.skip(1).take(2))
-            _NotificationGroupLine(
-              notification: record.notification,
-              mobile: mobile,
-            ),
-        if (fullPreview && notification.hasProgress) ...[
-          SizedBox(
-            height: mobile
-                ? visual(MobileNotificationMetrics.sectionSpacing)
-                : 11,
-          ),
-          _NotificationProgress(
-            value: notification.progress,
-            visualScale: mobile ? visual(1) : 1,
-          ),
-        ],
-        if (showActions && namedActions.isNotEmpty && onAction != null) ...[
-          SizedBox(
-            height: mobile
-                ? visual(MobileNotificationMetrics.sectionSpacing)
-                : 11,
-          ),
-          SizedBox(
-            height: mobile
-                ? visual(MobileNotificationMetrics.actionHeight)
-                : 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: namedActions.length,
-              separatorBuilder: (_, _) => SizedBox(
-                width: mobile
-                    ? visual(MobileNotificationMetrics.actionSpacing)
-                    : 7,
-              ),
-              itemBuilder: (context, index) {
-                final action = namedActions[index];
-                return _NotificationActionButton(
-                  label: action.label.isEmpty ? action.key : action.label,
-                  mobile: mobile,
-                  fontSize: mobile
-                      ? MobileNotificationMetrics.actionFontSize
-                      : 12,
-                  visualScale: mobile ? visual(1) : 1,
-                  textColor: mobile ? context.shellColors.textPrimary : null,
-                  onPressed: () => onAction!(action.key),
-                );
-              },
-            ),
-          ),
-        ],
-      ],
+    final copy = _copy(
+      context,
+      stack: stack,
+      summary: summary,
+      body: body,
+      appName: appName,
+      fullPreview: fullPreview,
+      namedActions: namedActions,
     );
 
+    final tokens = MobileNotificationMetrics.of(context);
+    // The words-lead card's cross sits in its top corner, over the inset.
+    final words = mobile && context.shellTokens.closing.words;
+    final topCross =
+        mobile && tokens.dismissButton && !words && onDismiss != null
+        ? Positioned(
+            top: visual(tokens.dismissInset),
+            right: visual(tokens.dismissInset),
+            child: _NotificationIconButton(
+              label: l10n.notificationDismiss,
+              icon: Icons.close_rounded,
+              visualScale: visual(1),
+              tertiary: true,
+              onPressed: onDismiss!,
+            ),
+          )
+        : null;
     final corner = mobile ? cornerControl : null;
     // The control's icon lines up with the copy's corner; its touch target
     // reaches past it toward the card's edges.
     final cornerOffset = visual(
-      MobileNotificationMetrics.horizontalContentInset -
-          (MobileNotificationMetrics.detailsExtent -
-                  MobileNotificationMetrics.detailsIcon) /
+      MobileNotificationMetrics.of(context).horizontalContentInset -
+          (MobileNotificationMetrics.of(context).detailsExtent -
+                  MobileNotificationMetrics.of(context).detailsIcon) /
               2,
     );
+    // Over a line of word actions (and the word that clears the card) the
+    // control centres on that line instead of on the copy's corner.
+    final wordLine =
+        mobile &&
+        tokens.actionStyle == ShellNotificationActionStyle.words &&
+        ((showActions && namedActions.isNotEmpty && onAction != null) ||
+            (words && (onHide != null || onDismiss != null)));
+    final cornerBottom = wordLine
+        ? visual(
+            tokens.verticalContentInset +
+                (tokens.actionHeight - tokens.detailsExtent) / 2,
+          )
+        : cornerOffset;
     final decoration = DecoratedBox(
-      decoration: BoxDecoration(
-        color: panelSurface
-            ? null
-            : theme.cardColor(context.shellColors.surfaceContainerLow),
-        // A phone's notifications are cards, wherever they show; in glass
-        // their opacity is the panels' anyway.
-        gradient: !panelSurface
-            ? null
-            : mobile
-            ? theme.cardGradient(
-                context.shellColors.panelBackground,
-                context.shellColors.panelBackgroundBottom,
-              )
-            : theme.panelGradient(
-                context.shellColors.panelBackground,
-                context.shellColors.panelBackgroundBottom,
-              ),
-        borderRadius: radius,
-        border: mobile && theme.transparencyMode == ShellTransparencyMode.glass
-            ? null
-            : Border.all(
-                color: panelSurface
-                    ? context.shellColors.hairline
-                    : context.shellColors.hairlineSoft,
-              ),
-      ),
+      decoration: _surfaceDecoration(context, panelSurface, radius),
       child: Padding(
         padding: mobile
             ? mobileMetrics.visualInsets(
-                left: MobileNotificationMetrics.horizontalContentInset,
-                top: MobileNotificationMetrics.verticalContentInset,
-                right: MobileNotificationMetrics.horizontalContentInset,
-                bottom: MobileNotificationMetrics.verticalContentInset,
+                left: MobileNotificationMetrics.of(context)
+                    .horizontalContentInset,
+                top: MobileNotificationMetrics.of(context).verticalContentInset,
+                right: MobileNotificationMetrics.of(context)
+                    .horizontalContentInset,
+                bottom: MobileNotificationMetrics.of(context)
+                    .verticalContentInset,
               )
             : EdgeInsets.fromLTRB(
                 compact ? 12 : 14,
@@ -221,52 +171,22 @@ class NotificationCard extends StatelessWidget {
                 compact ? 10 : 12,
                 compact ? 12 : 14,
               ),
-        child: mobile
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  NotificationArtwork(
-                    notification: notification,
-                    size: visual(MobileNotificationMetrics.leadingArtwork),
-                    preferContentImage: fullPreview,
-                  ),
-                  SizedBox(width: visual(MobileNotificationMetrics.leadingGap)),
-                  Expanded(
-                    child: cornerControl == null
-                        ? copy
-                        : Padding(
-                            padding: EdgeInsets.only(
-                              right: visual(
-                                MobileNotificationMetrics.detailsIcon +
-                                    MobileNotificationMetrics.copySpacing,
-                              ),
-                            ),
-                            child: copy,
-                          ),
-                  ),
-                  if (onDismiss != null)
-                    _NotificationIconButton(
-                      label: l10n.notificationDismiss,
-                      icon: Icons.close_rounded,
-                      visualScale: visual(1),
-                      onPressed: onDismiss!,
-                    ),
-                ],
-              )
-            : copy,
+        child: mobile ? _mobileRow(context, copy, fullPreview) : copy,
       ),
     );
-    final surface = corner == null
+    final surface = corner == null && topCross == null
         ? decoration
         : Stack(
             fit: StackFit.passthrough,
             children: [
               decoration,
-              Positioned(
-                right: cornerOffset,
-                bottom: cornerOffset,
-                child: corner,
-              ),
+              if (corner != null)
+                Positioned(
+                  right: cornerOffset,
+                  bottom: cornerBottom,
+                  child: corner,
+                ),
+              ?topCross,
             ],
           );
 
@@ -306,6 +226,261 @@ class NotificationCard extends StatelessWidget {
               child: content,
             )
           : content,
+    );
+  }
+
+  /// The card's fill and edge: a panel's gradient for a banner or a phone's
+  /// card, a card's fill in a list; no hairline on a phone's glass.
+  BoxDecoration _surfaceDecoration(
+    BuildContext context,
+    bool panelSurface,
+    BorderRadius radius,
+  ) {
+    if (mobile) {
+      return mobileCardDecoration(context, radius, floating: floating);
+    }
+    final theme = ShellTheme.of(context);
+    return BoxDecoration(
+      color: panelSurface
+          ? null
+          : theme.cardColor(context.shellColors.surfaceContainerLow),
+      // A phone's notifications are cards, wherever they show; in glass
+      // their opacity is the panels' anyway.
+      gradient: !panelSurface
+          ? null
+          : mobile
+          ? theme.cardGradient(
+              context.shellColors.panelBackground,
+              context.shellColors.panelBackgroundBottom,
+            )
+          : theme.panelGradient(
+              context.shellColors.panelBackground,
+              context.shellColors.panelBackgroundBottom,
+            ),
+      borderRadius: radius,
+      border:
+          mobile &&
+              (theme.transparencyMode == ShellTransparencyMode.glass ||
+                  !MobileNotificationMetrics.of(context).outline)
+          ? null
+          : Border.all(
+              color: panelSurface
+                  ? context.shellColors.hairline
+                  : context.shellColors.hairlineSoft,
+            ),
+    );
+  }
+
+  /// The title, body, a stack's next members, progress and actions.
+  Widget _copy(
+    BuildContext context, {
+    required DesktopNotificationGroup? stack,
+    required String summary,
+    required String body,
+    required String appName,
+    required bool fullPreview,
+    required List<DesktopNotificationAction> namedActions,
+  }) {
+    final l10n = context.l10n;
+    final visual = MobileUiMetrics.of(context).visual;
+    final tokens = MobileNotificationMetrics.of(context);
+    final named = showActions && namedActions.isNotEmpty && onAction != null;
+    final closing = mobile && context.shellTokens.closing.words
+        ? _closeWord(context, stack, appName)
+        : null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stack != null) ...[
+          _NotificationGroupHeader(
+            notification: notification,
+            count: stack.members.length,
+            mobile: mobile,
+          ),
+          SizedBox(
+            height: mobile
+                ? visual(MobileNotificationMetrics.of(context).copySpacing)
+                : 4,
+          ),
+        ],
+        _NotificationBody(
+          notification: notification,
+          summary: mobile && !fullPreview ? appName : summary,
+          body: mobile && !fullPreview ? l10n.notificationNew : body,
+          fullPreview: fullPreview,
+          compact: compact,
+          mobile: mobile,
+          expanded: expanded,
+          metaApp: mobile && stack == null ? appName : null,
+          titleEnd:
+              mobile &&
+                  tokens.dismissButton &&
+                  !context.shellTokens.closing.words &&
+                  onDismiss != null
+              ? visual(
+                  tokens.dismissInset +
+                      tokens.dismissExtent -
+                      tokens.horizontalContentInset,
+                )
+              : 0,
+        ),
+        if (stack != null && fullPreview)
+          for (final record in stack.members.skip(1).take(2))
+            _NotificationGroupLine(
+              notification: record.notification,
+              mobile: mobile,
+            ),
+        if (fullPreview && notification.hasProgress) ...[
+          SizedBox(
+            height: mobile
+                ? visual(MobileNotificationMetrics.of(context).sectionSpacing)
+                : 11,
+          ),
+          _NotificationProgress(
+            value: notification.progress,
+            visualScale: mobile ? visual(1) : 1,
+          ),
+        ],
+        if (named || closing != null) ...[
+          SizedBox(
+            height: mobile
+                ? visual(MobileNotificationMetrics.of(context).sectionSpacing)
+                : 11,
+          ),
+          if (mobile &&
+              tokens.actionStyle == ShellNotificationActionStyle.words)
+            _NotificationWordActions(
+              actions: [
+                if (named)
+                  for (final action in namedActions)
+                    (
+                      label: action.label.isEmpty ? action.key : action.label,
+                      onPressed: () => onAction!(action.key),
+                    ),
+              ],
+              trailing: closing,
+            )
+          else ...[
+            if (named) _filledActions(context, namedActions),
+            if (closing != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: closing,
+              ),
+          ],
+        ],
+      ],
+    );
+  }
+
+  /// The word where the cross was ([ShellClosingTokens.words]): "Hide" on a
+  /// banner, "Clear all" on a stacked group, "Clear" on a card.
+  Widget? _closeWord(
+    BuildContext context,
+    DesktopNotificationGroup? stack,
+    String appName,
+  ) {
+    final l10n = context.l10n;
+    final scale = MobileUiMetrics.of(context).visual(1);
+    final onHide = this.onHide;
+    if (onHide != null) {
+      return ShellClosingWord(
+        text: l10n.notificationHide,
+        hint: l10n.notificationHideLabel,
+        scale: scale,
+        start: true,
+        onPressed: onHide,
+      );
+    }
+    final onDismiss = this.onDismiss;
+    if (onDismiss == null) return null;
+    return ShellClosingWord(
+      text: stack == null
+          ? l10n.notificationClear
+          : l10n.notificationGroupClearAll,
+      hint: stack == null
+          ? l10n.notificationDismiss
+          : l10n.notificationGroupClearAllLabel(stack.members.length, appName),
+      scale: scale,
+      start: true,
+      onPressed: onDismiss,
+    );
+  }
+
+  /// The app's actions as filled buttons in one scrolling row.
+  Widget _filledActions(
+    BuildContext context,
+    List<DesktopNotificationAction> namedActions,
+  ) {
+    final visual = MobileUiMetrics.of(context).visual;
+    return SizedBox(
+      height: mobile
+          ? visual(MobileNotificationMetrics.of(context).actionHeight)
+          : 34,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: namedActions.length,
+        separatorBuilder: (_, _) => SizedBox(
+          width: mobile
+              ? visual(MobileNotificationMetrics.of(context).actionSpacing)
+              : 7,
+        ),
+        itemBuilder: (context, index) {
+          final action = namedActions[index];
+          return _NotificationActionButton(
+            label: action.label.isEmpty ? action.key : action.label,
+            mobile: mobile,
+            fontSize: mobile
+                ? MobileNotificationMetrics.of(context).actionFontSize
+                : 12,
+            visualScale: mobile ? visual(1) : 1,
+            textColor: mobile ? context.shellColors.textPrimary : null,
+            onPressed: () => onAction!(action.key),
+          );
+        },
+      ),
+    );
+  }
+
+  /// A phone card's artwork, copy and dismiss button, side by side.
+  Widget _mobileRow(BuildContext context, Widget copy, bool fullPreview) {
+    final visual = MobileUiMetrics.of(context).visual;
+    final l10n = context.l10n;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        NotificationArtwork(
+          notification: notification,
+          size: visual(MobileNotificationMetrics.of(context).leadingArtwork),
+          preferContentImage: fullPreview,
+        ),
+        SizedBox(
+          width: visual(MobileNotificationMetrics.of(context).leadingGap),
+        ),
+        Expanded(
+          child: cornerControl == null
+              ? copy
+              : Padding(
+                  padding: EdgeInsets.only(
+                    right: visual(
+                      MobileNotificationMetrics.of(context).detailsIcon +
+                          MobileNotificationMetrics.of(context).copySpacing,
+                    ),
+                  ),
+                  child: copy,
+                ),
+        ),
+        if (onDismiss != null &&
+            !MobileNotificationMetrics.of(context).dismissButton &&
+            !context.shellTokens.closing.words)
+          _NotificationIconButton(
+            label: l10n.notificationDismiss,
+            icon: Icons.close_rounded,
+            visualScale: visual(1),
+            onPressed: onDismiss!,
+          ),
+      ],
     );
   }
 }
@@ -364,238 +539,32 @@ Widget mobileCardGlass(
 }
 
 /// A phone card's fill and edge, wherever it shows; in glass its opacity is
-/// the panels' anyway and it needs no hairline.
-BoxDecoration mobileCardDecoration(BuildContext context, BorderRadius radius) {
+/// the panels' anyway and it needs no hairline. A [floating] card, a
+/// banner over an app, takes the banner's fill and edge.
+BoxDecoration mobileCardDecoration(
+  BuildContext context,
+  BorderRadius radius, {
+  bool floating = false,
+}) {
   final theme = ShellTheme.of(context);
+  final tokens = MobileNotificationMetrics.of(context);
+  final fill = floating ? tokens.bannerFill : tokens.fill;
+  final outline = floating
+      ? tokens.bannerOutline ?? tokens.outline
+      : tokens.outline;
   return BoxDecoration(
-    gradient: theme.cardGradient(
-      context.shellColors.panelBackground,
-      context.shellColors.panelBackgroundBottom,
-    ),
+    color: fill == ShellNotificationFill.tier1
+        ? theme.surface(ShellSurfaceTier.tier1)
+        : null,
+    gradient: fill == ShellNotificationFill.tier1
+        ? null
+        : theme.cardGradient(
+            context.shellColors.panelBackground,
+            context.shellColors.panelBackgroundBottom,
+          ),
     borderRadius: radius,
-    border: theme.transparencyMode == ShellTransparencyMode.glass
+    border: theme.transparencyMode == ShellTransparencyMode.glass || !outline
         ? null
         : Border.all(color: context.shellColors.hairline),
   );
-}
-
-class _NotificationBody extends StatelessWidget {
-  const _NotificationBody({
-    required this.notification,
-    required this.summary,
-    required this.body,
-    required this.fullPreview,
-    required this.compact,
-    this.mobile = false,
-    this.expanded = false,
-  });
-
-  final DesktopNotification notification;
-  final String summary;
-  final String body;
-  final bool fullPreview;
-  final bool compact;
-  final bool mobile;
-  final bool expanded;
-
-  @override
-  Widget build(BuildContext context) {
-    final visual = MobileUiMetrics.of(context).visual;
-    final copy = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TrimmedEllipsisText(
-          summary,
-          maxLines: expanded ? null : (mobile ? 1 : 2),
-          style: ShellText.cardTitle.copyWith(
-            color: mobile ? context.shellColors.textPrimary : null,
-            fontSize: mobile
-                ? MobileNotificationMetrics.titleFontSize
-                : (compact ? 13.5 : 14.5),
-            fontWeight: mobile ? FontWeight.w700 : FontWeight.w600,
-            height: 1.2,
-            letterSpacing: 0,
-          ),
-        ),
-        if (body.isNotEmpty) ...[
-          SizedBox(
-            height: mobile ? visual(MobileNotificationMetrics.copySpacing) : 4,
-          ),
-          TrimmedEllipsisText(
-            body,
-            maxLines: expanded ? null : (mobile || compact ? 2 : 3),
-            style: ShellText.base.copyWith(
-              color: mobile
-                  ? context.shellColors.textPrimary
-                  : context.shellColors.textSecondary,
-              fontSize: mobile
-                  ? MobileNotificationMetrics.bodyFontSize
-                  : (compact ? 12 : 12.5),
-              fontWeight: FontWeight.w400,
-              height: 1.34,
-            ),
-          ),
-        ],
-      ],
-    );
-    if (mobile) {
-      return copy;
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        NotificationArtwork(
-          notification: notification,
-          size: compact ? 58 : 68,
-          preferContentImage: fullPreview,
-        ),
-        const SizedBox(width: 11),
-        Expanded(child: copy),
-      ],
-    );
-  }
-}
-
-class _NotificationProgress extends StatelessWidget {
-  const _NotificationProgress({required this.value, this.visualScale = 1});
-
-  final int value;
-  final double visualScale;
-
-  @override
-  Widget build(BuildContext context) {
-    final normalized = value.clamp(0, 100).toInt();
-    return Semantics(
-      label: context.l10n.notificationProgress(normalized),
-      value: context.l10n.settingsPercent(normalized),
-      child: ClipRRect(
-        borderRadius: context.shellTheme.borderRadius(2 * visualScale),
-        child: SizedBox(
-          height: MobileNotificationMetrics.progressHeight * visualScale,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: context.shellColors.surfaceContainerHighest),
-              FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: normalized / 100,
-                child: ColoredBox(color: ShellTheme.of(context).accent),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A conversation's last [count] messages, one per line; all when null.
-String notificationMessageLines(
-  List<DesktopNotificationMessage> messages,
-  AppLocalizations l10n, [
-  int? count,
-]) {
-  final shown = count == null || messages.length <= count
-      ? messages
-      : messages.sublist(messages.length - count);
-  return [
-    for (final message in shown)
-      message.sender.isEmpty
-          ? message.text
-          : l10n.notificationMessage(message.sender, message.text),
-  ].join('\n');
-}
-
-/// App, count and time of the newest member, above a stacked group's card.
-class _NotificationGroupHeader extends StatelessWidget {
-  const _NotificationGroupHeader({
-    required this.notification,
-    required this.count,
-    required this.mobile,
-  });
-
-  final DesktopNotification notification;
-  final int count;
-  final bool mobile;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final header = l10n.notificationGroupHeader(
-      notificationAppName(notification, l10n),
-      count,
-    );
-    final time = notification.timeMs > 0
-        ? _notificationTime(
-            context,
-            DateTime.fromMillisecondsSinceEpoch(notification.timeMs),
-          )
-        : null;
-    return TrimmedEllipsisText(
-      time == null ? header : '$header · $time',
-      maxLines: 1,
-      style: ShellText.base.copyWith(
-        color: context.shellColors.textSecondary,
-        fontSize: mobile ? MobileNotificationMetrics.groupHeaderFontSize : 11.5,
-        fontWeight: FontWeight.w600,
-        height: 1.2,
-      ),
-    );
-  }
-}
-
-String _notificationTime(BuildContext context, DateTime time) {
-  final now = DateTime.now();
-  final today =
-      time.year == now.year && time.month == now.month && time.day == now.day;
-  return today
-      ? localizedTime(context, time)
-      : localizedShortDate(context, time);
-}
-
-/// One more member of a stacked group, on a single line under the newest.
-class _NotificationGroupLine extends StatelessWidget {
-  const _NotificationGroupLine({
-    required this.notification,
-    required this.mobile,
-  });
-
-  final DesktopNotification notification;
-  final bool mobile;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final messages = notification.messages;
-    final detail = messages.isEmpty
-        ? plainNotificationBody(notification.body)
-        : notificationMessageLines(messages, l10n, 1);
-    final visual = MobileUiMetrics.of(context).visual;
-    final fontSize = mobile ? MobileNotificationMetrics.bodyFontSize : 12.0;
-    return Padding(
-      padding: EdgeInsets.only(
-        top: mobile ? visual(MobileNotificationMetrics.copySpacing) : 3,
-      ),
-      child: TrimmedEllipsisText.spans(
-        [
-          TrimmedEllipsisSpan(
-            notification.summary.isEmpty
-                ? l10n.notificationGeneric
-                : notification.summary,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          if (detail.isNotEmpty)
-            TrimmedEllipsisSpan('  ${detail.split('\n').first}'),
-        ],
-        maxLines: 1,
-        style: ShellText.base.copyWith(
-          color: context.shellColors.textSecondary,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w400,
-          height: 1.3,
-        ),
-      ),
-    );
-  }
 }

@@ -23,6 +23,9 @@ import 'notification_shade_list.dart';
 import 'shade_backdrop_scene.dart';
 import 'shade_dismiss_gesture.dart';
 import 'shade_live_scope.dart';
+import '../shell_closing.dart';
+
+part 'mobile_notification_history_rows.dart';
 
 /// A separate scrollable notification stack for the notification page.
 /// Only a completed close rearms the staggered entrance, never a drag reversal.
@@ -169,9 +172,16 @@ class _MobileNotificationHistoryState
         ? const <DesktopNotificationGroup>[]
         : state.groups;
     // Locked, groups stay folded and history only shows.
+    final expanded = locked
+        ? const <String>{}
+        : ref.watch(expandedNotificationGroupsProvider);
+    // A per-app group opens in place; Denial's stacked card opens into rows.
+    final appGroups =
+        MobileNotificationMetrics.of(context).grouping ==
+        ShellNotificationGrouping.appGroup;
     final rows = notificationHistoryRows(
       groups,
-      locked ? const <String>{} : ref.watch(expandedNotificationGroupsProvider),
+      appGroups ? const <String>{} : expanded,
     );
     // The playing media leads the list, as its own card.
     final media = ref.watch(
@@ -202,126 +212,135 @@ class _MobileNotificationHistoryState
           primary: false,
           clipBehavior: Clip.none,
           slivers: [
-            NotificationShadeList(
-              progress: widget.progress,
-              entrance: _entrance,
-              opaqueRows: cachedGlass,
-              onRowsMoved: _rowMotion.moved,
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  if (media && index == 0) {
-                    return _ColorOsNotificationReveal(
-                      reveal: _revealOf(0),
-                      index: 0,
-                      cachedGlass: cachedGlass,
-                      child: _HistoryMedia(
-                        key: const ValueKey<Object>(mediaPlayerOpenKey),
-                        showDetails: preview == NotificationPreviewMode.full,
-                        onOpen: locked
-                            ? null
-                            : (from) {
-                                openMediaPlayer(ref, from: from);
-                                ref
-                                    .read(referenceShellProvider.notifier)
-                                    .closeQuickSettings();
-                              },
-                      ),
-                    );
-                  }
-                  final rowIndex = index - first;
-                  if (rowIndex == rows.length) {
-                    final padding = MediaQuery.viewPaddingOf(context);
-                    final metrics = MobileUiMetrics.of(context);
+            _HistoryWidth.list(
+              context,
+              NotificationShadeList(
+                progress: widget.progress,
+                entrance: _entrance,
+                opaqueRows: cachedGlass,
+                onRowsMoved: _rowMotion.moved,
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (media && index == 0) {
+                      return _mediaRow(
+                        cachedGlass: cachedGlass,
+                        preview: preview,
+                        locked: locked,
+                      );
+                    }
+                    final rowIndex = index - first;
+                    if (rowIndex == rows.length) {
+                      return _ColorOsNotificationReveal(
+                        reveal: _revealOf(index),
+                        index: index,
+                        cachedGlass: cachedGlass,
+                        child: const _HistoryClearRow(),
+                      );
+                    }
+                    final row = rows[rowIndex];
+                    final key = ValueKey<Object>(row.key);
                     return _ColorOsNotificationReveal(
                       reveal: _revealOf(index),
                       index: index,
                       cachedGlass: cachedGlass,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          padding.left +
-                              metrics.visual(
-                                MobileNotificationCard.horizontalMargin,
-                              ),
-                          0,
-                          padding.right +
-                              metrics.visual(
-                                MobileNotificationCard.horizontalMargin,
-                              ),
-                          metrics.visual(MobileNotificationMetrics.rowSpacing),
-                        ),
-                        child: Builder(
-                          builder: (context) => NotificationReveal.revealed(
-                            context,
-                            const Align(
-                              alignment: Alignment.centerRight,
-                              child: ClearNotificationHistoryButton(),
-                            ),
+                      child: switch (row) {
+                        NotificationGroupHeaderRow(:final group) =>
+                          _HistoryGroupHeader(
+                            key: key,
+                            group: group,
+                            onCollapse: () => ref
+                                .read(
+                                  expandedNotificationGroupsProvider.notifier,
+                                )
+                                .collapse(group.key),
+                            onClear: !locked && group.clearable
+                                ? () => controller.dismissGroupFromHistory(
+                                    group.key,
+                                  )
+                                : null,
                           ),
-                        ),
-                      ),
-                    );
-                  }
-                  final row = rows[rowIndex];
-                  final key = ValueKey<Object>(row.key);
-                  return _ColorOsNotificationReveal(
-                    reveal: _revealOf(index),
-                    index: index,
-                    cachedGlass: cachedGlass,
-                    child: switch (row) {
-                      NotificationGroupHeaderRow(:final group) =>
-                        _HistoryGroupHeader(
+                        NotificationGroupRow(:final group) when appGroups =>
+                          _HistoryAppGroup(
+                            key: key,
+                            group: group,
+                            expanded: expanded.contains(group.key),
+                            preview: preview,
+                            interactive: !locked,
+                          ),
+                        NotificationGroupRow(:final group) =>
+                          _HistoryNotification(
+                            key: key,
+                            record: group.newest,
+                            group: group,
+                            preview: preview,
+                            interactive: !locked,
+                            onDismiss: () =>
+                                controller.dismissGroupFromHistory(group.key),
+                            onExpand: () => ref
+                                .read(
+                                  expandedNotificationGroupsProvider.notifier,
+                                )
+                                .expand(group.key),
+                          ),
+                        NotificationRow(:final record) => _HistoryNotification(
                           key: key,
-                          group: group,
-                          onCollapse: () => ref
-                              .read(expandedNotificationGroupsProvider.notifier)
-                              .collapse(group.key),
-                        ),
-                      NotificationGroupRow(:final group) =>
-                        _HistoryNotification(
-                          key: key,
-                          record: group.newest,
-                          group: group,
+                          record: record,
                           preview: preview,
                           interactive: !locked,
-                          onDismiss: () =>
-                              controller.dismissGroupFromHistory(group.key),
-                          onExpand: () => ref
-                              .read(expandedNotificationGroupsProvider.notifier)
-                              .expand(group.key),
+                          onDismiss: () => controller.dismissFromHistory(
+                            record.notification.id,
+                          ),
+                          onOpen: () {
+                            if (openNotification(ref, record.notification.id)) {
+                              ref
+                                  .read(referenceShellProvider.notifier)
+                                  .closeQuickSettings();
+                            }
+                          },
+                          onAction: (key) => controller.invokeAction(
+                            record.notification.id,
+                            key,
+                          ),
                         ),
-                      NotificationRow(:final record) => _HistoryNotification(
-                        key: key,
-                        record: record,
-                        preview: preview,
-                        interactive: !locked,
-                        onDismiss: () => controller.dismissFromHistory(
-                          record.notification.id,
-                        ),
-                        onOpen: () {
-                          if (openNotification(ref, record.notification.id)) {
-                            ref
-                                .read(referenceShellProvider.notifier)
-                                .closeQuickSettings();
-                          }
-                        },
-                        onAction: (key) => controller.invokeAction(
-                          record.notification.id,
-                          key,
-                        ),
-                      ),
-                    },
-                  );
-                },
-                childCount:
-                    first + rows.length + (rows.isNotEmpty && !locked ? 1 : 0),
-                findChildIndexCallback: (key) =>
-                    key is ValueKey && indices.containsKey(key.value)
-                    ? indices[key.value]
-                    : null,
+                      },
+                    );
+                  },
+                  childCount:
+                      first +
+                      rows.length +
+                      (rows.isNotEmpty && !locked ? 1 : 0),
+                  findChildIndexCallback: (key) =>
+                      key is ValueKey && indices.containsKey(key.value)
+                      ? indices[key.value]
+                      : null,
+                ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The playing media's card, at the top of the list.
+  Widget _mediaRow({
+    required bool cachedGlass,
+    required NotificationPreviewMode preview,
+    required bool locked,
+  }) {
+    return _ColorOsNotificationReveal(
+      reveal: _revealOf(0),
+      index: 0,
+      cachedGlass: cachedGlass,
+      child: _HistoryMedia(
+        key: const ValueKey<Object>(mediaPlayerOpenKey),
+        showDetails: preview == NotificationPreviewMode.full,
+        onOpen: locked
+            ? null
+            : (from) {
+                openMediaPlayer(ref, from: from);
+                ref.read(referenceShellProvider.notifier).closeQuickSettings();
+              },
       ),
     );
   }
@@ -345,6 +364,40 @@ class _MobileNotificationHistoryState
     _scroll.dispose();
     _rowMotion.dispose();
     super.dispose();
+  }
+}
+
+/// The button that clears the list, under its last card.
+class _HistoryClearRow extends StatelessWidget {
+  const _HistoryClearRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.viewPaddingOf(context);
+    final metrics = MobileUiMetrics.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        padding.left +
+            metrics.visual(
+              MobileNotificationMetrics.of(context).horizontalMargin,
+            ),
+        0,
+        padding.right +
+            metrics.visual(
+              MobileNotificationMetrics.of(context).horizontalMargin,
+            ),
+        metrics.visual(MobileNotificationMetrics.of(context).rowSpacing),
+      ),
+      child: Builder(
+        builder: (context) => NotificationReveal.revealed(
+          context,
+          const Align(
+            alignment: Alignment.centerRight,
+            child: ClearNotificationHistoryButton(),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -410,255 +463,6 @@ class _ColorOsNotificationReveal extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// The playing media's card in the history: not dismissible, its controls
-/// work locked too; a tap opens the player when [onOpen] is set.
-class _HistoryMedia extends LiveGatedConsumerWidget {
-  const _HistoryMedia({required this.showDetails, this.onOpen, super.key});
-
-  final bool showDetails;
-  final ValueChanged<Rect?>? onOpen;
-
-  @override
-  Widget buildLive(BuildContext context, WidgetRef ref) {
-    final playback = ref.watch(mediaPlaybackProvider).value;
-    if (playback == null || !playback.available) {
-      return const SizedBox.shrink();
-    }
-    final padding = MediaQuery.viewPaddingOf(context);
-    final metrics = MobileUiMetrics.of(context);
-    final radius = MobileUiMetrics.notificationCorners(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        padding.left + metrics.visual(MobileNotificationCard.horizontalMargin),
-        0,
-        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
-        metrics.visual(MobileNotificationMetrics.rowSpacing),
-      ),
-      child: NotificationShadeSurface(
-        borderRadius: radius,
-        child: ShadeBackdropRegion(
-          borderRadius: radius,
-          child: MobileMediaCard(
-            playback: playback,
-            showDetails: showDetails,
-            groupedBackdrop: true,
-            cachedBackdrop: true,
-            onOpen: onOpen,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryNotification extends StatelessWidget {
-  const _HistoryNotification({
-    required this.record,
-    required this.preview,
-    required this.interactive,
-    required this.onDismiss,
-    this.onOpen,
-    this.onAction,
-    this.group,
-    this.onExpand,
-    super.key,
-  });
-
-  final DesktopNotificationRecord record;
-  final NotificationPreviewMode preview;
-  final bool interactive;
-  final bool Function() onDismiss;
-  final VoidCallback? onOpen;
-  final ValueChanged<String>? onAction;
-
-  /// A stacked group this row stands for, collapsed; a tap runs [onExpand].
-  final DesktopNotificationGroup? group;
-  final VoidCallback? onExpand;
-
-  @override
-  Widget build(BuildContext context) {
-    final notification = record.notification;
-    final padding = MediaQuery.viewPaddingOf(context);
-    final metrics = MobileUiMetrics.of(context);
-    final clearable =
-        interactive && (group?.clearable ?? notification.clearable);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        padding.left + metrics.visual(MobileNotificationCard.horizontalMargin),
-        0,
-        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
-        metrics.visual(MobileNotificationMetrics.rowSpacing),
-      ),
-      child: Dismissible(
-        key: ValueKey(notification.id),
-        direction: clearable
-            ? MobileUiMetrics.notificationDismissDirection(context)
-            : DismissDirection.none,
-        onUpdate: (_) => NotificationShadeList.invalidateOcclusion(context),
-        confirmDismiss: (_) async {
-          // The controller removes the row only if the request succeeds.
-          // Do not leave a dismissed widget in the tree on bridge failure.
-          onDismiss();
-          return false;
-        },
-        child: Semantics(
-          onDismiss: clearable
-              ? () {
-                  onDismiss();
-                }
-              : null,
-          child: MobileNotificationCard(
-            notification: notification,
-            interactive: interactive,
-            groupedBackdrop: true,
-            cachedBackdrop: true,
-            previewMode: preview,
-            group: group,
-            onExpandGroup: onExpand,
-            onDefaultAction: onOpen,
-            onAction: onAction,
-            surfaceBuilder: (context, card) {
-              final radius = MobileUiMetrics.notificationCorners(context);
-              return NotificationShadeSurface(
-                borderRadius: radius,
-                child: ShadeBackdropRegion(borderRadius: radius, child: card),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Above an opened group's members: its app and count, and a button that
-/// folds it back into one card.
-class _HistoryGroupHeader extends StatelessWidget {
-  const _HistoryGroupHeader({
-    required this.group,
-    required this.onCollapse,
-    super.key,
-  });
-
-  final DesktopNotificationGroup group;
-  final VoidCallback onCollapse;
-
-  @override
-  Widget build(BuildContext context) {
-    final padding = MediaQuery.viewPaddingOf(context);
-    final metrics = MobileUiMetrics.of(context);
-    final l10n = context.l10n;
-    final appName = notificationAppName(group.newest.notification, l10n);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        padding.left +
-            metrics.visual(
-              MobileNotificationCard.horizontalMargin +
-                  MobileNotificationMetrics.horizontalContentInset,
-            ),
-        0,
-        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
-        0,
-      ),
-      child: Builder(
-        builder: (context) => NotificationReveal.revealed(
-          context,
-          Row(
-            children: [
-              Expanded(
-                child: TrimmedEllipsisText(
-                  l10n.notificationGroupHeader(appName, group.members.length),
-                  maxLines: 1,
-                  style: ShellText.base.copyWith(
-                    color: context.shellColors.textSecondary,
-                    fontSize: MobileNotificationMetrics.groupHeaderFontSize,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-              _HistoryButton(
-                label: l10n.notificationGroupCollapse(appName),
-                icon: Icons.expand_less_rounded,
-                onPressed: onCollapse,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryButton extends StatelessWidget {
-  const _HistoryButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final metrics = MobileUiMetrics.of(context);
-    return Semantics(
-      button: true,
-      label: label,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-        },
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              onPressed();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: metrics.visual(MobileNotificationMetrics.detailsExtent),
-            child: Icon(
-              icon,
-              color: context.shellColors.textSecondary,
-              size: metrics.visual(MobileNotificationMetrics.detailsIcon),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class ClearNotificationHistoryButton extends LiveGatedConsumerWidget {
-  const ClearNotificationHistoryButton({super.key});
-  @override
-  Widget buildLive(BuildContext context, WidgetRef ref) {
-    final canClear = ref.watch(
-      desktopNotificationsProvider.select(
-        (s) => s.history.any((record) => record.notification.clearable),
-      ),
-    );
-    final locked = ref.watch(
-      referenceShellProvider.select((s) => s.lockLayerVisible),
-    );
-    if (!canClear || locked) return const SizedBox.shrink();
-    return _HistoryButton(
-      label: context.l10n.notificationsClearAll,
-      icon: Icons.clear_all_rounded,
-      onPressed: ref.read(desktopNotificationsProvider.notifier).clearAll,
     );
   }
 }
