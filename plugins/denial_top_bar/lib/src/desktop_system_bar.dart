@@ -17,6 +17,7 @@ import 'media_art.dart';
 import 'strip/top_bar_strip.dart';
 
 part 'desktop_system_bar_components.dart';
+part 'desktop_system_bar_layout.dart';
 part 'desktop_system_bar_media.dart';
 part 'desktop_workspace_indicator.dart';
 
@@ -70,30 +71,23 @@ class _DesktopSystemBarContent extends ConsumerWidget {
     );
     final trayVisible = ref.watch(context.trayServices.trayVisible);
     final horizontal = side.isHorizontal;
+    final axis = horizontal ? Axis.horizontal : Axis.vertical;
+    final tray = SingleChildScrollView(
+      scrollDirection: axis,
+      child: _SystemBarEntrance(
+        key: const ValueKey('system-bar-tray'),
+        index: 0,
+        horizontal: horizontal,
+        child: _SystemBarCard(
+          accent: accent,
+          child: _SystemTrayStatusModule(horizontal: horizontal),
+        ),
+      ),
+    );
     final modules = Flex(
-      direction: horizontal ? Axis.horizontal : Axis.vertical,
-      mainAxisAlignment: MainAxisAlignment.end,
+      direction: axis,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (trayVisible)
-          Expanded(
-            child: Align(
-              alignment: horizontal
-                  ? Alignment.centerLeft
-                  : Alignment.topCenter,
-              child: SingleChildScrollView(
-                scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
-                child: _SystemBarEntrance(
-                  key: const ValueKey('system-bar-tray'),
-                  index: 0,
-                  horizontal: horizontal,
-                  child: _SystemBarCard(
-                    accent: accent,
-                    child: _SystemTrayStatusModule(horizontal: horizontal),
-                  ),
-                ),
-              ),
-            ),
-          ),
         if (mediaVisible)
           _SystemBarEntrance(
             key: const ValueKey('system-bar-media'),
@@ -159,12 +153,23 @@ class _DesktopSystemBarContent extends ConsumerWidget {
               horizontal: _cardMargin,
               vertical: _edgePadding,
             ),
-      child: Stack(
-        fit: StackFit.expand,
+      child: CustomMultiChildLayout(
+        delegate: _SystemBarLayout(horizontal: horizontal),
         children: [
-          modules,
+          if (trayVisible) LayoutId(id: _SystemBarPart.tray, child: tray),
+          LayoutId(
+            id: _SystemBarPart.modules,
+            // Reversed: a cluster longer than its room keeps the clock in
+            // sight and scrolls to the rest.
+            child: SingleChildScrollView(
+              scrollDirection: axis,
+              reverse: true,
+              child: modules,
+            ),
+          ),
           if (workspacesEnabled)
-            Center(
+            LayoutId(
+              id: _SystemBarPart.workspaces,
               child: DesktopSystemBarIndicatorSlot(
                 horizontal: horizontal,
                 child: _WorkspaceIndicator(
