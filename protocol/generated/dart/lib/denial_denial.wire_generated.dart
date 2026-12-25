@@ -992,7 +992,8 @@ class _DesktopNotificationUrgencyReader extends fb.Reader<DesktopNotificationUrg
 enum DesktopNotificationCommandKind {
   Dismiss(0),
   InvokeAction(1),
-  InvokeDefault(2);
+  InvokeDefault(2),
+  Reply(3);
 
   final int value;
   const DesktopNotificationCommandKind(this.value);
@@ -1002,6 +1003,7 @@ enum DesktopNotificationCommandKind {
       case 0: return DesktopNotificationCommandKind.Dismiss;
       case 1: return DesktopNotificationCommandKind.InvokeAction;
       case 2: return DesktopNotificationCommandKind.InvokeDefault;
+      case 3: return DesktopNotificationCommandKind.Reply;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -1010,7 +1012,7 @@ enum DesktopNotificationCommandKind {
       value == null ? null : DesktopNotificationCommandKind.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 2;
+  static const int maxValue = 3;
   static const fb.Reader<DesktopNotificationCommandKind> reader = _DesktopNotificationCommandKindReader();
 }
 
@@ -7405,10 +7407,11 @@ class DesktopNotification {
   int get timeMs => const fb.Int64Reader().vTableGet(_bc, _bcOffset, 58, 0);
   List<DesktopNotificationMessage>? get messages => const fb.ListReader<DesktopNotificationMessage>(DesktopNotificationMessage.reader).vTableGetNullable(_bc, _bcOffset, 60);
   bool get clearable => const fb.BoolReader().vTableGet(_bc, _bcOffset, 62, true);
+  int get answered => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 64, 0);
 
   @override
   String toString() {
-    return 'DesktopNotification{id: ${id}, sender: ${sender}, appName: ${appName}, appIcon: ${appIcon}, summary: ${summary}, body: ${body}, actions: ${actions}, urgency: ${urgency}, category: ${category}, desktopEntry: ${desktopEntry}, imagePath: ${imagePath}, imageData: ${imageData}, resident: ${resident}, transient: ${transient}, suppressSound: ${suppressSound}, actionIcons: ${actionIcons}, soundName: ${soundName}, soundFile: ${soundFile}, x: ${x}, y: ${y}, hasPosition: ${hasPosition}, progress: ${progress}, hasProgress: ${hasProgress}, expireTimeoutMs: ${expireTimeoutMs}, alert: ${alert}, groupKey: ${groupKey}, groupSummary: ${groupSummary}, timeMs: ${timeMs}, messages: ${messages}, clearable: ${clearable}}';
+    return 'DesktopNotification{id: ${id}, sender: ${sender}, appName: ${appName}, appIcon: ${appIcon}, summary: ${summary}, body: ${body}, actions: ${actions}, urgency: ${urgency}, category: ${category}, desktopEntry: ${desktopEntry}, imagePath: ${imagePath}, imageData: ${imageData}, resident: ${resident}, transient: ${transient}, suppressSound: ${suppressSound}, actionIcons: ${actionIcons}, soundName: ${soundName}, soundFile: ${soundFile}, x: ${x}, y: ${y}, hasPosition: ${hasPosition}, progress: ${progress}, hasProgress: ${hasProgress}, expireTimeoutMs: ${expireTimeoutMs}, alert: ${alert}, groupKey: ${groupKey}, groupSummary: ${groupSummary}, timeMs: ${timeMs}, messages: ${messages}, clearable: ${clearable}, answered: ${answered}}';
   }
 }
 
@@ -7426,7 +7429,7 @@ class DesktopNotificationBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(30);
+    fbBuilder.startTable(31);
   }
 
   int addId(int? id) {
@@ -7549,6 +7552,10 @@ class DesktopNotificationBuilder {
     fbBuilder.addBool(29, clearable);
     return fbBuilder.offset;
   }
+  int addAnswered(int? answered) {
+    fbBuilder.addUint32(30, answered);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -7586,6 +7593,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
   final int? _timeMs;
   final List<DesktopNotificationMessageObjectBuilder>? _messages;
   final bool? _clearable;
+  final int? _answered;
 
   DesktopNotificationObjectBuilder({
     int? id,
@@ -7618,6 +7626,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
     int? timeMs,
     List<DesktopNotificationMessageObjectBuilder>? messages,
     bool? clearable,
+    int? answered,
   })
       : _id = id,
         _sender = sender,
@@ -7648,7 +7657,8 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
         _groupSummary = groupSummary,
         _timeMs = timeMs,
         _messages = messages,
-        _clearable = clearable;
+        _clearable = clearable,
+        _answered = answered;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -7680,7 +7690,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
         : fbBuilder.writeString(_groupKey!);
     final int? messagesOffset = _messages == null ? null
         : fbBuilder.writeList(_messages!.map((b) => b.getOrCreateOffset(fbBuilder)).toList());
-    fbBuilder.startTable(30);
+    fbBuilder.startTable(31);
     fbBuilder.addUint32(0, _id);
     fbBuilder.addOffset(1, senderOffset);
     fbBuilder.addOffset(2, appNameOffset);
@@ -7711,6 +7721,7 @@ class DesktopNotificationObjectBuilder extends fb.ObjectBuilder {
     fbBuilder.addInt64(27, _timeMs);
     fbBuilder.addOffset(28, messagesOffset);
     fbBuilder.addBool(29, _clearable);
+    fbBuilder.addUint32(30, _answered);
     return fbBuilder.endTable();
   }
 
@@ -7836,10 +7847,11 @@ class DesktopNotificationCommand {
   DesktopNotificationCommandKind get kind => DesktopNotificationCommandKind.fromValue(const fb.Uint8Reader().vTableGet(_bc, _bcOffset, 4, 0));
   int get notificationId => const fb.Uint32Reader().vTableGet(_bc, _bcOffset, 6, 0);
   String? get actionKey => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 8);
+  String? get replyText => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 10);
 
   @override
   String toString() {
-    return 'DesktopNotificationCommand{kind: ${kind}, notificationId: ${notificationId}, actionKey: ${actionKey}}';
+    return 'DesktopNotificationCommand{kind: ${kind}, notificationId: ${notificationId}, actionKey: ${actionKey}, replyText: ${replyText}}';
   }
 }
 
@@ -7857,7 +7869,7 @@ class DesktopNotificationCommandBuilder {
   final fb.Builder fbBuilder;
 
   void begin() {
-    fbBuilder.startTable(3);
+    fbBuilder.startTable(4);
   }
 
   int addKind(DesktopNotificationCommandKind? kind) {
@@ -7872,6 +7884,10 @@ class DesktopNotificationCommandBuilder {
     fbBuilder.addOffset(2, offset);
     return fbBuilder.offset;
   }
+  int addReplyTextOffset(int? offset) {
+    fbBuilder.addOffset(3, offset);
+    return fbBuilder.offset;
+  }
 
   int finish() {
     return fbBuilder.endTable();
@@ -7882,25 +7898,31 @@ class DesktopNotificationCommandObjectBuilder extends fb.ObjectBuilder {
   final DesktopNotificationCommandKind? _kind;
   final int? _notificationId;
   final String? _actionKey;
+  final String? _replyText;
 
   DesktopNotificationCommandObjectBuilder({
     DesktopNotificationCommandKind? kind,
     int? notificationId,
     String? actionKey,
+    String? replyText,
   })
       : _kind = kind,
         _notificationId = notificationId,
-        _actionKey = actionKey;
+        _actionKey = actionKey,
+        _replyText = replyText;
 
   /// Finish building, and store into the [fbBuilder].
   @override
   int finish(fb.Builder fbBuilder) {
     final int? actionKeyOffset = _actionKey == null ? null
         : fbBuilder.writeString(_actionKey!);
-    fbBuilder.startTable(3);
+    final int? replyTextOffset = _replyText == null ? null
+        : fbBuilder.writeString(_replyText!);
+    fbBuilder.startTable(4);
     fbBuilder.addUint8(0, _kind?.value);
     fbBuilder.addUint32(1, _notificationId);
     fbBuilder.addOffset(2, actionKeyOffset);
+    fbBuilder.addOffset(3, replyTextOffset);
     return fbBuilder.endTable();
   }
 

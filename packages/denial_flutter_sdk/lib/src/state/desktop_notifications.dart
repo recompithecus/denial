@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/desktop_notification.dart';
 import '../models/notification_policy.dart';
 import '../platform/denial_bridge_provider.dart';
+import '../platform/denial_wire.dart' show denialWireMaxStringLength;
 import '../settings/settings_controller.dart';
 import '../settings/shell_settings.dart';
 import 'desktop_notification_reducer.dart';
@@ -28,6 +29,7 @@ class DesktopNotificationsController extends Notifier<DesktopNotificationsState>
     _dismiss = bridge.dismissNotification;
     _invokeAction = bridge.invokeNotificationAction;
     _invokeDefaultAction = bridge.invokeDefaultNotificationAction;
+    _reply = bridge.replyToNotification;
     _lightDisplay = bridge.requestDisplayOn;
     _logger = ref.watch(desktopNotificationLoggerProvider);
     _invokedActions.clear();
@@ -58,6 +60,7 @@ class DesktopNotificationsController extends Notifier<DesktopNotificationsState>
   late bool Function(int notificationId) _dismiss;
   late bool Function(int notificationId, String actionKey) _invokeAction;
   late bool Function(int notificationId) _invokeDefaultAction;
+  late bool Function(int notificationId, String text) _reply;
   late void Function() _lightDisplay;
   late int _buildGeneration;
 
@@ -206,6 +209,21 @@ class DesktopNotificationsController extends Notifier<DesktopNotificationsState>
       'default',
       () => _invokeDefaultAction(notificationId),
     );
+  }
+
+  /// The longest reply, in UTF-8 bytes.
+  static const int maxReplyBytes = denialWireMaxStringLength;
+
+  /// Hands the user's words to deniald, whole or not at all. True only says
+  /// that they are on their way: deniald refuses them while the session is
+  /// locked, and keeps none for an app that is not running. The app has them
+  /// once the notification closes or its `answered` rises.
+  bool reply(int notificationId, String text) {
+    final notification = state.active[notificationId];
+    return notification != null &&
+        notification.takesReply &&
+        !state.pendingDismissals.contains(notificationId) &&
+        _reply(notificationId, text);
   }
 
   void setDoNotDisturb(bool enabled) {

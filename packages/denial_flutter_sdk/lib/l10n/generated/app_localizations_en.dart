@@ -1067,6 +1067,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notificationReplySend => 'Send';
+
+  @override
   String notificationSemantics(String applicationName, String summary) {
     return '$applicationName: $summary';
   }
