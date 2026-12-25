@@ -29,7 +29,8 @@ use libloading::Library;
 use tracing::{info, warn};
 
 const CONTROL_STEP: f64 = 0.05;
-const MAX_AUDIO_LEVEL: f64 = 1.4;
+/// Full scale: the sliders end here, and more only clips in software.
+const MAX_AUDIO_LEVEL: f64 = 1.0;
 const DDC_COALESCE_WINDOW: Duration = Duration::from_millis(24);
 const COMMAND_QUEUE_CAPACITY: usize = 128;
 const EVENT_QUEUE_CAPACITY: usize = 64;
@@ -92,6 +93,13 @@ pub struct AudioInputState {
     pub streams: Vec<AudioStreamState>,
 }
 
+/// What rings, each at a volume of its own.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Ringing {
+    Call,
+    Alarm,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum SystemControlEvent {
     AudioLevel {
@@ -105,6 +113,16 @@ pub enum SystemControlEvent {
         previous: u32,
         step: u32,
         maximum: u32,
+    },
+    CallVolumeSnapshot {
+        available: bool,
+        step: u32,
+        maximum: u32,
+    },
+    RingVolume {
+        ringing: Ringing,
+        previous: u8,
+        percent: u8,
     },
     AudioStreams(Vec<AudioStreamState>),
     AudioDevices(Vec<AudioDeviceState>),
@@ -129,6 +147,12 @@ pub enum AudioRequest {
     ReadLevel,
     SetLevel { level: f64, request_serial: u32 },
     SetCallVolume(u32),
+    ReadCallVolume,
+    SetAnyCallVolume(u32),
+    SetRingVolume {
+        ringing: Ringing,
+        percent: u8,
+    },
     RequestStreams,
     SetStreamLevel { stream_id: u32, level: f64 },
     RequestDevices,
@@ -254,7 +278,19 @@ pub fn decode_audio_request(packet: &[u8]) -> Result<AudioRequest, AudioRequestD
         [11, percent] => Ok(AudioRequest::Change(AudioChange::InputLevel {
             percent: (*percent).min(100),
         })),
-        [command, ..] if matches!(*command, 0..=11) || packet.is_empty() => {
+        [command @ (12 | 15), percent] => Ok(AudioRequest::SetRingVolume {
+            ringing: if *command == 12 {
+                Ringing::Call
+            } else {
+                Ringing::Alarm
+            },
+            percent: (*percent).min(100),
+        }),
+        [13] => Ok(AudioRequest::ReadCallVolume),
+        [14, a, b, c, d] => Ok(AudioRequest::SetAnyCallVolume(u32::from_le_bytes([
+            *a, *b, *c, *d,
+        ]))),
+        [command, ..] if matches!(*command, 0..=15) || packet.is_empty() => {
             Err(AudioRequestDecodeError::InvalidSize(packet.len()))
         }
         [command, ..] => Err(AudioRequestDecodeError::UnsupportedCommand(*command)),
@@ -410,6 +446,8 @@ enum AudioCommand {
     AdjustCallOnly(bool),
     ToggleMute,
     SetCallVolume(u32),
+    ReadCallVolume,
+    SetAnyCallVolume(u32),
     RequestStreams,
     SetStreamLevel {
         stream_id: u32,
@@ -487,6 +525,7 @@ pub enum SleepTransition {
 struct SleepMonitorShared {
     transitions: Mutex<VecDeque<SleepTransition>>,
     transitions_pending: AtomicBool,
+    sleep_block_inhibited: AtomicBool,
     delay_inhibitor: Mutex<Option<OwnedFd>>,
     shutdown_delay_inhibitor: Mutex<Option<OwnedFd>>,
     power_key_inhibitor: Mutex<Option<OwnedFd>>,
@@ -499,12 +538,24 @@ impl SleepMonitorShared {
         Ok(Self {
             transitions: Mutex::default(),
             transitions_pending: AtomicBool::new(false),
+            sleep_block_inhibited: AtomicBool::new(false),
             delay_inhibitor: Mutex::default(),
             shutdown_delay_inhibitor: Mutex::default(),
             power_key_inhibitor: Mutex::default(),
             stop: AtomicBool::new(false),
             stop_wake: denial_platform::wakeup::Wakeup::new()?,
         })
+    }
+
+    fn set_sleep_block_inhibited(&self, inhibited: bool) {
+        if self.sleep_block_inhibited.swap(inhibited, Ordering::AcqRel) != inhibited {
+            info!(inhibited, "logind sleep block inhibitor changed");
+            denial_platform::loop_wake::wake();
+        }
+    }
+
+    fn sleep_block_inhibited(&self) -> bool {
+        self.sleep_block_inhibited.load(Ordering::Acquire)
     }
 
     fn publish(&self, transition: SleepTransition) {
@@ -584,6 +635,7 @@ impl SleepMonitorShared {
 
     fn request_stop(&self) {
         self.stop.store(true, Ordering::Release);
+        self.sleep_block_inhibited.store(false, Ordering::Release);
         self.stop_wake.wake();
         self.release_delay_inhibitor();
         self.release_shutdown_delay_inhibitor();
@@ -777,6 +829,9 @@ impl SystemControls {
                 request_serial,
             },
             AudioRequest::SetCallVolume(step) => AudioCommand::SetCallVolume(step),
+            AudioRequest::ReadCallVolume => AudioCommand::ReadCallVolume,
+            AudioRequest::SetAnyCallVolume(step) => AudioCommand::SetAnyCallVolume(step),
+            AudioRequest::SetRingVolume { .. } => return true,
             AudioRequest::RequestStreams => AudioCommand::RequestStreams,
             AudioRequest::SetStreamLevel { stream_id, level } => {
                 AudioCommand::SetStreamLevel { stream_id, level }
@@ -864,6 +919,11 @@ impl SystemControls {
 
     pub fn take_sleep_transition(&self) -> Option<SleepTransition> {
         self.sleep_monitor.take_transition()
+    }
+
+    /// Whether systemd-logind currently has a `sleep` block inhibitor active.
+    pub fn sleep_block_inhibited(&self) -> bool {
+        self.sleep_monitor.sleep_block_inhibited()
     }
 
     pub fn release_sleep_delay(&self) -> bool {
@@ -968,6 +1028,8 @@ mod brightness;
 mod call_volume;
 #[path = "system_controls/flashlight.rs"]
 mod flashlight;
+#[path = "system_controls/raised_output.rs"]
+mod raised_output;
 #[path = "system_controls/session.rs"]
 mod session;
 
@@ -1037,12 +1099,44 @@ mod audio_request_tests {
                 name: "hdmi".into(),
             }))
         );
+        assert_eq!(
+            decode_audio_request(&[12, 80]),
+            Ok(AudioRequest::SetRingVolume {
+                ringing: Ringing::Call,
+                percent: 80,
+            })
+        );
+        assert_eq!(
+            decode_audio_request(&[12, 120]),
+            Ok(AudioRequest::SetRingVolume {
+                ringing: Ringing::Call,
+                percent: 100,
+            })
+        );
+        assert_eq!(
+            decode_audio_request(&[15, 40]),
+            Ok(AudioRequest::SetRingVolume {
+                ringing: Ringing::Alarm,
+                percent: 40,
+            })
+        );
+        assert_eq!(
+            decode_audio_request(&[13]),
+            Ok(AudioRequest::ReadCallVolume)
+        );
+        assert_eq!(
+            decode_audio_request(&[14, 5, 0, 0, 0]),
+            Ok(AudioRequest::SetAnyCallVolume(5))
+        );
         for packet in [
             &[7, 3, 1, 4, 0, 0, 0][..],
             &[7, 1, 1],
             &[8, 4, 0, 0, 0],
             &[10],
             &[11],
+            &[12],
+            &[13, 0],
+            &[14, 1, 2, 3],
         ] {
             assert_eq!(
                 decode_audio_request(packet),
@@ -1099,5 +1193,18 @@ mod sleep_readiness_tests {
                 assert_eq!(monitor.take_transition(), None);
             }
         });
+    }
+
+    #[test]
+    fn sleep_block_inhibitor_flag_tracks_state_and_resets_on_stop() {
+        let monitor = SleepMonitorShared::new().unwrap();
+        assert!(!monitor.sleep_block_inhibited());
+        monitor.set_sleep_block_inhibited(true);
+        assert!(monitor.sleep_block_inhibited());
+        monitor.set_sleep_block_inhibited(false);
+        assert!(!monitor.sleep_block_inhibited());
+        monitor.set_sleep_block_inhibited(true);
+        monitor.request_stop();
+        assert!(!monitor.sleep_block_inhibited());
     }
 }
