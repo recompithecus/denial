@@ -17,6 +17,9 @@ pub mod home_key;
 mod lock_capability;
 #[path = "authentication/pin.rs"]
 pub mod pin;
+#[path = "authentication/pin_hand_off.rs"]
+mod pin_hand_off;
+pub use pin_hand_off::wait_for_pin_hand_off;
 #[path = "authentication/session_lock.rs"]
 mod session_lock;
 
@@ -1725,6 +1728,9 @@ fn run_authentication_worker(
                 // The record in the home is readable from now on.
                 state.credential_refresh = true;
             }
+            if success && typed_pin.is_some() {
+                pin_hand_off::HAND_OFF.begin();
+            }
             let message = if success {
                 shared.locked.store(false, Ordering::Release);
                 state.lock_epoch = state.lock_epoch.wrapping_add(1);
@@ -1765,6 +1771,7 @@ fn run_authentication_worker(
         // Last: the session is open already, however long a keyring takes.
         if let Some(pin) = typed_pin.filter(|_| success) {
             backend.pass_on_pin(username, &pin);
+            pin_hand_off::HAND_OFF.end();
         }
     }
 }
