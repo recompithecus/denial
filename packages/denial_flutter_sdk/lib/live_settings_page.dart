@@ -15,5 +15,5 @@ import 'plugin_settings.dart';
 abstract interface class ShellLiveSettingsPage {
   /// The page's rows now. The shell uses these instead of
   /// `ShellSettingsPage.rows`.
-  List<SettingsRow> watchRows(BuildContext context, WidgetRef ref);
+  List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref);
 }
