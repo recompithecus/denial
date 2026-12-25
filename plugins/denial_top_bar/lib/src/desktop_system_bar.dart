@@ -1,17 +1,22 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/panels.dart';
 import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_sdk/system.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'desktop_system_bar_components.dart';
 part 'desktop_system_bar_layout.dart';
+part 'desktop_system_bar_line.dart';
+part 'desktop_system_bar_line_items.dart';
+part 'desktop_system_bar_line_menus.dart';
 part 'desktop_system_bar_media.dart';
 part 'desktop_workspace_indicator.dart';
 
@@ -234,12 +239,14 @@ class DesktopSystemBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ShellServicesScope(
     services: services,
-    child: _DesktopSystemBarContent(
-      monitorId: monitorId,
-      side: side,
-      onOpenPowerSettings: services.openPowerSettings,
-      onOpenDashboard: services.openDashboard,
-    ),
+    child: ShellTopBarLook.of(context).isLine
+        ? _LineSystemBar(monitorId: monitorId, side: side)
+        : _DesktopSystemBarContent(
+            monitorId: monitorId,
+            side: side,
+            onOpenPowerSettings: services.openPowerSettings,
+            onOpenDashboard: services.openDashboard,
+          ),
   );
 }
 
@@ -250,5 +257,8 @@ extension _PluginContext on BuildContext {
   ShellPresentationServices get presentationServices =>
       ShellServicesScope.of(this);
   ShellTrayServices get trayServices => ShellServicesScope.of(this);
+  ShellNotificationServices get notificationServices =>
+      ShellServicesScope.of(this);
+  ShellDesktopServices get desktopServices => ShellServicesScope.of(this);
   ShellStrings get pluginStrings => presentationServices.strings(this);
 }

@@ -38,5 +38,8 @@ export 'src/theme/shell_space_scale.dart' show ShellSpace, ShellSpaceScale;
 export 'src/theme/shell_state_style.dart'
     show ShellStateStyle, ShellSurfaceTier;
 export 'src/theme/shell_theme_catalog.dart' show ShellThemeCatalog;
+export 'src/theme/shell_top_bar_look.dart' show ShellTopBarLook;
+export 'src/theme/shell_top_bar_tokens.dart'
+    show ShellTopBarStyle, ShellTopBarTokens;
 export 'src/theme/shell_type_scale.dart'
     show ShellTextRoles, ShellTypeScale, ShellTypeStep, ShellTypeSteps;

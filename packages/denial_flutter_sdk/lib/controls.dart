@@ -5,3 +5,4 @@ export 'src/widgets/range_bar.dart' show RangeBar, VerticalRangeBar;
 export 'src/widgets/trimmed_ellipsis_text.dart'
     show TrimmedEllipsisSpan, TrimmedEllipsisText, trimEllipsisText;
 export 'src/widgets/wifi_status_icon.dart' show WifiStatusIcon;
+export 'src/widgets/shell_top_bar_menu_row.dart' show ShellTopBarMenuRow;

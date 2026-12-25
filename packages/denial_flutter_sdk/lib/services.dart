@@ -196,6 +196,13 @@ abstract interface class ShellConnectivityServices {
   ProviderListenable<WifiNetwork?> get connectedWifi;
 }
 
+/// The notification policy, read-only.
+abstract interface class ShellNotificationServices {
+  /// Whether Do Not Disturb is on: ordinary notifications make no banner and
+  /// no sound.
+  ProviderListenable<bool> get doNotDisturb;
+}
+
 /// Media playback state and semantic controls.
 abstract interface class ShellMediaServices {
   ProviderListenable<AsyncValue<MprisPlaybackState>> get media;
@@ -219,14 +226,20 @@ abstract interface class ShellTrayServices {
   ProviderListenable<bool> get trayVisible;
   ProviderListenable<List<String>> get trayItemIds;
 
+  /// Whether an item asks for the user's attention.
+  ProviderListenable<bool> get trayWantsAttention;
+
   /// Null renders all items; a subset renders these IDs in order, ignoring
   /// removed IDs. Native activation and menu ownership remain host-side.
+  /// With [titles] the items are rows of a menu, one under the other, each
+  /// with its name beside its icon; [horizontal] and [wrap] are then unused.
   Widget buildSystemTray(
     BuildContext context, {
     required bool horizontal,
     bool wrap = false,
     Color? foregroundColor,
     List<String>? itemIds,
+    bool titles = false,
   });
 }
 
@@ -243,6 +256,7 @@ abstract interface class ShellServices
         ShellAudioServices,
         ShellConnectivityServices,
         ShellMediaServices,
+        ShellNotificationServices,
         ShellPresentationServices,
         ShellTrayServices {}
 
@@ -258,6 +272,9 @@ abstract interface class ShellStrings {
   String get wifiTitle;
   String get notConnected;
   String get openDashboard;
+  String get doNotDisturb;
+  String get moreItems;
+  String get trayApps;
   String get percentSign;
   String get celsiusUnit;
   String get metricCpu;
