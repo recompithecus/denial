@@ -12,7 +12,12 @@ import 'dart:ui' show ImageFilter, TileMode;
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
-    show GestureDisposition, PointerEvent, PointerUpEvent, TapGestureRecognizer;
+    show
+        Drag,
+        GestureDisposition,
+        PointerEvent,
+        PointerUpEvent,
+        TapGestureRecognizer;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -71,10 +76,17 @@ import '../../state/phone_desk.dart';
 import '../../state/reference_shell_controller.dart';
 
 part 'lock_ambient_picture.dart';
+part 'lock_auth_buttons.dart';
 part 'lock_authentication_panels.dart';
+part 'lock_notifications.dart';
+part 'lock_pin_pad.dart';
 part 'lock_pin_stage.dart';
+part 'lock_notes_drag.dart';
 part 'lock_screen_editor.dart';
 part 'lock_screen_background.dart';
+part 'lock_depth_foreground.dart';
+part 'lock_mobile_face.dart';
+part 'lock_screen_live_parts.dart';
 part 'lock_screen_pane.dart';
 part 'user_verification_sheet.dart';
 

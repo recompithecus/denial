@@ -15,6 +15,8 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../home_grid_geometry.dart';
 
+import 'package:denial_desktop/src/widgets/shell_closing.dart';
+
 /// Modal picker sheet showing installed widgets from all widget providers,
 /// grouped by app, with lazy on-demand PNG previews.
 class HomeWidgetPicker extends ConsumerStatefulWidget {
@@ -129,10 +131,14 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
                                       .refreshCatalog(),
                                 ),
                                 const SizedBox(width: 6),
-                                _HeaderIconButton(
-                                  icon: Icons.close_rounded,
+                                ShellCloseControl(
                                   label: l10n.homeEditorDone,
-                                  onTap: widget.onClose,
+                                  onPressed: widget.onClose,
+                                  mark: _HeaderIconButton(
+                                    icon: Icons.close_rounded,
+                                    label: l10n.homeEditorDone,
+                                    onTap: widget.onClose,
+                                  ),
                                 ),
                               ],
                             ),
