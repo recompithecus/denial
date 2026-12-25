@@ -10,14 +10,18 @@ import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_sdk/system.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'media_art.dart';
-import 'strip/top_bar_strip.dart';
 
 part 'desktop_system_bar_components.dart';
 part 'desktop_system_bar_layout.dart';
+part 'desktop_system_bar_line.dart';
+part 'desktop_system_bar_line_items.dart';
+part 'desktop_system_bar_line_look.dart';
+part 'desktop_system_bar_line_menus.dart';
 part 'desktop_system_bar_media.dart';
 part 'desktop_workspace_indicator.dart';
 
@@ -226,7 +230,7 @@ class _SystemTrayStatusModule extends ConsumerWidget {
 }
 
 /// Default bar presentation, supplied entirely by the plugin package: Denial's
-/// cards, or the strip where the theme picks it.
+/// pills, or one line where the theme picks it.
 class DesktopSystemBar extends StatelessWidget {
   const DesktopSystemBar({
     required this.monitorId,
@@ -239,20 +243,20 @@ class DesktopSystemBar extends StatelessWidget {
   final PanelEdge side;
   final ShellServices services;
 
-  /// Plugins' marks, which only the strip has a place for.
+  /// Plugins' marks, which only the line has a place for.
   final List<ShellStatusMark> statusMarks;
 
   @override
   Widget build(BuildContext context) => ShellServicesScope(
     services: services,
-    child: switch (context.shellTokens.components.topBar) {
-      ShellTopBarShape.cards => _DesktopSystemBarContent(
+    child: switch (context.shellTokens.topBar.style) {
+      ShellTopBarStyle.pills => _DesktopSystemBarContent(
         monitorId: monitorId,
         side: side,
         onOpenPowerSettings: services.openPowerSettings,
         onOpenDashboard: services.openDashboard,
       ),
-      ShellTopBarShape.strip => TopBarStrip(
+      ShellTopBarStyle.line => _LineSystemBar(
         monitorId: monitorId,
         side: side,
         marks: statusMarks,
@@ -268,5 +272,8 @@ extension _PluginContext on BuildContext {
   ShellPresentationServices get presentationServices =>
       ShellServicesScope.of(this);
   ShellTrayServices get trayServices => ShellServicesScope.of(this);
+  ShellNotificationServices get notificationServices =>
+      ShellServicesScope.of(this);
+  ShellDesktopServices get desktopServices => ShellServicesScope.of(this);
   ShellStrings get pluginStrings => presentationServices.strings(this);
 }

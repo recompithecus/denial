@@ -18,7 +18,7 @@ import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
-import 'package:denial_top_bar/src/strip/strip_look.dart';
+import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +31,7 @@ import 'osk_board.dart';
 import 'pin_reach.dart';
 import 'setup_scenes.dart';
 import 'surface_scenes.dart';
+import 'top_bar_scene.dart';
 
 part 'protected_states.dart';
 
@@ -257,41 +258,39 @@ Future<void> _press(WidgetTester tester, String row) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// A part of the top bar's strip in each state it can be lit in.
-final SurfaceScene _strip = (
-  name: 'strip',
-  overrides: () => const [],
-  then: null,
-  build: (size, props) => ShellDensityScope(
-    density: ShellDensity.pointer,
-    child: Builder(
+/// The top bar as a line, whatever shape the theme gives it, with its track's
+/// menu open.
+final SurfaceScene _barLine = () {
+  final scene = topBarScene(
+    BarFixture.new,
+    marks: barMarks,
+    then: (tester) =>
+        tester.tap(find.byKey(const ValueKey('system-bar-media'))),
+  );
+  return (
+    name: 'top-bar-line',
+    overrides: scene.overrides,
+    then: scene.then,
+    build: (Size size, SurfaceProps props) => Builder(
       builder: (context) {
-        final look = StripLook.of(context);
-        return Center(
-          child: ColoredBox(
-            color: look.ground,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (name, light) in [
-                  ('Pressed', look.highlight(pressed: true)),
-                  ('Hovered', look.highlight(hovered: true)),
-                  ('Focused', look.highlight(focused: true)),
-                  ('Open', look.highlight(selected: true)),
-                ])
-                  Container(
-                    decoration: light,
-                    padding: const EdgeInsets.all(8),
-                    child: Text(name, style: look.text),
-                  ),
-              ],
-            ),
+        final theme = context.shellTheme;
+        return ShellTheme(
+          data: theme.copyWith(
+            tokens: ShellThemeFile.tokens(
+              {
+                ...ShellThemeFile.sectionOf(theme.tokens),
+                'topBar': {'style': 'line'},
+              },
+              theme.tokens.id,
+              [],
+            ).withSurfaces(theme.tokens.surfaces ?? ShellSurfaces.opaque),
           ),
+          child: scene.build(size, props),
         );
       },
     ),
-  ),
-);
+  );
+}();
 
 /// Setup's next page, past one that waits for a network.
 Future<void> _next(WidgetTester tester) async {
@@ -474,7 +473,7 @@ final protectedSurfaces =
         protectedPhone,
         (tester) => _press(tester, '_MenuRow'),
       ),
-      'the top bar\'s strip': (_strip, deskSize, null),
+      'the top bar as a line': (_barLine, deskSize, null),
       ...protectedStates,
     };
 

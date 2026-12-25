@@ -80,6 +80,7 @@ void main() {
     ('shade', historyOfScene('history-opening', _opening)),
     ('lock', lockOfScene('lock-opening', _opening)),
     ('banner', bannerOfScene),
+    for (final scene in notificationGroupScenes) (scene.name, scene),
   ]) {
     testWidgets('$place: corners are the notification radius on screen', (
       tester,

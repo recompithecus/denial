@@ -87,6 +87,10 @@ class TrayMenuOwner extends StatelessWidget {
   }
 }
 
+/// What a laid-out item's menu stands on: the panels' ground.
+Color laidOutTrayGround(ShellThemeData theme) =>
+    theme.veiled(theme.colors.panelBackground);
+
 /// A menu entry as a row of the theme's floating panel: ink over it for a
 /// pointer or a press, in the pill the theme's highlights are.
 ButtonStyle laidOutTrayEntryStyle(
@@ -111,7 +115,7 @@ ButtonStyle laidOutTrayEntryStyle(
       now.contains(WidgetState.disabled)
       ? colors.textTertiary
       : theme.inkOn(destructive ? colors.performanceBad : rest, [
-          colors.panelBackgroundBottom,
+          laidOutTrayGround(theme),
           fill(now),
         ]);
   return ButtonStyle(
