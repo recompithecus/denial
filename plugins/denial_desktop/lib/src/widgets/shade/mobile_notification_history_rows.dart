@@ -53,6 +53,7 @@ class _HistoryNotification extends StatelessWidget {
     required this.preview,
     required this.interactive,
     required this.onDismiss,
+    required this.onDismissed,
     this.onOpen,
     this.onAction,
     this.group,
@@ -64,12 +65,20 @@ class _HistoryNotification extends StatelessWidget {
   final NotificationPreviewMode preview;
   final bool interactive;
   final bool Function() onDismiss;
+
+  /// It has gone, and was this tall.
+  final ValueChanged<double> onDismissed;
   final VoidCallback? onOpen;
   final ValueChanged<String>? onAction;
 
   /// A stacked group this row stands for, collapsed; a tap runs [onExpand].
   final DesktopNotificationGroup? group;
   final VoidCallback? onExpand;
+
+  void _dismiss(BuildContext context) {
+    final height = context.size!.height;
+    if (onDismiss()) onDismissed(height);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,15 +109,11 @@ class _HistoryNotification extends StatelessWidget {
         confirmDismiss: (_) async {
           // The controller removes the row only if the request succeeds.
           // Do not leave a dismissed widget in the tree on bridge failure.
-          onDismiss();
+          _dismiss(context);
           return false;
         },
         child: Semantics(
-          onDismiss: clearable
-              ? () {
-                  onDismiss();
-                }
-              : null,
+          onDismiss: clearable ? () => _dismiss(context) : null,
           child: MobileNotificationCard(
             notification: notification,
             interactive: interactive,
@@ -295,6 +300,7 @@ class _HistoryAppGroup extends ConsumerWidget {
     required this.expanded,
     required this.preview,
     required this.interactive,
+    required this.onDismissed,
     super.key,
   });
 
@@ -302,6 +308,9 @@ class _HistoryAppGroup extends ConsumerWidget {
   final bool expanded;
   final NotificationPreviewMode preview;
   final bool interactive;
+
+  /// It has gone, and was this tall.
+  final ValueChanged<double> onDismissed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -325,7 +334,16 @@ class _HistoryAppGroup extends ConsumerWidget {
         groupedBackdrop: true,
         cachedBackdrop: true,
         onDismissGroup: interactive && group.clearable
-            ? () => controller.dismissGroupFromHistory(group.key)
+            ? () {
+                final height = context.size!.height;
+                controller.dismissGroupFromHistory(group.key);
+                // One that keeps what can't be cleared stays.
+                if (!ref
+                    .read(desktopNotificationsProvider)
+                    .hasGroup(group.key)) {
+                  onDismissed(height);
+                }
+              }
             : null,
         onDismissRow: (record) =>
             controller.dismissFromHistory(record.notification.id),

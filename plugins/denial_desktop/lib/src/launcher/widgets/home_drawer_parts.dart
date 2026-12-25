@@ -2,8 +2,11 @@ import 'package:flutter/gestures.dart'
     show LongPressGestureRecognizer, TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:denial_flutter_sdk/applications.dart';
 
+import '../home_grid_geometry.dart';
 import 'home_app_tile.dart';
 import 'home_drawer_metrics.dart';
 import 'home_drawer_tile.dart';
@@ -61,7 +64,7 @@ class HomeSheetPullPhysics extends ClampingScrollPhysics {
 }
 
 /// An app as the drawer draws it: home's tile, or the theme's own denser one.
-class HomeDrawerAppFace extends StatelessWidget {
+class HomeDrawerAppFace extends ConsumerWidget {
   const HomeDrawerAppFace({
     super.key,
     required this.app,
@@ -72,9 +75,16 @@ class HomeDrawerAppFace extends StatelessWidget {
   final bool showLabel;
 
   @override
-  Widget build(BuildContext context) => HomeDrawerMetrics.of(context).ownTiles
+  Widget build(BuildContext context, WidgetRef ref) =>
+      HomeDrawerMetrics.of(context).ownTiles
       ? HomeDrawerTileFace(
-          icon: HomeItemIcon(item: app),
+          icon: Center(
+            child: SizedBox.square(
+              dimension: HomeDrawerMetrics.of(context)
+                  .ownIconSize(ref.watch(homeIconSizeProvider)),
+              child: HomeItemIcon(item: app),
+            ),
+          ),
           name: HomeAppTile.nameOf(context, app),
           showLabel: showLabel,
         )
@@ -82,7 +92,7 @@ class HomeDrawerAppFace extends StatelessWidget {
 }
 
 /// An app of the drawer: a tap opens it, a hold hands it on.
-class HomeDrawerAppTile extends StatelessWidget {
+class HomeDrawerAppTile extends ConsumerWidget {
   const HomeDrawerAppTile({
     super.key,
     required this.app,
@@ -109,7 +119,7 @@ class HomeDrawerAppTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final hold = onHold;
     return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -120,7 +130,11 @@ class HomeDrawerAppTile extends StatelessWidget {
               (tap) => tap.onTap = () {
                 final rect = rectOf(context);
                 if (rect != null) {
-                  onLaunch(app, HomeDrawerMetrics.of(context).iconRectIn(rect));
+                  onLaunch(
+                    app,
+                    HomeDrawerMetrics.of(context)
+                        .iconRectIn(rect, ref.read(homeIconSizeProvider)),
+                  );
                 }
               },
             ),

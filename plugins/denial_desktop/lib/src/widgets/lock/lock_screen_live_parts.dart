@@ -58,7 +58,7 @@ class _LiveLockClockBlock extends ConsumerWidget {
     required this.style,
     required this.scale,
     required this.scaleAlignment,
-    required this.showSystemStatus,
+    required this.showBattery,
   }) : desktop = true,
        tablet = false,
        caption = null,
@@ -78,7 +78,7 @@ class _LiveLockClockBlock extends ConsumerWidget {
     _FaceText? text, {
     required this.tablet,
     required this.style,
-    required this.showSystemStatus,
+    required this.showBattery,
     required this.parts,
     this.caption,
   }) : desktop = false,
@@ -96,7 +96,7 @@ class _LiveLockClockBlock extends ConsumerWidget {
   final LockClockStyle style;
   final double scale;
   final Alignment scaleAlignment;
-  final bool showSystemStatus;
+  final bool showBattery;
   final String? caption;
   final Rect? block;
   final Set<HomeClockPart> parts;
@@ -106,17 +106,22 @@ class _LiveLockClockBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A theme engine's clock may show anything in any of its parts.
+    final themed = ShellPieceSlot.drawn(ref, ShellPieces.lockClock);
     final needsClock =
+        themed ||
         parts.contains(HomeClockPart.time) ||
         parts.contains(HomeClockPart.date);
     // Keep the status and weather rows' layout size identical across the
     // separate time, date and status layers so none of them shift relative to
     // another.
     final needsStatus =
-        showSystemStatus &&
-        (parts.contains(HomeClockPart.status) ||
+        showBattery &&
+        (themed ||
+            parts.contains(HomeClockPart.status) ||
             style != LockClockStyle.classic);
     final needsWeather =
+        themed ||
         style != LockClockStyle.classic && style != LockClockStyle.stacked;
     final now = needsClock
         ? (ref.watch(clockProvider).value ?? DateTime.now())
@@ -150,7 +155,7 @@ class _LiveLockClockBlock extends ConsumerWidget {
       style: style,
       scale: scale,
       scaleAlignment: scaleAlignment,
-      showSystemStatus: showSystemStatus,
+      showBattery: showBattery,
       caption: caption,
       block: block,
       parts: parts,
