@@ -1301,6 +1301,76 @@ class _ShortcutTargetTypeIdReader extends fb.Reader<ShortcutTargetTypeId> {
       ShortcutTargetTypeId.fromValue(const fb.Uint8Reader().read(bc, offset));
 }
 
+enum PluginPageRequestKind {
+  Read(0),
+  Act(1);
+
+  final int value;
+  const PluginPageRequestKind(this.value);
+
+  factory PluginPageRequestKind.fromValue(int value) {
+    switch (value) {
+      case 0: return PluginPageRequestKind.Read;
+      case 1: return PluginPageRequestKind.Act;
+      default: throw StateError('Invalid value $value for bit flag enum');
+    }
+  }
+
+  static PluginPageRequestKind? _createOrNull(int? value) =>
+      value == null ? null : PluginPageRequestKind.fromValue(value);
+
+  static const int minValue = 0;
+  static const int maxValue = 1;
+  static const fb.Reader<PluginPageRequestKind> reader = _PluginPageRequestKindReader();
+}
+
+class _PluginPageRequestKindReader extends fb.Reader<PluginPageRequestKind> {
+  const _PluginPageRequestKindReader();
+
+  @override
+  int get size => 1;
+
+  @override
+  PluginPageRequestKind read(fb.BufferContext bc, int offset) =>
+      PluginPageRequestKind.fromValue(const fb.Uint8Reader().read(bc, offset));
+}
+
+enum PluginPageOutcome {
+  Done(0),
+  Refused(1),
+  Uncertain(2);
+
+  final int value;
+  const PluginPageOutcome(this.value);
+
+  factory PluginPageOutcome.fromValue(int value) {
+    switch (value) {
+      case 0: return PluginPageOutcome.Done;
+      case 1: return PluginPageOutcome.Refused;
+      case 2: return PluginPageOutcome.Uncertain;
+      default: throw StateError('Invalid value $value for bit flag enum');
+    }
+  }
+
+  static PluginPageOutcome? _createOrNull(int? value) =>
+      value == null ? null : PluginPageOutcome.fromValue(value);
+
+  static const int minValue = 0;
+  static const int maxValue = 2;
+  static const fb.Reader<PluginPageOutcome> reader = _PluginPageOutcomeReader();
+}
+
+class _PluginPageOutcomeReader extends fb.Reader<PluginPageOutcome> {
+  const _PluginPageOutcomeReader();
+
+  @override
+  int get size => 1;
+
+  @override
+  PluginPageOutcome read(fb.BufferContext bc, int offset) =>
+      PluginPageOutcome.fromValue(const fb.Uint8Reader().read(bc, offset));
+}
+
 enum PetRequestKind {
   Hold(0),
   Carried(1);
@@ -1564,7 +1634,9 @@ enum PayloadTypeId {
   PluginSettingsPages(25),
   PluginWindowRules(26),
   WidgetRequest(27),
-  WidgetEvent(28);
+  WidgetEvent(28),
+  PluginPageRequest(29),
+  PluginPageResponse(30);
 
   final int value;
   const PayloadTypeId(this.value);
@@ -1600,6 +1672,8 @@ enum PayloadTypeId {
       case 26: return PayloadTypeId.PluginWindowRules;
       case 27: return PayloadTypeId.WidgetRequest;
       case 28: return PayloadTypeId.WidgetEvent;
+      case 29: return PayloadTypeId.PluginPageRequest;
+      case 30: return PayloadTypeId.PluginPageResponse;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -1608,7 +1682,7 @@ enum PayloadTypeId {
       value == null ? null : PayloadTypeId.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 28;
+  static const int maxValue = 30;
   static const fb.Reader<PayloadTypeId> reader = _PayloadTypeIdReader();
 }
 
@@ -8625,6 +8699,203 @@ class PluginActionInvocationObjectBuilder extends fb.ObjectBuilder {
     return fbBuilder.buffer;
   }
 }
+class PluginPageRequest {
+  PluginPageRequest._(this._bc, this._bcOffset);
+  factory PluginPageRequest(List<int> bytes) {
+    final rootRef = fb.BufferContext.fromBytes(bytes);
+    return reader.read(rootRef, 0);
+  }
+
+  static const fb.Reader<PluginPageRequest> reader = _PluginPageRequestReader();
+
+  final fb.BufferContext _bc;
+  final int _bcOffset;
+
+  PluginPageRequestKind get kind => PluginPageRequestKind.fromValue(const fb.Uint8Reader().vTableGet(_bc, _bcOffset, 4, 0));
+  String? get page => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 6);
+  String? get row => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 8);
+  String? get action => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 10);
+  String? get pressId => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 12);
+
+  @override
+  String toString() {
+    return 'PluginPageRequest{kind: ${kind}, page: ${page}, row: ${row}, action: ${action}, pressId: ${pressId}}';
+  }
+}
+
+class _PluginPageRequestReader extends fb.TableReader<PluginPageRequest> {
+  const _PluginPageRequestReader();
+
+  @override
+  PluginPageRequest createObject(fb.BufferContext bc, int offset) => 
+    PluginPageRequest._(bc, offset);
+}
+
+class PluginPageRequestBuilder {
+  PluginPageRequestBuilder(this.fbBuilder);
+
+  final fb.Builder fbBuilder;
+
+  void begin() {
+    fbBuilder.startTable(5);
+  }
+
+  int addKind(PluginPageRequestKind? kind) {
+    fbBuilder.addUint8(0, kind?.value);
+    return fbBuilder.offset;
+  }
+  int addPageOffset(int? offset) {
+    fbBuilder.addOffset(1, offset);
+    return fbBuilder.offset;
+  }
+  int addRowOffset(int? offset) {
+    fbBuilder.addOffset(2, offset);
+    return fbBuilder.offset;
+  }
+  int addActionOffset(int? offset) {
+    fbBuilder.addOffset(3, offset);
+    return fbBuilder.offset;
+  }
+  int addPressIdOffset(int? offset) {
+    fbBuilder.addOffset(4, offset);
+    return fbBuilder.offset;
+  }
+
+  int finish() {
+    return fbBuilder.endTable();
+  }
+}
+
+class PluginPageRequestObjectBuilder extends fb.ObjectBuilder {
+  final PluginPageRequestKind? _kind;
+  final String? _page;
+  final String? _row;
+  final String? _action;
+  final String? _pressId;
+
+  PluginPageRequestObjectBuilder({
+    PluginPageRequestKind? kind,
+    String? page,
+    String? row,
+    String? action,
+    String? pressId,
+  })
+      : _kind = kind,
+        _page = page,
+        _row = row,
+        _action = action,
+        _pressId = pressId;
+
+  /// Finish building, and store into the [fbBuilder].
+  @override
+  int finish(fb.Builder fbBuilder) {
+    final int? pageOffset = _page == null ? null
+        : fbBuilder.writeString(_page!);
+    final int? rowOffset = _row == null ? null
+        : fbBuilder.writeString(_row!);
+    final int? actionOffset = _action == null ? null
+        : fbBuilder.writeString(_action!);
+    final int? pressIdOffset = _pressId == null ? null
+        : fbBuilder.writeString(_pressId!);
+    fbBuilder.startTable(5);
+    fbBuilder.addUint8(0, _kind?.value);
+    fbBuilder.addOffset(1, pageOffset);
+    fbBuilder.addOffset(2, rowOffset);
+    fbBuilder.addOffset(3, actionOffset);
+    fbBuilder.addOffset(4, pressIdOffset);
+    return fbBuilder.endTable();
+  }
+
+  /// Convenience method to serialize to byte list.
+  @override
+  Uint8List toBytes([String? fileIdentifier]) {
+    final fbBuilder = fb.Builder(deduplicateTables: false);
+    fbBuilder.finish(finish(fbBuilder), fileIdentifier);
+    return fbBuilder.buffer;
+  }
+}
+class PluginPageResponse {
+  PluginPageResponse._(this._bc, this._bcOffset);
+  factory PluginPageResponse(List<int> bytes) {
+    final rootRef = fb.BufferContext.fromBytes(bytes);
+    return reader.read(rootRef, 0);
+  }
+
+  static const fb.Reader<PluginPageResponse> reader = _PluginPageResponseReader();
+
+  final fb.BufferContext _bc;
+  final int _bcOffset;
+
+  PluginPageOutcome get outcome => PluginPageOutcome.fromValue(const fb.Uint8Reader().vTableGet(_bc, _bcOffset, 4, 2));
+  String? get message => const fb.StringReader().vTableGetNullable(_bc, _bcOffset, 6);
+
+  @override
+  String toString() {
+    return 'PluginPageResponse{outcome: ${outcome}, message: ${message}}';
+  }
+}
+
+class _PluginPageResponseReader extends fb.TableReader<PluginPageResponse> {
+  const _PluginPageResponseReader();
+
+  @override
+  PluginPageResponse createObject(fb.BufferContext bc, int offset) => 
+    PluginPageResponse._(bc, offset);
+}
+
+class PluginPageResponseBuilder {
+  PluginPageResponseBuilder(this.fbBuilder);
+
+  final fb.Builder fbBuilder;
+
+  void begin() {
+    fbBuilder.startTable(2);
+  }
+
+  int addOutcome(PluginPageOutcome? outcome) {
+    fbBuilder.addUint8(0, outcome?.value);
+    return fbBuilder.offset;
+  }
+  int addMessageOffset(int? offset) {
+    fbBuilder.addOffset(1, offset);
+    return fbBuilder.offset;
+  }
+
+  int finish() {
+    return fbBuilder.endTable();
+  }
+}
+
+class PluginPageResponseObjectBuilder extends fb.ObjectBuilder {
+  final PluginPageOutcome? _outcome;
+  final String? _message;
+
+  PluginPageResponseObjectBuilder({
+    PluginPageOutcome? outcome,
+    String? message,
+  })
+      : _outcome = outcome,
+        _message = message;
+
+  /// Finish building, and store into the [fbBuilder].
+  @override
+  int finish(fb.Builder fbBuilder) {
+    final int? messageOffset = _message == null ? null
+        : fbBuilder.writeString(_message!);
+    fbBuilder.startTable(2);
+    fbBuilder.addUint8(0, _outcome?.value);
+    fbBuilder.addOffset(1, messageOffset);
+    return fbBuilder.endTable();
+  }
+
+  /// Convenience method to serialize to byte list.
+  @override
+  Uint8List toBytes([String? fileIdentifier]) {
+    final fbBuilder = fb.Builder(deduplicateTables: false);
+    fbBuilder.finish(finish(fbBuilder), fileIdentifier);
+    return fbBuilder.buffer;
+  }
+}
 class PetRequest {
   PetRequest._(this._bc, this._bcOffset);
   factory PetRequest(List<int> bytes) {
@@ -9727,6 +9998,8 @@ class Envelope {
       case 26: return PluginWindowRules.reader.vTableGetNullable(_bc, _bcOffset, 12);
       case 27: return WidgetRequest.reader.vTableGetNullable(_bc, _bcOffset, 12);
       case 28: return WidgetEvent.reader.vTableGetNullable(_bc, _bcOffset, 12);
+      case 29: return PluginPageRequest.reader.vTableGetNullable(_bc, _bcOffset, 12);
+      case 30: return PluginPageResponse.reader.vTableGetNullable(_bc, _bcOffset, 12);
       default: return null;
     }
   }

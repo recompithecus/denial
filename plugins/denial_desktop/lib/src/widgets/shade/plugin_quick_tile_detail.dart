@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/quick_tile_detail.dart';
+import 'package:denial_flutter_sdk/settings_pages.dart' show pluginSettingsPage;
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
@@ -25,15 +26,12 @@ QuickTile pluginQuickTile(
   active: state.active,
   enabled: state.enabled,
   busy: state.busy,
+  tint: state.tint,
   onTap: () => tile.activate(ref),
   onLongPress: tile is ShellQuickTileDetail
       ? () => openPluginQuickTileDetail(ref, tile)
       : null,
 );
-
-/// The Settings page id of the plugin page whose `ShellSettingsPage.id` is
-/// [id]: Settings opens that plugin's own page for it.
-String pluginSettingsPage(String id) => 'plugin:$id';
 
 /// Opens [tile]'s panel over the shade, once: a second long press while it
 /// is open keeps the one there.

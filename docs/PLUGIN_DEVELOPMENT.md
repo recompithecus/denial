@@ -680,6 +680,12 @@ them all:
 Anyone can read the lock screen: show nothing private there. A status mark
 shows there too unless its state says `private`.
 
+A tile's glyph takes a colour from `QuickTileState.tint` when something waits
+for the user: `refill` is the theme's accent, for something there to use, and
+`warning` its warning colour, for something that runs out soon. The colour
+does not say whether the tile is on, and a screen reader does not hear it:
+say the same in `title` or `subtitle`.
+
 A quick tile with more than on and off also implements `ShellQuickTileDetail`
 (`quick_tile_detail.dart`). A long press on the tile then opens a panel that
 the shell draws as it draws Wi-Fi's: the title, a switch that does what a tap
@@ -720,6 +726,19 @@ final class VpnTile implements ShellQuickTile, ShellQuickTileDetail {
 }
 ```
 
+A tile that is a way into its page, and not a switch, calls
+`openPluginSettingsPage` (`settings_pages.dart`) with the page's id in
+`activate`. Quick settings closes and Settings opens at the page, also when it
+runs already:
+
+```dart
+@override
+void activate(WidgetRef ref) => openPluginSettingsPage(ref, 'vpn.settings');
+```
+
+A shell of its own overrides `settingsPageOpenerProvider` to put its surfaces
+away first.
+
 ## Offer options in Settings
 
 Declare each option once, list it on a `ShellSettingsPage`, and watch it where it
@@ -750,6 +769,19 @@ final seconds = showSeconds.watch(ref);
 `SliderOption`, `ChoiceOption` and `TextOption` work the same way. All of them
 are in `plugin_settings.dart`.
 
+`SettingsSubpage` is a row that opens a page of its own, for options that belong
+together. Give it an `on` when they are about something that can be turned off:
+that switch comes first on the page, and the others show while it is on.
+
+```dart
+SettingsSubpage(
+  'example_plugin.seconds',
+  label: 'Seconds',
+  on: showSeconds,
+  rows: [SettingsRow(smallSeconds, label: 'Small')],
+)
+```
+
 A page whose rows show live state also implements `ShellLiveSettingsPage`
 (`live_settings_page.dart`). The shell calls its `watchRows` with a `ref`
 instead of `rows`, and gives Settings the page again whenever what it watches
@@ -764,6 +796,36 @@ List<SettingsRow> watchRows(BuildContext context, WidgetRef ref) => [
   ),
 ];
 ```
+
+Such a page can show more than options. These rows keep no value:
+
+| Row | What it shows |
+|---|---|
+| `SettingsHeading` | The start of a group: a name, and how it stands |
+| `SettingsMeters` | A card with levels: a name, a note and a bar for each |
+| `SettingsButtons` | Buttons on the card: one, or a choice and one more |
+| `SettingsAction` | A row that is a button, which may ask first |
+| `SettingsNotice` | A line that says how the page itself is |
+
+`SettingsButtons` and `SettingsAction` rows after a `SettingsMeters` belong to
+its card. What the user presses comes to the page's
+`ShellSettingsPageActions`, with the ids of the row and the button:
+
+```dart
+@override
+Future<SettingsPressAnswer> act(WidgetRef ref, SettingsPress press) async =>
+    await ref.read(serversProvider.notifier).use(press.row)
+        ? const SettingsPressAnswer.done()
+        : const SettingsPressAnswer.refused('That server is full.');
+```
+
+Answer `uncertain` when you cannot tell what happened. Settings then lets the
+user try again with the same `press.requestId`; use it so that one confirmation
+never counts twice. Settings waits a minute.
+
+A page that fetches its state does that while `settingsPagesShownProvider` is
+true, which is while Settings shows a plugin's page. `watchRows` runs all the
+time, also when nobody looks.
 
 ## Choose where new windows open
 

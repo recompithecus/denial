@@ -11,6 +11,7 @@ import '../denial_screenshot_event.dart';
 import '../denial_wire.dart' as wire;
 import 'configuration_client.dart';
 import 'context.dart';
+import 'plugin_pages_client.dart';
 import 'displays_client.dart';
 import 'settings_document_client.dart';
 import 'widgets_client.dart';
@@ -58,6 +59,7 @@ final class BridgeEventsClient {
   final StreamController<DenialTextInputState> _textInputStates =
       StreamController<DenialTextInputState>.broadcast(sync: true);
   DenialTextInputState? _currentTextInputState;
+  late final pluginPages = BridgePluginPagesClient(_context);
   final StreamController<DenialTextPrediction> _textPredictions =
       StreamController<DenialTextPrediction>.broadcast(sync: true);
 
@@ -253,6 +255,8 @@ final class BridgeEventsClient {
             _xembedTrayEvents.add(event);
           }
         }
+      } else if (payload is wire.PluginPageRequest) {
+        pluginPages.handleRequest(decoded.requestId, payload);
       } else if (payload is wire.WidgetEvent) {
         _widgets.handleEvent(payload);
       } else if (payload is wire.SettingsResponse) {
@@ -420,6 +424,7 @@ final class BridgeEventsClient {
     unawaited(_screenshotEvents.close());
     unawaited(_screenRecordingToggles.close());
     unawaited(_pluginActions.close());
+    pluginPages.dispose();
     unawaited(_cursorShapes.close());
     unawaited(_cursorStates.close());
     unawaited(_cursorPositions.close());

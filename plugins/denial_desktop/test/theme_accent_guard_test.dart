@@ -64,6 +64,7 @@ Map<String, String> _sources() => {
     'denial_top_bar',
     'denial_clock',
     'denial_pets',
+    'denial_quota',
   ])
     for (final file
         in Directory('../$plugin/lib')

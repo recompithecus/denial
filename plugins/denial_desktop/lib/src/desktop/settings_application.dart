@@ -1,11 +1,13 @@
 import 'dart:ui' show Rect;
 
 import 'package:denial_flutter_sdk/applications.dart';
-import 'package:denial_flutter_sdk/environment.dart';
-import 'package:denial_flutter_sdk/state.dart' show denialBridgeProvider;
+import 'package:denial_flutter_sdk/settings_pages.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/reference_shell_controller.dart';
+
+export 'package:denial_flutter_sdk/settings_pages.dart'
+    show launchDenialSettings;
 
 /// Settings is a program of its own, `denial-settings`: the GPUI application
 /// from denial-apps, which the `denial` package installs on the desktop and
@@ -15,19 +17,6 @@ const denialSettingsApplication = 'org.denialwm.Settings';
 
 bool isDenialSettingsApplicationId(String appId) =>
     appId.trim().toLowerCase() == denialSettingsApplication.toLowerCase();
-
-/// A running Settings instance receives the requested page from the new
-/// process. Focusing its window alone would leave the previous page open.
-/// A new window ends the launch transition [launchRequestId] names.
-bool launchDenialSettings(WidgetRef ref, {String? page, int? launchRequestId}) {
-  final binary = ref
-      .read(startupEnvironmentProvider)['DENIAL_SETTINGS_BINARY']
-      ?.trim();
-  return ref.read(denialBridgeProvider).launchApplication(<String>[
-    binary == null || binary.isEmpty ? 'denial-settings' : binary,
-    if (page != null) '--page=$page',
-  ], launchRequestId: launchRequestId);
-}
 
 /// Opens Settings on [page], growing out of [from], in global coordinates,
 /// as an app opens from its home icon. A running Settings grows out of it
