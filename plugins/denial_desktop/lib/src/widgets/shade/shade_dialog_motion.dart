@@ -129,6 +129,7 @@ class ShadeDialogPanel extends StatelessWidget {
       color: color,
       border: border,
       radius: radius,
+      shadows: context.floatingShadow(),
       child: child,
     );
   }
@@ -141,6 +142,7 @@ class _GrowingPanel extends SingleChildRenderObjectWidget {
     required this.color,
     required this.border,
     required this.radius,
+    required this.shadows,
     required super.child,
   });
 
@@ -150,15 +152,18 @@ class _GrowingPanel extends SingleChildRenderObjectWidget {
   final Color border;
   final double radius;
 
+  /// The theme's, round the shape the panel has; none in Denial's own look.
+  final List<BoxShadow> shadows;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrowingPanel(shape, origin, color, border, radius);
+      _RenderGrowingPanel(shape, origin, color, border, radius, shadows);
 
   @override
   void updateRenderObject(
     BuildContext context,
     covariant _RenderGrowingPanel renderObject,
-  ) => renderObject.update(shape, origin, color, border, radius);
+  ) => renderObject.update(shape, origin, color, border, radius, shadows);
 }
 
 class _RenderGrowingPanel extends RenderProxyBox {
@@ -168,6 +173,7 @@ class _RenderGrowingPanel extends RenderProxyBox {
     this._color,
     this._border,
     this._radius,
+    this._shadows,
   );
 
   Animation<double> _shape;
@@ -175,6 +181,7 @@ class _RenderGrowingPanel extends RenderProxyBox {
   Color _color;
   Color _border;
   double _radius;
+  List<BoxShadow> _shadows;
 
   final LayerHandle<ClipRRectLayer> _clip = LayerHandle<ClipRRectLayer>();
   final LayerHandle<OpacityLayer> _fade = LayerHandle<OpacityLayer>();
@@ -185,6 +192,7 @@ class _RenderGrowingPanel extends RenderProxyBox {
     Color color,
     Color border,
     double radius,
+    List<BoxShadow> shadows,
   ) {
     if (shape != _shape) {
       if (attached) {
@@ -197,6 +205,7 @@ class _RenderGrowingPanel extends RenderProxyBox {
     _color = color;
     _border = border;
     _radius = radius;
+    _shadows = shadows;
     markNeedsPaint();
   }
 
@@ -261,6 +270,11 @@ class _RenderGrowingPanel extends RenderProxyBox {
     );
     // Over the tile it comes from, the panel itself comes in first.
     final panel = moving ? (at / 0.2).clamp(0.0, 1.0) : 1.0;
+    if (_shadows.isNotEmpty) {
+      paintSurfaceShadows(context.canvas, shape, [
+        for (final shadow in _shadows) shadow.faded(panel),
+      ]);
+    }
     context.canvas
       ..drawRRect(shape, Paint()..color = _faded(_color, panel))
       ..drawDRRect(
