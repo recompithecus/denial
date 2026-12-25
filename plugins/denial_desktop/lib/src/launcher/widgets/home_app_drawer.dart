@@ -458,66 +458,63 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     );
   }
 
-  Widget _list(
-    List<HomeGridItem> apps,
-    EdgeInsets padding,
-    double rowGap,
-  ) => CustomScrollView(
-    controller: _scroll,
-    physics: _physics,
-    slivers: [
-      DecoratedSliver(
-        decoration: BoxDecoration(
-          // Dark like the wallpaper under home: the labels are white. With
-          // nothing blurred behind it, it hides home instead.
-          color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
-        ),
-        sliver: SliverMainAxisGroup(
-          slivers: [
-            SliverPadding(
-              padding: padding,
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: widget.columns,
-                  mainAxisExtent: HomeGridLayout.minTileHeight,
-                  mainAxisSpacing: rowGap,
-                  crossAxisSpacing: HomeGridLayout.gridGap,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final app = apps[index];
-                    return _ReflowTile(
-                      key: ValueKey(app.id),
-                      motion: _reflowProgress,
-                      offset: () => _reflow.offsetOf(app.id),
-                      scale: () => _reflow.scaleOf(app.id),
-                      child: _DrawerTile(
-                        app: app,
-                        onLaunch: _launch,
-                        onHold: _hold,
-                      ),
-                    );
-                  },
-                  childCount: apps.length,
-                  addRepaintBoundaries: false,
-                  // An app that moves in the list keeps its tile and icon.
-                  findChildIndexCallback: (key) {
-                    final id = (key as ValueKey<String>).value;
-                    final index = apps.indexWhere((app) => app.id == id);
-                    return index < 0 ? null : index;
-                  },
-                ),
-              ),
+  Widget _list(List<HomeGridItem> apps, EdgeInsets padding, double rowGap) =>
+      CustomScrollView(
+        controller: _scroll,
+        physics: _physics,
+        slivers: [
+          DecoratedSliver(
+            decoration: BoxDecoration(
+              // Dark like the wallpaper under home: the labels are white. With
+              // nothing blurred behind it, it hides home instead.
+              color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
             ),
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: SizedBox.shrink(),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverPadding(
+                  padding: padding,
+                  sliver: SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: widget.columns,
+                      mainAxisExtent: HomeGridLayout.minTileHeight,
+                      mainAxisSpacing: rowGap,
+                      crossAxisSpacing: HomeGridLayout.gridGap,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final app = apps[index];
+                        return _ReflowTile(
+                          key: ValueKey(app.id),
+                          motion: _reflowProgress,
+                          offset: () => _reflow.offsetOf(app.id),
+                          scale: () => _reflow.scaleOf(app.id),
+                          child: _DrawerTile(
+                            app: app,
+                            onLaunch: _launch,
+                            onHold: _hold,
+                          ),
+                        );
+                      },
+                      childCount: apps.length,
+                      addRepaintBoundaries: false,
+                      // An app that moves in the list keeps its tile and icon.
+                      findChildIndexCallback: (key) {
+                        final id = (key as ValueKey<String>).value;
+                        final index = apps.indexWhere((app) => app.id == id);
+                        return index < 0 ? null : index;
+                      },
+                    ),
+                  ),
+                ),
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: SizedBox.shrink(),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    ],
-  );
+          ),
+        ],
+      );
 
   /// The apps the search no longer finds, shrinking where they were.
   Widget _leavingTiles() => IgnorePointer(
@@ -544,35 +541,32 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
 
   // The whole layer rides, so its bounds follow the field up and touches
   // reach it over the keyboard.
-  Widget _searchBar(
-    double clearance,
-    double edge,
-    HomeDrawerMetrics metrics,
-  ) => KeyboardRide(
-    clearance: clearance,
-    gap: metrics.aboveKeyboard,
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(edge, 0, edge, clearance),
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: HomeDrawerSearchBar.maxWidth,
-          ),
-          child: Listener(
-            onPointerDown: (event) {
-              if (_pointer == null) _barDown = event.position;
-            },
-            child: HomeDrawerSearchBar(
-              controller: _search,
-              focusNode: _searchFocus,
-              onSubmit: _openFirst,
+  Widget _searchBar(double clearance, double edge, HomeDrawerMetrics metrics) =>
+      KeyboardRide(
+        clearance: clearance,
+        gap: metrics.aboveKeyboard,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(edge, 0, edge, clearance),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: HomeDrawerSearchBar.maxWidth,
+              ),
+              child: Listener(
+                onPointerDown: (event) {
+                  if (_pointer == null) _barDown = event.position;
+                },
+                child: HomeDrawerSearchBar(
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  onSubmit: _openFirst,
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 /// Said under the status bar, clear of the keyboard, when no app answers.
