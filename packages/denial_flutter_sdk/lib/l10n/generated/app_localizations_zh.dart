@@ -5511,6 +5511,87 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeDrawerRecent => '最近';
 
   @override
+  String get homeDrawerSearchAppsAndPhotos => '搜索应用和照片';
+
+  @override
+  String get homeDrawerNothingFound => '未找到应用或照片';
+
+  @override
+  String get homeDrawerClosestMatches => '最接近的结果';
+
+  @override
+  String homeDrawerPhotosIndexing(int done, int total) {
+    return '目前可搜索 $total 张照片中的 $done 张。';
+  }
+
+  @override
+  String homeDrawerPhotosTextAfterCharge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 张新照片中的文字将在下次充电后可搜索。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerPhotosTextReading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '正在读取 $count 张新照片中的文字。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerMoreApps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '另外 $count 个应用',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerMorePhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '另外 $count 张照片',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeDrawerPhoto(String name) {
+    return '照片 $name';
+  }
+
+  @override
+  String homeDrawerPhotoWithText(String name, String word) {
+    return '照片 $name，含文字 $word';
+  }
+
+  @override
+  String homeDrawerPhotoText(String word) {
+    return '文字：$word';
+  }
+
+  @override
+  String get homeDrawerMoreLikeThis => '更多类似照片';
+
+  @override
+  String get homeDrawerOpenWith => '打开方式…';
+
+  @override
+  String get homeDrawerLikeThisPhoto => '与此照片相似';
+
+  @override
+  String get homeDrawerLeaveLikeThis => '退出相似照片';
+
+  @override
   String get homeAppMenuAppInfo => '应用信息';
 
   @override
