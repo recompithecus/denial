@@ -51,6 +51,7 @@ import '../mobile_ui_metrics.dart';
 import 'brightness_range_bar.dart';
 import 'flashlight_detail_surface.dart';
 import 'liquid_range_bar.dart';
+import 'plugin_quick_tile_detail.dart';
 import 'quick_settings_media_tile.dart';
 import 'quick_settings_tiles.dart';
 
@@ -1211,16 +1212,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
           QuickSettingsGridItem(
             id: tile.id,
             span: QuickTileSpan.square,
-            child: QuickTile(
-              key: ValueKey(tile.id),
-              icon: state.icon,
-              title: state.title,
-              subtitle: state.subtitle,
-              active: state.active,
-              enabled: state.enabled,
-              busy: state.busy,
-              onTap: () => tile.activate(ref),
-            ),
+            child: pluginQuickTile(tile, state, ref),
           ),
         );
       }
