@@ -430,6 +430,10 @@ pub(super) fn synchronize_notification_events(
                     server.invoke_default(notification_id, activation_token),
                 )
             }
+            wire::NotificationCommand::Reply {
+                notification_id,
+                text,
+            } => (notification_id, server.reply(notification_id, text)),
         };
         if !queued {
             warn!(
