@@ -52,8 +52,16 @@ final class MobileUiMetrics {
 
   /// Standalone notifications keep the panel shape. Inside the shade the
   /// card, its glass and the list's clipping path follow the quick tiles.
+  /// A theme that sets [ShellNotificationTokens.themeCorners] gives every
+  /// one its notification radius instead, undone from the shade's scale so
+  /// it measures the same on screen everywhere.
   static BorderRadius notificationCorners(BuildContext context) {
     final theme = ShellTheme.of(context);
+    if (MobileNotificationMetrics.of(context).themeCorners) {
+      return BorderRadius.circular(
+        MobileUiMetrics.of(context).visual(theme.notificationRadius),
+      );
+    }
     final shade = context
         .dependOnInheritedWidgetOfExactType<ShadeReferenceGeometry>();
     return shade == null
