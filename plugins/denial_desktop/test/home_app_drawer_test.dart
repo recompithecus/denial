@@ -1,14 +1,16 @@
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
-import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_field.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_drawer_search_bar.dart';
 import 'package:denial_desktop/src/launcher/widgets/launcher_icon.dart';
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
+import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
+import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
@@ -17,16 +19,54 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The shell with the keyboard down, or up when [keyboard].
-class _Shell extends ReferenceShellController {
-  _Shell({this.keyboard = false});
+/// The keyboard in these tests: whole across the view, at its tuned height.
+const OskShape _shape = (split: false, height: 1.0);
 
-  final bool keyboard;
+double _keyboardHeight(Size view) => ReferenceShellMetrics.edgePanelHeight(
+  view,
+  // The initial shell state has no shortcut row.
+  shortcuts: false,
+  shape: _shape,
+);
+
+/// The shell with the keyboard down, or up for the drawer's field and drawn
+/// [keyboard] tall.
+class _Shell extends ReferenceShellController {
+  _Shell({this.keyboard = 0});
+
+  final double keyboard;
 
   @override
-  ReferenceShellState build() => ReferenceShellState.initial(
-    ShellState(windows: const [], windowSnapshotSequence: 0, locked: false),
-  ).copyWith(edgePanelVisible: keyboard);
+  ReferenceShellState build() {
+    reportEdgePanelExtent(keyboard);
+    return ReferenceShellState.initial(
+      ShellState(windows: const [], windowSnapshotSequence: 0, locked: false),
+    ).copyWith(
+      edgePanelVisible: keyboard > 0,
+      keyboardFieldRides: keyboard > 0,
+    );
+  }
+}
+
+/// A plugin that finds a note for every query with an "n" in it.
+class _Notes implements ShellLauncherSource {
+  _Notes(this.opened);
+
+  final List<String> opened;
+
+  @override
+  String get id => 'test.notes';
+
+  @override
+  List<LauncherResult> search(String query) => [
+    if (query.contains('n'))
+      LauncherResult(
+        id: 'note',
+        name: 'Shopping note',
+        buildIcon: (_) => const SizedBox(),
+        onActivate: () => opened.add('note'),
+      ),
+  ];
 }
 
 /// Home with the user's drawer choices.
@@ -88,6 +128,8 @@ Future<GlobalKey> _pumpDrawer(
   List<String> recent = const [],
   void Function(HomeGridItem app)? onLaunch,
   void Function(HomeGridItem app)? onHold,
+  void Function(double velocity)? onDragEnd,
+  Iterable<ShellLauncherSource> sources = const [],
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -97,9 +139,11 @@ Future<GlobalKey> _pumpDrawer(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        referenceShellProvider.overrideWith(() => _Shell(keyboard: keyboard)),
-        launcherSourcesProvider.overrideWithValue(const []),
-        oskSplitProvider.overrideWithValue(false),
+        referenceShellProvider.overrideWith(
+          () => _Shell(keyboard: keyboard ? _keyboardHeight(size) : 0),
+        ),
+        launcherSourcesProvider.overrideWithValue([...sources]),
+        oskShapeProvider.overrideWithValue(_shape),
         homeGridControllerProvider.overrideWith(
           () => _Grid(showLabels: showLabels),
         ),
@@ -133,7 +177,7 @@ Future<GlobalKey> _pumpDrawer(
                     onLaunch: (app, _) => onLaunch?.call(app),
                     onHold: (app, _, _) => onHold?.call(app),
                     onDrag: (_) {},
-                    onDragEnd: (_) {},
+                    onDragEnd: (velocity) => onDragEnd?.call(velocity),
                   ),
                 ],
               ),
@@ -150,7 +194,8 @@ Future<GlobalKey> _pumpDrawer(
 
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(EditableText), text);
-  await tester.pump();
+  // The apps slide to where the search puts them.
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -158,7 +203,7 @@ void main() {
     tester,
   ) async {
     await _pumpDrawer(tester);
-    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final field = tester.getRect(find.byType(HomeDrawerSearchBar));
     expect(field.bottom, lessThan(_upright.height));
     expect(field.top, greaterThan(_upright.height / 2));
   });
@@ -176,15 +221,8 @@ void main() {
 
   testWidgets('with the keyboard up the field stands on it', (tester) async {
     await _pumpDrawer(tester, keyboard: true);
-    final keyboardTop =
-        _upright.height -
-        ReferenceShellMetrics.edgePanelHeight(
-          _upright,
-          // The initial shell state has no shortcut row.
-          shortcuts: false,
-          split: false,
-        );
-    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final keyboardTop = _upright.height - _keyboardHeight(_upright);
+    final field = tester.getRect(find.byType(HomeDrawerSearchBar));
     expect(field.bottom, lessThanOrEqualTo(keyboardTop));
     expect(field.bottom, greaterThan(keyboardTop - 40));
   });
@@ -192,7 +230,7 @@ void main() {
   testWidgets('turned with the keyboard up, a whole row of apps still shows '
       'between the status bar and the field', (tester) async {
     await _pumpDrawer(tester, size: _turned, keyboard: true);
-    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final field = tester.getRect(find.byType(HomeDrawerSearchBar));
     final room = field.top - ReferenceShellMetrics.statusBarHeight;
     // An icon and its name (131) or, failing that, an icon (92).
     expect(room, greaterThanOrEqualTo(92));
@@ -286,10 +324,70 @@ void main() {
       find.descendant(of: pill, matching: find.text('Files')),
       findsOneWidget,
     );
-    final field = tester.getRect(find.byType(HomeDrawerSearchField));
+    final field = tester.getRect(find.byType(HomeDrawerSearchBar));
     final files = tester.getRect(find.text('Files'));
     expect(files.bottom, lessThan(field.top));
     expect(field.top - files.bottom, lessThan(80));
+  });
+
+  testWidgets('what a search finds stands on the keyboard, next to the '
+      'field', (tester) async {
+    await _pumpDrawer(tester, keyboard: true);
+    await _type(tester, 'f');
+    final field = tester.getRect(find.byType(HomeDrawerSearchBar));
+    final files = tester.getRect(find.text('Files'));
+    expect(files.bottom, lessThan(field.top));
+    expect(field.top - files.bottom, lessThan(80));
+  });
+
+  testWidgets('a search and back: every app is where it was', (tester) async {
+    await _pumpDrawer(tester, recent: ['desktop:Maps.desktop']);
+    final before = tester.getRect(find.text('Terminal'));
+    await _type(tester, 'term');
+    expect(tester.getRect(find.text('Terminal')).top, greaterThan(before.top));
+    expect(find.text('Recent'), findsNothing);
+    await _type(tester, '');
+    expect(tester.getRect(find.text('Terminal')), before);
+    expect(find.text('Recent'), findsOneWidget);
+  });
+
+  testWidgets('Back empties the search, then closes the drawer', (
+    tester,
+  ) async {
+    final released = <double>[];
+    await _pumpDrawer(tester, onDragEnd: released.add);
+    await _type(tester, 'term');
+    void back() => tester
+        .widget<MobileBackGestureLayer>(find.byType(MobileBackGestureLayer))
+        .onBack!();
+    back();
+    await tester.pumpAndSettle();
+    expect(find.text('Files'), findsOneWidget);
+    expect(released, isEmpty);
+    back();
+    expect(released.single, greaterThan(0));
+  });
+
+  testWidgets('what the launcher sources find follows the apps, and Enter '
+      'opens it when no app is found', (tester) async {
+    final opened = <String>[];
+    final launched = <String>[];
+    await _pumpDrawer(
+      tester,
+      sources: [_Notes(opened)],
+      onLaunch: (app) => launched.add(app.id),
+    );
+    await _type(tester, 'min');
+    expect(
+      tester.getTopLeft(find.text('Shopping note')).dy,
+      lessThan(tester.getTopLeft(find.text('Terminal')).dy),
+    );
+    await _type(tester, 'note');
+    expect(find.text('Terminal'), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(opened, ['note']);
+    expect(launched, isEmpty);
   });
 
   testWidgets('Enter opens the best match', (tester) async {

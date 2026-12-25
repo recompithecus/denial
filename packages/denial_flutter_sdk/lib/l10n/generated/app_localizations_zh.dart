@@ -345,6 +345,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brightnessTitle => '亮度';
 
   @override
+  String brightnessExtraDim(int percent) {
+    return '超暗 $percent%';
+  }
+
+  @override
   String get celsiusUnit => '°C';
 
   @override
@@ -2779,6 +2784,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWorkspaceSwitchingVertical => '垂直';
 
   @override
+  String get systemBarMore => '更多';
+
+  @override
+  String get systemBarPowerSettings => '电源设置';
+
+  @override
+  String systemBarWorkspacePosition(int active, int total) {
+    return '$active / $total';
+  }
+
+  @override
   String workspaceLabel(int workspace) {
     return 'Workspace $workspace';
   }
@@ -4949,6 +4965,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lockPinAfterRestart => '重启后需输入 PIN 码';
 
   @override
+  String get lockPinAfterFingerprints => '指纹尝试失败次数过多';
+
+  @override
   String get lockEnterPin => '输入 PIN 码';
 
   @override
@@ -5311,6 +5330,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get setupRecoveryDone => '我已写下';
+
+  @override
+  String get setupRecoveryRest => '显示其余数字';
 
   @override
   String setupEncryptionReason(String reason) {

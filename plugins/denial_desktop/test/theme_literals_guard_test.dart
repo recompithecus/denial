@@ -1,6 +1,7 @@
-// Guards the shell theme: a size, a radius or a duration in a widget comes
-// from the theme's tokens (ShellThemeData.tokens, ShellRadii, Motion), not
-// from a literal written at the call site. The literals still in the shell
+// Guards the shell theme: a size, a radius, a duration, a colour, a shadow
+// or a curve in a widget comes from the theme (ShellThemeData.tokens,
+// ShellRadii, Motion, shellColors, ShellThemeElevation), not from a literal
+// written at the call site. The literals still in the shell
 // (outside the token files in lib/src/theme/) are counted per file in
 // theme_literals_allowlist.txt; a file may keep at most its count. Moving a
 // literal onto a token lowers the count, and the test then asks for the
@@ -19,19 +20,36 @@ final _kinds = <String, RegExp>{
   'duration': RegExp(
     r'\bDuration\(\s*(?:microseconds|milliseconds|seconds):\s*[0-9]',
   ),
+  ..._look,
+};
+
+/// The kinds the launcher and the top bar are held to as well.
+final _look = <String, RegExp>{
+  // A colour by its number, or Denial's own scheme by its name. Nothing
+  // drawn (alpha 0) and no easing (linear) are no theme's choice.
+  'colour': RegExp(
+    r'\bColor\(\s*0x(?!00)|\bColor\.from(?:ARGB|RGBO)\(\s*[0-9]|'
+    r'\bShellColorScheme\.(?:dark|light)\b',
+  ),
+  'shadow': RegExp(r'\b(?:Box)?Shadow\(|\belevation:'),
+  // A weight over medium, unless a role lets the theme replace it.
+  'weight': RegExp(r'(?<!Weight\(\s*)FontWeight\.(?:w[6-9]00|bold)\b'),
+  // A hairline drawn whatever the theme does with outlines.
+  'line': RegExp(r'\b(?:Border\.all|BorderSide)\(\s*color:\s*[\w.]*\bhairline'),
+  'curve': RegExp(r'\bCurves\.(?!linear\b)|\bCubic\('),
 };
 
 final _lineComment = RegExp(r'//.*$', multiLine: true);
 final _blockComment = RegExp(r'/\*.*?\*/', dotAll: true);
 
 /// The literals in [source], by kind, comments left out.
-Map<String, int> literalsIn(String source) {
+Map<String, int> literalsIn(String source, [Map<String, RegExp>? kinds]) {
   final code = source
       .replaceAll(_blockComment, '')
       .replaceAll(_lineComment, '');
   return {
-    for (final entry in _kinds.entries)
-      entry.key: entry.value.allMatches(code).length,
+    for (final MapEntry(:key, :value) in (kinds ?? _kinds).entries)
+      if (value.hasMatch(code)) key: value.allMatches(code).length,
   };
 }
 
@@ -39,7 +57,7 @@ Map<String, int> literalsIn(String source) {
 const _tokenDirectory = 'lib/src/theme/';
 
 /// Every widget file's literals, keyed `path kind`.
-Map<String, int> scan(Directory lib) {
+Map<String, int> scan(Directory lib, [Map<String, RegExp>? kinds]) {
   final counts = <String, int>{};
   final files =
       lib
@@ -51,8 +69,8 @@ Map<String, int> scan(Directory lib) {
   for (final file in files) {
     final path = file.path.replaceAll(r'\', '/');
     if (path.startsWith(_tokenDirectory)) continue;
-    literalsIn(file.readAsStringSync()).forEach((kind, count) {
-      if (count > 0) counts['$path $kind'] = count;
+    literalsIn(file.readAsStringSync(), kinds).forEach((kind, count) {
+      counts['$path $kind'] = count;
     });
   }
   return counts;
@@ -78,7 +96,11 @@ String formatAllowlist(Map<String, int> counts) {
 
 void main() {
   test('literal sizes, radii and durations do not grow', () {
-    final counts = scan(Directory('lib'));
+    final counts = {
+      ...scan(Directory('lib')),
+      for (final plugin in ['denial_launcher', 'denial_top_bar'])
+        ...scan(Directory('../$plugin/lib'), _look),
+    };
     final allowlist = File('test/theme_literals_allowlist.txt');
     if (Platform.environment['THEME_LITERALS_UPDATE'] == '1') {
       allowlist.writeAsStringSync(
@@ -91,7 +113,12 @@ void main() {
         '${formatAllowlist(counts)}',
       );
     }
+    // This branch's own rows are in a list of their own, so that the shared
+    // one is not edited by every branch at once.
     final allowed = readAllowlist(allowlist);
+    readAllowlist(File('test/theme_look_allowlist.txt')).forEach((key, most) {
+      if (most > (allowed[key] ?? 0)) allowed[key] = most;
+    });
     final grew = <String>[];
     final shrank = <String>[];
     for (final key in {...counts.keys, ...allowed.keys}) {
@@ -105,8 +132,9 @@ void main() {
       grew,
       isEmpty,
       reason:
-          'New literals: take the size, radius or duration from the theme '
-          '(context.shellTokens, ShellThemeData, ShellRadii, Motion).',
+          'New literals: take the size, radius, duration, colour, shadow, '
+          'curve, weight or line from the theme (context.shellTokens, context.shellColors, '
+          'ShellThemeData, context.floatingShadow, ShellRadii, Motion).',
     );
     // A list without the strict line (a fork's, covering branches merged
     // beside this one) only caps the counts.
@@ -119,6 +147,31 @@ void main() {
     }
   });
 
+  test("a theme's shadow is painted outside its surface", () {
+    // A plain BoxDecoration darkens glass with it.
+    final faults = <String>[];
+    for (final plugin in ['.', '../denial_launcher', '../denial_top_bar']) {
+      for (final file
+          in Directory('$plugin/lib')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((file) => file.path.endsWith('.dart'))) {
+        final source = file.readAsStringSync();
+        for (final use in RegExp(
+          r'boxShadow:[^;]{0,120}?\b(?:floatingShadow|flowShadow)\(',
+        ).allMatches(source)) {
+          final decoration = RegExp(r'\b\w*Decoration\(')
+              .allMatches(source.substring(0, use.start))
+              .last[0];
+          if (decoration != 'ShellSurfaceDecoration(') {
+            faults.add('${file.path}: $decoration');
+          }
+        }
+      }
+    }
+    expect(faults, isEmpty, reason: 'Use ShellSurfaceDecoration.');
+  });
+
   test('the guard sees each kind and skips comments', () {
     const source = '''
       // fontSize: 12, Duration(milliseconds: 90)
@@ -127,7 +180,32 @@ void main() {
       BorderRadius.circular(8); theme.borderRadius(10); theme.radius(3);
       const Duration(milliseconds: 160);
       theme.borderRadius(tokens.radii.chip);
+      // Color(0xff000000)
+      const Color(0xff102030); Color.fromARGB(255, 1, 2, 3);
+      ShellColorScheme.dark.scrim; context.shellColors.scrim;
+      BoxShadow(blurRadius: 4); Shadow(color: c); context.floatingShadow();
+      const Color(0x00000000); Curves.linear;
+      Text('', style: TextStyle(fontWeight: FontWeight.w700));
+      fontWeight: context.nameWeight(FontWeight.w700);
+      Border.all(color: context.shellColors.hairlineSoft); theme.flowBorder();
+      Curves.easeOut; Cubic(0, 0, 1, 1); Motion.standard;
     ''';
-    expect(literalsIn(source), {'size': 1, 'radius': 3, 'duration': 1});
+    expect(literalsIn(source), {
+      'size': 1,
+      'radius': 3,
+      'duration': 1,
+      'colour': 3,
+      'shadow': 2,
+      'weight': 1,
+      'line': 1,
+      'curve': 2,
+    });
+    expect(literalsIn(source, _look), {
+      'colour': 3,
+      'shadow': 2,
+      'weight': 1,
+      'line': 1,
+      'curve': 2,
+    });
   });
 }

@@ -317,7 +317,7 @@ impl Session<'_, '_> {
         }
         let stall = result?;
         for watch in scheduler.drain_ready_fence_watches() {
-            install_ready_fence_watch(event_loop, watch)?;
+            install_ready_fence_watch(event_loop, events, watch)?;
         }
         let Some(stall) = stall else {
             return Ok(false);
@@ -355,9 +355,16 @@ impl Session<'_, '_> {
                 controller.flip_presented(drm, output, blob);
             }
         }
-        let requests = flutter
+        let mut requests = flutter
             .drain_software_dimming_requests()
             .collect::<Vec<_>>();
+        // Extra dim's reset: the shell hears it as it hears its own change.
+        requests.extend(
+            events
+                .extra_dim
+                .take_reset()
+                .map(|output| gamma_control::SoftwareDimmingRequest::Set { output, level: 1.0 }),
+        );
         let powered = scanouts.iter().any(|scanout| scanout.powered);
         let night_changed = events
             .wayland
@@ -522,7 +529,7 @@ impl Session<'_, '_> {
             frame_scheduler.next_tick(output)
         })?;
         for watch in scheduler.drain_ready_fence_watches() {
-            install_ready_fence_watch(event_loop, watch)?;
+            install_ready_fence_watch(event_loop, events, watch)?;
         }
         follow_refresh_switches(scheduler, scanouts, frame_scheduler, bypass_tracker, events);
         // After completions, so a color commit waits for as few flips as
@@ -634,7 +641,7 @@ impl Session<'_, '_> {
             events,
         )?;
         for watch in scheduler.drain_ready_fence_watches() {
-            install_ready_fence_watch(event_loop, watch)?;
+            install_ready_fence_watch(event_loop, events, watch)?;
         }
         let mut published = false;
         loop {
@@ -647,7 +654,7 @@ impl Session<'_, '_> {
                 if let Some(watch) =
                     scheduler.publish_retained_replay(runtime, ready, metadata_revision)?
                 {
-                    install_ready_fence_watch(event_loop, watch)?;
+                    install_ready_fence_watch(event_loop, events, watch)?;
                 }
                 *raster_frames = raster_frames.saturating_add(1);
                 published = true;
@@ -656,7 +663,7 @@ impl Session<'_, '_> {
             let output = ready.output_id;
             let dirty_serial = ready.request.dirty_serial;
             if let Some(watch) = scheduler.publish_ready(runtime, ready, metadata_revision)? {
-                install_ready_fence_watch(event_loop, watch)?;
+                install_ready_fence_watch(event_loop, events, watch)?;
             }
             frame_scheduler.complete_render(output, dirty_serial);
             bypass_tracker.complete_flutter_render(
@@ -680,7 +687,7 @@ impl Session<'_, '_> {
                 events,
             )?;
             for watch in scheduler.drain_ready_fence_watches() {
-                install_ready_fence_watch(event_loop, watch)?;
+                install_ready_fence_watch(event_loop, events, watch)?;
             }
         }
         Ok(())
@@ -815,7 +822,7 @@ impl Session<'_, '_> {
                                     ready,
                                     Some(metadata_revision),
                                 )? {
-                                    install_ready_fence_watch(event_loop, watch)?;
+                                    install_ready_fence_watch(event_loop, events, watch)?;
                                 }
                                 *raster_frames = raster_frames.saturating_add(1);
                             } else {
@@ -879,7 +886,7 @@ impl Session<'_, '_> {
                     events,
                 )?;
                 for watch in scheduler.drain_ready_fence_watches() {
-                    install_ready_fence_watch(event_loop, watch)?;
+                    install_ready_fence_watch(event_loop, events, watch)?;
                 }
             }
             if !flutter_requests.is_empty() {
@@ -1017,7 +1024,7 @@ impl Session<'_, '_> {
                 &mut self.events,
             )?;
             for watch in self.scheduler.drain_ready_fence_watches() {
-                install_ready_fence_watch(self.event_loop, watch)?;
+                install_ready_fence_watch(self.event_loop, &mut self.events, watch)?;
             }
             return Ok(true);
         }
@@ -1108,6 +1115,12 @@ impl Session<'_, '_> {
         if background_maintenance_due {
             synchronize_idle_dpms(scanouts, events, now);
         }
+        // A finger that asked for the PIN lights the screen as the wake key
+        // does, for the keypad.
+        events.wake_key_pressed |= events
+            .authentication
+            .as_ref()
+            .is_some_and(|authentication| authentication.take_fingerprint_pin_wake());
         dpms::synchronize_wake_key(scanouts, events);
         synchronize_power_button(scanouts, events);
         synchronize_fingerprint_display_wake(scanouts, scheduler, events, now);
@@ -1119,7 +1132,7 @@ impl Session<'_, '_> {
             let power_changed =
                 apply_output_power_requests(flutter, scheduler, swapchain, scanouts, events)?;
             for watch in scheduler.drain_ready_fence_watches() {
-                install_ready_fence_watch(event_loop, watch)?;
+                install_ready_fence_watch(event_loop, events, watch)?;
             }
             if power_changed {
                 flutter.invalidate_retained_scenes();

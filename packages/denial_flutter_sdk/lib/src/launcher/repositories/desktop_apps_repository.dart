@@ -254,6 +254,12 @@ class DesktopAppsRepository {
     final keywords = _desktopStringList(
       _localizedDesktopValue(fields, 'Keywords'),
     );
+    final description = [
+      for (final key in const ['GenericName', 'Comment'])
+        if (_localizedDesktopValue(fields, key)?.trim() case final text?
+            when text.isNotEmpty)
+          _unescapeDesktopValue(text),
+    ].join('\n');
 
     return DesktopApp(
       id: id,
@@ -262,10 +268,10 @@ class DesktopAppsRepository {
       desktopPath: file.path,
       categories: categories,
       keywords: keywords,
+      description: description.isEmpty ? null : description,
       icon: icon,
       iconPath: iconPath,
       startupWmClass: fields['StartupWMClass']?.trim(),
-      genericName: _genericName(fields),
       actions: _desktopActions(
         lines,
         _desktopStringList(fields['Actions']),
@@ -312,11 +318,6 @@ class DesktopAppsRepository {
       );
     }
     return List<DesktopAppAction>.unmodifiable(actions);
-  }
-
-  String? _genericName(Map<String, String> fields) {
-    final value = _localizedDesktopValue(fields, 'GenericName')?.trim();
-    return value == null || value.isEmpty ? null : _unescapeDesktopValue(value);
   }
 
   String? _localizedDesktopValue(Map<String, String> fields, String key) {

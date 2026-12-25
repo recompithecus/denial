@@ -239,7 +239,7 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: colors.textPrimary,
                   fontSize: MobileNotificationMetrics.of(context).titleFontSize,
                   fontWeight: MobileNotificationMetrics.of(context).titleWeight,
@@ -386,7 +386,6 @@ class _MediaSeekBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final visual = MobileUiMetrics.of(context).visual;
     final colors = context.shellColors;
-    final accent = ShellTheme.of(context).accent;
     final fraction = length > Duration.zero
         ? (position.inMicroseconds / length.inMicroseconds)
               .clamp(0.0, 1.0)
@@ -424,7 +423,7 @@ class _MediaSeekBar extends StatelessWidget {
                         FractionallySizedBox(
                           alignment: Alignment.centerLeft,
                           widthFactor: fraction,
-                          child: ColoredBox(color: accent),
+                          child: ColoredBox(color: context.shellTheme.level),
                         ),
                       ],
                     ),
@@ -437,7 +436,7 @@ class _MediaSeekBar extends StatelessWidget {
                       dimension: thumb,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: accent,
+                          color: context.shellTheme.level,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -530,15 +529,14 @@ class _MediaCardButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final visual = MobileUiMetrics.of(context).visual;
     final colors = context.shellColors;
-    final accent = ShellTheme.of(context).accentPalette;
     final extent = visual(
       prominent ? MobileMediaMetrics.playControl : MobileMediaMetrics.control,
     );
     final Color color;
     if (!enabled) {
-      color = colors.glyphInactive;
+      color = context.shellTheme.inactiveInk;
     } else if (prominent) {
-      color = accent.onPrimary;
+      color = context.shellTheme.onAction;
     } else {
       color = colors.textPrimary;
     }
@@ -561,11 +559,13 @@ class _MediaCardButton extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: prominent
-                  ? (enabled ? accent.primary : colors.surfaceContainerHighest)
+                  ? (enabled
+                        ? context.shellTheme.action
+                        : colors.surfaceContainerHighest)
                   : null,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: ShellIcon(
               icon,
               color: color,
               size: visual(
@@ -629,11 +629,14 @@ class _MediaCardArtworkFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     return ColoredBox(
-      color: accent.withValues(alpha: 0.18),
+      color: context.shellTheme.wash(0.18),
       child: Center(
-        child: Icon(Icons.music_note_rounded, color: accent, size: size * 0.45),
+        child: ShellIcon(
+          Icons.music_note_rounded,
+          color: context.shellTheme.tint,
+          size: size * 0.45,
+        ),
       ),
     );
   }

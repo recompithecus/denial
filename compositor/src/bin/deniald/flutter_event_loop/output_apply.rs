@@ -629,7 +629,8 @@ impl Session<'_, '_> {
             }
         }
         if let Some(sensor) = &self.sensors.light {
-            automatic_brightness::synchronize(sensor, &self.scanouts, &mut self.events);
+            let extra_dim = extra_dim::synchronize(&self.scanouts, &mut self.events);
+            automatic_brightness::synchronize(sensor, &self.scanouts, &mut self.events, extra_dim);
         }
         if let Some(sensor) = &self.sensors.proximity {
             call_proximity::synchronize(sensor, &self.scanouts, &mut self.events);
@@ -724,7 +725,7 @@ impl Session<'_, '_> {
                 frame_scheduler.mark_output_dirty(output);
             }
             for watch in scheduler.drain_ready_fence_watches() {
-                install_ready_fence_watch(event_loop, watch)?;
+                install_ready_fence_watch(event_loop, events, watch)?;
             }
         }
         if scheduler.has_pending_scanout_work()

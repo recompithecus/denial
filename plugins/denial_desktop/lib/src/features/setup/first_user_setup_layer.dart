@@ -1,4 +1,7 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart'
     show CircularProgressIndicator, Icons;
@@ -26,6 +29,8 @@ import '../mobile/mobile_application_scene.dart'
 import 'fingerprint_text.dart';
 import 'first_user_account.dart';
 
+part 'setup_recovery_key.dart';
+
 /// The device's first start: before it has a person's account, the shell
 /// shows this over everything instead of its lock screen and home, and asks
 /// for the language, time zone, Wi-Fi, the person's name, username and
@@ -50,7 +55,8 @@ class FirstUserSetupLayer extends ConsumerWidget {
       pointerPolicy: ShellPointerPolicy.fullScene,
       keyboardPolicy: ShellKeyboardPolicy.capture,
       compositorPolicy: ShellCompositorPolicy.exclusive,
-      child: _FirstUserSetup(helper: helper),
+      // A password is typed here, and what it says decides about the disk.
+      child: ShellTrustedControls(child: _FirstUserSetup(helper: helper)),
     );
   }
 }
@@ -90,6 +96,8 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
   final _passwordAgain = TextEditingController();
   final _deviceName = TextEditingController();
   final _zoneSearch = TextEditingController();
+
+  FirstUserSystem get _system => ref.read(firstUserSystemProvider);
 
   var _step = _Step.language;
 
@@ -148,6 +156,37 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
 
   /// The recovery key made at its step, shown until the person goes on.
   String? _recoveryKey;
+  final _keyPage = GlobalKey<_RecoveryKeyPageState>();
+
+  /// Every group of it has been on the screen; null before its first frame.
+  bool? _keyRead;
+
+  /// The next group nobody has seen is further up.
+  var _keyBack = false;
+
+  /// Runs while the end of the key has only just come: a second tap on the
+  /// button that showed it must not leave the page, which never comes back.
+  Timer? _keyTurned;
+
+  void _keyLooked({required bool read, required bool back}) {
+    if (_keyRead == true || (read == _keyRead && back == _keyBack)) return;
+    if (read && _keyRead == false) {
+      _keyTurned = Timer(const Duration(milliseconds: 700), () {});
+    }
+    setState(() {
+      _keyRead = read;
+      _keyBack = back;
+    });
+  }
+
+  /// On in the key, and off its page only once all of it was on the screen.
+  void _keyPressed() {
+    if (_keyRead != true) {
+      _keyPage.currentState?.showRest();
+    } else if (!(_keyTurned?.isActive ?? false)) {
+      unawaited(_goOn());
+    }
+  }
 
   /// The fingerprint step's session, opened by the PIN set a step before,
   /// which stays here to open it again when it expires.
@@ -205,6 +244,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     ]) {
       field.dispose();
     }
+    _keyTurned?.cancel();
     _fingerprints?.dispose();
     super.dispose();
   }
@@ -368,7 +408,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
         return;
       case _Step.recovery:
-        unawaited(_recoveryKey == null ? _makeRecoveryKey() : _goOn());
+        _recoveryKey == null ? unawaited(_makeRecoveryKey()) : _keyPressed();
         return;
       case _Step.fingerprint:
         unawaited(_start());
@@ -390,7 +430,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _busy = true;
       _error = null;
     });
-    if (_zone.isNotEmpty) await setFirstUserZone(widget.helper, _zone);
+    if (_zone.isNotEmpty) await _system.setZone(widget.helper, _zone);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -406,7 +446,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _error = null;
     });
     final pin = _pinChosen;
-    final result = await makeFirstUser(
+    final result = await _system.make(
       widget.helper,
       FirstUserAccount(
         username: _username.text,
@@ -463,7 +503,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _busy = true;
       _error = null;
     });
-    final result = await encryptFirstUser(
+    final result = await _system.encrypt(
       widget.helper,
       _accountPin,
       withoutTrustZone: _pinAloneAccepted,
@@ -512,7 +552,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _busy = true;
       _error = null;
     });
-    final made = await makeRecoveryKey(widget.helper);
+    final made = await _system.recoveryKey(widget.helper);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -531,7 +571,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     if (_fingerprintOffered && pin.isNotEmpty) {
       _fingerprintPin = pin;
       ref.read(hapticsServiceProvider).prewarm();
-      _fingerprints = firstUserFingerprints(widget.helper)
+      _fingerprints = _system.fingerprints(widget.helper)
         ..addListener(_fingerprintChanged)
         ..authenticate(pin);
       setState(() {
@@ -562,7 +602,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _error = null;
       _starting = true;
     });
-    final failure = await startFirstUser(widget.helper);
+    final failure = await _system.start(widget.helper);
     if (!mounted || failure == null) return;
     setState(() {
       _busy = false;
@@ -633,14 +673,19 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _Header(
-                                  current: route.indexOf(_step),
-                                  count: route.length,
-                                  backLabel: context.l10n.setupBack,
-                                  showBack: _step.index > 0 && !_accountMade,
-                                  onBack: _busy ? null : _back,
-                                ),
-                                const SizedBox(height: 28),
+                                // The lowest screens keep the room for the key.
+                                if (_recoveryKey == null ||
+                                    MediaQuery.sizeOf(context).height >=
+                                        300) ...[
+                                  _Header(
+                                    current: route.indexOf(_step),
+                                    count: route.length,
+                                    backLabel: context.l10n.setupBack,
+                                    showBack: _step.index > 0 && !_accountMade,
+                                    onBack: _busy ? null : _back,
+                                  ),
+                                  const SizedBox(height: 28),
+                                ],
                                 Expanded(child: _pages(context, animate)),
                                 if (_error case final error?) ...[
                                   const SizedBox(height: 14),
@@ -695,8 +740,8 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     return AnimatedSwitcher(
       duration: animate ? _pageMotion : Duration.zero,
       reverseDuration: animate ? _pageMotion * 0.6 : Duration.zero,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+      switchInCurve: Motion.standard,
+      switchOutCurve: Motion.leave,
       layoutBuilder: (current, previous) =>
           Stack(fit: StackFit.expand, children: [...previous, ?current]),
       transitionBuilder: (child, animation) {
@@ -771,7 +816,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       ),
     };
     final welcome = _step == _Step.language;
-    return Column(
+    final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (welcome)
@@ -794,7 +839,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
           style: ShellText.base.copyWith(
             color: colors.textPrimary,
             fontSize: welcome ? 38 : 30,
-            fontWeight: FontWeight.w700,
+            fontWeight: context.nameWeight(FontWeight.w700),
             height: 1.12,
             letterSpacing: welcome ? -0.8 : -0.4,
           ),
@@ -810,6 +855,20 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
             ),
           ),
         ],
+      ],
+    );
+    if (_recoveryKey case final key? when _step == _Step.recovery) {
+      return _RecoveryKeyPage(
+        key: _keyPage,
+        head: head,
+        digits: key,
+        onLook: _keyLooked,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
         const SizedBox(height: 28),
         Expanded(child: _content(context)),
       ],
@@ -845,10 +904,17 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
       case _Step.recovery:
         return _SetupButton(
-          label: l10n.setupRecoveryDone,
+          label: _keyRead == true
+              ? l10n.setupRecoveryDone
+              : l10n.setupRecoveryRest,
+          icon: _keyRead == true
+              ? null
+              : _keyBack
+              ? Icons.arrow_upward_rounded
+              : Icons.arrow_downward_rounded,
           primary: true,
-          busy: _busy,
-          onPressed: _busy ? null : _goOn,
+          busy: _busy || _keyRead == null,
+          onPressed: _busy || _keyRead == null ? null : _keyPressed,
         );
       default:
     }
@@ -965,7 +1031,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                   _pinFirst == null ? l10n.setupPin : l10n.setupPinAgain,
                   key: ValueKey(_pinFirst == null),
                   textAlign: TextAlign.center,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: colors.textSecondary,
                     fontSize: 15,
                   ),
@@ -1004,10 +1070,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       case _Step.encryption:
         return const SizedBox.shrink();
       case _Step.recovery:
-        return switch (_recoveryKey) {
-          final key? => _RecoveryKey(key),
-          null => const SizedBox.shrink(),
-        };
+        return const SizedBox.shrink();
       case _Step.fingerprint:
         return _fingerprintContent(context);
     }
@@ -1046,7 +1109,6 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     if (session == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     final colors = context.shellColors;
-    final accent = ShellTheme.of(context).accent;
     final status = session.status;
     final statusText = status == null
         ? null
@@ -1062,7 +1124,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                   ? colors.performanceBad
                   : colors.textPrimary,
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.textWeight(FontWeight.w600),
             ),
           );
     if (session.enrolling || _fingerprintAdded) {
@@ -1106,7 +1168,10 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
             statusText ??
             SizedBox.square(
               dimension: 28,
-              child: CircularProgressIndicator(strokeWidth: 3, color: accent),
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: context.shellTheme.tint,
+              ),
             ),
       );
     }
@@ -1288,7 +1353,7 @@ class _SensorRing extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: context.shellTheme.accent, width: 3),
+            border: Border.all(color: context.shellTheme.focusLine, width: 3),
           ),
         ),
       ),
@@ -1355,8 +1420,16 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
-    final rest = context.shellColors.textTertiary.withValues(alpha: 0.4);
+    final theme = context.shellTheme;
+    final ground = [context.shellColors.background];
+    // A step still to come: a mark, neither read nor tapped, that only must
+    // not be gone. The label says how many there are.
+    final rest = theme.fadedInk(
+      context.shellColors.textTertiary,
+      0.4,
+      ground,
+      least: 1.5,
+    );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.cardSettle;
@@ -1369,14 +1442,14 @@ class _Progress extends StatelessWidget {
             if (index > 0) const SizedBox(width: 6),
             AnimatedContainer(
               duration: duration,
-              curve: Curves.easeOutCubic,
+              curve: Motion.standard,
               width: index == current ? 22 : 6,
               height: 6,
               decoration: BoxDecoration(
                 color: index < current
-                    ? accent.withValues(alpha: 0.55)
+                    ? theme.fadedInk(theme.chosenInk, 0.55, ground)
                     : index == current
-                    ? accent
+                    ? theme.chosenInk
                     : rest,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -1398,14 +1471,13 @@ class _HeroIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final palette = theme.accentPalette;
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: BoxDecoration(
-        color: palette.container,
-        borderRadius: theme.borderRadius(20),
-      ),
-      child: Icon(icon, size: 30, color: palette.onContainer),
+    return ShellGlyphPlate(
+      size: 60,
+      glyph: 30,
+      icon: icon,
+      fill: palette.container,
+      ink: palette.onContainer,
+      borderRadius: theme.borderRadius(20),
     );
   }
 }
@@ -1425,7 +1497,7 @@ class _Caption extends StatelessWidget {
         style: ShellText.base.copyWith(
           color: context.shellColors.textSecondary,
           fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontWeight: context.textWeight(FontWeight.w600),
         ),
       ),
     );
@@ -1451,10 +1523,7 @@ class _Island extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.cardColor(colors.chip),
         borderRadius: radius,
-        border: Border.all(
-          color: focused ? theme.accent : colors.hairlineSoft,
-          width: 1.5,
-        ),
+        border: context.shellTheme.flowBorder(focused: focused, width: 1.5),
       ),
       child: ClipRRect(borderRadius: radius, child: child),
     );
@@ -1471,27 +1540,29 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
+    final fill = colors.performanceBad.withValues(alpha: 0.16);
+    Color ink(Color own) => shellInkOn(own, [colors.background, fill]);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: colors.performanceBad.withValues(alpha: 0.16),
+        color: fill,
         borderRadius: theme.borderRadius(14),
         border: Border.all(color: colors.performanceBad.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          ShellIcon(
             Icons.error_outline_rounded,
             size: 20,
-            color: colors.performanceBad,
+            color: ink(colors.performanceBad),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: ShellText.base.copyWith(
-                color: colors.textPrimary,
+                color: ink(colors.textPrimary),
                 fontSize: 14,
                 height: 1.35,
               ),
@@ -1503,12 +1574,19 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The recovery key's eight groups of six digits, two to a line, on an
-/// island; never selectable, so no copy of it stays on the device.
+/// The recovery key's eight groups of six digits, two to a line where they
+/// fit, on an island; never selectable, so no copy of it stays on the device.
 class _RecoveryKey extends StatelessWidget {
-  const _RecoveryKey(this.digits);
+  const _RecoveryKey(this.digits, {required this.keys});
+
+  /// The digits to the island's end, one line to the next, and the foot of a
+  /// line, where a digit has nothing.
+  static const double inset = 18, gap = 10, foot = 4;
 
   final String digits;
+
+  /// One for each group: where it is.
+  final List<GlobalKey> keys;
 
   @override
   Widget build(BuildContext context) {
@@ -1517,29 +1595,34 @@ class _RecoveryKey extends StatelessWidget {
     final style = ShellText.base.copyWith(
       color: colors.textPrimary,
       fontSize: 24,
-      fontWeight: FontWeight.w600,
+      fontWeight: context.nameWeight(FontWeight.w600),
       letterSpacing: 2,
       fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget group(int index) => FittedBox(
+      key: keys[index],
+      fit: BoxFit.scaleDown,
+      child: Text(groups[index], softWrap: false, style: style),
     );
     return Align(
       alignment: Alignment.topCenter,
       child: _Island(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: inset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var line = 0; line < groups.length; line += 2)
                 Padding(
-                  padding: EdgeInsets.only(top: line == 0 ? 0 : 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  padding: EdgeInsets.only(top: line == 0 ? 0 : gap),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 24,
+                    runSpacing: gap,
                     children: [
-                      Text(groups[line], style: style),
-                      if (line + 1 < groups.length) ...[
-                        const SizedBox(width: 24),
-                        Text(groups[line + 1], style: style),
-                      ],
+                      group(line),
+                      if (line + 1 < groups.length) group(line + 1),
                     ],
                   ),
                 ),
@@ -1561,7 +1644,6 @@ class _Starting extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final palette = theme.accentPalette;
     final trimmed = name.trim();
     return Center(
       child: TweenAnimationBuilder<double>(
@@ -1569,7 +1651,7 @@ class _Starting extends StatelessWidget {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 520),
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
         builder: (context, scale, child) =>
             Transform.scale(scale: scale, child: child),
         child: Column(
@@ -1580,21 +1662,21 @@ class _Starting extends StatelessWidget {
               height: 96,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: palette.primary,
+                color: theme.action,
                 shape: BoxShape.circle,
               ),
               child: trimmed.isEmpty
-                  ? Icon(
+                  ? ShellIcon(
                       Icons.person_rounded,
                       size: 48,
-                      color: palette.onPrimary,
+                      color: theme.onAction,
                     )
                   : Text(
                       trimmed.characters.first.toUpperCase(),
                       style: ShellText.base.copyWith(
-                        color: palette.onPrimary,
+                        color: theme.onAction,
                         fontSize: 42,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: context.nameWeight(FontWeight.w700),
                       ),
                     ),
             ),
@@ -1605,7 +1687,7 @@ class _Starting extends StatelessWidget {
               style: ShellText.base.copyWith(
                 color: colors.textPrimary,
                 fontSize: 20,
-                fontWeight: FontWeight.w600,
+                fontWeight: context.nameWeight(FontWeight.w600),
               ),
             ),
             const SizedBox(height: 24),
@@ -1613,7 +1695,7 @@ class _Starting extends StatelessWidget {
               dimension: 22,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: theme.accent,
+                color: context.shellTheme.tint,
               ),
             ),
           ],
@@ -1643,29 +1725,23 @@ class _FingerprintRing extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 420),
-            curve: Curves.easeOutCubic,
+            curve: Motion.standard,
             builder: (context, value, _) => SizedBox.expand(
               child: CircularProgressIndicator(
                 value: value,
                 strokeWidth: 6,
                 strokeCap: StrokeCap.round,
-                color: theme.accent,
+                color: context.shellTheme.tint,
                 backgroundColor: context.shellColors.hairline,
               ),
             ),
           ),
-          Container(
-            width: 132,
-            height: 132,
-            decoration: BoxDecoration(
-              color: palette.container,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.fingerprint_rounded,
-              size: 76,
-              color: palette.onContainer,
-            ),
+          ShellGlyphPlate(
+            size: 132,
+            glyph: 76,
+            icon: Icons.fingerprint_rounded,
+            fill: palette.container,
+            ink: palette.onContainer,
           ),
         ],
       ),
@@ -1735,7 +1811,7 @@ class _SetupFieldState extends State<_SetupField> {
                 child: Row(
                   children: [
                     if (widget.icon case final icon?) ...[
-                      Icon(icon, size: 22, color: colors.textSecondary),
+                      ShellIcon(icon, size: 22, color: colors.textSecondary),
                       const SizedBox(width: 12),
                     ],
                     Expanded(
@@ -1746,10 +1822,10 @@ class _SetupFieldState extends State<_SetupField> {
                             widget.label,
                             style: ShellText.base.copyWith(
                               color: focused
-                                  ? theme.accent
+                                  ? context.shellTheme.focusLine
                                   : colors.textSecondary,
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: context.textWeight(FontWeight.w600),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1771,9 +1847,13 @@ class _SetupFieldState extends State<_SetupField> {
                                 color: colors.textPrimary,
                                 fontSize: 17,
                               ),
-                              cursorColor: theme.accent,
+                              cursorColor: context.shellTheme.caret,
                               backgroundCursorColor: colors.textSecondary,
-                              selectionColor: theme.accentPalette.container,
+                              selectionColor: theme.selectionOn(
+                                theme.accentPalette.container,
+                                ink: colors.textPrimary,
+                                field: colors.chip,
+                              ),
                             ),
                           ),
                         ],
@@ -1835,9 +1915,7 @@ class _ChoiceRow extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: duration,
-          color: selected
-              ? theme.accent.withValues(alpha: 0.10)
-              : const Color(0x00000000),
+          color: selected ? theme.wash(0.10) : const Color(0x00000000),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1858,7 +1936,7 @@ class _ChoiceRow extends StatelessWidget {
                           color: colors.textPrimary,
                           fontSize: 16,
                           fontWeight: selected
-                              ? FontWeight.w600
+                              ? context.nameWeight(FontWeight.w600)
                               : FontWeight.w500,
                         ),
                       ),
@@ -1870,19 +1948,21 @@ class _ChoiceRow extends StatelessWidget {
                       height: 22,
                       decoration: BoxDecoration(
                         color: selected
-                            ? theme.accent
+                            ? theme.action
                             : const Color(0x00000000),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: selected ? theme.accent : colors.textTertiary,
+                          color: selected
+                              ? theme.focusLine
+                              : colors.textTertiary,
                           width: 1.5,
                         ),
                       ),
                       child: selected
-                          ? Icon(
+                          ? ShellIcon(
                               Icons.check_rounded,
                               size: 15,
-                              color: theme.accentPalette.onPrimary,
+                              color: theme.onAction,
                             )
                           : null,
                     ),
@@ -1936,7 +2016,7 @@ class _PressableState extends State<_Pressable> {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : Motion.pill,
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
         child: widget.child,
       ),
     );
@@ -1972,9 +2052,9 @@ class _RoundButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.cardColor(colors.chip),
             shape: BoxShape.circle,
-            border: Border.all(color: colors.hairlineSoft),
+            border: theme.flowBorder(),
           ),
-          child: Icon(icon, size: 22, color: colors.textPrimary),
+          child: ShellBuiltInIcon(icon, size: 22, color: colors.textPrimary),
         ),
       ),
     );
@@ -1985,6 +2065,7 @@ class _SetupButton extends StatelessWidget {
   const _SetupButton({
     required this.label,
     required this.onPressed,
+    this.icon,
     this.primary = false,
     this.busy = false,
   });
@@ -1993,6 +2074,9 @@ class _SetupButton extends StatelessWidget {
   static const double height = 56;
 
   final String label;
+
+  /// Before the label.
+  final IconData? icon;
   final VoidCallback? onPressed;
 
   /// The step's way forward, on the accent; otherwise a smoke pill.
@@ -2003,9 +2087,9 @@ class _SetupButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final palette = theme.accentPalette;
     final enabled = onPressed != null;
-    final foreground = primary ? palette.onPrimary : colors.textPrimary;
+    final foreground = primary ? theme.onAction : colors.textPrimary;
+    final fill = primary ? theme.action : theme.cardColor(colors.chip);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -2033,12 +2117,19 @@ class _SetupButton extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : Motion.pill,
-            opacity: enabled || busy ? 1 : 0.4,
+            opacity: enabled || busy
+                ? 1
+                : theme.fadedButton(
+                    0.4,
+                    ink: foreground,
+                    fill: fill,
+                    ground: colors.background,
+                  ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: primary ? palette.primary : theme.cardColor(colors.chip),
+                color: fill,
                 borderRadius: BorderRadius.circular(height / 2),
-                border: primary ? null : Border.all(color: colors.hairlineSoft),
+                border: primary ? null : theme.flowBorder(),
               ),
               child: SizedBox(
                 height: height,
@@ -2051,14 +2142,30 @@ class _SetupButton extends StatelessWidget {
                             color: foreground,
                           ),
                         )
-                      : Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ShellText.cardTitle.copyWith(
-                            color: foreground,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                      // The label is the button's own already.
+                      : ExcludeSemantics(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (icon case final icon?) ...[
+                                ShellIcon(icon, size: 20, color: foreground),
+                                const SizedBox(width: 8),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.textRoles.cardTitle.copyWith(
+                                    color: foreground,
+                                    fontSize: 16,
+                                    fontWeight: context.nameWeight(
+                                      FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                 ),

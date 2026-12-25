@@ -1,18 +1,26 @@
 import 'dart:async';
+import 'dart:ui' show Color;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../icons/shell_icon_family.dart';
 import '../launcher/launcher_providers.dart';
 import '../settings/settings_controller.dart';
 import '../theme/shell_design_tokens.dart';
+import '../theme/shell_state_style.dart' show ShellSurfaces;
 import '../theme/shell_theme_files.dart';
 import '../theme/shell_theme_watch.dart';
 
 /// The theme the shell shows: the id, and the tokens of its theme file when
-/// it has one. While [searching] nobody has looked for the file yet.
+/// it has one, with what that file makes surfaces of, the icons it brings
+/// and the accent it suggests, which hold without tokens too. While [searching] nobody has
+/// looked for the file yet.
 typedef ShellThemeChoice = ({
   String id,
   ShellDesignTokens? file,
+  ShellSurfaces? surfaces,
+  ShellIconFamily? icons,
+  Color? accent,
   bool searching,
 });
 
@@ -36,14 +44,21 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
   ShellThemeChoice build() {
     _files = ShellThemeFiles(ref.watch(runtimePathsProvider).shellThemeDirs());
     // Every settings change looks again, not only another theme: it is what
-    // finds a file whose change no folder watch can see (a Nix profile
+    // finds a theme whose change no folder watch can see (a Nix profile
     // switch). An unchanged file changes nothing.
     ref.listen(shellSettingsProvider, (_, _) => _look());
     ref.onDispose(_stopWatching);
     final id = _picked;
     final searching = id != ShellDesignTokens.denialId;
     if (searching) scheduleMicrotask(_look);
-    return (id: id, file: null, searching: searching);
+    return (
+      id: id,
+      file: null,
+      surfaces: null,
+      icons: null,
+      accent: null,
+      searching: searching,
+    );
   }
 
   void _stopWatching() {
@@ -71,18 +86,31 @@ class ShellThemeFileController extends Notifier<ShellThemeChoice> {
     if (id == ShellDesignTokens.denialId) {
       // Built in, never a file: nothing to read or to watch.
       _stopWatching();
-      state = (id: id, file: null, searching: false);
+      state = (
+        id: id,
+        file: null,
+        surfaces: null,
+        icons: null,
+        accent: null,
+        searching: false,
+      );
       return;
     }
-    final name = '$id.json';
-    if (_watch?.name != name) {
+    if (_watch?.id != id) {
       _stopWatching();
-      _watch = ShellThemeWatch(_files.folders, name, _look);
+      _watch = ShellThemeWatch(_files.folders, id, _look);
     }
     await _watch?.arm();
     final file = await _files.read(id);
     if (ref.mounted && id == _picked) {
-      state = (id: id, file: file, searching: false);
+      state = (
+        id: id,
+        file: file,
+        surfaces: _files.surfacesOf(id),
+        icons: _files.iconsOf(id),
+        accent: _files.accentOf(id),
+        searching: false,
+      );
     }
   }
 }

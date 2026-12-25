@@ -186,8 +186,8 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
   @override
   Widget build(BuildContext context) {
     final metrics = widget.metrics;
-    final theme = ShellTheme.of(context);
-    final colors = context.shellColors;
+    final theme = context.checkedTheme;
+    final colors = theme.colors;
     final size = AppMenuPanel.sizeOf(context, widget.options, metrics);
     final box = context.findRenderObject();
     final origin = box is RenderBox && box.hasSize
@@ -227,7 +227,7 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
                 explicitChildNodes: true,
                 label: context.l10n.homeAppMenuSemantics(widget.name),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: ShellSurfaceDecoration(
                     borderRadius: shape,
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -237,8 +237,11 @@ class _DesktopAppMenuState extends State<_DesktopAppMenu> {
                         theme.panelColor(colors.panelBackgroundBottom),
                       ],
                     ),
-                    border: Border.all(color: colors.hairline),
-                    boxShadow: metrics.shadow,
+                    border: theme.floatingBorder(metrics.density),
+                    boxShadow: theme.floatingShadow(
+                      metrics.density,
+                      own: metrics.shadow,
+                    ),
                   ),
                   child: ClipRRect(
                     borderRadius: shape,

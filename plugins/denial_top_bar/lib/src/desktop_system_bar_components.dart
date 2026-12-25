@@ -17,7 +17,7 @@ class _ClockModule extends StatelessWidget {
         AnimatedDefaultTextStyle(
           duration: Motion.wallpaperReveal,
           curve: Motion.standard,
-          style: ShellText.systemBarCaption.copyWith(
+          style: context.textRoles.systemBarCaption.copyWith(
             color: accent.captionColor(context.shellTheme),
           ),
           child: Text(context.pluginStrings.shortDate(now)),
@@ -42,7 +42,7 @@ class _ClockModule extends StatelessWidget {
             key: ValueKey<String>(time),
             // The dashboard button's Material resets the inherited text
             // style, so the clock names the bar's value color itself.
-            style: ShellText.systemBarValue.copyWith(
+            style: context.textRoles.systemBarValue.copyWith(
               color: context.shellColors.textPrimary,
             ),
           ),
@@ -159,7 +159,7 @@ class _BatteryModule extends StatelessWidget {
               painter: _BatteryLevelPainter(
                 level: value,
                 charging: status.charging,
-                accent: context.shellTheme.accent,
+                accent: context.shellTheme.meter,
                 outline: accent.captionColor(context.shellTheme),
                 foreground: context.shellColors.textPrimary,
                 cornerRadiusScale: context.shellTheme.cornerRadiusScale,
@@ -214,7 +214,7 @@ class _MeterModule extends StatelessWidget {
         AnimatedDefaultTextStyle(
           duration: Motion.wallpaperReveal,
           curve: Motion.standard,
-          style: ShellText.systemBarCaption.copyWith(
+          style: context.textRoles.systemBarCaption.copyWith(
             color: accent.captionColor(context.shellTheme),
           ),
           child: Text(label),
@@ -225,7 +225,7 @@ class _MeterModule extends StatelessWidget {
             size: const Size(38, 14),
             painter: _SparklinePainter(
               history: series.history,
-              accent: context.shellTheme.accent,
+              accent: context.shellTheme.meter,
             ),
           ),
         ),
@@ -239,19 +239,19 @@ class _MeterModule extends StatelessWidget {
                 text: context.pluginStrings.numberValue(
                   (current * 100).round(),
                 ),
-                style: ShellText.systemBarValue,
+                style: context.textRoles.systemBarValue,
                 children: [
                   TextSpan(
                     text: context.pluginStrings.percentSign,
-                    style: ShellText.systemBarCaption.copyWith(
+                    style: context.textRoles.systemBarCaption.copyWith(
                       color: accent.captionColor(context.shellTheme),
                     ),
                   ),
                 ],
               ),
-              null => const TextSpan(
+              null => TextSpan(
                 text: '–',
-                style: ShellText.systemBarValue,
+                style: context.textRoles.systemBarValue,
               ),
             },
             textAlign: TextAlign.right,
@@ -278,11 +278,11 @@ class _TemperatureValue extends StatelessWidget {
     return Text.rich(
       TextSpan(
         text: context.pluginStrings.numberValue(temperatureC.round()),
-        style: ShellText.systemBarValue,
+        style: context.textRoles.systemBarValue,
         children: [
           TextSpan(
             text: context.pluginStrings.celsiusUnit,
-            style: ShellText.systemBarCaption.copyWith(
+            style: context.textRoles.systemBarCaption.copyWith(
               color: accent.captionColor(context.shellTheme),
             ),
           ),
@@ -319,10 +319,10 @@ class _SystemBarCard extends StatelessWidget {
     final cardFillTop = accent.cardFillTop(theme);
     final cardFill = accent.cardFill(theme);
     final topFill = highlighted
-        ? Color.lerp(cardFillTop, theme.accent, 0.12)!
+        ? Color.lerp(cardFillTop, context.shellTheme.tint, 0.12)!
         : cardFillTop;
     final bottomFill = highlighted
-        ? Color.lerp(cardFill, theme.accent, 0.08)!
+        ? Color.lerp(cardFill, context.shellTheme.tint, 0.08)!
         : cardFill;
     return ShellBackdropBlur(
       blur: theme.effectiveCardOpacity < 1.0,
@@ -344,7 +344,9 @@ class _SystemBarCard extends StatelessWidget {
           ),
           borderRadius: radius,
           border: focused
-              ? Border.all(color: theme.accent.withValues(alpha: 0.78))
+              ? Border.all(
+                  color: context.shellTheme.focusLine.withValues(alpha: 0.78),
+                )
               : null,
         ),
         alignment: Alignment.center,

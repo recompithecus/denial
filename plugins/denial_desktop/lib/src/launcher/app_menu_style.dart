@@ -128,14 +128,16 @@ class AppMenuMetrics {
   final double unit;
 
   /// How far a pressed or focused row's fill stands in from the row on
-  /// every side. Rows touch, so two highlighted neighbours always leave
-  /// twice this between them (11 for a finger, 6 for a pointer).
-  double get highlightInset => unit / 4;
+  /// every side: the theme's, else a quarter of [unit]. Rows touch, so two
+  /// highlighted neighbours always leave twice this between them (11 for a
+  /// finger, 6 for a pointer).
+  double highlightInset(ShellThemeData theme) =>
+      theme.tokens.states.highlightInset?.of(density) ?? unit / 4;
 
   /// The corners of a row's fill in a menu whose corners are [menuRadius]:
   /// it follows the menu's curve, and never drops below 0.55 of it.
-  double highlightRadius(double menuRadius) =>
-      math.max(menuRadius - highlightInset, menuRadius * 0.55);
+  double highlightRadius(ShellThemeData theme, double menuRadius) =>
+      math.max(menuRadius - highlightInset(theme), menuRadius * 0.55);
   final double minWidth;
 
   /// Before the interface roundness; a phone's is the chip radius.

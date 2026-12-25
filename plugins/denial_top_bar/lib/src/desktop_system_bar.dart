@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -5,10 +7,14 @@ import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/panels.dart';
 import 'package:denial_flutter_sdk/services.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_sdk/system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'media_art.dart';
+import 'strip/top_bar_strip.dart';
 
 part 'desktop_system_bar_components.dart';
 part 'desktop_system_bar_media.dart';
@@ -214,27 +220,39 @@ class _SystemTrayStatusModule extends ConsumerWidget {
   }
 }
 
-/// Default bar presentation, supplied entirely by the plugin package.
+/// Default bar presentation, supplied entirely by the plugin package: Denial's
+/// cards, or the strip where the theme picks it.
 class DesktopSystemBar extends StatelessWidget {
   const DesktopSystemBar({
     required this.monitorId,
     required this.side,
     required this.services,
+    this.statusMarks = const [],
     super.key,
   });
   final int monitorId;
   final PanelEdge side;
   final ShellServices services;
 
+  /// Plugins' marks, which only the strip has a place for.
+  final List<ShellStatusMark> statusMarks;
+
   @override
   Widget build(BuildContext context) => ShellServicesScope(
     services: services,
-    child: _DesktopSystemBarContent(
-      monitorId: monitorId,
-      side: side,
-      onOpenPowerSettings: services.openPowerSettings,
-      onOpenDashboard: services.openDashboard,
-    ),
+    child: switch (context.shellTokens.components.topBar) {
+      ShellTopBarShape.cards => _DesktopSystemBarContent(
+        monitorId: monitorId,
+        side: side,
+        onOpenPowerSettings: services.openPowerSettings,
+        onOpenDashboard: services.openDashboard,
+      ),
+      ShellTopBarShape.strip => TopBarStrip(
+        monitorId: monitorId,
+        side: side,
+        marks: statusMarks,
+      ),
+    },
   );
 }
 

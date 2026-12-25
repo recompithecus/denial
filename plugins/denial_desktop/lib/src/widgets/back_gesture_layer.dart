@@ -1,4 +1,4 @@
-import 'package:denial_desktop/src/state/osk_split.dart';
+import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
@@ -81,7 +81,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
         ),
       ),
     );
-    final split = ref.watch(oskSplitProvider);
+    final shape = ref.watch(oskShapeProvider);
     final size = MediaQuery.sizeOf(context);
     final strips = ReferenceShellMetrics.backGestureRects(
       size,
@@ -90,7 +90,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
                 ReferenceShellMetrics.edgePanelHeight(
                   size,
                   shortcuts: shell.shortcuts,
-                  split: split,
+                  shape: shape,
                 )
           : null,
     );
@@ -230,7 +230,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
   }
 
   void _syncRelease() {
-    final t = Curves.easeOutCubic.transform(_release.value);
+    final t = Motion.standard.transform(_release.value);
     if (_committed) {
       // The arrow carries on inward a little while it fades.
       _indicator.set(stretch: _releaseStretch + 0.25 * t, exit: t);
@@ -309,7 +309,7 @@ class _BackIndicatorPainter extends CustomPainter {
     final opacity = ((stretch * 4).clamp(0.0, 1.0)) * (1 - exit);
     if (opacity <= 0) return;
     final armed = indicator.armed;
-    final grow = Curves.easeOutCubic.transform(stretch.clamp(0.0, 1.0));
+    final grow = Motion.standard.transform(stretch.clamp(0.0, 1.0));
     final depth =
         _depth * grow +
         _overshoot * (stretch - 1).clamp(0.0, 1.0).toDouble() +

@@ -81,7 +81,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   late final Animation<double> _pinStageReveal = CurvedAnimation(
     parent: _credentialReveal,
     curve: const Interval(0.18, 1.0, curve: Motion.standard),
-    reverseCurve: const Interval(0.0, 0.72, curve: Curves.easeInCubic),
+    reverseCurve: const Interval(0.0, 0.72, curve: Motion.leave),
   );
   bool _credentialShown = false;
 
@@ -190,7 +190,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
       if (!_dragging) {
         _animateFaceTo(
           target,
-          curve: faceAway ? Curves.easeOutCubic : Motion.standard,
+          curve: faceAway ? Motion.standard : Motion.standard,
         );
       }
     });
@@ -245,6 +245,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         // this change causes tells it again what the pane shows.
         if (next.locked && !(previous?.locked ?? false)) {
           _fingerprintOffered = null;
+        }
+        // After too many wrong fingers a touch opens the PIN entry.
+        if (previous != null &&
+            next.fingerprintPinRequests != previous.fingerprintPinRequests) {
+          _showAuthentication();
         }
         _beginIfIdle(next);
       });
@@ -540,7 +545,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                         !_authenticationVisible &&
                         !authentication.busy &&
                         authentication.resultMessage == null)
-                      _DesktopUnlockPrompt(onBegin: _showAuthentication),
+                      ShellTrustedControls(
+                        child: _DesktopUnlockPrompt(
+                          onBegin: _showAuthentication,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -551,52 +560,65 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                             authentication.busy ||
                             authentication.resultMessage != null
                       : credentialShown && !pinMode))
-                _LockAuthenticationPanel(
-                  desktop: widget.desktop,
-                  state: authentication,
-                  controller: _responseController,
-                  focusNode: _responseFocus,
-                  onSubmit: _submitResponse,
-                  onBegin: () => ref
-                      .read(authenticationProvider.notifier)
-                      .begin(password: _usePassword),
-                  onCancel: _cancelAuthentication,
-                  onSwitchCredential: authentication.pinConfigured
-                      ? () => _switchCredential(password: pinMode)
-                      : null,
-                  usingPin: pinMode,
+                ShellTrustedControls(
+                  child: _LockAuthenticationPanel(
+                    desktop: widget.desktop,
+                    state: authentication,
+                    controller: _responseController,
+                    focusNode: _responseFocus,
+                    onSubmit: _submitResponse,
+                    onBegin: () => ref
+                        .read(authenticationProvider.notifier)
+                        .begin(password: _usePassword),
+                    onCancel: _cancelAuthentication,
+                    onSwitchCredential: authentication.pinConfigured
+                        ? () => _switchCredential(password: pinMode)
+                        : null,
+                    usingPin: pinMode,
+                  ),
                 ),
               if (revealed == _LockCredential.sim)
-                _MobileSimPinStage(
-                  key: const ValueKey<String>('mobile-sim-pin-stage'),
-                  reveal: _pinStageReveal,
-                  interactive: credentialShown,
-                  onLater: ref.read(simPinDeferralProvider.notifier).defer,
+                ShellTrustedControls(
+                  child: _MobileSimPinStage(
+                    key: const ValueKey<String>('mobile-sim-pin-stage'),
+                    reveal: _pinStageReveal,
+                    interactive: credentialShown,
+                    onLater: ref.read(simPinDeferralProvider.notifier).defer,
+                  ),
                 ),
               if (revealed == _LockCredential.pin)
                 _AmbientHidden(
                   opacity: _revealedDock != null
                       ? _ambientHidden
                       : kAlwaysCompleteAnimation,
-                  child: _MobileLockPinStage(
-                    key: const ValueKey<String>('mobile-lock-pin-stage'),
-                    reveal: _pinStageReveal,
-                    interactive: credentialShown,
-                    dock: _revealedDock,
-                    onBegin: () =>
-                        ref.read(authenticationProvider.notifier).begin(),
-                    onCancel: _cancelAuthentication,
-                    onUsePassword: () => _switchCredential(password: true),
+                  child: ShellTrustedControls(
+                    child: _MobileLockPinStage(
+                      key: const ValueKey<String>('mobile-lock-pin-stage'),
+                      reveal: _pinStageReveal,
+                      interactive: credentialShown,
+                      dock: _revealedDock,
+                      onBegin: () =>
+                          ref.read(authenticationProvider.notifier).begin(),
+                      onCancel: _cancelAuthentication,
+                      onUsePassword: () => _switchCredential(password: true),
+                    ),
                   ),
                 ),
               if (widget.authenticationEnabled)
-                _LockFingerprintFeedback(
-                  visible: authentication.fingerprintRejected,
-                  pad: switch (revealed) {
-                    _LockCredential.pin ||
-                    _LockCredential.sim => _revealedDock?.size ?? size,
-                    _ => null,
-                  },
+                ShellTrustedControls(
+                  child: _LockFingerprintFeedback(
+                    // The keypad says it itself.
+                    visible:
+                        authentication.fingerprintRejected &&
+                        !(authentication.fingerprintExhausted &&
+                            credentialShown),
+                    exhausted: authentication.fingerprintExhausted,
+                    pad: switch (revealed) {
+                      _LockCredential.pin ||
+                      _LockCredential.sim => _revealedDock?.size ?? size,
+                      _ => null,
+                    },
+                  ),
                 ),
             ],
           ),

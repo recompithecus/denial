@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/applications.dart' show HomeGridLayout;
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,6 +22,11 @@ class HomeDrawerMetrics {
       theme.tokens.home.drawer,
     );
   }
+
+  /// The drawer is a dark sheet in every appearance, as home is: it takes
+  /// the theme's dark colours.
+  static ShellColorScheme colorsOf(BuildContext context) =>
+      context.shellTokens.colors.dark;
 
   final ShellSpace _space;
   final ShellDrawerTokens _drawer;
@@ -56,7 +62,7 @@ class HomeDrawerMetrics {
   /// (sp-m each).
   double get sectionGap => _space.m;
 
-  /// The "nothing found" line above the field (sp-l).
+  /// Around the "nothing found" line, above the field (sp-l).
   double get emptyTop => _space.l;
 
   /// `label-below` (sp-s): the Recent label to its row.
@@ -97,6 +103,9 @@ class HomeDrawerMetrics {
 
   /// The "nothing found" line.
   TextStyle get emptyText => _drawer.emptyText;
+
+  /// The word over the Recent row.
+  TextStyle get recentText => _drawer.recentText;
 
   // The grid ---------------------------------------------------------------
 

@@ -366,6 +366,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brightnessTitle => 'Brightness';
 
   @override
+  String brightnessExtraDim(int percent) {
+    return 'Extra dim $percent%';
+  }
+
+  @override
   String get celsiusUnit => '°C';
 
   @override
@@ -2907,6 +2912,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWorkspaceSwitchingVertical => 'Vertical';
 
   @override
+  String get systemBarMore => 'More';
+
+  @override
+  String get systemBarPowerSettings => 'Power settings';
+
+  @override
+  String systemBarWorkspacePosition(int active, int total) {
+    return '$active of $total';
+  }
+
+  @override
   String workspaceLabel(int workspace) {
     return 'Workspace $workspace';
   }
@@ -5202,6 +5218,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lockPinAfterRestart => 'PIN required after restart';
 
   @override
+  String get lockPinAfterFingerprints => 'Too many failed fingerprint attempts';
+
+  @override
   String get lockEnterPin => 'Enter PIN';
 
   @override
@@ -5574,6 +5593,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupRecoveryDone => 'I wrote it down';
+
+  @override
+  String get setupRecoveryRest => 'Show the rest';
 
   @override
   String setupEncryptionReason(String reason) {

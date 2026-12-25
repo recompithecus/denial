@@ -78,6 +78,7 @@ class _MobileNotificationCardState extends State<MobileNotificationCard> {
       showActions:
           _expanded ||
           widget.notification.incomingCall ||
+          widget.notification.ringingAlarm ||
           MobileNotificationMetrics.of(context).actionsAlwaysShown,
       onDismiss: _closes(context) ? widget.onDismiss : null,
       onHide: context.shellTokens.closing.words ? widget.onHide : null,
@@ -168,7 +169,7 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
             dimension: metrics.visual(
               MobileNotificationMetrics.of(context).detailsExtent,
             ),
-            child: Icon(
+            child: ShellIcon(
               expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
               color: context.shellColors.textSecondary,
               size: metrics.visual(

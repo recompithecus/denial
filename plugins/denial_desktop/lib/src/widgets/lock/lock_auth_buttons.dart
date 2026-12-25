@@ -21,7 +21,7 @@ class _MobileLockCancelButton extends StatelessWidget {
             style: ShellText.base.copyWith(
               color: context.shellColors.textSecondary,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.nameWeight(FontWeight.w600),
             ),
           ),
         ),
@@ -38,7 +38,6 @@ class _MobileLockSubmitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       button: true,
       label: label,
@@ -47,16 +46,16 @@ class _MobileLockSubmitButton extends StatelessWidget {
         onTap: onPressed,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: accent.primary,
+            color: context.shellTheme.action,
             borderRadius: context.shellTheme.borderRadius(11),
           ),
           child: SizedBox(
             width: 42,
             height: 42,
-            child: Icon(
+            child: ShellBuiltInIcon(
               Icons.arrow_forward_rounded,
               size: 19,
-              color: accent.onPrimary,
+              color: context.shellTheme.onAction,
             ),
           ),
         ),
@@ -64,6 +63,26 @@ class _MobileLockSubmitButton extends StatelessWidget {
     );
   }
 }
+
+/// The phone's password field on its sheet, for the lock and for an app: the
+/// ground showing a little of the sheet, and what is written on the two.
+Color _fieldFill(BuildContext context) =>
+    context.shellColors.background.withValues(alpha: 0.72);
+Color _fieldInk(BuildContext context, Color own) => context.shellTheme.inkOn(
+  own,
+  [context.shellColors.surfaceContainerLow, _fieldFill(context)],
+);
+
+/// The ink of a button that cannot be pressed yet, on [fill] over [sheet]:
+/// the third ink at [share], faint and never gone.
+Color _waitingInk(
+  BuildContext context,
+  Color sheet,
+  Color fill, {
+  double share = 1,
+}) => context.shellTheme.fadedInk(context.shellColors.textTertiary, share, [
+  Color.alphaBlend(fill, sheet.withValues(alpha: 1)),
+], least: 1.8);
 
 class _MobileLockPrimaryButton extends StatelessWidget {
   const _MobileLockPrimaryButton({
@@ -88,7 +107,7 @@ class _MobileLockPrimaryButton extends StatelessWidget {
         onTap: enabled ? onPressed : null,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: enabled ? accent.primary : accent.subtle,
+            color: enabled ? context.shellTheme.action : accent.subtle,
             borderRadius: context.shellTheme.borderRadius(14),
           ),
           child: Padding(
@@ -98,9 +117,13 @@ class _MobileLockPrimaryButton extends StatelessWidget {
               textAlign: TextAlign.center,
               style: ShellText.base.copyWith(
                 color: enabled
-                    ? accent.onPrimary
-                    : context.shellColors.textTertiary,
-                fontWeight: FontWeight.w700,
+                    ? context.shellTheme.onAction
+                    : _waitingInk(
+                        context,
+                        context.shellColors.surfaceContainerLow,
+                        accent.subtle,
+                      ),
+                fontWeight: context.nameWeight(FontWeight.w700),
               ),
             ),
           ),
@@ -137,8 +160,17 @@ class _LockActionButtonState extends State<_LockActionButton> {
     final active = widget.enabled && _highlighted;
     final accent = ShellTheme.of(context).accentPalette;
     final foreground = widget.enabled
-        ? (widget.primary ? accent.onPrimary : context.shellColors.textPrimary)
-        : context.shellColors.textTertiary.withValues(alpha: 0.55);
+        ? (widget.primary
+              ? context.shellTheme.onAction
+              : context.shellColors.textPrimary)
+        : _waitingInk(
+            context,
+            context.shellTheme.panelColor(context.shellColors.panelBackground),
+            widget.primary
+                ? accent.subtle
+                : context.shellColors.surfaceContainerHigh,
+            share: 0.55,
+          );
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -174,21 +206,17 @@ class _LockActionButtonState extends State<_LockActionButton> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: widget.primary
-                  ? (widget.enabled ? accent.primary : accent.subtle)
+                  ? (widget.enabled ? context.shellTheme.action : accent.subtle)
                   : (active
                         ? context.shellColors.surfaceContainerHighest
                         : context.shellColors.surfaceContainerHigh),
               borderRadius: context.shellTheme.borderRadius(16),
-              border: Border.all(
-                color: active
-                    ? accent.primary
-                    : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: active),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(widget.icon, size: 17, color: foreground),
+                ShellBuiltInIcon(widget.icon, size: 17, color: foreground),
                 const SizedBox(width: 7),
                 Flexible(
                   child: Text(
@@ -197,7 +225,7 @@ class _LockActionButtonState extends State<_LockActionButton> {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.base.copyWith(
                       color: foreground,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: context.nameWeight(FontWeight.w800),
                     ),
                   ),
                 ),

@@ -6,31 +6,20 @@ import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:flutter/widgets.dart';
 import 'package:test/test.dart';
 
-HomeGridItem _app(
+DesktopApp _app(
   String name, {
-  String? generic,
+  String? description,
+  List<String> categories = const [],
   List<String> keywords = const [],
-}) => HomeGridItem.app(
-  DesktopApp(
-    id: '${name.toLowerCase().replaceAll(' ', '-')}.desktop',
-    name: name,
-    exec: name,
-    desktopPath: '/usr/share/applications/$name.desktop',
-    categories: const [],
-    keywords: keywords,
-    genericName: generic,
-  ),
+}) => DesktopApp(
+  id: '${name.toLowerCase().replaceAll(' ', '-')}.desktop',
+  name: name,
+  exec: name,
+  desktopPath: '/usr/share/applications/$name.desktop',
+  categories: categories,
+  keywords: keywords,
+  description: description,
 );
-
-LauncherApplication _describe(HomeGridItem app) => LauncherApplication(
-  id: app.id,
-  name: app.app!.name,
-  searchableText: app.app!.searchableText,
-);
-
-List<String> _names(List<HomeGridItem> apps) => [
-  for (final app in apps) app.app!.name,
-];
 
 class _Source implements ShellLauncherSource {
   _Source(this.answer);
@@ -56,98 +45,151 @@ void main() {
   final catalog = [
     _app('Calculator'),
     _app('Files', keywords: ['folder']),
-    _app('Firefox', generic: 'Web Browser'),
+    _app('Firefox', description: 'Web Browser\nBrowse the World Wide Web'),
+    _app('LibreOffice Writer', categories: ['Office']),
     _app('Terminal'),
-    _app('Text Editor', generic: 'Notepad'),
+    _app('Text Editor', description: 'Notepad'),
+  ];
+  final drawer = [
+    for (final app in catalog)
+      DrawerApp(
+        item: HomeGridItem.app(app),
+        name: app.name.toLowerCase(),
+        entry: LauncherSearchEntry(
+          name: app.name,
+          searchableText: app.searchableText,
+          description: app.description ?? '',
+        ),
+      ),
+  ];
+  final desk = LauncherSearchIndex([
+    for (final app in catalog)
+      LauncherApplication(
+        id: app.id,
+        name: app.name,
+        searchableText: app.searchableText,
+        description: app.description ?? '',
+      ),
+  ]);
+
+  List<String> found(String query) => [
+    for (final item in searchDrawerApps(drawer, query)) item.app!.name,
   ];
 
-  late HomeDrawerSearch search;
-  setUp(() => search = HomeDrawerSearch()..index(catalog, _describe));
-  tearDown(() => search.dispose());
-
   test('with nothing typed it shows every app, in name order', () {
-    expect(search.active, isFalse);
-    expect(search.apps, same(catalog));
+    expect(found('  '), [for (final app in catalog) app.name]);
   });
 
   test('typing narrows the apps, best match first', () {
-    search.controller.text = 'te';
-    expect(search.active, isTrue);
-    expect(_names(search.apps), ['Terminal', 'Text Editor']);
-    search.controller.text = 'te ed';
-    expect(_names(search.apps), ['Text Editor']);
+    expect(found('te'), ['Terminal', 'Text Editor', 'LibreOffice Writer']);
+    expect(found('fi'), ['Files', 'Firefox', 'LibreOffice Writer']);
+    expect(found('zzz'), isEmpty);
   });
 
-  test('finds an app by its generic name and keywords', () {
-    search.controller.text = 'browser';
-    expect(_names(search.apps), ['Firefox']);
-    search.controller.text = 'notepad';
-    expect(_names(search.apps), ['Text Editor']);
-    search.controller.text = 'folder';
-    expect(_names(search.apps), ['Files']);
+  test('each word must match, at a word of the name first', () {
+    expect(found('te ed'), ['Text Editor']);
+    expect(found('writer libre'), ['LibreOffice Writer']);
+    expect(found('te firefox'), isEmpty);
   });
 
-  test('tells its listeners at every keystroke', () {
-    var told = 0;
-    search.addListener(() => told++);
-    search.controller.text = 'f';
-    search.controller.text = 'fi';
-    expect(told, 2);
+  test('finds an app by its description and keywords', () {
+    expect(found('browser'), ['Firefox']);
+    expect(found('notepad'), ['Text Editor']);
+    expect(found('folder'), ['Files']);
   });
 
-  test('nothing found is an empty list', () {
-    search.controller.text = 'zzz';
-    expect(search.apps, isEmpty);
+  test('finds what the desktop launcher finds, in the same order', () {
+    for (final query in [
+      ...['f', 'fi', 'te', 'te ed', 'office', 'e', 'r', 'web', 'desktop'],
+      ...['LIBRE', ' text  editor ', 'folder', 'note', 'zzz'],
+    ]) {
+      expect(found(query), [
+        for (final app in desk.match(query)) app.name,
+      ], reason: query);
+    }
   });
 
-  test('adds what the launcher sources find, after the apps', () async {
-    search.sources = [
-      _Source((query) => [_result('$query in notes')]),
+  group('HomeDrawerSearch', () {
+    final hidden = [
+      for (final name in ['Welcome', 'Firefox'])
+        DrawerApp(
+          item: HomeGridItem.app(_app(name)),
+          name: name.toLowerCase(),
+          entry: LauncherSearchEntry(name: name, searchableText: name),
+        ),
     ];
-    search.controller.text = 'fi';
-    expect(search.hits, isEmpty);
-    await pumpEventQueue();
-    expect([for (final hit in search.hits) hit.result.name], ['fi in notes']);
-    expect(_names(search.apps), ['Files', 'Firefox']);
-  });
-
-  test('an answer to an older query never shows', () async {
-    final slow = Completer<List<LauncherResult>>();
-    search.sources = [
-      _Source((query) => query == 'f' ? slow.future : [_result(query)]),
+    List<String> names(HomeDrawerSearch search) => [
+      for (final item in search.apps) item.app!.name,
     ];
-    search.controller.text = 'f';
-    search.controller.text = 'fi';
-    await pumpEventQueue();
-    slow.complete([_result('old')]);
-    await pumpEventQueue();
-    expect([for (final hit in search.hits) hit.result.name], ['fi']);
-  });
 
-  test('clear empties the field and shows every app again', () {
-    search.controller.text = 'fi';
-    search.clear();
-    expect(search.controller.text, isEmpty);
-    expect(search.apps, same(catalog));
-    expect(search.hits, isEmpty);
-  });
+    late HomeDrawerSearch search;
+    setUp(() => search = HomeDrawerSearch()..index(drawer, hidden: hidden));
+    tearDown(() => search.dispose());
 
-  test('reset drops a search still in flight', () async {
-    final slow = Completer<List<LauncherResult>>();
-    search.sources = [_Source((_) => slow.future)];
-    search.controller.text = 'fi';
-    search.reset();
-    slow.complete([_result('late')]);
-    await pumpEventQueue();
-    expect(search.hits, isEmpty);
-    expect(search.active, isFalse);
-  });
+    test('hidden apps come after all others, and only in a search', () {
+      expect(names(search), isNot(contains('Welcome')));
+      search.controller.text = 'e';
+      expect(names(search).last, 'Welcome');
+      expect(search.isHidden(search.apps.last), isTrue);
+      // One the drawer lists too is not hidden.
+      expect(names(search).where((name) => name == 'Firefox'), hasLength(1));
+      expect(search.isHidden(search.apps.first), isFalse);
+    });
 
-  test('a new catalog is searched at once', () {
-    search.controller.text = 'cal';
-    final more = [...catalog, _app('Calendar')]
-      ..sort((a, b) => a.app!.name.compareTo(b.app!.name));
-    search.index(more, _describe);
-    expect(_names(search.apps), ['Calculator', 'Calendar']);
+    test('tells its listeners at every new query', () {
+      var told = 0;
+      search.addListener(() => told++);
+      search.controller.text = 'f';
+      search.controller.text = 'fi';
+      search.controller.text = 'fi ';
+      expect(told, 2);
+    });
+
+    test('adds what the launcher sources find, after the apps', () async {
+      search.sources = [
+        _Source((query) => [_result('$query in notes')]),
+      ];
+      search.controller.text = 'fire';
+      expect(search.hits, isEmpty);
+      await pumpEventQueue();
+      expect(
+        [for (final hit in search.hits) hit.result.name],
+        ['fire in notes'],
+      );
+      expect(names(search), ['Firefox']);
+    });
+
+    test('an answer to an older query never shows', () async {
+      final slow = Completer<List<LauncherResult>>();
+      search.sources = [
+        _Source((query) => query == 'f' ? slow.future : [_result(query)]),
+      ];
+      search.controller.text = 'f';
+      search.controller.text = 'fi';
+      await pumpEventQueue();
+      slow.complete([_result('old')]);
+      await pumpEventQueue();
+      expect([for (final hit in search.hits) hit.result.name], ['fi']);
+    });
+
+    test('reset drops a search still in flight', () async {
+      final slow = Completer<List<LauncherResult>>();
+      search.sources = [_Source((_) => slow.future)];
+      search.controller.text = 'fi';
+      search.reset();
+      slow.complete([_result('late')]);
+      await pumpEventQueue();
+      expect(search.hits, isEmpty);
+      expect(search.active, isFalse);
+      expect(names(search), [for (final app in catalog) app.name]);
+    });
+
+    test('a new catalog is searched at once', () {
+      search.controller.text = 'cal';
+      search.index(drawer.sublist(1), hidden: hidden);
+      expect(names(search), isEmpty);
+      search.index(drawer, hidden: hidden);
+      expect(names(search), ['Calculator']);
+    });
   });
 }

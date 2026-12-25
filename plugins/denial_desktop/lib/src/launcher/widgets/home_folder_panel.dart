@@ -270,7 +270,10 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     if (theme.effectivePanelOpacity >= 1) return panel;
     return Stack(
       fit: StackFit.expand,
-      children: [const HomeFrost(overlay: Color(0x00000000)), panel],
+      children: [
+        const HomeFrost(overlay: Color(0x00000000)),
+        panel,
+      ],
     );
   }
 
@@ -279,7 +282,10 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     final label = _look.label;
     if (label == null) return null;
     return _look.fill == ShellFolderFill.panel
-        ? label.copyWith(color: context.shellColors.panelText, shadows: const [])
+        ? label.copyWith(
+            color: context.shellColors.panelText,
+            shadows: const [],
+          )
         : label.copyWith(
             color: ShellMediaColors.lightForeground,
             shadows: HomeAppTile.labelShadowsOf(context),
@@ -339,6 +345,9 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                 beginRadius:
                     shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                 endRadius: context.shellTheme.scaledRadius(_radius),
+                shadows: _look.fill == ShellFolderFill.panel
+                    ? context.floatingShadow()
+                    : const [],
                 transformChild: false,
                 child: _fill(context, constraints.biggest),
               ),
@@ -382,7 +391,11 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                       shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                   endRadius: context.shellTheme.scaledRadius(_radius),
                   cover: true,
-                  outline: _look.edge ? context.shellColors.hairline : null,
+                  outline: _look.edge
+                      ? context.shellTheme
+                            .floatingSide(ShellDensity.of(context))
+                            .color
+                      : null,
                   child: FadeSnapshot(
                     opacity: _apps,
                     child: label == null

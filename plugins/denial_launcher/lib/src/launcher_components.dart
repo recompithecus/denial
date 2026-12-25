@@ -93,7 +93,7 @@ class _DesktopAppSearchField extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 13),
                 child: Row(
                   children: [
-                    Icon(
+                    ShellIcon(
                       Icons.search_rounded,
                       size: 20,
                       color: context.shellColors.textSecondary,
@@ -128,10 +128,14 @@ class _DesktopAppSearchField extends StatelessWidget {
                               onEditingComplete: () {},
                               onSubmitted: (_) => onSubmit(),
                               style: context.shellTheme.text.base,
-                              cursorColor: accent.primary,
+                              cursorColor: context.shellTheme.caret,
                               backgroundCursorColor:
                                   context.shellColors.textSecondary,
-                              selectionColor: accent.selection,
+                              selectionColor: context.shellTheme.selectionOn(
+                                accent.selection,
+                                ink: context.shellColors.textPrimary,
+                                field: context.shellColors.panelBackground,
+                              ),
                               // Raw shortcuts and text input are separate
                               // channels. Deny control characters in case an IME
                               // commits one.
@@ -153,7 +157,7 @@ class _DesktopAppSearchField extends StatelessWidget {
                             onTap: onClear,
                             child: SizedBox.square(
                               dimension: 28,
-                              child: Icon(
+                              child: ShellIcon(
                                 Icons.close_rounded,
                                 size: 18,
                                 color: context.shellColors.textSecondary,
@@ -176,10 +180,9 @@ class _DesktopAppSearchField extends StatelessWidget {
                       borderRadius: context.shellTheme.borderRadius(
                         ShellRadii.chip,
                       ),
-                      border: Border.all(
-                        color: focusNode.hasFocus
-                            ? accent.primary
-                            : context.shellColors.hairline,
+                      border: context.shellTheme.flowBorder(
+                        focused: focusNode.hasFocus,
+                        own: context.shellColors.hairline,
                       ),
                     ),
                   ),
@@ -202,7 +205,7 @@ class _DesktopAppSearchEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          ShellIcon(
             Icons.search_off_rounded,
             size: 34,
             color: context.shellColors.textTertiary,
@@ -294,15 +297,18 @@ class _DesktopAppTileState extends State<_DesktopAppTile> {
             duration: Motion.tile,
             curve: Motion.standard,
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
+            decoration: theme.highlightFill(
+              ShellDensity.of(context),
               // Keep the idle endpoint in the accent hue so the implicit
               // alpha transition never flashes through neutral grey before
               // reaching the highlighted state.
               color: highlighted
                   ? theme.cardColor(accent.container)
                   : accent.container.withValues(alpha: 0),
-              borderRadius: context.shellTheme.borderRadius(18),
-              border: _selected ? Border.all(color: accent.primary) : null,
+              radius: theme.scaledRadius(18),
+              border: _selected
+                  ? Border.all(color: context.shellTheme.focusLine)
+                  : null,
             ),
             child: Column(
               children: [
