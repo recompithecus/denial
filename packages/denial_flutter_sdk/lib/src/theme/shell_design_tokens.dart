@@ -15,6 +15,7 @@ import 'shell_recents_tokens.dart';
 import 'shell_shade_tokens.dart';
 import 'shell_space_scale.dart';
 import 'shell_state_style.dart';
+import 'shell_top_bar_tokens.dart';
 import 'shell_type_scale.dart';
 
 /// A theme's design tokens: everything about the shell's look that is not a
@@ -43,6 +44,7 @@ class ShellDesignTokens {
     this.lock = ShellLockTokens.denial,
     this.notifications = ShellNotificationTokens.denial,
     this.recents = ShellRecentsTokens.denial,
+    this.topBar = ShellTopBarTokens.denial,
     this.components = ShellComponentTokens.denial,
     this.withoutPackageFonts,
   });
@@ -93,6 +95,9 @@ class ShellDesignTokens {
 
   /// Recents on a phone: the cards' names and fit, and the load under them.
   final ShellRecentsTokens recents;
+
+  /// The desktop's system bar.
+  final ShellTopBarTokens topBar;
 
   /// The shapes of whole parts, each one of the shell's kinds.
   final ShellComponentTokens components;
@@ -168,6 +173,7 @@ class ShellDesignTokens {
     lock: lock ?? this.lock,
     notifications: notifications,
     recents: recents,
+    topBar: topBar,
     components: components,
     withoutPackageFonts: withoutPackageFonts,
   );

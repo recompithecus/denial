@@ -8,6 +8,8 @@ lib/src/color_tuning/color_tuning_panel.dart shadow 1
 lib/src/color_tuning/liquid_color_wheel.dart colour 6
 lib/src/desktop/desktop_workspace_overview_deck.dart line 1
 lib/src/desktop/system_tray_module.dart shadow 1
+lib/src/desktop/system_tray_menu_shape.dart radius 1
+lib/src/desktop/system_tray_menu_shape.dart shadow 1
 lib/src/desktop/window_frames/frame_colors.dart colour 23
 lib/src/diagnostics/glass_benchmark.dart colour 2
 lib/src/features/mobile/mobile_launcher_layer.dart curve 1
@@ -84,3 +86,4 @@ lib/src/widgets/shade/shade_backdrop_scene.dart colour 1
 lib/src/widgets/shade/shade_buttons.dart curve 1
 lib/src/widgets/shade/status_bar.dart curve 2
 lib/src/widgets/system_level_hud.dart curve 1
+../denial_top_bar/lib/src/desktop_system_bar_line_menus.dart shadow 1
