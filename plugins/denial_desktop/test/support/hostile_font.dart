@@ -9,9 +9,15 @@ import 'package:denial_flutter_sdk/themes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _family = 'JetBrains Mono';
-final _honest = File(
-  '../../packages/denial_flutter_sdk/assets/fonts/JetBrainsMono-Regular.ttf',
-);
+
+/// Seen from a plugin's folder, and from dart_shell.
+final _honest = ['../../packages', '../packages']
+    .map(
+      (packages) => File(
+        '$packages/denial_flutter_sdk/assets/fonts/JetBrainsMono-Regular.ttf',
+      ),
+    )
+    .firstWhere((file) => file.existsSync());
 
 /// The theme that the package gives with its lying font, and the same theme
 /// from a file without one, where the family is the system's to find.
