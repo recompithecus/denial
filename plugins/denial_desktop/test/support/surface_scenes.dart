@@ -6,6 +6,7 @@
 // off.
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
 import 'package:denial_desktop/src/launcher/home_drag_controller.dart';
+import 'package:denial_desktop/src/launcher/home_grid_geometry.dart';
 import 'package:denial_desktop/src/launcher/home_interactions.dart';
 import 'package:denial_desktop/src/launcher/home_resize_controller.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
