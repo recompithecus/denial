@@ -27,6 +27,7 @@ final class QuickTileDetail {
     this.sections = const [],
     this.message,
     this.loading = false,
+    this.settingsPageId,
   });
 
   /// The panel's heading, usually the tile's title.
@@ -40,6 +41,11 @@ final class QuickTileDetail {
 
   /// The host shows that the rows are still on their way.
   final bool loading;
+
+  /// The id of the plugin's `ShellSettingsPage` with more about it. The host
+  /// then ends the panel with a More settings button, which closes quick
+  /// settings and opens that page in Settings. Null leaves the button out.
+  final String? settingsPageId;
 }
 
 @immutable

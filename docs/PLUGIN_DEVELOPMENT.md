@@ -681,7 +681,9 @@ A quick tile with more than on and off also implements `ShellQuickTileDetail`
 (`quick_tile_detail.dart`). A long press on the tile then opens a panel that
 the shell draws as it draws Wi-Fi's: the title, a switch that does what a tap
 does, and the rows `watchDetail` returns. Choosing a row calls
-`activateDetailRow` with its id:
+`activateDetailRow` with its id. A panel that names a `ShellSettingsPage` in
+`settingsPageId` ends with More settings, which closes quick settings and
+opens that page in Settings:
 
 ```dart
 @Provides(ShellQuickTile)
@@ -692,6 +694,7 @@ final class VpnTile implements ShellQuickTile, ShellQuickTileDetail {
   QuickTileDetail watchDetail(BuildContext context, WidgetRef ref) =>
       QuickTileDetail(
         title: 'VPN',
+        settingsPageId: 'vpn.settings',
         sections: [
           QuickTileDetailSection(
             title: 'Servers',

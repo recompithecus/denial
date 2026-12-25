@@ -41,7 +41,10 @@ class _PlainTile implements ShellQuickTile {
 }
 
 class _TunnelTile implements ShellQuickTile, ShellQuickTileDetail {
-  const _TunnelTile();
+  const _TunnelTile({this.settingsPage});
+
+  /// The settings page the panel names, if any.
+  final String? settingsPage;
 
   @override
   String get id => 'test.tunnel';
@@ -65,6 +68,7 @@ class _TunnelTile implements ShellQuickTile, ShellQuickTileDetail {
     final tunnel = ref.watch(_tunnel);
     return QuickTileDetail(
       title: 'Tunnel',
+      settingsPageId: settingsPage,
       sections: [
         QuickTileDetailSection(
           title: 'Routes',
@@ -190,6 +194,35 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(container.read(_tunnel).on, isFalse);
     expect(closed, 0);
+    // No settings page, no More settings.
+    expect(find.text('More settings'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('More settings opens the page that the panel names', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    var closed = 0;
+    final opened = <String>[];
+    await tester.pumpWidget(
+      _host(
+        container,
+        PluginQuickTileDetailSurface(
+          tile: const _TunnelTile(settingsPage: 'test.tunnel.settings'),
+          onClose: () => closed++,
+          openSettingsPage: (_, page) => opened.add(page),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('More settings'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(closed, 1);
+    expect(opened, [pluginSettingsPage('test.tunnel.settings')]);
+    expect(opened.single, 'plugin:test.tunnel.settings');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

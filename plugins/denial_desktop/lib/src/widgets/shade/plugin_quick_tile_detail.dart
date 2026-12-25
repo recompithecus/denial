@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/quick_tile_detail.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
+import '../../desktop/settings_application.dart';
 import '../connectivity/mobile_connection_dialog.dart';
 import 'quick_settings_tiles.dart';
 
@@ -30,6 +31,10 @@ QuickTile pluginQuickTile(
       : null,
 );
 
+/// The Settings page id of the plugin page whose `ShellSettingsPage.id` is
+/// [id]: Settings opens that plugin's own page for it.
+String pluginSettingsPage(String id) => 'plugin:$id';
+
 /// Opens [tile]'s panel over the shade, once: a second long press while it
 /// is open keeps the one there.
 void openPluginQuickTileDetail(WidgetRef ref, ShellQuickTile tile) {
@@ -51,16 +56,22 @@ String pluginQuickTileDetailKey(ShellQuickTile tile) =>
 
 /// A plugin tile's panel, drawn as the Wi-Fi and Bluetooth dialogs are: the
 /// title, a switch that does what a tap on the tile does, and the plugin's
-/// rows as wide tiles. It closes itself when the tile leaves quick settings.
+/// rows as wide tiles. With a [QuickTileDetail.settingsPageId] it ends with
+/// More settings, as Wi-Fi's does. It closes itself when the tile leaves
+/// quick settings.
 class PluginQuickTileDetailSurface extends ConsumerWidget {
   const PluginQuickTileDetailSurface({
     required this.tile,
     required this.onClose,
+    this.openSettingsPage = openDenialSettingsPage,
     super.key,
   });
 
   final ShellQuickTile tile;
   final VoidCallback onClose;
+
+  /// Opens a Settings page from the shade.
+  final void Function(WidgetRef ref, String page) openSettingsPage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,6 +86,13 @@ class PluginQuickTileDetailSurface extends ConsumerWidget {
       powered: state.active,
       powerChanging: state.busy,
       onToggle: state.enabled && !state.busy ? () => tile.activate(ref) : null,
+      onMoreSettings: switch (detail.settingsPageId) {
+        final page? => () {
+          onClose();
+          openSettingsPage(ref, pluginSettingsPage(page));
+        },
+        null => null,
+      },
       results: _DetailRows(
         detail: detail,
         onActivate: (row) =>
