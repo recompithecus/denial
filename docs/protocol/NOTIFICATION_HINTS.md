@@ -1,7 +1,7 @@
 # Notification hints
 
 deniald owns `org.freedesktop.Notifications` and advertises `actions`, `body`,
-`icon-static` and `persistence`. A notification stays until the user dismisses
+`icon-static`, `inline-reply` and `persistence`. A notification stays until the user dismisses
 it, the app closes it, or it is evicted. Only `transient` notifications expire;
 a positive `expire_timeout` sets how long the banner stays up.
 
@@ -45,6 +45,24 @@ and the screen wakes when it first shows; the keyboard stays with the lock
 screen. The app has to be running: whoever posts the call starts it. On
 Denial phones Phonewave's `calls-manager` posts both notifications and
 starts the calls app when a call rings while the phone is locked.
+
+## Replies
+
+An action with the key `inline-reply` is a text field on the card, as on KDE:
+its label opens the field, and stands in it while it is empty. What the user
+sends comes back as the signal `NotificationReplied (u id, s text)`. No
+`ActionInvoked` goes with it. A lock screen shows no field.
+
+- The text is never blank, and whole: at most 4096 bytes of UTF-8, and the
+  field takes no more.
+- The words stay with the card until the app has them. deniald sends them only
+  while the app that posted the notification is on the bus.
+- Close the notification or replace it once the words are safe. Within 3
+  seconds without either, deniald closes it, as after any action. One that
+  stays by design (`resident`, or not clearable) stands instead, with an empty
+  field.
+- An app that leaves the bus in those 3 seconds has not taken them. They stay
+  on the card, for the app that replaces it.
 
 ## Messaging apps
 

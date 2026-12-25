@@ -235,3 +235,180 @@ fn actions_leave_notifications_the_user_cannot_clear() {
         ));
     }
 }
+
+/// Notifications as an app sees them, on the private bus that
+/// `tools/denial-pc compositor-test` makes.
+struct App {
+    connection: Connection,
+    signals: zbus::proxy::SignalStream<'static>,
+}
+
+impl App {
+    async fn start() -> Self {
+        let connection = Connection::session().await.unwrap();
+        let signals = Self::proxy(&connection)
+            .await
+            .receive_all_signals()
+            .await
+            .unwrap();
+        Self {
+            connection,
+            signals,
+        }
+    }
+
+    async fn proxy(connection: &Connection) -> zbus::Proxy<'static> {
+        zbus::Proxy::new(connection, SERVICE_NAME, OBJECT_PATH, INTERFACE_NAME)
+            .await
+            .unwrap()
+    }
+
+    async fn notify(&self, action: &str, resident: bool) -> u32 {
+        self.post(0, action, resident).await
+    }
+
+    /// The same notification once more, as an app does that has restarted.
+    async fn update(&self, id: u32) -> u32 {
+        self.post(id, INLINE_REPLY, true).await
+    }
+
+    async fn post(&self, id: u32, action: &str, resident: bool) -> u32 {
+        let hints = HashMap::from([("resident", Value::from(resident))]);
+        let actions = vec![action, "Reply"];
+        let notification = ("app", id, "", "Ann", "Hi", actions, hints, -1i32);
+        let proxy = Self::proxy(&self.connection).await;
+        proxy.call("Notify", &notification).await.unwrap()
+    }
+
+    /// The next signal: its name, the notification, and its words or reason.
+    async fn hears(&mut self) -> (String, u32, String) {
+        use futures_lite::StreamExt;
+        let late = async {
+            async_io::Timer::after(Duration::from_secs(20)).await;
+            panic!("no signal came");
+        };
+        let signal = future::race(self.signals.next(), late).await.unwrap();
+        let name = signal.header().member().unwrap().to_string();
+        let body = signal.body();
+        let (id, rest) = match body.deserialize::<(u32, String)>() {
+            Ok(words) => words,
+            Err(_) => {
+                let (id, reason) = body.deserialize::<(u32, u32)>().unwrap();
+                (id, reason.to_string())
+            }
+        };
+        (name, id, rest)
+    }
+}
+
+/// What the shell hears of: the kind, the notification, how many replies its
+/// app has taken.
+type Shown = (NotificationEventKind, u32, Option<u32>);
+
+fn with_server(test: impl AsyncFnOnce(&NotificationServer, async_channel::Receiver<Shown>)) {
+    if std::env::var_os("DENIAL_NOTIFICATION_TEST_BUS").is_none() {
+        return;
+    }
+    // The bus has room for one server at a time.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|failed| failed.into_inner());
+    let (tell, shown) = async_channel::unbounded();
+    let server = NotificationServer::start(move |event, _: &AtomicBool| {
+        let answered = event.notification.map(|notification| {
+            assert!(event.kind == NotificationEventKind::Added || !notification.alert);
+            notification.answered
+        });
+        let _ = tell.try_send((event.kind, event.notification_id, answered));
+    })
+    .unwrap();
+    async_io::block_on(test(&server, shown));
+}
+
+fn replied(id: u32, words: &str) -> (String, u32, String) {
+    ("NotificationReplied".into(), id, words.into())
+}
+
+fn closed(id: u32, reason: u32) -> (String, u32, String) {
+    ("NotificationClosed".into(), id, reason.to_string())
+}
+
+#[test]
+fn a_reply_reaches_its_app_and_closes_like_an_action() {
+    use NotificationEventKind::{Added, Closed, Replaced};
+    with_server(async |server, shown| {
+        let mut app = App::start().await;
+        let proxy = App::proxy(&app.connection).await;
+        let can: Vec<String> = proxy.call("GetCapabilities", &()).await.unwrap();
+        assert!(can.iter().any(|capability| capability == INLINE_REPLY));
+
+        // One without the action takes no words.
+        let other = app.notify("done", false).await;
+        let id = app.notify(INLINE_REPLY, false).await;
+        assert!(server.reply(other, "Not for you".into()));
+        assert!(server.reply(id, "On my way".into()));
+        assert_eq!(app.hears().await, replied(id, "On my way"));
+        // This app leaves the rest to the server, as KDE's do.
+        assert_eq!(app.hears().await, closed(id, 2));
+
+        // One that stays shows once more, quietly, and takes the next.
+        let stays = app.notify(INLINE_REPLY, true).await;
+        for (taken, words) in ["One", "Two"].into_iter().enumerate() {
+            let taken = Some(taken as u32);
+            while !matches!(shown.recv().await.unwrap(), (_, id, n) if id == stays && n == taken) {}
+            assert!(server.reply(stays, words.into()));
+            assert_eq!(app.hears().await, replied(stays, words));
+        }
+        assert_eq!(shown.recv().await.unwrap(), (Replaced, stays, Some(2)));
+
+        // An app that updates it has the words.
+        assert!(server.reply(stays, "Three".into()));
+        assert_eq!(app.hears().await, replied(stays, "Three"));
+        assert_eq!(app.update(stays).await, stays);
+        assert_eq!(shown.recv().await.unwrap(), (Replaced, stays, Some(3)));
+        assert_eq!(app.update(stays).await, stays);
+        assert_eq!(shown.recv().await.unwrap(), (Replaced, stays, Some(3)));
+
+        // An app that closes it itself is not closed a second time.
+        let own = app.notify(INLINE_REPLY, false).await;
+        assert!(server.reply(own, "Four".into()));
+        assert_eq!(app.hears().await, replied(own, "Four"));
+        let _: () = proxy.call("CloseNotification", &(own,)).await.unwrap();
+        assert_eq!(app.hears().await, closed(own, 3));
+        async_io::Timer::after(REPLY_GRACE + Duration::from_secs(1)).await;
+        let rest = std::iter::from_fn(|| shown.try_recv().ok()).collect::<Vec<_>>();
+        assert_eq!(rest, [(Added, own, Some(0)), (Closed, own, None)]);
+    });
+}
+
+/// The user's words are safe with the shell for as long as the notification
+/// stands, so it stands until somebody has them.
+#[test]
+fn a_reply_that_nobody_takes_closes_nothing() {
+    with_server(async |server, shown| {
+        let app = App::start().await;
+        let id = app.notify(INLINE_REPLY, false).await;
+        assert_eq!(shown.recv().await.unwrap().1, id);
+        drop(app);
+        let mut others = App::start().await;
+        async_io::Timer::after(Duration::from_millis(200)).await;
+        // Its app is gone.
+        assert!(server.reply(id, "On my way".into()));
+        // This one dies with the words in hand.
+        let app = App::start().await;
+        let next = app.notify(INLINE_REPLY, false).await;
+        assert_eq!(shown.recv().await.unwrap().1, next);
+        assert!(server.reply(next, "On my way".into()));
+        assert_eq!(others.hears().await, replied(next, "On my way"));
+        drop(app);
+        async_io::Timer::after(REPLY_GRACE + Duration::from_secs(1)).await;
+        assert!(shown.try_recv().is_err(), "both still stand");
+        // The app is back and shows both again. That it does so says nothing
+        // about words that the one before it had.
+        let app = App::start().await;
+        for id in [id, next] {
+            assert_eq!(app.update(id).await, id);
+            let replaced = NotificationEventKind::Replaced;
+            assert_eq!(shown.recv().await.unwrap(), (replaced, id, Some(0)));
+        }
+    });
+}
