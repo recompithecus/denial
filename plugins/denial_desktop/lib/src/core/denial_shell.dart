@@ -340,6 +340,7 @@ class _ProfileScene extends StatelessWidget {
               child: ShellSecureStage(
                 useConfiguredLockAnimation:
                     policyProfile == ReferenceShellProfile.desktop,
+                themedUnlock: true,
                 scene: ShellOverlayHost(
                   child: Stack(
                     fit: StackFit.expand,

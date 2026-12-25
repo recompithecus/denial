@@ -295,6 +295,7 @@ class _HistoryAppGroup extends ConsumerWidget {
     required this.expanded,
     required this.preview,
     required this.interactive,
+    required this.onDismissed,
     super.key,
   });
 
@@ -302,6 +303,9 @@ class _HistoryAppGroup extends ConsumerWidget {
   final bool expanded;
   final NotificationPreviewMode preview;
   final bool interactive;
+
+  /// It has gone, and was this tall.
+  final ValueChanged<double> onDismissed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -325,7 +329,16 @@ class _HistoryAppGroup extends ConsumerWidget {
         groupedBackdrop: true,
         cachedBackdrop: true,
         onDismissGroup: interactive && group.clearable
-            ? () => controller.dismissGroupFromHistory(group.key)
+            ? () {
+                final height = context.size!.height;
+                controller.dismissGroupFromHistory(group.key);
+                // One that keeps what can't be cleared stays.
+                if (!ref
+                    .read(desktopNotificationsProvider)
+                    .hasGroup(group.key)) {
+                  onDismissed(height);
+                }
+              }
             : null,
         onDismissRow: (record) =>
             controller.dismissFromHistory(record.notification.id),

@@ -270,7 +270,10 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     if (theme.effectivePanelOpacity >= 1) return panel;
     return Stack(
       fit: StackFit.expand,
-      children: [const HomeFrost(overlay: Color(0x00000000)), panel],
+      children: [
+        const HomeFrost(overlay: Color(0x00000000)),
+        panel,
+      ],
     );
   }
 
@@ -279,7 +282,10 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
     final label = _look.label;
     if (label == null) return null;
     return _look.fill == ShellFolderFill.panel
-        ? label.copyWith(color: context.shellColors.panelText, shadows: const [])
+        ? label.copyWith(
+            color: context.shellColors.panelText,
+            shadows: const [],
+          )
         : label.copyWith(
             color: ShellMediaColors.lightForeground,
             shadows: HomeAppTile.labelShadowsOf(context),
