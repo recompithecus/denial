@@ -8,6 +8,11 @@ mixin _DenialBridgeSoundAndLight {
   BridgeFlashlightClient get _flashlight;
 
   Stream<DenialCallVolume> get callVolumes => _audio.callVolumes;
+  DenialCallVolumeSnapshot? get currentCallVolume => _audio.currentCallVolume;
+  Stream<DenialCallVolumeSnapshot> get callVolumeSnapshots =>
+      _audio.callVolumeSnapshots;
+  Stream<DenialRingVolume> get ringVolumes => _audio.ringVolumes;
+  Stream<DenialRingVolume> get alarmVolumes => _audio.alarmVolumes;
   Stream<DenialAudioState> get audioStates => _audio.audioStates;
 
   Stream<List<DenialAudioStream>> get audioStreamStates =>
@@ -63,6 +68,14 @@ mixin _DenialBridgeSoundAndLight {
   Future<double?> readAudioLevel() => _audio.readAudioLevel();
 
   void setCallVolume(int step) => _audio.setCallVolume(step);
+
+  void readCallVolume() => _audio.readCallVolume();
+
+  void setAnyCallVolume(int step) => _audio.setAnyCallVolume(step);
+
+  void setRingVolume(int percent) => _audio.setRingVolume(percent);
+
+  void setAlarmVolume(int percent) => _audio.setAlarmVolume(percent);
 
   void setAudioLevel(int percent, {required int requestSerial}) =>
       _audio.setAudioLevel(percent, requestSerial: requestSerial);
