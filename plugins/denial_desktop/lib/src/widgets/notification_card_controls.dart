@@ -41,6 +41,11 @@ class _NotificationActivatorState extends State<_NotificationActivator> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onActivate,
         child: DecoratedBox(
+          // An opaque card (the theme's opaque tiers) would hide a ring drawn
+          // under it: there the ring goes over the card.
+          position: ShellTheme.of(context).tokens.states.opaqueTiers
+              ? DecorationPosition.foreground
+              : DecorationPosition.background,
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
             border: _focused
