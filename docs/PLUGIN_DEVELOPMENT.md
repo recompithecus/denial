@@ -717,6 +717,19 @@ final class VpnTile implements ShellQuickTile, ShellQuickTileDetail {
 }
 ```
 
+A tile that is a way into its page, and not a switch, calls
+`openPluginSettingsPage` (`settings_pages.dart`) with the page's id in
+`activate`. Quick settings closes and Settings opens at the page, also when it
+runs already:
+
+```dart
+@override
+void activate(WidgetRef ref) => openPluginSettingsPage(ref, 'vpn.settings');
+```
+
+A shell of its own overrides `settingsPageOpenerProvider` to put its surfaces
+away first.
+
 ## Offer options in Settings
 
 Declare each option once, list it on a `ShellSettingsPage`, and watch it where it
