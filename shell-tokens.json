@@ -1590,6 +1590,9 @@
       "d": 1.0
     }
   },
+  "shell": {
+    "destructive": "#d2453b"
+  },
   "user": {
     "accentSource": "custom",
     "customAccentColor": "#d0bcff",
