@@ -136,6 +136,9 @@ let
     "docs/man"
     "docs/PLUGIN_DEVELOPMENT.md"
     "packaging/arch/denial-portal.service"
+    "packaging/arch/denial-files-portal.service"
+    "packaging/arch/denial-files.portal"
+    "packaging/arch/org.freedesktop.impl.portal.desktop.denial-files.service"
     "packaging/denial-protect-session"
     "packaging/denial-protect@.service"
     "packaging/denial-protect.rules"
@@ -213,6 +216,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       $out/lib/systemd/user/denial-portal.service
     substituteInPlace $out/lib/systemd/user/denial-portal.service \
       --replace-fail 'ExecStart=/usr/bin/denial-portal' "ExecStart=$out/bin/denial-portal"
+    install -Dm644 ${packageSrc}/packaging/arch/denial-files-portal.service \
+      $out/lib/systemd/user/denial-files-portal.service
+    substituteInPlace $out/lib/systemd/user/denial-files-portal.service \
+      --replace-fail 'ExecStart=/usr/bin/denial-portal' "ExecStart=$out/bin/denial-portal"
 
     install -Dm755 ${packageSrc}/packaging/denial-suspend-mode \
       $out/lib/systemd/system-sleep/denial-suspend-mode
@@ -243,6 +250,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       $out/share/xdg-desktop-portal/denial-portals.conf
     install -Dm644 ${packageSrc}/packaging/arch/denial.portal \
       $out/share/xdg-desktop-portal/portals/denial.portal
+    install -Dm644 ${packageSrc}/packaging/arch/denial-files.portal \
+      $out/share/xdg-desktop-portal/portals/denial-files.portal
     install -Dm644 ${packageSrc}/packaging/denial-protect.rules \
       $out/share/polkit-1/rules.d/50-denial-protect.rules
     install -Dm755 ${packageSrc}/packaging/denial-protect-session \
@@ -260,6 +269,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service
     substituteInPlace \
       $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service \
+      --replace-fail '/usr/bin/denial-portal' "$out/bin/denial-portal"
+    install -Dm644 \
+      ${packageSrc}/packaging/arch/org.freedesktop.impl.portal.desktop.denial-files.service \
+      $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial-files.service
+    substituteInPlace \
+      $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial-files.service \
       --replace-fail '/usr/bin/denial-portal' "$out/bin/denial-portal"
 
     install -Dm644 ${packageSrc}/packaging/arch/xdg-desktop-portal-wlr-Denial \
