@@ -284,6 +284,7 @@ pub struct SystemCommandHandler {
     restart_requested: bool,
     screenshot_requested: Option<ScreenshotRequest>,
     screenshot_cancelled: Option<NonZeroU64>,
+    screenshot_prepared: Option<NonZeroU64>,
 }
 
 impl SystemCommandHandler {
@@ -301,6 +302,7 @@ impl SystemCommandHandler {
             restart_requested: false,
             screenshot_requested: None,
             screenshot_cancelled: None,
+            screenshot_prepared: None,
         }
     }
 
@@ -334,11 +336,13 @@ impl SystemCommandHandler {
                 debug!(?request, "Flutter shell requested an atlas screenshot");
             }
             Request::ScreenshotPrepared(request_id) => {
-                // Shells and plugins built before the compositor kept the
-                // cursor out of screenshots itself still send this.
+                // The shell's overlays are out of the way of this screenshot.
+                // Shells built before the compositor kept the cursor out of
+                // screenshots itself send it too; it only lets the shot go.
+                self.screenshot_prepared = Some(request_id);
                 debug!(
                     request_id = request_id.get(),
-                    "ignored a screenshot preparation; the compositor holds the cursor back"
+                    "Flutter prepared for a screenshot"
                 );
             }
             Request::CancelScreenshot(request_id) => {
@@ -501,6 +505,10 @@ impl SystemCommandHandler {
 
     pub fn take_screenshot_requested(&mut self) -> Option<ScreenshotRequest> {
         self.screenshot_requested.take()
+    }
+
+    pub fn take_screenshot_prepared(&mut self) -> Option<NonZeroU64> {
+        self.screenshot_prepared.take()
     }
 
     pub fn take_screenshot_cancelled(&mut self) -> Option<NonZeroU64> {
