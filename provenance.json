@@ -1,8 +1,8 @@
 {
- "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "02613a0ea30ee543b4823e0b6c0cfd133c93bd53", "short": "02613a0e", "branch": "integration/2026-12-25-02613a0ea30e", "tag": null, "subject": "Write integration status"},
- "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "dce3b15a303e428ac2e86887e8d6dfc8bc4f4e55", "short": "dce3b15a", "branch": "integration", "tag": "integration/2026-12-23-dce3b15a303e", "subject": "Write integration status"},
- "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "dade15a4ceb8225df9e60d6d89e44d4479fa1b34", "short": "dade15a4", "branch": "main", "tag": null, "subject": "Read the destructive colour from the exports; App menu: how the web differs"},
- "generated": "2026-12-25T08:34Z",
+ "denial": {"repo": "recompithecus/denial", "url": "https://github.com/recompithecus/denial", "commit": "bf4403d6dfb37bfaacb6938d6e2668fb685c422d", "short": "bf4403d6", "branch": "integration/2026-12-25-bf4403d6dfb3", "tag": null, "subject": "Write integration status"},
+ "nutus": {"repo": "recompithecus/nutus", "url": "https://github.com/recompithecus/nutus", "commit": "12cddace5f231dae1d473a206c30272659ad1a38", "short": "12cddace", "branch": "integration", "tag": "integration/2026-12-25-12cddace5f23", "subject": "Write integration status"},
+ "themes": {"repo": "simonwjackson/acceptance", "url": "https://github.com/simonwjackson/acceptance", "commit": "9eb0061ad9d5d735982f7c6fbe20656ffe3a26d7", "short": "9eb0061a", "branch": "main", "tag": null, "subject": "Notifications: corners R everywhere, the chevron on the words' line"},
+ "generated": "2026-12-25T12:01Z",
  "host": "GitHub Actions",
  "flutter": "Flutter 3.50.3 • channel [user-branch] • https://github.com/denialwm/flutter.git",
  "glassDocSha256": "6fefaef5dfa9b0e08aef84d804f2331aa8c7fa67de7c557a3933e1451ec4a9a2"
