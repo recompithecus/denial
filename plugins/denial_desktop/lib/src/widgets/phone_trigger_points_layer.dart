@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -185,12 +186,12 @@ class _PhoneTriggerPointsLayerState
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: accent.container.withValues(alpha: 0.7),
-              border: Border.all(color: accent.primary, width: 2),
+              border: Border.all(color: context.shellTheme.focusLine, width: 2),
             ),
             child: Center(
               child: Text(
                 side == 0 ? 'L' : 'R',
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: accent.onContainer,
                   fontSize: 22,
                 ),
@@ -235,8 +236,10 @@ class _TriggerEditorButton extends StatelessWidget {
                 ? accent.container
                 : context.shellColors.surfaceContainerHigh,
             borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              own: primary
+                  ? context.shellTheme.actionLine
+                  : context.shellColors.hairline,
             ),
           ),
           child: Padding(
@@ -244,13 +247,13 @@ class _TriggerEditorButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 20, color: foreground),
+                ShellIcon(icon, size: 20, color: foreground),
                 const SizedBox(width: 8),
                 Text(
                   label,
                   style: ShellText.base.copyWith(
                     color: foreground,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.nameWeight(FontWeight.w600),
                   ),
                 ),
               ],

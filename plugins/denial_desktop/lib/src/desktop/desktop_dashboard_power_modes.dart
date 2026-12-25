@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -45,7 +47,6 @@ class _DesktopPowerModesCard extends ConsumerWidget {
     final systemEnabled = modes.systemAvailable && !modes.systemChanging;
     final pboEnabled = modes.pboAvailable && !modes.pboChanging;
     final gpuEnabled = modes.gpuAvailable && !modes.gpuChanging;
-    final accent = ShellTheme.of(context).accent;
     final l10n = context.l10n;
 
     return DashboardCard(
@@ -54,7 +55,11 @@ class _DesktopPowerModesCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.tune_rounded, size: 21, color: accent),
+              ShellIcon(
+                Icons.tune_rounded,
+                size: 21,
+                color: context.shellTheme.tint,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -123,7 +128,7 @@ class _DesktopPowerModesCard extends ConsumerWidget {
               children: [
                 _PowerModeOption(
                   semanticLabel: l10n.desktopPboSilent,
-                  icon: Icons.bedtime_rounded,
+                  icon: ShellIcons.powerQuiet,
                   selected: modes.pboProfile == DesktopPboProfile.silent,
                   busy:
                       modes.pboChanging &&
@@ -264,7 +269,7 @@ class _PowerModeRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.shellColors.surfaceContainer,
             borderRadius: context.shellTheme.borderRadius(15),
-            border: Border.all(color: context.shellColors.hairlineSoft),
+            border: context.shellTheme.flowBorder(),
           ),
           child: Padding(
             padding: const EdgeInsets.all(3),
@@ -358,7 +363,7 @@ class _PowerModeOptionState extends State<_PowerModeOption> {
                   : ShellMediaColors.transparentDark,
               borderRadius: context.shellTheme.borderRadius(12),
               border: _focused
-                  ? Border.all(color: accent.primary, width: 1.5)
+                  ? Border.all(color: context.shellTheme.focusLine, width: 1.5)
                   : null,
             ),
             child: widget.busy
@@ -366,14 +371,14 @@ class _PowerModeOptionState extends State<_PowerModeOption> {
                     padding: const EdgeInsets.all(8),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent.primary,
+                      color: context.shellTheme.tint,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: !widget.enabled
-                        ? context.shellColors.glyphInactive
+                        ? context.shellTheme.inactiveInk
                         : widget.selected
                         ? selectedForeground
                         : context.shellColors.textSecondary,

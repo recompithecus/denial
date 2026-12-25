@@ -6,7 +6,6 @@ import 'dart:math';
 
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/themes.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -266,29 +265,7 @@ void main() {
           'states': {'opaqueTiers': true},
         })!,
       );
-      final rect = rectOf(digitKeys()[8]);
-      final board = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(surfaceBoard),
-      );
-      final contrast = await tester.runAsync(() async {
-        final image = await board.toImage();
-        final bytes = (await image.toByteData())!;
-        var least = 1.0, most = 0.0;
-        for (var y = rect.top.ceil() + 12; y < rect.bottom - 12; y++) {
-          for (var x = rect.left.ceil() + 24; x < rect.right - 24; x++) {
-            final at = (y * image.width + x) * 4;
-            final light = Color.fromARGB(
-              255,
-              bytes.getUint8(at),
-              bytes.getUint8(at + 1),
-              bytes.getUint8(at + 2),
-            ).computeLuminance();
-            least = min(least, light);
-            most = max(most, light);
-          }
-        }
-        return (most + 0.05) / (least + 0.05);
-      });
+      final contrast = await drawnContrast(tester, digitFace(digitKeys()[8]));
       expect(contrast, greaterThan(4.5), reason: '$section');
       while (tester.takeException() != null) {}
       await settleSurface(tester);

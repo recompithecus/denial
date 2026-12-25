@@ -49,7 +49,7 @@ class _NotificationActivatorState extends State<_NotificationActivator> {
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
             border: _focused
-                ? Border.all(color: ShellTheme.of(context).accent, width: 1.5)
+                ? Border.all(color: context.shellTheme.focusLine, width: 1.5)
                 : null,
           ),
           child: widget.child,
@@ -122,21 +122,21 @@ class _NotificationActionButtonState extends State<_NotificationActionButton> {
             : resting,
         borderRadius: radius,
         border: _focused
-            ? Border.all(color: theme.accent)
+            ? Border.all(color: context.shellTheme.focusLine)
             : widget.mobile &&
                   theme.transparencyMode == ShellTransparencyMode.glass
             ? null
-            : Border.all(color: context.shellColors.hairlineSoft),
+            : context.shellTheme.flowBorder(),
       ),
       child: TrimmedEllipsisText(
         widget.label,
         maxLines: 1,
-        style: ShellText.cardTitle.copyWith(
+        style: context.textRoles.cardTitle.copyWith(
           fontSize: widget.fontSize,
           color: widget.textColor,
           fontWeight: widget.textColor != null
               ? MobileNotificationMetrics.of(context).actionWeight
-              : FontWeight.w600,
+              : context.nameWeight(FontWeight.w600),
         ),
       ),
     );
@@ -306,7 +306,12 @@ class _NotificationIconButton extends StatefulWidget {
     required this.onPressed,
     this.visualScale = 1,
     this.tertiary = false,
+    this.removes = false,
   });
+
+  /// Whether a tap deletes or removes something at once: then no theme draws
+  /// the icon.
+  final bool removes;
 
   final String label;
   final IconData icon;
@@ -327,6 +332,11 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final glyph =
+        MobileNotificationMetrics.of(context).dismissIcon * widget.visualScale;
+    final ink = widget.tertiary
+        ? context.shellColors.textTertiary
+        : context.shellColors.textSecondary;
     return Semantics(
       button: true,
       label: widget.label,
@@ -368,18 +378,12 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
                     widget.visualScale,
               ),
               border: _focused
-                  ? Border.all(color: ShellTheme.of(context).accent)
+                  ? Border.all(color: context.shellTheme.focusLine)
                   : null,
             ),
-            child: Icon(
-              widget.icon,
-              size:
-                  MobileNotificationMetrics.of(context).dismissIcon *
-                  widget.visualScale,
-              color: widget.tertiary
-                  ? context.shellColors.textTertiary
-                  : context.shellColors.textSecondary,
-            ),
+            child: widget.removes
+                ? ShellBuiltInIcon(widget.icon, size: glyph, color: ink)
+                : ShellIcon(widget.icon, size: glyph, color: ink),
           ),
         ),
       ),

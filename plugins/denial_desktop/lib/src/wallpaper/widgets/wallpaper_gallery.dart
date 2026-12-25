@@ -275,7 +275,6 @@ class _WallpaperGalleryTileState extends State<_WallpaperGalleryTile> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final label = wallpaperCandidateLabel(context, widget.candidate);
     final source = wallpaperCandidateImageProvider(widget.candidate);
     final image = source == null
@@ -304,10 +303,9 @@ class _WallpaperGalleryTileState extends State<_WallpaperGalleryTile> {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: borderRadius,
-                border: Border.all(
-                  color: widget.current || _hovered
-                      ? accent.primary
-                      : context.shellColors.hairline,
+                border: context.shellTheme.flowBorder(
+                  focused: widget.current || _hovered,
+                  own: context.shellColors.hairline,
                   width: widget.current ? 3.0 : 1.0,
                 ),
               ),

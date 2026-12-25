@@ -148,7 +148,7 @@ class _BluetoothUnnamedSwitch extends StatelessWidget {
               ),
               CupertinoSwitch(
                 value: value,
-                activeTrackColor: context.shellTheme.accentPalette.primary,
+                activeTrackColor: context.shellTheme.accentInk,
                 inactiveTrackColor: context.shellColors.panelText.withValues(
                   alpha: 0.24,
                 ),
@@ -191,7 +191,6 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
   Widget build(BuildContext context) {
     final device = widget.device;
     final enabled = !device.blocked && !widget.busy;
-    final accent = ShellTheme.of(context).accent;
     final l10n = context.l10n;
     final status = device.blocked
         ? l10n.bluetoothBlocked
@@ -288,19 +287,19 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainer,
               borderRadius: context.shellTheme.borderRadius(16),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   _deviceIcon(device.icon),
                   size: 23,
                   color: device.connected
-                      ? context.shellTheme.accentPalette.onContainer
+                      ? context.shellTheme.onGlyph(
+                          context.shellTheme.accentPalette.onContainer,
+                        )
                       : device.blocked
-                      ? context.shellColors.glyphInactive
+                      ? context.shellTheme.inactiveInk
                       : context.shellColors.textPrimary,
                 ),
                 const SizedBox(width: 11),
@@ -313,7 +312,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                         device.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ShellText.cardTitle.copyWith(
+                        style: context.textRoles.cardTitle.copyWith(
                           color: device.connected
                               ? context.shellTheme.accentPalette.onContainer
                               : null,
@@ -332,7 +331,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                                     .onContainerSecondary
                               : context.shellColors.textTertiary,
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: context.textWeight(FontWeight.w600),
                         ),
                       ),
                     ],
@@ -340,6 +339,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                 ),
                 if (!device.paired)
                   _BluetoothInlineButton(
+                    on: device.connected,
                     label: l10n.bluetoothPairDevice(device.name),
                     icon: Icons.link_rounded,
                     enabled: enabled,
@@ -347,6 +347,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                   ),
                 if (device.paired) ...[
                   _BluetoothInlineButton(
+                    on: device.connected,
                     label: device.trusted
                         ? l10n.bluetoothStopTrustingDevice(device.name)
                         : l10n.bluetoothTrustDevice(device.name),
@@ -357,6 +358,7 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     onPressed: widget.onToggleTrust,
                   ),
                   _BluetoothInlineButton(
+                    on: device.connected,
                     label: l10n.bluetoothRemoveDevice(device.name),
                     icon: Icons.delete_outline_rounded,
                     enabled: enabled,
@@ -369,11 +371,15 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     dimension: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent,
+                      color: !device.connected
+                          ? context.shellTheme.tint
+                          : context.shellTheme.inkOn(context.shellTheme.tint, [
+                              context.shellTheme.accentPalette.container,
+                            ]),
                     ),
                   )
                 else
-                  Icon(
+                  ShellIcon(
                     device.connected
                         ? Icons.link_off_rounded
                         : Icons.chevron_right_rounded,

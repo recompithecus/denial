@@ -7,9 +7,12 @@ import 'dart:io';
 import 'package:denial_flutter_sdk/applications.dart' show RuntimePaths;
 import 'package:denial_flutter_sdk/src/theme/shell_theme_files.dart';
 import 'package:denial_flutter_sdk/src/theme/shell_theme_watch.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/themes.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/theme_fields.dart';
 
 String _file({
   Object? id = 'quiet',
@@ -52,6 +55,98 @@ void main() {
   tearDown(() {
     debugPrint = print;
     root.deleteSync(recursive: true);
+  });
+
+  test('surfaces stand beside the sections, for a file of either', () async {
+    void write(Map<String, Object?> more, {bool shell = true}) =>
+        file().writeAsStringSync(
+          jsonEncode({
+            'format': 1,
+            'id': 'quiet',
+            if (shell) 'shell': _base(6) else 'apps': <String, Object?>{},
+            ...more,
+          }),
+        );
+    write({'surfaces': 'opaque'});
+    final opaque = (await files.read('quiet'))!;
+    expect(opaque.surfaces, ShellSurfaces.opaque);
+    write({'surfaces': 'opaque', 'name': 'Quiet'});
+    expect(identical(await files.read('quiet'), opaque), isTrue);
+    write({'surfaces': 'glass'});
+    final glass = (await files.read('quiet'))!;
+    expect(glass.surfaces, ShellSurfaces.glass);
+    expect(glass.radii.base, 6);
+    expect(log, isEmpty);
+
+    // A wrong one refuses the theme, whichever section it has.
+    for (final wrong in ['frosted', true, 1, <String>[]]) {
+      write({'surfaces': wrong});
+      expect(identical(await files.read('quiet'), glass), isTrue);
+      write({'surfaces': wrong}, shell: false);
+      expect(identical(await files.read('quiet'), glass), isTrue);
+      expect(files.surfacesOf('quiet'), ShellSurfaces.glass);
+    }
+    expect(log, hasLength(8));
+    expect(log, everyElement(contains('surfaces')));
+
+    // The apps' alone: no tokens, and still what surfaces are made of.
+    write({
+      'surfaces': 'opaque',
+      'suggests': {'accent': '#a9bfd8'},
+    }, shell: false);
+    expect(await files.read('quiet'), isNull);
+    expect(files.surfacesOf('quiet'), ShellSurfaces.opaque);
+    expect(files.accentOf('quiet'), const Color(0xffa9bfd8));
+
+    // Where it was once is no field any more.
+    log.clear();
+    file().writeAsStringSync(_file(shell: {..._base(6), 'surfaces': 'opaque'}));
+    expect((await files.read('quiet'))?.surfaces, isNull);
+    expect(files.surfacesOf('quiet'), isNull);
+    expect(log.single, contains('shell.surfaces'));
+  });
+
+  test("a file's surfaces apply to the theme the build has", () {
+    const built = ShellDesignTokens(
+      id: 'quiet',
+      radii: ShellRadiusScale(base: 21),
+    );
+    final catalog = ShellThemeCatalog(const [built]);
+    final made = catalog.resolve('quiet', surfaces: ShellSurfaces.opaque);
+    expect(made.surfaces, ShellSurfaces.opaque);
+    final fields = fieldsOf(made)..remove('surfaces');
+    expect(fields, fieldsOf(built)..remove('surfaces'));
+    expect(
+      identical(catalog.resolve('quiet', surfaces: ShellSurfaces.opaque), made),
+      isTrue,
+    );
+    // Its own tokens go first, and Denial's own look is never touched.
+    const file = ShellDesignTokens(id: 'quiet');
+    expect(
+      catalog.resolve('quiet', file: file, surfaces: ShellSurfaces.glass),
+      same(file),
+    );
+    expect(
+      catalog.resolve('denial', surfaces: ShellSurfaces.glass),
+      same(ShellDesignTokens.denial),
+    );
+    expect(
+      catalog.resolve('apps-only', surfaces: ShellSurfaces.glass).surfaces,
+      ShellSurfaces.glass,
+    );
+  });
+
+  test('a compiled theme written as a file reads back whole', () async {
+    const compiled = ShellDesignTokens(
+      id: 'quiet',
+      surfaces: ShellSurfaces.opaque,
+      radii: ShellRadiusScale(base: 21),
+    );
+    file().writeAsStringSync(
+      jsonEncode(ShellThemeFile.fileOf(compiled, name: 'Quiet')),
+    );
+    expect(fieldsOf((await files.read('quiet'))!), fieldsOf(compiled));
+    expect(log, isEmpty);
   });
 
   test('the folders are the data dirs in order, without relative ones', () {
@@ -102,6 +197,8 @@ void main() {
       _file(format: '1'),
       _file(id: 'other'),
       _file(id: null),
+      _file(more: {'name': 3}),
+      _file(more: {'name': null}),
       _file(shell: 3),
       _file(shell: null),
       _file(shell: {'radii': 3}),
@@ -232,6 +329,45 @@ void main() {
     expect(log, isEmpty);
   });
 
+  test(
+    'a theme suggests an accent, and that alone changes no tokens',
+    () async {
+      Map<String, Object?> suggests(Object? value) => {'suggests': value};
+      file().writeAsStringSync(
+        _file(shell: _base(6), more: suggests({'accent': '#c7b7fa'})),
+      );
+      final tokens = await files.read('quiet');
+      expect(files.accentOf('quiet'), const Color(0xffc7b7fa));
+      file().writeAsStringSync(
+        _file(shell: _base(6), more: suggests({'accent': '#ffa9bfd8'})),
+      );
+      expect(identical(await files.read('quiet'), tokens), isTrue);
+      expect(files.accentOf('quiet'), const Color(0xffa9bfd8));
+      // An alpha has no place in an accent, and a wrong one refuses the file.
+      for (final wrong in [
+        {'accent': '#80a9bfd8'},
+        {'accent': 'mist'},
+        '#a9bfd8',
+        null,
+      ]) {
+        file().writeAsStringSync(_file(shell: _base(7), more: suggests(wrong)));
+        expect(identical(await files.read('quiet'), tokens), isTrue);
+        expect(files.accentOf('quiet'), const Color(0xffa9bfd8));
+      }
+      expect(log, hasLength(4));
+      log.clear();
+      file().writeAsStringSync(
+        _file(shell: _base(7), more: suggests({'wallpaper': 1})),
+      );
+      expect((await files.read('quiet'))?.radii.base, 7);
+      expect(files.accentOf('quiet'), isNull);
+      expect(log.single, contains('suggests.wallpaper'));
+      file().deleteSync();
+      await files.read('quiet');
+      expect(files.accentOf('quiet'), isNull);
+    },
+  );
+
   test('the same content gives the same instance', () async {
     file().writeAsStringSync(_file(shell: _base(6)));
     final first = await files.read('quiet');
@@ -276,7 +412,7 @@ void main() {
     late ShellThemeWatch watch;
 
     ShellThemeWatch follow(List<String> folders) =>
-        watch = ShellThemeWatch(folders, 'quiet.json', () => changes++);
+        watch = ShellThemeWatch(folders, 'quiet', () => changes++);
 
     /// Waits for a change, then arms again as the shell does.
     Future<void> changed() async {
@@ -423,7 +559,7 @@ void main() {
       Process.runSync('chmod', ['311', home.path]);
       addTearDown(() => Process.runSync('chmod', ['755', home.path]));
       var looks = 0;
-      watch = ShellThemeWatch([home.path], 'quiet.json', () {
+      watch = ShellThemeWatch([home.path], 'quiet', () {
         looks++;
         unawaited(watch.arm());
       });

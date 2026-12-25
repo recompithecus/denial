@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -62,10 +64,10 @@ class AppMenuPanel extends StatelessWidget {
   }
 
   static TextStyle labelStyle(BuildContext context, AppMenuMetrics metrics) =>
-      DefaultTextStyle.of(context).style.copyWith(
+      ShellCheckedControls.textOf(context).copyWith(
         fontSize: metrics.label,
         fontWeight: FontWeight.w500,
-        color: context.shellColors.textPrimary,
+        color: context.checkedTheme.colors.textPrimary,
         decoration: TextDecoration.none,
         height: 1.2,
       );
@@ -73,7 +75,7 @@ class AppMenuPanel extends StatelessWidget {
   /// The space above the first row and below the last: the theme's
   /// floating-panel padding.
   static double paddingOf(BuildContext context, AppMenuMetrics metrics) =>
-      context.shellTheme.space(metrics.density).panelPad;
+      context.checkedTheme.space(metrics.density).panelPad;
 
   /// The menu's size: wide enough for its longest label, the armed
   /// Uninstall's included, so arming never resizes it.
@@ -91,7 +93,9 @@ class AppMenuPanel extends StatelessWidget {
         final painter = TextPainter(
           text: TextSpan(
             text: labelOf(l10n, option, armed: armed, metrics: metrics),
-            style: style,
+            style: option.kind == AppMenuOptionKind.uninstall
+                ? ShellTrustedControls.textOf(context, style)
+                : style,
           ),
           textDirection: Directionality.of(context),
           textScaler: scaler,
@@ -115,13 +119,15 @@ class AppMenuPanel extends StatelessWidget {
         paddingOf(context, metrics) * 2 +
         options.length * metrics.row +
         (shortcuts > 0 && shortcuts < options.length ? metrics.separator : 0);
-    return Size(width.ceilToDouble(), height);
+    // Long words in a theme's large type are cut, not the menu's side.
+    final room = MediaQuery.sizeOf(context).width - 16;
+    return Size(math.min(width.ceilToDouble(), room), height);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.shellColors;
+    final colors = context.checkedTheme.colors;
     final children = <Widget>[];
     for (final (index, option) in options.indexed) {
       final previous = index == 0 ? null : options[index - 1];
@@ -134,24 +140,30 @@ class AppMenuPanel extends StatelessWidget {
           ),
         );
       }
-      children.add(
-        _AppMenuRow(
-          key: ValueKey(option),
-          option: option,
-          label: labelOf(
-            l10n,
-            option,
-            armed: armed && option.destructive,
-            metrics: metrics,
-          ),
-          metrics: metrics,
+      final row = _AppMenuRow(
+        option: option,
+        label: labelOf(
+          l10n,
+          option,
           armed: armed && option.destructive,
-          focused: focused == index,
-          appIconPath: appIconPath,
-          onTap: () => onChoose(option),
-          onHover: onFocus == null
-              ? null
-              : (hovered) => onFocus!(hovered ? index : null),
+          metrics: metrics,
+        ),
+        metrics: metrics,
+        armed: armed && option.destructive,
+        focused: focused == index,
+        appIconPath: appIconPath,
+        onTap: () => onChoose(option),
+        onHover: onFocus == null
+            ? null
+            : (hovered) => onFocus!(hovered ? index : null),
+      );
+      // "Tap to uninstall" is a question: no font of a theme's asks it.
+      children.add(
+        KeyedSubtree(
+          key: ValueKey(option),
+          child: option.kind == AppMenuOptionKind.uninstall
+              ? ShellTrustedControls(child: row)
+              : row,
         ),
       );
     }
@@ -168,7 +180,6 @@ class AppMenuPanel extends StatelessWidget {
 
 class _AppMenuRow extends StatefulWidget {
   const _AppMenuRow({
-    super.key,
     required this.option,
     required this.label,
     required this.metrics,
@@ -217,23 +228,30 @@ class _AppMenuRowState extends State<_AppMenuRow> {
         child: LauncherIcon(iconPath: action.iconPath ?? widget.appIconPath),
       );
     }
+    final ink = widget.armed
+        ? const Color(0xffffffff)
+        : context.checkedTheme.fadedInk(
+            context.checkedTheme.colors.textSecondary,
+            1,
+            _under,
+          );
     return SizedBox(
       width: metrics.icon,
-      child: Icon(
-        _glyph,
-        size: metrics.glyph,
-        color: widget.armed
-            ? const Color(0xffffffff)
-            : context.shellColors.textSecondary,
-      ),
+      child: widget.option.kind == AppMenuOptionKind.uninstall
+          ? ShellBuiltInIcon(_glyph, size: metrics.glyph, color: ink)
+          : ShellIcon(_glyph, size: metrics.glyph, color: ink),
     );
   }
+
+  /// What the row's label and glyph lie on: its fill, on either end of the
+  /// panel.
+  List<Color> _under = const [];
 
   @override
   Widget build(BuildContext context) {
     final metrics = widget.metrics;
-    final ink = context.shellColors.panelText;
-    final states = context.shellTokens.states;
+    final ink = context.checkedTheme.colors.panelText;
+    final states = context.checkedTheme.tokens.states;
     // In a floating panel a press is lit by the veil, a pointer's focus by
     // the hover ink: there is no tier above the panel to step up to.
     final fill = widget.armed
@@ -246,7 +264,15 @@ class _AppMenuRowState extends State<_AppMenuRow> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMenuStyle.arm;
-    final style = AppMenuPanel.labelStyle(context, metrics);
+    final colors = context.checkedTheme.colors;
+    _under = [
+      for (final end in [colors.panelBackground, colors.panelBackgroundBottom])
+        Color.alphaBlend(fill, end.withValues(alpha: 1)),
+    ];
+    final label = AppMenuPanel.labelStyle(context, metrics);
+    final style = label.copyWith(
+      color: context.checkedTheme.fadedInk(label.color!, 1, _under),
+    );
     return Semantics(
       button: true,
       label: widget.label,
@@ -265,7 +291,9 @@ class _AppMenuRowState extends State<_AppMenuRow> {
               fit: StackFit.expand,
               children: [
                 Padding(
-                  padding: EdgeInsets.all(metrics.highlightInset),
+                  padding: EdgeInsets.all(
+                    metrics.highlightInset(context.checkedTheme),
+                  ),
                   child: AnimatedContainer(
                     duration: duration,
                     curve: Motion.standard,
@@ -273,7 +301,8 @@ class _AppMenuRowState extends State<_AppMenuRow> {
                       color: fill,
                       borderRadius: BorderRadius.circular(
                         metrics.highlightRadius(
-                          context.shellTheme.scaledRadius(metrics.baseRadius),
+                          context.checkedTheme,
+                          context.checkedTheme.scaledRadius(metrics.baseRadius),
                         ),
                       ),
                     ),

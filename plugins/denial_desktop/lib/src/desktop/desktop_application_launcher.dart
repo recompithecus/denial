@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:denial_flutter_sdk/applications.dart';
@@ -160,11 +162,7 @@ class _DesktopApplicationLauncherHostState
     if (_results[id] case final result?) return result.buildIcon(context);
     if (_localApps[id] case final app?) {
       return ExcludeSemantics(
-        child: Icon(
-          app.icon,
-          size: 46,
-          color: context.shellTheme.accentPalette.primary,
-        ),
+        child: ShellIcon(app.icon, size: 46, color: context.shellTheme.tint),
       );
     }
     return DeferredAppIcon(iconPath: _desktopApps[id]?.iconPath);
