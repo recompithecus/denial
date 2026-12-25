@@ -13,6 +13,7 @@ import '../state/desktop_window_switcher.dart';
 import '../state/desktop_visibility.dart';
 import '../state/input_deck.dart';
 import '../state/osk_shape.dart';
+import '../state/osk_app_scale.dart';
 import '../state/osk_strip_halves.dart';
 import '../state/reference_shell_metrics.dart';
 
@@ -98,6 +99,7 @@ class _DesktopInputLayoutPublisherState
     );
     ref.watch(oskShapeProvider);
     ref.watch(oskStripOverHalvesProvider);
+    ref.watch(oskAppScaleProvider);
     ref.watch(desktopLauncherProvider);
     ref.watch(desktopWindowFrameProvider);
     ref.watch(deskDisplayLayoutProvider);
@@ -214,6 +216,7 @@ class _DesktopInputLayoutPublisherState
           shortcuts: shell.oskShortcuts,
           shape: ref.read(oskShapeProvider),
           stripOverHalves: ref.read(oskStripOverHalvesProvider),
+          appScale: ref.read(oskAppScaleProvider),
         ),
         panelSwipes: panelSwipes,
       );
@@ -249,6 +252,7 @@ class _DesktopInputLayoutPublisherState
             shortcuts: source.softwareKeyboard.shortcuts,
             shape: source.softwareKeyboard.shape,
             stripOverHalves: source.softwareKeyboard.stripOverHalves,
+            appScale: source.softwareKeyboard.appScale,
           )
         : const <Rect>[];
 
@@ -810,6 +814,7 @@ class _DesktopInputLayoutSource {
     bool shortcuts,
     OskShape shape,
     bool stripOverHalves,
+    double appScale,
   })
   softwareKeyboard;
   final ({DesktopPanelSwipe? launcher, DesktopPanelSwipe? dashboard})
