@@ -192,6 +192,7 @@ Future<AppDeck> pumpRecentsDeck(
                             MobileDeckCard.single(window),
                         ],
                         recents: true,
+                        homeIconSize: 85,
                         showSystemStats: true,
                         onPresentationChanged: (_) {},
                         onCloseRecents: () {},
