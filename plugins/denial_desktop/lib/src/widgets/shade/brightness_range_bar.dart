@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
@@ -13,6 +12,7 @@ import '../../state/phone_desk.dart';
 import 'display_detail_surface.dart';
 import 'extra_dim_range.dart';
 import 'liquid_range_bar.dart';
+import 'shade_dialog_motion.dart';
 import 'shade_live_scope.dart';
 import 'shade_reference_geometry.dart';
 
@@ -43,14 +43,14 @@ class _BrightnessRangeBarState extends ConsumerState<BrightnessRangeBar> {
 
   void _openDisplayDialog(ShellPart part) {
     ref.read(hapticsServiceProvider).heavyClick();
-    ref
-        .read(shellPopupControllerProvider.notifier)
-        .show(
-          keyName: 'display-details',
-          debugLabel: 'Display details',
-          builder: (_, handle) =>
-              DisplayDetailSurface(part: part, onClose: handle.close),
-        );
+    showShadeDialog(
+      ref,
+      context,
+      keyName: 'display-details',
+      debugLabel: 'Display details',
+      builder: (_, handle) =>
+          DisplayDetailSurface(part: part, onClose: handle.close),
+    );
   }
 
   @override

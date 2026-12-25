@@ -8,6 +8,7 @@ DeckGeometry _deck(Size size, {Rect? room}) => DeckGeometry(
   windowRadius: 0,
   switchRadius: 0,
   ltr: true,
+  homeIconSize: 85,
   room: room,
 );
 

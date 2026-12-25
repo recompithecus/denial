@@ -11,8 +11,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:denial_flutter_sdk/theme_engine.dart';
 
-import 'package:denial_sdk/system.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
@@ -901,6 +901,25 @@ Widget _batteryGlyph(
   foreground: foreground,
 );
 
+/// The battery, which a theme engine may draw.
+Widget _batterySlot(
+  BatteryStatus status,
+  StatusRowMetrics metrics,
+  Color foreground, {
+  required bool showPercent,
+  required Widget original,
+}) => ShellPieceSlot(
+  piece: ShellPieces.battery,
+  facts: BatteryFacts(
+    status: status,
+    low: _batteryLow(status),
+    showPercent: showPercent,
+    height: metrics.iconHeight,
+    color: foreground,
+  ),
+  original: original,
+);
+
 /// Battery percentage label before the battery.
 class BatteryMark extends StatelessWidget {
   const BatteryMark({
@@ -918,7 +937,7 @@ class BatteryMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = StatusRowMetrics(scale);
     final foreground = color ?? context.shellColors.textPrimary;
-    return Row(
+    final original = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _StatusLabel(
@@ -931,6 +950,13 @@ class BatteryMark extends StatelessWidget {
         SizedBox(width: metrics.labelGap),
         _batteryGlyph(status, metrics, foreground),
       ],
+    );
+    return _batterySlot(
+      status,
+      metrics,
+      foreground,
+      showPercent: true,
+      original: original,
     );
   }
 }
@@ -951,14 +977,22 @@ class BatteryIconMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = color ?? context.shellColors.textPrimary;
-    return _batteryGlyph(status, StatusRowMetrics(scale), foreground);
+    final metrics = StatusRowMetrics(scale);
+    return _batterySlot(
+      status,
+      metrics,
+      foreground,
+      showPercent: false,
+      original: _batteryGlyph(status, metrics, foreground),
+    );
   }
 }
 
 // Rows -------------------------------------------------------------------
 
 /// The compact status cluster (signal · wifi · battery) shared by the status
-/// bar and the shade header.
+/// bar and the shade header. The connectivity marks bring the gap after them:
+/// with neither a SIM nor Wi-Fi there is none.
 class StatusCluster extends StatelessWidget {
   const StatusCluster({
     super.key,
@@ -977,7 +1011,6 @@ class StatusCluster extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MobileConnectivityMarks(color: color, scale: scale),
-        SizedBox(width: StatusRowMetrics(scale).groupGap),
         BatteryMark(status: battery, scale: scale, color: color),
       ],
     );
@@ -1003,7 +1036,6 @@ class StatusIconCluster extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MobileConnectivityMarks(color: color, scale: scale),
-        SizedBox(width: StatusRowMetrics(scale).groupGap),
         BatteryIconMark(status: battery, scale: scale, color: color),
       ],
     );
@@ -1032,6 +1064,8 @@ class StatusIconCluster extends StatelessWidget {
 
 enum _CellularSemanticState { connected, locked, unavailable, disconnected }
 
+/// The airplane or the cellular mark, then Wi-Fi while it is connected, each
+/// with the gap to what follows.
 class MobileConnectivityMarks extends LiveGatedConsumerWidget {
   const MobileConnectivityMarks({super.key, this.color, this.scale = 1});
   final Color? color;
@@ -1039,13 +1073,10 @@ class MobileConnectivityMarks extends LiveGatedConsumerWidget {
 
   @override
   Widget buildLive(BuildContext context, WidgetRef ref) {
-    final wifi = ref.watch(
+    final wifiLevel = ref.watch(
       networkConnectivityProvider.select((state) {
         final connected = state.snapshot.connectedNetwork;
-        return (
-          active: connected != null,
-          level: connected == null ? 0 : WifiGlyph.levelOf(connected.strength),
-        );
+        return connected == null ? null : WifiGlyph.levelOf(connected.strength);
       }),
     );
     final cellular = ref.watch(
@@ -1135,12 +1166,15 @@ class MobileConnectivityMarks extends LiveGatedConsumerWidget {
           ),
           SizedBox(width: metrics.groupGap),
         ],
-        WifiGlyph(
-          active: wifi.active,
-          level: wifi.level,
-          height: metrics.iconHeight,
-          color: foreground,
-        ),
+        if (wifiLevel != null) ...[
+          WifiGlyph(
+            active: true,
+            level: wifiLevel,
+            height: metrics.iconHeight,
+            color: foreground,
+          ),
+          SizedBox(width: metrics.groupGap),
+        ],
       ],
     );
   }
