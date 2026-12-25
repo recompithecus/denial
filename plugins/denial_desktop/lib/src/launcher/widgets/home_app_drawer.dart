@@ -1,12 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart'
-    show
-        LongPressGestureRecognizer,
-        TapGestureRecognizer,
-        VelocityTracker,
-        kTouchSlop;
+import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
+import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, PipelineOwner, RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,24 +10,27 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/effects.dart';
+import 'package:denial_flutter_sdk/launcher.dart' show LauncherSourceHit;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../../features/default_shell/panel_composition.dart'
+    show launcherSourcesProvider;
 import '../../state/osk_shape.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
+import '../../widgets/back_gesture_layer.dart';
 import '../../widgets/edge_panel_layer.dart' show KeyboardRide;
 import '../../widgets/mobile_ui_metrics.dart';
 import '../home_drawer_reflow.dart';
 import '../home_drawer_search.dart';
-import '../home_grid_geometry.dart';
 import 'home_drawer_metrics.dart';
+import 'home_drawer_parts.dart';
+import 'home_drawer_recent.dart';
+import 'home_drawer_results.dart';
 import 'home_drawer_search_bar.dart';
-import 'home_grid_page.dart' show HomeSlidingTile;
-import 'home_tiles.dart';
 
 /// Every app, by name: those on home, folders opened, and those taken off
 /// it, in a full-screen glass sheet that rises from the bottom as
@@ -43,6 +42,15 @@ import 'home_tiles.dart';
 /// it opens. The keyboard then belongs to the sheet: pulled down, the sheet
 /// takes the field and the keyboard with it as one piece, and pushed back up
 /// it brings them back.
+///
+/// What a search finds grows up from the field, by the thumb: the best match
+/// next to it, on a pill of the accent. A search also finds the apps the user
+/// hid, after all others. Without one, a Recent row above the list shows the
+/// apps opened last.
+///
+/// Simon's choices, 20 Dec 2026 (app-drawer-design-mock, DIRECTION.md);
+/// the keyboard on opening and the names under icons are his settings in
+/// the home editor (layout.json `keyboardOnOpen`, `showLabels`).
 class HomeAppDrawer extends ConsumerStatefulWidget {
   const HomeAppDrawer({
     super.key,
@@ -87,6 +95,9 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   double _height = 0;
   late bool _offstage;
 
+  /// Fully open: the moment the keyboard may come with the drawer.
+  bool _open = false;
+
   /// The finger that moves the list, or the sheet once it pulls.
   int? _pointer;
 
@@ -95,27 +106,45 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   bool _pulling = false;
   late VelocityTracker _velocity;
 
-  late final _physics = _SheetPullPhysics(pulling: () => _pulling);
+  late final _physics = HomeSheetPullPhysics(pulling: () => _pulling);
 
   List<HomeGridItem?>? _sortedSlots;
   List<HomeGridItem>? _sortedOffHome;
   Locale? _sortedLocale;
   List<DrawerApp> _sortedApps = const [];
+  List<HomeGridItem>? _describedHidden;
+  Locale? _hiddenLocale;
+  List<DrawerApp> _hiddenApps = const [];
 
   late final ReferenceShellController _shell = ref.read(
     referenceShellProvider.notifier,
   );
-  final _search = TextEditingController();
-  final _searchFocus = FocusNode(debugLabel: 'app drawer search');
-  String _query = '';
 
-  /// What the search finds, and what it was found in.
-  List<HomeGridItem>? _found;
-  List<DrawerApp>? _foundIn;
+  /// The search field and what it finds.
+  final _search = HomeDrawerSearch();
+
+  /// The search the list shows, and the apps in it.
+  String _query = '';
+  List<HomeGridItem> _shown = const [];
 
   late final MotionController _reflowProgress;
   late final DrawerReflow<HomeGridItem> _reflow;
-  DrawerGridMetrics? _metrics;
+
+  /// The app grid in the list, and its layout of the last build.
+  final _grid = GlobalKey(debugLabel: 'app drawer grid');
+  Size _size = Size.zero;
+  double _edge = 0;
+  int _columns = 4;
+  double _tileHeight = 0;
+
+  /// What stands before the grid while nothing is searched.
+  double _browseLead = 0;
+
+  /// The room the field keeps under what a search finds, but for the
+  /// keyboard, and how far above the keyboard the field stands.
+  double _barClearance = 0;
+  double _barRoom = 0;
+  double _barKeyboardGap = 0;
 
   /// The keyboard is up for the search: the sheet takes it down along.
   bool _holdsKeyboard = false;
@@ -133,10 +162,20 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     )..addStatusListener(_reflowStatusChanged);
     _reflow = DrawerReflow(progress: _reflowProgress, idOf: (app) => app.id);
     _search.addListener(_searchChanged);
-    _searchFocus.addListener(_searchFocusChanged);
+    _search.focus.addListener(_searchFocusChanged);
     _offstage = widget.openness.value == 0;
+    _open = widget.openness.value >= 1;
     widget.openness.addListener(_syncOpenness);
     _syncTranslation();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _search.sources = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(launcherSourcesProvider);
   }
 
   @override
@@ -154,7 +193,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     final offset = (1 - widget.openness.value) * _height;
     _translation.value = Offset(0, offset);
     if (!_holdsKeyboard) return;
-    if (!_searchFocus.hasFocus && _shell.edgePanelExtent.value == 0) {
+    if (!_search.focus.hasFocus && _shell.edgePanelExtent.value == 0) {
       // It closed on its own.
       _holdsKeyboard = false;
       _shell.sinkEdgePanel(0);
@@ -165,17 +204,39 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
 
   void _syncOpenness() {
     _syncTranslation();
-    final offstage = widget.openness.value == 0;
+    final value = widget.openness.value;
+    final offstage = value == 0;
     if (offstage != _offstage && mounted) {
       setState(() => _offstage = offstage);
       if (offstage) _endSearch();
+      // Opening, it reads the hidden apps again: one hidden or shown since.
+      if (!offstage) ref.invalidate(homeDrawerHiddenAppsProvider);
     }
+    final open = value >= 1;
+    if (open != _open) {
+      _open = open;
+      if (open) _keyboardOnOpen();
+    }
+  }
+
+  /// With the user's Keyboard with the drawer on, the field takes focus and
+  /// the keyboard comes up once the drawer stands open.
+  void _keyboardOnOpen() {
+    final options = ref.read(homeGridControllerProvider).asData?.value;
+    if (options == null || !options.keyboardOnOpen) return;
+    _search.focus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_search.focus.hasFocus) return;
+      _search.focus.context
+          ?.findAncestorStateOfType<EditableTextState>()
+          ?.requestKeyboard();
+    });
   }
 
   // Search -------------------------------------------------------------------
 
   void _searchFocusChanged() {
-    final focused = _searchFocus.hasFocus;
+    final focused = _search.focus.hasFocus;
     _shell.setKeyboardFieldRides(focused);
     if (focused) {
       _holdsKeyboard = true;
@@ -183,19 +244,30 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     }
   }
 
+  bool get _searching => _query.isNotEmpty;
+
   void _searchChanged() {
-    final query = _search.text.trim().toLowerCase();
-    if (query == _query) return;
-    final from = _found;
-    final metrics = _metrics;
+    final query = _search.query;
+    if (query == _query) {
+      // The launcher sources answered.
+      setState(() {});
+      return;
+    }
+    final from = _shown;
+    final was = _gridNow();
     final scroll = _scroll.hasClients ? _scroll.offset : 0.0;
-    setState(() {
-      _query = query;
-      _found = null;
-    });
-    if (from == null || metrics == null || _offstage) return;
-    final to = _foundFor(_sortedApps);
-    _reflow.start(from: from, to: to, metrics: metrics, scroll: scroll);
+    if (!_searching && was != null) _browseLead = was.padding.top;
+    setState(() => _query = query);
+    if (was == null || _offstage) return;
+    _reflow.start(
+      from: from,
+      to: _search.apps,
+      was: was,
+      metrics: _gridWith(
+        _searching ? _footRoom(_shell.edgePanelExtent.value) : _browseLead,
+      ),
+      scroll: scroll,
+    );
     if (MediaQuery.disableAnimationsOf(context)) {
       _reflow.settle();
     } else {
@@ -209,19 +281,60 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     if (status.isCompleted) setState(_reflow.settle);
   }
 
-  /// The search key opens the first app found.
+  /// The grid's places with [lead] before it in the list.
+  DrawerGridMetrics _gridWith(double lead) {
+    final metrics = HomeDrawerMetrics.of(context);
+    return DrawerGridMetrics(
+      viewport: _size,
+      padding: EdgeInsets.fromLTRB(
+        _edge,
+        _searching ? 0 : lead,
+        _edge,
+        _searching ? lead : 0,
+      ),
+      columns: _columns,
+      tileHeight: _tileHeight,
+      columnGap: metrics.columnGap,
+      rowGap: metrics.rowGap,
+      rightToLeft: Directionality.of(context) == TextDirection.rtl,
+      fromBottom: _searching,
+    );
+  }
+
+  /// The grid's places as the list shows it.
+  DrawerGridMetrics? _gridNow() {
+    final grid = _grid.currentContext?.findRenderObject();
+    if (grid is! RenderSliver || grid.geometry == null) return null;
+    return _gridWith(grid.constraints.precedingScrollExtent);
+  }
+
+  /// The room under what a search finds with the keyboard standing [extent]
+  /// above the screen's bottom: the field's, wherever it rides.
+  double _footRoom(double extent) =>
+      math.max(_barClearance, extent + _barKeyboardGap) + _barRoom;
+
+  /// The search key opens the first thing found: an app, or else what a
+  /// plugin found.
   void _openFirst() {
-    final first = _found?.firstOrNull;
-    final metrics = _metrics;
+    if (!_searching) return;
+    final first = _search.apps.firstOrNull;
+    if (first == null) {
+      if (_search.hits.firstOrNull case final hit?) _activate(hit);
+      return;
+    }
+    final grid = _gridNow();
     final box = context.findRenderObject();
-    if (_query.isEmpty || first == null || metrics == null) return;
-    if (box is! RenderBox || !box.hasSize) return;
-    final scroll = _scroll.hasClients ? _scroll.offset : 0.0;
-    final tile = metrics
-        .tileAt(0)
-        .translate(0, -scroll)
+    if (grid == null || box is! RenderBox || !box.hasSize) return;
+    final tile = grid
+        .tileAt(0, scroll: _scroll.hasClients ? _scroll.offset : 0)
         .shift(box.localToGlobal(_translation.value));
-    _launch(first, HomeTileMetrics.iconRectIn(tile));
+    _launch(first, HomeDrawerMetrics.of(context).iconRectIn(tile));
+  }
+
+  void _activate(LauncherSourceHit hit) {
+    _endSearch(slides: true);
+    _close();
+    hit.result.onActivate();
   }
 
   /// The drawer is gone, or an app leaves it: the next time it opens it
@@ -229,18 +342,18 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   /// one still up where the sheet vanishes at once [slides] away by itself.
   void _endSearch({bool slides = false}) {
     _holdsKeyboard = false;
-    final focused = _searchFocus.hasFocus;
+    final focused = _search.focus.hasFocus;
     // The sheet may have been put away while the tree is being built, when
     // the shell's state cannot change.
     scheduleMicrotask(() {
       if (!mounted) return;
       if (slides) _shell.sinkEdgePanel(0);
-      if (focused && _searchFocus.hasFocus) {
+      if (focused && _search.focus.hasFocus) {
         _shell.dismissEdgePanel();
-        _searchFocus.unfocus();
+        _search.focus.unfocus();
       }
       if (_shell.edgePanelExtent.value == 0) _shell.sinkEdgePanel(0);
-      _search.clear();
+      _search.reset();
       _reflowProgress.value = 1;
     });
   }
@@ -253,16 +366,26 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   /// A tap between the apps puts the keyboard away, as anywhere outside a
   /// field.
   void _blankTapped() {
-    if (_searchFocus.hasFocus) _shell.dismissEdgePanel();
-    _searchFocus.unfocus();
+    if (_search.focus.hasFocus) _shell.dismissEdgePanel();
+    _search.focus.unfocus();
   }
 
-  List<HomeGridItem> _foundFor(List<DrawerApp> apps) {
-    final found = _found;
-    if (found != null && identical(apps, _foundIn)) return found;
-    _foundIn = apps;
-    return _found = searchDrawerApps(apps, _query);
+  /// Back closes the keyboard, then empties the search, then closes the
+  /// drawer.
+  void _back() {
+    if (_search.focus.hasFocus &&
+        ref.read(referenceShellProvider).edgePanelVisible) {
+      _blankTapped();
+    } else if (_search.active) {
+      _search.clear();
+    } else {
+      _close();
+    }
   }
+
+  /// Closes the drawer as a downward fling does.
+  void _close() => widget.onDragEnd(_closingFling);
+  static const double _closingFling = 10000;
 
   List<DrawerApp> _appsFor(BuildContext context) {
     final locale = Localizations.maybeLocaleOf(context);
@@ -284,10 +407,25 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     return _sortedApps;
   }
 
+  /// The apps the user hid, as a search reads them.
+  List<DrawerApp> _hiddenFor(BuildContext context) {
+    final hidden = ref.watch(homeDrawerHiddenAppsProvider).asData?.value;
+    final locale = Localizations.maybeLocaleOf(context);
+    if (identical(hidden, _describedHidden) && _hiddenLocale == locale) {
+      return _hiddenApps;
+    }
+    _describedHidden = hidden;
+    _hiddenLocale = locale;
+    return _hiddenApps = [
+      for (final app in hidden ?? const <HomeGridItem>[])
+        DrawerApp.of(context, app),
+    ];
+  }
+
   @override
   void dispose() {
     widget.openness.removeListener(_syncOpenness);
-    if (_holdsKeyboard || _searchFocus.hasFocus) {
+    if (_holdsKeyboard || _search.focus.hasFocus) {
       final shell = _shell;
       scheduleMicrotask(() {
         shell
@@ -295,10 +433,9 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           ..sinkEdgePanel(0);
       });
     }
-    _searchFocus.removeListener(_searchFocusChanged);
+    _search.focus.removeListener(_searchFocusChanged);
     _reflowProgress.dispose();
     _search.dispose();
-    _searchFocus.dispose();
     _translation.dispose();
     _scroll.dispose();
     super.dispose();
@@ -311,6 +448,16 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
       ..addPosition(event.timeStamp, event.position);
   }
 
+  /// The list shows its top: a finger moving down there pulls the sheet. A
+  /// search's list runs from the bottom, so its top is its far end.
+  bool get _atTop {
+    if (!_scroll.hasClients) return false;
+    final position = _scroll.position;
+    return _searching
+        ? position.pixels >= position.maxScrollExtent
+        : position.pixels <= position.minScrollExtent;
+  }
+
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
     _velocity.addPosition(event.timeStamp, event.position);
@@ -320,8 +467,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           // The field moves the sheet wherever the list is, once the finger
           // cannot be a tap on it.
           ? event.position.dy - barDown.dy > kTouchSlop
-          : _scroll.hasClients &&
-                _scroll.position.pixels <= _scroll.position.minScrollExtent;
+          : _atTop;
     }
     if (_pulling) widget.onDrag(event.delta.dy);
   }
@@ -346,13 +492,55 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     widget.onHold(app, tileRect, global);
   }
 
+  // Layout -------------------------------------------------------------------
+
+  /// The gaps and whether names show, for a drawer [size] with the keyboard
+  /// standing [keyboardHeight]. Space yields first: when one row of named
+  /// icons does not fit between the status bar and the field above the
+  /// keyboard (a turned phone), the gaps around the list and the field go;
+  /// when even then it does not fit, the names go. Nothing else is taken away.
+  HomeDrawerSpaces _spacesFor(
+    HomeDrawerMetrics metrics,
+    Size size,
+    double keyboardHeight,
+    bool labels,
+  ) {
+    final roomy = HomeDrawerSpaces(
+      top: metrics.top,
+      aboveField: metrics.aboveField,
+      aboveKeyboard: metrics.aboveKeyboard,
+      labels: labels,
+    );
+    if (keyboardHeight == 0) return roomy;
+    final room =
+        size.height -
+        MobileUiMetrics.belowStatusBar(context) -
+        metrics.fieldHeight -
+        keyboardHeight;
+    if (room - roomy.gaps >= metrics.tileHeight(labels: labels)) return roomy;
+    final tight = HomeDrawerSpaces(
+      top: 0,
+      aboveField: 0,
+      aboveKeyboard: 0,
+      labels: labels,
+    );
+    if (room >= metrics.tileHeight(labels: labels)) return tight;
+    return tight.withoutLabels();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final metrics = HomeDrawerMetrics.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final apps = _foundFor(_appsFor(context));
+    _search.index(_appsFor(context), hidden: _hiddenFor(context));
+    final apps = _shown = _search.apps;
+    final showLabels = ref.watch(
+      homeGridControllerProvider.select(
+        (value) => value.asData?.value.showLabels ?? true,
+      ),
+    );
     final keyboardUp =
         ref.watch(
           referenceShellProvider.select(
@@ -369,33 +557,29 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
             shape: ref.watch(oskShapeProvider),
           )
         : 0.0;
-    final barClearance = padding.bottom + metrics.pillArea;
-    final edge = metrics.edgeFor(MediaQuery.sizeOf(context).width);
-    final gridPadding = EdgeInsets.fromLTRB(
-      edge,
-      MobileUiMetrics.belowStatusBar(context) + metrics.top,
-      edge,
-      // The last row scrolls clear of the field, wherever it stands.
-      math.max(barClearance, keyboardHeight + metrics.aboveKeyboard) +
-          metrics.fieldHeight +
-          metrics.aboveField,
-    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
+        final spaces = _spacesFor(
+          metrics,
+          constraints.biggest,
+          keyboardHeight,
+          showLabels,
+        );
+        _size = constraints.biggest;
+        _edge = metrics.edgeFor(constraints.maxWidth);
+        _columns = metrics.columnsFor(
+          constraints.maxWidth - 2 * _edge,
+          widget.columns,
+        );
+        _tileHeight = metrics.tileHeight(labels: spaces.labels);
+        _barClearance = padding.bottom + metrics.pillArea;
+        _barKeyboardGap = spaces.aboveKeyboard;
+        _barRoom = metrics.fieldHeight + spaces.aboveField + spaces.top;
         if (_height != height) {
           _height = height;
           _syncTranslation();
         }
-        _metrics = DrawerGridMetrics(
-          viewport: constraints.biggest,
-          padding: gridPadding,
-          columns: widget.columns,
-          tileHeight: HomeGridLayout.minTileHeight,
-          columnGap: HomeGridLayout.gridGap,
-          rowGap: metrics.rowGap,
-          rightToLeft: Directionality.of(context) == TextDirection.rtl,
-        );
         // No fade: glass under an opacity layer has nothing to blur.
         // Closed, it paints nothing, yet a finger that pulled it down
         // holds it. Snap vertical offset to physical pixels so placed
@@ -434,15 +618,12 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                           behavior: HitTestBehavior.translucent,
                           excludeFromSemantics: true,
                           onTap: _blankTapped,
-                          child: _list(apps, gridPadding, metrics.rowGap),
+                          child: _list(apps, metrics, spaces, keyboardHeight),
                         ),
-                        if (_reflow.leaving.isNotEmpty) _leavingTiles(),
-                        _NothingFound(
-                          visible: apps.isEmpty && _query.isNotEmpty,
-                          top: gridPadding.top,
-                          metrics: metrics,
-                        ),
-                        _searchBar(barClearance, edge, metrics),
+                        if (_reflow.leaving.isNotEmpty)
+                          _leavingTiles(spaces.labels),
+                        _searchBar(),
+                        MobileBackGestureLayer(onBack: _back),
                       ],
                     ),
                   ),
@@ -455,69 +636,210 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     );
   }
 
-  Widget _list(
-    List<HomeGridItem> apps,
-    EdgeInsets padding,
-    double rowGap,
-  ) => CustomScrollView(
-    controller: _scroll,
-    physics: _physics,
-    slivers: [
-      DecoratedSliver(
-        decoration: BoxDecoration(
-          // Dark like the wallpaper under home: the labels are white. With
-          // nothing blurred behind it, it hides home instead.
-          color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
-        ),
-        sliver: SliverMainAxisGroup(
-          slivers: [
-            SliverPadding(
-              padding: padding,
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: widget.columns,
-                  mainAxisExtent: HomeGridLayout.minTileHeight,
-                  mainAxisSpacing: rowGap,
-                  crossAxisSpacing: HomeGridLayout.gridGap,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final app = apps[index];
-                    return _ReflowTile(
-                      key: ValueKey(app.id),
-                      motion: _reflowProgress,
-                      offset: () => _reflow.offsetOf(app.id),
-                      scale: () => _reflow.scaleOf(app.id),
-                      child: _DrawerTile(
-                        app: app,
-                        onLaunch: _launch,
-                        onHold: _hold,
-                      ),
-                    );
-                  },
-                  childCount: apps.length,
-                  addRepaintBoundaries: false,
-                  // An app that moves in the list keeps its tile and icon.
-                  findChildIndexCallback: (key) {
-                    final id = (key as ValueKey<String>).value;
-                    final index = apps.indexWhere((app) => app.id == id);
-                    return index < 0 ? null : index;
-                  },
-                ),
-              ),
-            ),
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: SizedBox.shrink(),
-            ),
-          ],
-        ),
-      ),
-    ],
+  SliverGridDelegate _gridDelegate(
+    HomeDrawerMetrics metrics, {
+    required double rowGap,
+    required bool labels,
+  }) => SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: _columns,
+    mainAxisExtent: metrics.tileHeight(labels: labels),
+    mainAxisSpacing: rowGap,
+    crossAxisSpacing: metrics.columnGap,
   );
 
-  /// The apps the search no longer finds, shrinking where they were.
-  Widget _leavingTiles() => IgnorePointer(
+  /// Every app from the top, under the Recent row, or what a search finds
+  /// from the bottom up, the best match next to the field.
+  Widget _list(
+    List<HomeGridItem> apps,
+    HomeDrawerMetrics metrics,
+    HomeDrawerSpaces spaces,
+    double keyboardHeight,
+  ) {
+    final sides = EdgeInsets.symmetric(horizontal: _edge);
+    final underStatusBar = SliverToBoxAdapter(
+      child: SizedBox(
+        height: MobileUiMetrics.belowStatusBar(context) + spaces.top,
+      ),
+    );
+    return CustomScrollView(
+      controller: _scroll,
+      physics: _physics,
+      reverse: _searching,
+      slivers: [
+        DecoratedSliver(
+          decoration: BoxDecoration(
+            // Dark like the wallpaper under home: the labels are white. With
+            // nothing blurred behind it, it hides home instead.
+            color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
+          ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (_searching)
+                // What is found stays next to the field as it rides.
+                SliverToBoxAdapter(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _shell.edgePanelExtent,
+                    builder: (context, extent, _) =>
+                        SizedBox(height: _footRoom(extent)),
+                  ),
+                )
+              else ...[
+                underStatusBar,
+                ..._recentSlivers(apps, metrics, spaces),
+              ],
+              SliverPadding(
+                padding: sides,
+                sliver: SliverGrid(
+                  key: _grid,
+                  gridDelegate: _gridDelegate(
+                    metrics,
+                    rowGap: metrics.rowGap,
+                    labels: spaces.labels,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => _appTile(
+                      apps[index],
+                      first: index == 0,
+                      labels: spaces.labels,
+                    ),
+                    childCount: apps.length,
+                    addRepaintBoundaries: false,
+                    // An app that moves in the list keeps its tile and icon.
+                    findChildIndexCallback: (key) {
+                      final id = (key as ValueKey<String>).value;
+                      final index = apps.indexWhere((app) => app.id == id);
+                      return index < 0 ? null : index;
+                    },
+                  ),
+                ),
+              ),
+              if (_searching) ...[
+                ..._hitSlivers(apps, metrics),
+                underStatusBar,
+              ] else
+                // The last row scrolls clear of the field, wherever it stands.
+                SliverToBoxAdapter(
+                  child: SizedBox(height: _footRoom(keyboardHeight)),
+                ),
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _appTile(
+    HomeGridItem app, {
+    required bool first,
+    required bool labels,
+  }) {
+    final tile = HomeDrawerAppTile(
+      app: app,
+      showLabel: labels,
+      onLaunch: _launch,
+      // A hidden app is opened, not carried onto home.
+      onHold: _search.isHidden(app) ? null : _hold,
+    );
+    return _ReflowTile(
+      key: ValueKey(app.id),
+      motion: _reflowProgress,
+      offset: () => _reflow.offsetOf(app.id),
+      scale: () => _reflow.scaleOf(app.id),
+      child: _searching && first ? HomeDrawerFoundPill(child: tile) : tile,
+    );
+  }
+
+  /// The Recent row, its word and a line under it, before every app.
+  List<Widget> _recentSlivers(
+    List<HomeGridItem> apps,
+    HomeDrawerMetrics metrics,
+    HomeDrawerSpaces spaces,
+  ) {
+    final recent = homeDrawerRecentApps(
+      ref.watch(applicationRecentsProvider),
+      apps,
+      limit: math.min(_columns, HomeDrawerMetrics.recentCount),
+    );
+    if (recent.isEmpty) return const [];
+    final sides = EdgeInsets.symmetric(horizontal: _edge);
+    return [
+      SliverPadding(
+        padding: sides,
+        sliver: const SliverToBoxAdapter(child: HomeDrawerRecentLabel()),
+      ),
+      SliverPadding(
+        padding: sides,
+        sliver: SliverGrid(
+          gridDelegate: _gridDelegate(
+            metrics,
+            rowGap: 0,
+            labels: spaces.labels,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => HomeDrawerAppTile(
+              key: ValueKey('recent:${recent[index].id}'),
+              app: recent[index],
+              showLabel: spaces.labels,
+              onLaunch: _launch,
+              onHold: _hold,
+            ),
+            childCount: recent.length,
+            addRepaintBoundaries: false,
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: sides,
+        sliver: const SliverToBoxAdapter(child: HomeDrawerSectionLine()),
+      ),
+    ];
+  }
+
+  /// What the launcher sources found, after the apps, and the line when
+  /// nothing is found at all.
+  List<Widget> _hitSlivers(List<HomeGridItem> apps, HomeDrawerMetrics metrics) {
+    final hits = _search.hits;
+    final sides = EdgeInsets.symmetric(horizontal: _edge);
+    return [
+      if (apps.isEmpty && hits.isEmpty)
+        const SliverToBoxAdapter(child: HomeDrawerNothingFound()),
+      if (hits.isNotEmpty) ...[
+        if (apps.isNotEmpty)
+          SliverPadding(
+            padding: sides,
+            sliver: const SliverToBoxAdapter(child: HomeDrawerSectionLine()),
+          ),
+        SliverPadding(
+          padding: sides,
+          // A source's results keep their names: their icons are often one
+          // plugin's own, the same for each.
+          sliver: SliverGrid(
+            gridDelegate: _gridDelegate(
+              metrics,
+              rowGap: metrics.rowGap,
+              labels: true,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => HomeDrawerHitTile(
+                key: ValueKey(hits[index].key),
+                hit: hits[index],
+                onTap: () => _activate(hits[index]),
+              ),
+              childCount: hits.length,
+              addRepaintBoundaries: false,
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// The apps the list no longer shows, shrinking where they were.
+  Widget _leavingTiles(bool labels) => IgnorePointer(
     child: ExcludeSemantics(
       child: RepaintBoundary(
         child: Stack(
@@ -530,7 +852,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                   motion: _reflowProgress,
                   offset: () => Offset.zero,
                   scale: () => _reflow.leavingScale(tile),
-                  child: HomeGridItemCard(item: tile.item, allowMerge: false),
+                  child: HomeDrawerAppFace(app: tile.item, showLabel: labels),
                 ),
               ),
           ],
@@ -541,15 +863,11 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
 
   // The whole layer rides, so its bounds follow the field up and touches
   // reach it over the keyboard.
-  Widget _searchBar(
-    double clearance,
-    double edge,
-    HomeDrawerMetrics metrics,
-  ) => KeyboardRide(
-    clearance: clearance,
-    gap: metrics.aboveKeyboard,
+  Widget _searchBar() => KeyboardRide(
+    clearance: _barClearance,
+    gap: _barKeyboardGap,
     child: Padding(
-      padding: EdgeInsets.fromLTRB(edge, 0, edge, clearance),
+      padding: EdgeInsets.fromLTRB(_edge, 0, _edge, _barClearance),
       child: Align(
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
@@ -561,8 +879,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
               if (_pointer == null) _barDown = event.position;
             },
             child: HomeDrawerSearchBar(
-              controller: _search,
-              focusNode: _searchFocus,
+              controller: _search.controller,
+              focusNode: _search.focus,
               onSubmit: _openFirst,
             ),
           ),
@@ -570,52 +888,6 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
       ),
     ),
   );
-}
-
-/// Said under the status bar, clear of the keyboard, when no app answers.
-class _NothingFound extends StatelessWidget {
-  const _NothingFound({
-    required this.visible,
-    required this.top,
-    required this.metrics,
-  });
-
-  final bool visible;
-  final double top;
-  final HomeDrawerMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          metrics.emptyTop,
-          top + metrics.emptyTop,
-          metrics.emptyTop,
-          0,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: AnimatedOpacity(
-            opacity: visible ? 1 : 0,
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : Motion.scaled(const Duration(milliseconds: 200)),
-            child: ExcludeSemantics(
-              excluding: !visible,
-              child: Text(
-                context.l10n.desktopNoApplicationsFound,
-                textAlign: TextAlign.center,
-                style: ShellText.base
-                    .merge(metrics.emptyText)
-                    .copyWith(color: ShellMediaColors.lightForegroundSecondary),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Paints [child] away from its place by [offset] and [scale]d about its
@@ -715,82 +987,5 @@ class _RenderReflowTile extends RenderProxyBox {
   @override
   void applyPaintTransform(RenderBox child, Matrix4 transform) {
     if (_transform case final own?) transform.multiply(own);
-  }
-}
-
-/// The list's scrolling, held still while the finger pulls the sheet. A
-/// list shorter than the screen still takes the drag.
-class _SheetPullPhysics extends ClampingScrollPhysics {
-  const _SheetPullPhysics({required this.pulling, super.parent});
-
-  final bool Function() pulling;
-
-  @override
-  _SheetPullPhysics applyTo(ScrollPhysics? ancestor) =>
-      _SheetPullPhysics(pulling: pulling, parent: buildParent(ancestor));
-
-  @override
-  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
-      pulling() ? 0 : super.applyPhysicsToUserOffset(position, offset);
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) => pulling() ? null : super.createBallisticSimulation(position, velocity);
-}
-
-class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({
-    required this.app,
-    required this.onLaunch,
-    required this.onHold,
-  });
-
-  final HomeGridItem app;
-  final void Function(HomeGridItem app, Rect iconRect) onLaunch;
-  final void Function(HomeGridItem app, Rect tileRect, Offset global) onHold;
-
-  /// The tile, in global coordinates.
-  static Rect? _rectOf(BuildContext context) {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return MatrixUtils.transformRect(
-      box.getTransformTo(null),
-      Offset.zero & box.size,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      gestures: {
-        TapGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-              TapGestureRecognizer.new,
-              (tap) => tap.onTap = () {
-                final rect = _rectOf(context);
-                if (rect != null) {
-                  onLaunch(app, HomeTileMetrics.iconRectIn(rect));
-                }
-              },
-            ),
-        LongPressGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-              () => LongPressGestureRecognizer(
-                duration: HomeSlidingTile.holdDuration,
-              ),
-              (hold) => hold.onLongPressStart = (details) {
-                final rect = _rectOf(context);
-                if (rect != null) onHold(app, rect, details.globalPosition);
-              },
-            ),
-      },
-      child: HomeGridItemCard(item: app, allowMerge: false),
-    );
   }
 }

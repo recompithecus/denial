@@ -19,6 +19,7 @@ class HomeGridItemCard extends ConsumerWidget {
     this.iconHidden = false,
     this.allowMerge = true,
     this.isThumbnail = false,
+    this.showLabel = true,
   });
 
   final HomeGridItem item;
@@ -26,6 +27,9 @@ class HomeGridItemCard extends ConsumerWidget {
   final bool iconHidden;
   final bool allowMerge;
   final bool isThumbnail;
+
+  /// An app's name under its icon ([HomeAppTile.showLabel]).
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,6 +46,7 @@ class HomeGridItemCard extends ConsumerWidget {
         merging: merging,
         iconHidden: iconHidden,
         allowMerge: allowMerge,
+        showLabel: showLabel,
         labelSize: ref.watch(
           shellSettingsProvider.select(
             (settings) => settings.appearance.homeLabelSize,
