@@ -1,73 +1,56 @@
 part of 'first_user_setup_layer.dart';
 
-/// The page of the recovery key, which shows once and never again: all of it
-/// on the screen, or all of it in one list that goes on with [showRest], a
-/// screen at a time. It counts the groups that were on the screen, from the
-/// first on and without leaving one out.
+/// The page of the recovery key, which shows once and never again, in one
+/// list that goes on with [showRest]. It counts the groups that were on the
+/// screen, from the first on and without leaving one out.
 class _RecoveryKeyPage extends StatefulWidget {
   const _RecoveryKeyPage({
     required this.head,
     required this.digits,
-    required this.alone,
     required this.onLook,
     super.key,
   });
 
   /// The picture, the title and what to do, above the key.
-  final List<Widget> head;
+  final Widget head;
   final String digits;
 
-  /// Setup's own header has given its room to this page.
-  final bool alone;
-
-  /// Told after each look: whether every group has been [read], whether a line
-  /// of digits only fits with the header's room ([alone]), and whether
+  /// Told after a frame: whether every group has been [read], and whether
   /// [showRest] goes [back] up.
-  final void Function({
-    required bool read,
-    required bool alone,
-    required bool back,
-  })
-  onLook;
+  final void Function({required bool read, required bool back}) onLook;
 
   @override
   State<_RecoveryKeyPage> createState() => _RecoveryKeyPageState();
 }
 
 class _RecoveryKeyPageState extends State<_RecoveryKeyPage> {
-  /// Between the head and the key, where nothing is cut.
-  static const double _gap = 28;
-
-  /// Above a line that comes to the top of the screen.
-  static const double _air = 5;
+  /// Between the head and the key.
+  static const double _space = 28;
 
   final _scroll = ScrollController();
-  late final _groups = [for (final _ in widget.digits.split('-')) GlobalKey()];
+  late final _keys = [for (final _ in widget.digits.split('-')) GlobalKey()];
 
-  /// What [_gap] gives or takes, so that the screen ends in a line of digits
-  /// and not between two, which would look like the end of the key.
-  double _shift = 0;
+  /// [_space], or what makes the screen end halfway through a line of digits:
+  /// an end between two would look like the end of the key.
+  double _gap = _space;
 
   /// How many groups, from the first, have been whole on the screen. A count
   /// and not a place: another size or text puts them elsewhere.
   int _read = 0;
 
-  /// On a screen lower than a line, how much of the next group has passed
-  /// over it without a gap; and the size that is true for.
-  double _passed = 0;
+  /// For a screen lower than a line: how far down all of the list has been on
+  /// it, at the size in [_form].
+  double _until = 0;
   (double, double)? _form;
+
+  /// A step has not been on the screen yet.
+  bool _stepped = false;
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(look);
+    _scroll.addListener(_lookNext);
     _lookNext();
-  }
-
-  @override
-  void didUpdateWidget(_RecoveryKeyPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.alone != widget.alone) _lookNext();
   }
 
   @override
@@ -76,145 +59,98 @@ class _RecoveryKeyPageState extends State<_RecoveryKeyPage> {
     super.dispose();
   }
 
-  /// Once it is laid out.
-  void _lookNext() =>
-      WidgetsBinding.instance.addPostFrameCallback((_) => look());
+  /// Only what a frame has painted counts.
+  void _lookNext() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) => _look())
+    ..ensureVisualUpdate();
 
-  /// Where the digits of group [index] are on the screen.
-  ({double top, double bottom}) _place(int index) {
-    final box = _groups[index].currentContext!.findRenderObject()! as RenderBox;
-    final view = _scroll.position.context.notificationContext!
-        .findRenderObject();
-    final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
-    return (top: top, bottom: top + box.size.height - _RecoveryKey.foot);
-  }
-
-  /// Counts what is on the screen now.
-  void look() {
-    if (!mounted || !_scroll.hasClients) return;
+  /// Where the digits of group [index] are in the list.
+  ({double top, double bottom, double pitch}) _place(int index) {
+    final box = _keys[index].currentContext!.findRenderObject()! as RenderBox;
     final position = _scroll.position;
-    if (!position.hasContentDimensions) return;
-    final view = position.viewportDimension;
-    final (:top, :bottom) = _place(0);
-    if (position.pixels == 0) {
-      // Under the last digits come the foot of their line and the island.
-      final fits =
-          position.extentAfter + _shift <=
-          _RecoveryKey.inset + _RecoveryKey.foot;
-      final (:up, :down) = _untilCut(top + _shift, bottom + _shift, view);
-      final shift = fits
-          ? 0.0
-          : up < down && up <= _gap
-          ? up
-          : -down;
-      if ((shift - _shift).abs() > 0.5) {
-        setState(() => _shift = shift);
-        _lookNext();
-        return;
-      }
-    }
-    final form = (view, bottom - top);
-    if (form != _form) {
-      _form = form;
-      _passed = 0;
-    }
-    while (_read < _groups.length) {
-      final place = _place(_read);
-      if (!_seen(place, view)) break;
-      _read++;
-      // The one beside it has come as far.
-      if (_read < _groups.length && _place(_read).top != place.top) _passed = 0;
-    }
-    final read = _read == _groups.length;
-    widget.onLook(
-      read: read,
-      alone: view - (widget.alone ? _Header.room : 0) < bottom - top,
-      back: !read && _next() < position.pixels,
-    );
-  }
-
-  /// Whether the next group, at [place], has now been seen: it is whole on
-  /// the screen, or where none can be, the last of it has passed.
-  bool _seen(({double top, double bottom}) place, double view) {
-    final (:top, :bottom) = place;
-    if (top >= -0.5 && bottom <= view + 0.5) return true;
-    // It could be whole, or the screen has jumped over some of it.
-    if (view >= bottom - top || top + _passed < -0.5) return false;
-    _passed = math.max(_passed, view - top);
-    return _passed >= bottom - top;
-  }
-
-  /// How far the digits go up or down for the screen to end about halfway
-  /// through a line, when one is at [top] to [bottom].
-  static ({double up, double down}) _untilCut(
-    double top,
-    double bottom,
-    double view,
-  ) {
-    if (view <= top) return (up: 0, down: 0);
-    final line = bottom - top + _RecoveryKey.foot;
-    final pitch = line + _RecoveryKey.gap;
-    final low = line * 0.35, high = line * 0.65;
-    final end = (view - top) % pitch;
-    if (end >= low && end <= high) return (up: 0, down: 0);
+    final view = position.context.notificationContext!.findRenderObject();
+    final top =
+        position.pixels + box.localToGlobal(Offset.zero, ancestor: view).dy;
     return (
-      up: end < low ? low - end : low - end + pitch,
-      down: end > high ? end - high : end - high + pitch,
+      top: top,
+      bottom: top + box.size.height - _RecoveryKey.foot,
+      pitch: box.size.height + _RecoveryKey.gap,
     );
   }
 
-  /// Where [showRest] goes: to the first group that has not been seen, which
-  /// may be further up, by a screen at most and always by some.
+  void _look() {
+    if (!mounted) return;
+    _stepped = false;
+    final position = _scroll.position;
+    final from = position.pixels, view = position.viewportDimension;
+    final (:top, :bottom, :pitch) = _place(0);
+    final moved = _gap - _space;
+    final fits =
+        position.maxScrollExtent - moved <=
+        _RecoveryKey.inset + _RecoveryKey.foot;
+    final gap = fits || view <= top - moved
+        ? _space
+        : (_space + view - ((top + bottom) / 2 - moved)) % pitch;
+    if ((gap - _gap).abs() > 0.5) {
+      setState(() => _gap = gap);
+      return _lookNext();
+    }
+    // The page may still be fading in.
+    final fade = context.findAncestorWidgetOfExactType<FadeTransition>();
+    if (fade != null && fade.opacity.value < 1) return _lookNext();
+
+    if (_form != (view, pitch)) {
+      _form = (view, pitch);
+      _until = 0;
+    }
+    if (_read < _keys.length &&
+        from <= math.max(_until, _place(_read).top) + 0.5) {
+      _until = math.max(_until, from + view);
+    }
+    while (_read < _keys.length) {
+      final (:top, :bottom, pitch: _) = _place(_read);
+      final whole = top >= from - 0.5 && bottom <= from + view + 0.5;
+      if (!whole && (view >= bottom - top || _until + 0.5 < bottom)) break;
+      _read++;
+    }
+    final read = _read == _keys.length;
+    widget.onLook(read: read, back: !read && _next() < from);
+  }
+
+  /// Where [showRest] goes: to the first group nobody has seen, which may be
+  /// further up, and down by a screen at most.
   double _next() {
     final position = _scroll.position;
     final view = position.viewportDimension;
-    final (:top, :bottom) = _place(_read);
+    final (:top, :bottom, :pitch) = _place(_read);
     final height = bottom - top;
-    double by;
-    if (height > view) {
-      // No line fits: on where the last screen ended.
-      by = top + _passed;
-    } else {
-      final air = math.min(_air, view - height);
-      final pitch = height + _RecoveryKey.foot + _RecoveryKey.gap;
-      // The line before it stays, where there is room for both.
-      final both = _read > 0 && air + pitch + height <= view;
-      final to = top - air - (both ? pitch : 0);
-      final (:up, :down) = _untilCut(top - to, bottom - to, view);
-      final mayGoUp = up <= top - to, mayGoDown = bottom - to + down <= view;
-      by = position.pixels + to >= position.maxScrollExtent
-          ? to
-          : mayGoUp && (up <= down || !mayGoDown)
-          ? to + up
-          : mayGoDown
-          ? to - down
-          : to;
+    var to = view < height
+        ? math.max(top, _until)
+        : top - math.min(5, view - height);
+    // The line before it stays, where there is room for it.
+    if (_read > 0 && view >= 3 * pitch) to -= pitch;
+    to = math.min(to, position.pixels + view);
+    if (to < position.maxScrollExtent && view >= 2 * pitch) {
+      // This screen ends halfway through a line too.
+      to -= (to + view - (top + bottom) / 2) % pitch;
     }
-    if (by > view) {
-      // A screen of words comes before it: none of them is passed over.
-      final (up: _, :down) = _untilCut(top - view, bottom - view, view);
-      by = down < view ? view - down : view;
-    }
-    return (position.pixels + by)
-        .clamp(0.0, position.maxScrollExtent)
-        .toDouble();
+    return to.clamp(0.0, position.maxScrollExtent).toDouble();
   }
 
+  /// One step for each frame: the next one starts from what this one showed.
   void showRest() {
-    if (!_scroll.hasClients || _read == _groups.length) return;
-    final position = _scroll.position;
+    if (_stepped || _read == _keys.length) return;
+    _stepped = true;
+    _lookNext();
     final to = _next();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      position.jumpTo(to);
-    } else {
-      unawaited(
-        position.animateTo(
-          to,
-          duration: Motion.cardSettle,
-          curve: Motion.standard,
-        ),
-      );
-    }
+    if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(to);
+    unawaited(
+      _scroll.animateTo(
+        to,
+        duration: Motion.cardSettle,
+        curve: Motion.standard,
+      ),
+    );
   }
 
   @override
@@ -230,74 +166,9 @@ class _RecoveryKeyPageState extends State<_RecoveryKeyPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ...widget.head,
-            SizedBox(height: _gap - _shift),
-            _RecoveryKey(widget.digits, groups: _groups),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The recovery key's eight groups of six digits, two to a line where they
-/// fit, on an island; never selectable, so no copy of it stays on the device.
-class _RecoveryKey extends StatelessWidget {
-  const _RecoveryKey(this.digits, {required this.groups});
-
-  /// The digits to the island's top and bottom.
-  static const double inset = 18;
-
-  /// One line to the next.
-  static const double gap = 10;
-
-  /// The foot of a line, where a digit has nothing.
-  static const double foot = 4;
-
-  final String digits;
-
-  /// Mark each group, in their order: where it is, and how tall.
-  final List<GlobalKey> groups;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.shellColors;
-    final texts = digits.split('-');
-    final style = ShellText.base.copyWith(
-      color: colors.textPrimary,
-      fontSize: 24,
-      fontWeight: context.nameWeight(FontWeight.w600),
-      letterSpacing: 2,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    Widget group(int index) => FittedBox(
-      key: groups[index],
-      fit: BoxFit.scaleDown,
-      child: Text(texts[index], softWrap: false, style: style),
-    );
-    return _Island(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: inset),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var line = 0; line < texts.length; line += 2)
-              Padding(
-                padding: EdgeInsets.only(top: line == 0 ? 0 : gap),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 24,
-                  runSpacing: gap,
-                  children: [
-                    for (
-                      var index = line;
-                      index < line + 2 && index < texts.length;
-                      index++
-                    )
-                      group(index),
-                  ],
-                ),
-              ),
+            widget.head,
+            SizedBox(height: _gap),
+            _RecoveryKey(widget.digits, keys: _keys),
           ],
         ),
       ),

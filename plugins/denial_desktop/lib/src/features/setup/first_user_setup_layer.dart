@@ -156,56 +156,33 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
 
   /// The recovery key made at its step, shown until the person goes on.
   String? _recoveryKey;
-
-  /// Its page is laid out and has said what shows, and so it shows itself.
-  var _keyReady = false;
-
-  /// Every group of it has been on the screen: before that nobody can have
-  /// written it down, and the button goes on in it.
-  var _keyRead = false;
-
-  /// A line of it only fits without the header.
-  var _keyAlone = false;
-
-  /// The next unseen group of it is further up.
-  var _keyBack = false;
   final _keyPage = GlobalKey<_RecoveryKeyPageState>();
+
+  /// Every group of it has been on the screen; null before its first frame.
+  bool? _keyRead;
+
+  /// The next group nobody has seen is further up.
+  var _keyBack = false;
 
   /// Runs while the end of the key has only just come: a second tap on the
   /// button that showed it must not leave the page, which never comes back.
   Timer? _keyTurned;
 
-  void _keyLooked({
-    required bool read,
-    required bool alone,
-    required bool back,
-  }) {
-    // Its page may still be on its way out.
-    if (_recoveryKey == null) return;
-    if (alone != _keyAlone) {
-      // It looks again with that room.
-      setState(() => _keyAlone = alone);
-      if (!_keyReady) return;
-    }
-    if (back != _keyBack) setState(() => _keyBack = back);
-    if (_keyReady && read && !_keyRead) {
+  void _keyLooked({required bool read, required bool back}) {
+    if (_keyRead == true || (read == _keyRead && back == _keyBack)) return;
+    if (read && _keyRead == false) {
       _keyTurned = Timer(const Duration(milliseconds: 700), () {});
     }
-    if (_keyReady && (_keyRead || !read)) return;
     setState(() {
-      if (!_keyReady) _busy = false;
-      _keyReady = true;
-      _keyRead = _keyRead || read;
+      _keyRead = read;
+      _keyBack = back;
     });
   }
 
-  /// The one button under the key, however it is pressed: on in the key, and
-  /// off its page only once all of it was on the screen.
+  /// On in the key, and off its page only once all of it was on the screen.
   void _keyPressed() {
-    final page = _keyPage.currentState;
-    page?.look();
-    if (!_keyRead) {
-      page?.showRest();
+    if (_keyRead != true) {
+      _keyPage.currentState?.showRest();
     } else if (!(_keyTurned?.isActive ?? false)) {
       unawaited(_goOn());
     }
@@ -431,7 +408,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
         return;
       case _Step.recovery:
-        _keyReady ? _keyPressed() : unawaited(_makeRecoveryKey());
+        _recoveryKey == null ? unawaited(_makeRecoveryKey()) : _keyPressed();
         return;
       case _Step.fingerprint:
         unawaited(_start());
@@ -578,9 +555,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     final made = await _system.recoveryKey(widget.helper);
     if (!mounted) return;
     setState(() {
-      // With a key, until its page has been laid out.
-      _busy = made.key != null;
-      _keyReady = _keyRead = _keyAlone = _keyBack = false;
+      _busy = false;
       _recoveryKey = made.key;
       if (made.key == null) {
         _error = context.l10n.setupRecoveryFailed(made.message);
@@ -604,7 +579,6 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         _error = null;
         _accountPin = '';
         _recoveryKey = null;
-        _keyReady = _keyAlone = false;
         _show(_Step.fingerprint);
       });
     } else if (_pinNotSet && _step == _Step.device) {
@@ -699,23 +673,19 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // A low screen keeps its room for the key.
-                                Visibility(
-                                  visible: !_keyAlone,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: _Header.gap,
-                                    ),
-                                    child: _Header(
-                                      current: route.indexOf(_step),
-                                      count: route.length,
-                                      backLabel: context.l10n.setupBack,
-                                      showBack:
-                                          _step.index > 0 && !_accountMade,
-                                      onBack: _busy ? null : _back,
-                                    ),
+                                // The lowest screens keep the room for the key.
+                                if (_recoveryKey == null ||
+                                    MediaQuery.sizeOf(context).height >=
+                                        300) ...[
+                                  _Header(
+                                    current: route.indexOf(_step),
+                                    count: route.length,
+                                    backLabel: context.l10n.setupBack,
+                                    showBack: _step.index > 0 && !_accountMade,
+                                    onBack: _busy ? null : _back,
                                   ),
-                                ),
+                                  const SizedBox(height: 28),
+                                ],
                                 Expanded(child: _pages(context, animate)),
                                 if (_error case final error?) ...[
                                   const SizedBox(height: 14),
@@ -793,6 +763,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
 
   Widget _page(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.shellColors;
     final (title, body, icon) = switch (_step) {
       _Step.language => (l10n.setupWelcome, l10n.setupLanguageBody, null),
       _Step.wifi => (
@@ -833,7 +804,9 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       },
       _Step.recovery => (
         l10n.setupRecoveryTitle,
-        l10n.setupRecoveryBody,
+        _recoveryKey == null
+            ? l10n.setupRecoveryBody
+            : l10n.setupRecoveryWriteDown,
         Icons.key_rounded,
       ),
       _Step.fingerprint => (
@@ -842,88 +815,64 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         null,
       ),
     };
-    final page = Column(
+    final welcome = _step == _Step.language;
+    final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ..._head(context, title, body, icon),
+        if (welcome)
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              height: 32,
+              width: 32 * denialWordmarkAspectRatio,
+              child: DenialWordmark(
+                semanticsLabel: 'Denial',
+                alignment: Alignment.centerLeft,
+              ),
+            ),
+          )
+        else if (icon != null)
+          Align(alignment: Alignment.centerLeft, child: _HeroIcon(icon)),
+        if (welcome || icon != null) const SizedBox(height: 24),
+        Text(
+          title,
+          style: ShellText.base.copyWith(
+            color: colors.textPrimary,
+            fontSize: welcome ? 38 : 30,
+            fontWeight: context.nameWeight(FontWeight.w700),
+            height: 1.12,
+            letterSpacing: welcome ? -0.8 : -0.4,
+          ),
+        ),
+        if (body != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            body,
+            style: ShellText.base.copyWith(
+              color: colors.textSecondary,
+              fontSize: 16,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ],
+    );
+    if (_recoveryKey case final key? when _step == _Step.recovery) {
+      return _RecoveryKeyPage(
+        key: _keyPage,
+        head: head,
+        digits: key,
+        onLook: _keyLooked,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
         const SizedBox(height: 28),
         Expanded(child: _content(context)),
       ],
     );
-    if (_step != _Step.recovery) return page;
-    // The key is laid out before it is painted, under the page that offered
-    // it: only then is it known whether all of it shows, and what the button
-    // under it says.
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (!_keyReady) page,
-        if (_recoveryKey case final key?)
-          IgnorePointer(
-            key: const ValueKey('key'),
-            ignoring: !_keyReady,
-            child: Opacity(
-              opacity: _keyReady ? 1 : 0,
-              child: _RecoveryKeyPage(
-                key: _keyPage,
-                head: _head(context, title, l10n.setupRecoveryWriteDown, icon),
-                digits: key,
-                alone: _keyAlone,
-                onLook: _keyLooked,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// What stands above a step's content.
-  List<Widget> _head(
-    BuildContext context,
-    String title,
-    String? body,
-    IconData? icon,
-  ) {
-    final colors = context.shellColors;
-    final welcome = _step == _Step.language;
-    return [
-      if (welcome)
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: SizedBox(
-            height: 32,
-            width: 32 * denialWordmarkAspectRatio,
-            child: DenialWordmark(
-              semanticsLabel: 'Denial',
-              alignment: Alignment.centerLeft,
-            ),
-          ),
-        )
-      else if (icon != null)
-        Align(alignment: Alignment.centerLeft, child: _HeroIcon(icon)),
-      if (welcome || icon != null) const SizedBox(height: 24),
-      Text(
-        title,
-        style: ShellText.base.copyWith(
-          color: colors.textPrimary,
-          fontSize: welcome ? 38 : 30,
-          fontWeight: context.nameWeight(FontWeight.w700),
-          height: 1.12,
-          letterSpacing: welcome ? -0.8 : -0.4,
-        ),
-      ),
-      if (body != null) ...[
-        const SizedBox(height: 10),
-        Text(
-          body,
-          style: ShellText.base.copyWith(
-            color: colors.textSecondary,
-            fontSize: 16,
-            height: 1.4,
-          ),
-        ),
-      ],
-    ];
   }
 
   Widget _buttons(BuildContext context) {
@@ -946,7 +895,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
           l10n.setupEncryptionRetry,
           _encrypt,
         );
-      case _Step.recovery when !_keyReady:
+      case _Step.recovery when _recoveryKey == null:
         return _twoButtons(
           l10n.setupRecoverySkip,
           _goOn,
@@ -955,15 +904,17 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
       case _Step.recovery:
         return _SetupButton(
-          label: _keyRead ? l10n.setupRecoveryDone : l10n.setupRecoveryRest,
-          icon: _keyRead
+          label: _keyRead == true
+              ? l10n.setupRecoveryDone
+              : l10n.setupRecoveryRest,
+          icon: _keyRead == true
               ? null
               : _keyBack
               ? Icons.arrow_upward_rounded
               : Icons.arrow_downward_rounded,
           primary: true,
-          busy: _busy,
-          onPressed: _busy ? null : _keyPressed,
+          busy: _busy || _keyRead == null,
+          onPressed: _busy || _keyRead == null ? null : _keyPressed,
         );
       default:
     }
@@ -1422,10 +1373,6 @@ class _Header extends StatelessWidget {
 
   static const double _size = 44;
 
-  /// To the page under it, and what the two take of the screen.
-  static const double gap = 28;
-  static const double room = _size + gap;
-
   final int current;
   final int count;
   final String backLabel;
@@ -1622,6 +1569,66 @@ class _Notice extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The recovery key's eight groups of six digits, two to a line where they
+/// fit, on an island; never selectable, so no copy of it stays on the device.
+class _RecoveryKey extends StatelessWidget {
+  const _RecoveryKey(this.digits, {required this.keys});
+
+  /// The digits to the island's end, one line to the next, and the foot of a
+  /// line, where a digit has nothing.
+  static const double inset = 18, gap = 10, foot = 4;
+
+  final String digits;
+
+  /// One for each group: where it is.
+  final List<GlobalKey> keys;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.shellColors;
+    final groups = digits.split('-');
+    final style = ShellText.base.copyWith(
+      color: colors.textPrimary,
+      fontSize: 24,
+      fontWeight: context.nameWeight(FontWeight.w600),
+      letterSpacing: 2,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget group(int index) => FittedBox(
+      key: keys[index],
+      fit: BoxFit.scaleDown,
+      child: Text(groups[index], softWrap: false, style: style),
+    );
+    return Align(
+      alignment: Alignment.topCenter,
+      child: _Island(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: inset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var line = 0; line < groups.length; line += 2)
+                Padding(
+                  padding: EdgeInsets.only(top: line == 0 ? 0 : gap),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 24,
+                    runSpacing: gap,
+                    children: [
+                      group(line),
+                      if (line + 1 < groups.length) group(line + 1),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

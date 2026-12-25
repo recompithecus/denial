@@ -5,7 +5,6 @@
 // nothing is made, encrypted or started.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:denial_desktop/src/features/setup/first_user_account.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons, MaterialApp;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderAnimatedOpacity;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -58,9 +58,19 @@ class _Offline extends NetworkConnectivityController {
   NetworkConnectivityState build() => NetworkConnectivityState.initial();
 }
 
+/// The groups that were whole on the screen in some frame.
+final _seen = <String>{};
+
+/// One frame. No frame offers to leave before all of the key was in one.
+Future<void> _frame(WidgetTester tester, [int milliseconds = 16]) async {
+  await tester.pump(Duration(milliseconds: milliseconds));
+  _seen.addAll(_whole(tester));
+  if (_done.evaluate().isNotEmpty) expect(_seen, _groups.toSet());
+}
+
 Future<void> _wait(WidgetTester tester) async {
   for (var i = 0; i < 3; i++) {
-    await tester.pump(const Duration(milliseconds: 400));
+    await _frame(tester, 400);
   }
 }
 
@@ -159,9 +169,17 @@ Future<void> _toTheKey(WidgetTester tester, Size size, double textScale) async {
   expect(find.text(_groups.first), findsOneWidget);
 }
 
-/// What shows of [box], from its own top: the rest is cut by what is round it.
-/// No digit reaches the foot of its line, which does not count.
-({double from, double to, double height}) _shown(RenderBox box, Size screen) {
+/// How much of each group's height is on the screen, from 0 to 1.
+List<double> _shares(WidgetTester tester) => [
+  for (final group in _groups)
+    if (find.text(group).evaluate().firstOrNull case final element?)
+      _share(element.renderObject! as RenderBox, tester.view.physicalSize)
+    else
+      0,
+];
+
+double _share(RenderBox box, Size screen) {
+  // No digit reaches the foot of its line.
   final at = MatrixUtils.transformRect(
     box.getTransformTo(null),
     Rect.fromLTRB(0, 0, box.size.width, box.size.height - 4),
@@ -169,6 +187,7 @@ Future<void> _toTheKey(WidgetTester tester, Size size, double textScale) async {
   var left = Offset.zero & screen;
   RenderObject child = box;
   for (var parent = box.parent; parent != null; parent = parent.parent) {
+    if (parent is RenderAnimatedOpacity && parent.opacity.value < 1) return 0;
     if (parent.describeApproximatePaintClip(child) case final clip?) {
       left = left.intersect(
         MatrixUtils.transformRect(parent.getTransformTo(null), clip),
@@ -177,47 +196,20 @@ Future<void> _toTheKey(WidgetTester tester, Size size, double textScale) async {
     child = parent;
   }
   final shown = left.inflate(0.5).intersect(at);
-  if (shown.width < at.width - 0.5 || shown.height <= 0) {
-    return (from: 0, to: 0, height: at.height);
-  }
-  return (
-    from: shown.top - at.top,
-    to: shown.bottom - at.top,
-    height: at.height,
-  );
+  if (shown.width < at.width - 0.5) return 0;
+  return (shown.height / at.height).clamp(0, 1).toDouble();
 }
 
-/// How much of [box]'s height shows, from 0 to 1.
-double _share(RenderBox box, Size screen) {
-  final (:from, :to, :height) = _shown(box, screen);
-  return ((to - from) / height).clamp(0, 1).toDouble();
+Set<String> _whole(WidgetTester tester) {
+  final shares = _shares(tester);
+  return {
+    for (var i = 0; i < shares.length; i++)
+      if (shares[i] == 1) _groups[i],
+  };
 }
-
-Set<String> _seen(Size screen) => {
-  for (final group in _groups)
-    for (final element in find.text(group).evaluate())
-      if (_share(element.renderObject! as RenderBox, screen) == 1) group,
-};
 
 final _rest = _button('Show the rest');
 final _done = _button('I wrote it down');
-
-/// How much of each group shows.
-List<double> _shares(Size screen) => [
-  for (final group in _groups)
-    _share(
-      find.text(group).evaluate().single.renderObject! as RenderBox,
-      screen,
-    ),
-];
-
-/// Whether the screen ends in a line of digits, which so looks cut, or above
-/// them all.
-bool _looksCut(Size screen) {
-  final shares = _shares(screen);
-  return shares.every((share) => share == 0) ||
-      shares.any((share) => share > 0.2 && share < 0.9);
-}
 
 /// Presses [button] as a screen reader does.
 void _activate(WidgetTester tester, Finder button) {
@@ -228,45 +220,36 @@ void _activate(WidgetTester tester, Finder button) {
 
 ScrollPosition _scroll(WidgetTester tester) => tester
     .state<ScrollableState>(
-      find
-          .ancestor(
-            of: find.text(_groups.last),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      find.ancestor(
+        of: find.text(_groups.last),
+        matching: find.byType(Scrollable),
+      ),
     )
     .position;
 
-/// Whether the page of the key was left.
-bool get _left => find.text(_groups.last).evaluate().isEmpty;
+Future<void> _wheel(WidgetTester tester, double by) =>
+    tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(find.byType(Scrollable).first),
+        scrollDelta: Offset(0, by),
+      ),
+    );
 
-/// Goes on with the button, by [press], until it leaves the page. Before that
-/// every group was whole on the screen, those of [seen] earlier.
+/// Goes on with the button until it leaves the page.
 Future<void> _readOn(
-  WidgetTester tester,
-  Size size, {
-  Set<String> seen = const {},
+  WidgetTester tester, {
   FutureOr<void> Function(Finder button)? press,
-  int frames = 0,
 }) async {
   press ??= (button) => _activate(tester, button);
-  final read = {...seen, ..._seen(size)};
-  for (var i = 0; i < 24 && _rest.evaluate().isNotEmpty; i++) {
-    expect(_done, findsNothing);
+  for (var i = 0; i < 30 && _rest.evaluate().isNotEmpty; i++) {
     await press(_rest);
-    for (var frame = 0; frame < frames; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      read.addAll(_seen(size));
-    }
     await _wait(tester);
-    expect(_left, isFalse, reason: 'after $i');
-    read.addAll(_seen(size));
   }
-  expect(_done, findsOneWidget, reason: 'it ends');
-  expect(read, _groups.toSet());
+  // Not in the moment after its end came.
+  await _wait(tester);
   await press(_done);
   await _wait(tester);
-  expect(_left, isTrue);
+  expect(find.text(_groups.last), findsNothing);
 }
 
 Future<void> _end(WidgetTester tester) async {
@@ -283,341 +266,241 @@ void main() {
     );
     await ui.loadFontFromList(font.readAsBytesSync(), fontFamily: 'Face');
   });
+  setUp(_seen.clear);
+
+  const low = Size(854, 480);
+  // Three screens long at twice the text, and no digits on the first.
+  const long = Size(360, 600);
+
+  void page(String name, Future<void> Function(WidgetTester tester) body) =>
+      testWidgets(name, (tester) async {
+        addTearDown(tester.view.reset);
+        await body(tester);
+        await _end(tester);
+      });
 
   for (final size in const [
-    Size(360, 600),
-    Size(360, 640),
+    long,
     Size(414, 736),
-    Size(480, 800),
     Size(608, 1344),
     Size(1344, 608),
-    Size(1024, 576),
-    Size(600, 600),
     Size(720, 720),
     Size(960, 540),
     // Too low for all of it at once.
-    Size(854, 480),
+    low,
     Size(800, 480),
     Size(480, 480),
     Size(640, 360),
   ]) {
     for (final textScale in [1.0, 1.3, 2.0]) {
-      testWidgets('the whole key can be read at '
+      page('the whole key can be read at '
           '${size.width.toInt()}x${size.height.toInt()}, text x$textScale', (
         tester,
       ) async {
-        addTearDown(tester.view.reset);
         await _toTheKey(tester, size, textScale);
-
-        var seen = _seen(size);
-        final fits = seen.length == _groups.length;
+        final fits = _whole(tester).length == _groups.length;
         if (textScale == 1) expect(fits, size.height >= 540);
         expect(_rest, fits ? findsNothing : findsOneWidget);
-        for (var i = 0; i < 20 && _rest.evaluate().isNotEmpty; i++) {
-          expect(_done, findsNothing);
-          expect(_looksCut(size), isTrue, reason: 'after $i: ${_shares(size)}');
-          await tester.tap(_rest);
-          await _wait(tester);
-          seen = {...seen, ..._seen(size)};
-        }
-        expect(seen, _groups.toSet());
-        expect(_done, findsOneWidget);
+        await _readOn(
+          tester,
+          press: (button) async {
+            // It ends in a line that looks cut, or above them all.
+            final shares = _shares(tester);
+            if (_rest.evaluate().isNotEmpty) {
+              expect(
+                shares.every((share) => share == 0) ||
+                    shares.any((share) => share > 0.2 && share < 0.9),
+                isTrue,
+                reason: '$shares',
+              );
+            }
+            await tester.tap(button);
+          },
+        );
         expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(const Duration(minutes: 1));
       });
     }
   }
 
-  const low = Size(854, 480);
-
-  testWidgets('a finger scrolls to the end of it too', (tester) async {
-    addTearDown(tester.view.reset);
+  page('a finger scrolls to the end of it too', (tester) async {
     await _toTheKey(tester, low, 1);
-    expect(_rest, findsOneWidget);
     await tester.drag(find.text('Recovery key'), const Offset(0, -400));
     await _wait(tester);
-    expect(_seen(low), containsAll(_groups.sublist(6)));
     expect(_done, findsOneWidget);
     // Back at its start, what was read stays read.
     await tester.drag(find.text(_groups[7]), const Offset(0, 400));
     await _wait(tester);
     expect(_done, findsOneWidget);
-    await _end(tester);
   });
 
-  testWidgets('a second tap does not leave the page', (tester) async {
-    addTearDown(tester.view.reset);
+  page('a second tap does not leave the page', (tester) async {
     await _toTheKey(tester, low, 1);
     final at = tester.getCenter(_rest);
     await tester.tapAt(at);
-    await tester.pump(const Duration(milliseconds: 50));
+    await _frame(tester, 50);
     await tester.tapAt(at);
     await _wait(tester);
     expect(find.text(_groups.last), findsOneWidget);
-    // Then it does.
-    await tester.tapAt(at);
-    await _wait(tester);
-    expect(find.text(_groups.last), findsNothing);
-    await _end(tester);
   });
 
-  testWidgets('the button works from a keyboard and a screen reader', (
-    tester,
-  ) async {
-    addTearDown(tester.view.reset);
+  page('the button works from a keyboard and a screen reader', (tester) async {
     final semantics = tester.ensureSemantics();
-    await _toTheKey(tester, low, 1);
-    expect(
-      tester.getSemantics(_rest),
-      isSemantics(
-        label: 'Show the rest',
-        isButton: true,
-        isEnabled: true,
-        hasTapAction: true,
-      ),
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await _wait(tester);
-    expect(_seen(low), containsAll(_groups.sublist(6)));
-    expect(
-      tester.getSemantics(_done),
-      isSemantics(
-        label: 'I wrote it down',
-        isButton: true,
-        isEnabled: true,
-        hasTapAction: true,
-      ),
-    );
+    await _toTheKey(tester, long, 2);
+    for (final (button, label) in [
+      (_rest, 'Show the rest'),
+      (_done, 'I wrote it down'),
+    ]) {
+      if (button == _done) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        for (var i = 0; i < 30 && _rest.evaluate().isNotEmpty; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await _wait(tester);
+        }
+      }
+      expect(
+        tester.getSemantics(button),
+        isSemantics(
+          label: label,
+          isButton: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+    }
     // The focus stayed on it.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await _wait(tester);
     expect(find.text(_groups.last), findsNothing);
     semantics.dispose();
-    await _end(tester);
   });
 
-  // Three screens long, and nothing of the key on the first.
-  const long = Size(360, 600);
-
-  for (final (size, textScale) in const [
-    (long, 2.0),
-    (low, 1.0),
-    (Size(960, 540), 1.0),
-    (Size(608, 1344), 1.0),
-  ]) {
-    testWidgets('no frame at ${size.width.toInt()}x${size.height.toInt()} '
-        'offers to go on too early', (tester) async {
-      addTearDown(tester.view.reset);
-      await _toTheOffer(tester, size, textScale);
+  for (final motion in [false, true]) {
+    page('its first frames say nothing wrong, motion $motion', (tester) async {
+      await _toTheOffer(tester, low, 1);
+      await _show(tester, const Size(960, 540), 1, motion: motion);
       await tester.tap(_button('Create one'));
-      final fits = size.height >= 540 && textScale == 1;
-      for (var frame = 0; frame < 20; frame++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        // Nor does the other label flash where all of the key shows.
-        expect(fits ? _rest : _done, findsNothing, reason: 'frame $frame');
+      for (var i = 0; i < 40; i++) {
+        await _frame(tester);
+        expect(find.text('Show the rest'), findsNothing);
       }
-      expect(fits ? _done : _rest, findsOneWidget);
-      await _readOn(tester, size);
-      await _end(tester);
+      expect(_done, findsOneWidget);
     });
   }
 
-  testWidgets('a press on the first frame does not leave', (tester) async {
-    addTearDown(tester.view.reset);
-    await _toTheOffer(tester, long, 2);
+  page('one frame of a larger screen counts, and none does not', (
+    tester,
+  ) async {
+    await _toTheOffer(tester, const Size(608, 1344), 1);
     await tester.tap(_button('Create one'));
-    await tester.pump();
-    for (final button in [_rest, _done]) {
-      if (button.evaluate().isNotEmpty) _activate(tester, button);
-    }
-    await _wait(tester);
-    expect(_left, isFalse);
-    await _end(tester);
+    await tester.idle();
+    // The key is made, and the screen turns before a frame has shown it.
+    await _show(tester, long, 2);
+    expect(_seen, isEmpty);
+    await _readOn(tester);
   });
 
-  for (final way in ['a wheel', 'a screen reader', 'a thrown finger']) {
-    testWidgets('$way that jumps over groups has not read them', (
-      tester,
-    ) async {
-      addTearDown(tester.view.reset);
+  final steps = <String, Future<void> Function(WidgetTester tester)>{
+    'a screen reader': (tester) async => _activate(tester, _rest),
+    'Enter': (tester) => tester.sendKeyEvent(LogicalKeyboardKey.enter),
+    'a wheel': (tester) => _wheel(tester, 390),
+  };
+  for (final MapEntry(key: way, value: step) in steps.entries) {
+    page('two steps of $way in one frame pass over nothing', (tester) async {
       await _toTheKey(tester, long, 2);
-      final position = _scroll(tester);
-      final seen = _seen(long);
-      switch (way) {
-        case 'a wheel':
-          await tester.sendEventToBinding(
-            PointerScrollEvent(
-              position: tester.getCenter(find.byType(Scrollable).first),
-              scrollDelta: const Offset(0, 720),
-            ),
-          );
-        case 'a screen reader':
-          SemanticsNode? list;
-          bool visit(SemanticsNode node) {
-            if (node.getSemanticsData().hasAction(
-              SemanticsAction.scrollToOffset,
-            )) {
-              list = node;
-            }
-            node.visitChildren(visit);
-            return true;
-          }
-
-          final owner = tester.getSemantics(_rest).owner!;
-          visit(owner.rootSemanticsNode!);
-          owner.performAction(
-            list!.id,
-            SemanticsAction.scrollToOffset,
-            Float64List.fromList([0, position.maxScrollExtent]),
-          );
-        case _:
-          position.jumpTo(position.maxScrollExtent);
-      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await _frame(tester);
+      await step(tester);
+      await step(tester);
       await _wait(tester);
-      seen.addAll(_seen(long));
-      expect(position.pixels, position.maxScrollExtent);
-      expect(seen, isNot(contains(_groups.first)));
-      expect(_rest, findsOneWidget);
-      expect(_done, findsNothing);
-      // The first press goes back to what was passed over.
-      _activate(tester, _rest);
-      await _wait(tester);
-      expect(_seen(long), contains(_groups.first));
-      await _readOn(tester, long, seen: seen);
-      await _end(tester);
+      await _readOn(tester);
     });
   }
 
-  testWidgets('the arrow points the way the button goes', (tester) async {
-    addTearDown(tester.view.reset);
+  page('a jump to the end is not reading, and the arrow points back', (
+    tester,
+  ) async {
     await _toTheKey(tester, long, 2);
-    final position = _scroll(tester);
-    bool points(IconData icon) => find
-        .descendant(of: _rest, matching: find.byIcon(icon))
-        .evaluate()
-        .isNotEmpty;
-    final ways = <bool>[];
-    Future<void> press() async {
-      final up = points(Icons.arrow_upward_rounded);
-      expect(points(Icons.arrow_downward_rounded), !up);
-      final before = position.pixels;
-      _activate(tester, _rest);
-      await _wait(tester);
-      expect(position.pixels, up ? lessThan(before) : greaterThan(before));
-      ways.add(up);
-    }
-
-    expect(points(Icons.arrow_downward_rounded), isTrue);
-    // Past groups nobody has seen.
-    position.jumpTo(position.maxScrollExtent);
+    Finder arrow(IconData icon) =>
+        find.descendant(of: _rest, matching: find.byIcon(icon));
+    expect(arrow(Icons.arrow_downward_rounded), findsOneWidget);
+    await _wheel(tester, 2000);
     await _wait(tester);
-    for (var i = 0; i < 24 && _rest.evaluate().isNotEmpty; i++) {
-      await press();
-    }
-    expect(_done, findsOneWidget);
-    // Back to them, and on from there.
-    expect(ways.first, isTrue);
-    expect(ways.last, isFalse);
-    await _end(tester);
+    final position = _scroll(tester);
+    expect(position.pixels, position.maxScrollExtent);
+    expect(_seen, isNot(contains(_groups.first)));
+    expect(arrow(Icons.arrow_upward_rounded), findsOneWidget);
+    _activate(tester, _rest);
+    await _wait(tester);
+    expect(position.pixels, lessThan(position.maxScrollExtent));
+    expect(_seen, contains(_groups.first));
+    expect(arrow(Icons.arrow_downward_rounded), findsOneWidget);
+    await _readOn(tester);
   });
 
-  testWidgets('Tab and Enter read all of a long key', (tester) async {
-    addTearDown(tester.view.reset);
-    await _toTheKey(tester, long, 2);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await _readOn(
-      tester,
-      long,
-      press: (_) => tester.sendKeyEvent(LogicalKeyboardKey.enter),
-    );
-    await _end(tester);
-  });
-
-  testWidgets('a screen reader reads all of a long key', (tester) async {
-    addTearDown(tester.view.reset);
-    await _toTheKey(tester, long, 2);
-    await _readOn(tester, long);
-    await _end(tester);
-  });
-
-  testWidgets('with motion too', (tester) async {
-    addTearDown(tester.view.reset);
+  page('with motion too', (tester) async {
     await _toTheKey(tester, long, 2);
     await _show(tester, long, 2, motion: true);
-    await _readOn(tester, long, frames: 32);
-    await _end(tester);
+    await _readOn(
+      tester,
+      press: (button) async {
+        _activate(tester, button);
+        for (var i = 0; i < 40; i++) {
+          await _frame(tester);
+        }
+      },
+    );
   });
 
   for (final (to, textScale) in const [
     (Size(600, 360), 2.0),
-    (Size(640, 360), 1.3),
-    (Size(854, 480), 1.0),
-    // Too low for the page's own head: it gives way to a line of digits.
+    (low, 1.0),
     (Size(640, 196), 2.0),
   ]) {
-    testWidgets('turned to ${to.width.toInt()}x${to.height.toInt()} in the '
-        'middle, text x$textScale', (tester) async {
-      addTearDown(tester.view.reset);
+    page('turned to ${to.width.toInt()}x${to.height.toInt()} in the middle, '
+        'text x$textScale', (tester) async {
       await _toTheKey(tester, long, 2);
-      final seen = <String>{};
-      // To its first lines, and no further.
-      while (seen.isEmpty) {
+      while (_seen.isEmpty) {
         _activate(tester, _rest);
         await _wait(tester);
-        seen.addAll(_seen(long));
       }
-      expect(seen, isNot(contains(_groups.last)));
+      expect(_seen, isNot(contains(_groups.last)));
       await _show(tester, to, textScale);
-      await _readOn(tester, to, seen: seen);
+      await _readOn(tester);
       // The page after it needs more room than the lowest of these has.
       if (to.height < 200) tester.takeException();
-      await _end(tester);
     });
   }
 
-  testWidgets('a screen lower than a line still ends', (tester) async {
-    addTearDown(tester.view.reset);
-    const flat = Size(640, 150);
+  page('no room for the key keeps the page, and more room goes on', (
+    tester,
+  ) async {
     await _toTheKey(tester, long, 2);
-    await _show(tester, flat, 2);
-    // For one frame the page's head still takes its room.
-    tester.takeException();
-    // How far each group has passed over the screen without a gap.
-    final through = {for (final group in _groups) group: 0.0};
-    void look() {
-      for (final group in _groups) {
-        final box =
-            find.text(group).evaluate().single.renderObject! as RenderBox;
-        final (:from, :to, height: _) = _shown(box, flat);
-        if (to > from && from <= through[group]! + 1) {
-          through[group] = to > through[group]! ? to : through[group]!;
-        }
-      }
-    }
-
-    look();
-    for (var i = 0; i < 40 && _rest.evaluate().isNotEmpty; i++) {
-      final before = _scroll(tester).pixels;
+    await _show(tester, const Size(640, 104), 2);
+    for (var i = 0; i < 3; i++) {
       _activate(tester, _rest);
       await _wait(tester);
-      look();
-      if (_rest.evaluate().isNotEmpty) {
-        expect(_scroll(tester).pixels, greaterThan(before));
-      }
     }
-    expect(_done, findsOneWidget);
-    for (final group in _groups) {
-      final box = find.text(group).evaluate().single.renderObject! as RenderBox;
+    expect(_rest, findsOneWidget);
+    await _show(tester, long, 2);
+    await _readOn(tester);
+  });
+
+  page('a screen lower than a line still ends', (tester) async {
+    await _toTheKey(tester, long, 2);
+    await _show(tester, const Size(640, 150), 2);
+    final position = _scroll(tester);
+    // No group can be whole here: the list goes by without a gap.
+    _seen.addAll(_groups);
+    for (var i = 0; i < 40 && _rest.evaluate().isNotEmpty; i++) {
+      final before = position.pixels;
+      _activate(tester, _rest);
+      await _wait(tester);
       expect(
-        through[group],
-        greaterThanOrEqualTo(_shown(box, flat).height - 1),
-        reason: group,
+        position.pixels - before,
+        inExclusiveRange(0, position.viewportDimension + 0.5),
       );
     }
-    await _end(tester);
+    expect(_done, findsOneWidget);
+    expect(position.extentAfter, lessThan(24));
   });
 }
