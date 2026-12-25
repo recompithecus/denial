@@ -21,8 +21,8 @@ class MobileConnectionDialog extends StatelessWidget {
     required this.powered,
     required this.powerChanging,
     required this.onToggle,
-    required this.onMoreSettings,
     required this.results,
+    this.onMoreSettings,
     this.notices = const [],
     this.prompt,
     super.key,
@@ -32,7 +32,9 @@ class MobileConnectionDialog extends StatelessWidget {
   final bool powered;
   final bool powerChanging;
   final VoidCallback? onToggle;
-  final VoidCallback onMoreSettings;
+
+  /// Opens the Settings page behind the dialog; null leaves the button out.
+  final VoidCallback? onMoreSettings;
   final Widget results;
   final List<Widget> notices;
   final Widget? prompt;
@@ -92,7 +94,10 @@ class MobileConnectionDialog extends StatelessWidget {
         ],
       ),
     );
-    final footer = ShadeDialogMoreSettings(onPressed: onMoreSettings);
+    final footer = switch (onMoreSettings) {
+      final open? => ShadeDialogMoreSettings(onPressed: open),
+      null => SizedBox(height: grid.gutter),
+    };
     // While the keyboard recedes there may be too little room to pin both.
     final pin = height >= 140 + grid.row;
     final list = CustomScrollView(
