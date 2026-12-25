@@ -2,7 +2,13 @@ import 'package:flutter/widgets.dart';
 
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
+import 'shell_color_scheme.dart';
+import 'shell_color_tokens.dart';
+import 'shell_component_tokens.dart';
+import 'shell_curve_scale.dart';
+import 'shell_density.dart';
 import 'shell_design_tokens.dart';
+import 'shell_elevation_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
@@ -16,6 +22,7 @@ import 'shell_theme_fields.dart';
 import 'shell_top_bar_tokens.dart';
 import 'shell_type_scale.dart';
 
+part 'shell_theme_codec_colors.dart';
 part 'shell_theme_codec_home.dart';
 part 'shell_theme_codec_lock.dart';
 part 'shell_theme_codec_values.dart';
@@ -25,31 +32,46 @@ part 'shell_theme_codec_values.dart';
 /// Every function here lists one token class's fields, by their own names.
 /// A field added to a token class is added here too; the test
 /// shell_theme_codec_test.dart fails until it is.
+///
+/// [surfaces] is not the section's: the theme file has one for the shell and
+/// the apps.
 ShellDesignTokens shellDesignTokens(
   ShellThemeFields f,
   ShellDesignTokens d, {
   required String id,
-}) => ShellDesignTokens(
-  id: id,
-  fontFamily: f.field('fontFamily', d.fontFamily, As.family),
-  type: f.object('type', d.type, _typeScale),
-  space: f.object('space', d.space, _spaceScale),
-  radii: f.object('radii', d.radii, _radiusScale),
-  states: f.object('states', d.states, _stateStyle),
-  motion: f.object('motion', d.motion, _motionScale),
-  shade: f.object('shade', d.shade, _shadeTokens),
-  accent: f.object('accent', d.accent, _accentRule),
-  closing: f.object('closing', d.closing, _closingTokens),
-  home: f.object('home', d.home, _homeTokens),
-  lock: f.object('lock', d.lock, _lockTokens),
-  notifications: f.object(
-    'notifications',
-    d.notifications,
-    _notificationTokens,
-  ),
-  recents: f.object('recents', d.recents, _recentsTokens),
-  topBar: f.object('topBar', d.topBar, _topBarTokens),
-);
+  required ShellSurfaces? surfaces,
+}) {
+  ShellTopBarTokens? barBefore;
+  final components = f.object('components', d.components, (fields, current) {
+    barBefore = _barFromShape(fields);
+    return _componentTokens(fields, current);
+  });
+  return ShellDesignTokens(
+    id: id,
+    fontFamily: f.field('fontFamily', d.fontFamily, As.family),
+    colors: f.object('colors', d.colors, _colorTokens),
+    type: f.object('type', d.type, _typeScale),
+    space: f.object('space', d.space, _spaceScale),
+    radii: f.object('radii', d.radii, _radiusScale),
+    surfaces: surfaces,
+    states: f.object('states', d.states, _stateStyle),
+    elevation: f.object('elevation', d.elevation, _elevationTokens),
+    motion: f.object('motion', d.motion, _motionScale),
+    shade: f.object('shade', d.shade, _shadeTokens),
+    accent: f.object('accent', d.accent, _accentRule),
+    closing: f.object('closing', d.closing, _closingTokens),
+    home: f.object('home', d.home, _homeTokens),
+    lock: f.object('lock', d.lock, _lockTokens),
+    notifications: f.object(
+      'notifications',
+      d.notifications,
+      _notificationTokens,
+    ),
+    recents: f.object('recents', d.recents, _recentsTokens),
+    components: components,
+    topBar: f.object('topBar', barBefore ?? d.topBar, _topBarTokens),
+  );
+}
 
 ShellTypeScale _typeScale(ShellThemeFields f, ShellTypeScale d) =>
     ShellTypeScale(
@@ -110,6 +132,7 @@ ShellMotionScale _motionScale(ShellThemeFields f, ShellMotionScale d) {
     quick: f.field('quick', tuned.quick, As.duration),
     settle: f.field('settle', tuned.settle, As.duration),
     structural: f.field('structural', tuned.structural, As.duration),
+    curves: f.object('curves', d.curves, _curveScale),
     spring: f.object('spring', d.spring, _spring),
     liquid: f.field('liquid', d.liquid, As.flag),
   );
@@ -136,6 +159,11 @@ ShellStateStyle _stateStyle(ShellThemeFields f, ShellStateStyle d) =>
       opaqueTiers: f.field('opaqueTiers', d.opaqueTiers, As.flag),
       inFlowOutlines: f.field('inFlowOutlines', d.inFlowOutlines, As.flag),
       highlightShare: f.field('highlightShare', d.highlightShare, As.share),
+      highlightInset: f.field(
+        'highlightInset',
+        d.highlightInset,
+        const Optional(ByInput(As.length)),
+      ),
       accentFills: f.field('accentFills', d.accentFills, As.flag),
       pressTier: f.field('pressTier', d.pressTier, As.flag),
       stateEchoes: f.field('stateEchoes', d.stateEchoes, As.flag),
@@ -203,20 +231,31 @@ ShellRecentsTokens _recentsTokens(ShellThemeFields f, ShellRecentsTokens d) =>
       bad: f.field('bad', d.bad, As.color),
     );
 
+/// The bar's shapes by the names `components.topBar` had for them, before
+/// `topBar.style` said it.
+enum _TopBarShape { cards, strip }
+
+ShellTopBarTokens? _barFromShape(ShellThemeFields f) =>
+    switch (f.retired('topBar', const Choice(_TopBarShape.values))) {
+      null => null,
+      _TopBarShape.cards => ShellTopBarTokens.denial,
+      _TopBarShape.strip => ShellTopBarTokens.line,
+    };
+
 ShellTopBarTokens _topBarTokens(ShellThemeFields f, ShellTopBarTokens d) =>
     ShellTopBarTokens(
       style: f.field('style', d.style, const Choice(ShellTopBarStyle.values)),
-      item: f.field('item', d.item, As.length),
-      itemInset: f.field('itemInset', d.itemInset, As.length),
-      itemGap: f.field('itemGap', d.itemGap, As.length),
-      edgeInset: f.field('edgeInset', d.edgeInset, As.length),
-      groupGap: f.field('groupGap', d.groupGap, As.length),
-      glyph: f.field('glyph', d.glyph, As.length),
-      trayIcon: f.field('trayIcon', d.trayIcon, As.length),
+      item: f.field('item', d.item, As.barItem),
+      itemInset: f.field('itemInset', d.itemInset, As.barGap),
+      itemGap: f.field('itemGap', d.itemGap, As.barGap),
+      edgeInset: f.field('edgeInset', d.edgeInset, As.barGap),
+      groupGap: f.field('groupGap', d.groupGap, As.barGap),
+      glyph: f.field('glyph', d.glyph, As.barItem),
+      trayIcon: f.field('trayIcon', d.trayIcon, As.barItem),
       songWidth: f.field('songWidth', d.songWidth, As.length),
-      menuWidth: f.field('menuWidth', d.menuWidth, As.length),
-      menuRow: f.field('menuRow', d.menuRow, As.length),
-      menuInset: f.field('menuInset', d.menuInset, As.length),
-      menuGap: f.field('menuGap', d.menuGap, As.length),
+      menuWidth: f.field('menuWidth', d.menuWidth, As.barMenu),
+      menuRow: f.field('menuRow', d.menuRow, As.barItem),
+      menuInset: f.field('menuInset', d.menuInset, As.barGap),
+      menuGap: f.field('menuGap', d.menuGap, As.barGap),
       dashboardAtTime: f.field('dashboardAtTime', d.dashboardAtTime, As.flag),
     );

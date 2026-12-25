@@ -28,6 +28,14 @@ class _SystemTrayMenuSessionController
   }
 
   void clear(Object owner) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // The item left with its menu open: no provider changes in a build.
+      scheduleMicrotask(() {
+        if (ref.mounted) clear(owner);
+      });
+      return;
+    }
     if (identical(state?.owner, owner)) {
       state = null;
     }

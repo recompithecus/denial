@@ -1,7 +1,12 @@
 part of 'shell_osk_panel.dart';
 
-// The sheet's look (see OskLook): its key caps, its balloon and the bits of
-// its strip. The deck keeps the panel's own.
+// The sheet in ShellKeyboardShape.flat (see OskLook): its key caps, its
+// balloon and the bits of its strip. Denial's own shape, the deck's too, is in
+// shell_osk_panel.dart.
+
+/// Whether the theme draws the sheet flat.
+bool _flatKeys(BuildContext context) =>
+    context.shellTokens.components.keyboard == ShellKeyboardShape.flat;
 
 /// A sheet key cap: two tiers of fill and no outline. The keys that type
 /// stand in the lighter tier, the keys that act in the darker, and a
@@ -23,6 +28,7 @@ class _SheetKeyCap extends StatelessWidget {
       ctrlOnSymbols: cap.ctrlOnSymbols,
     );
     final colors = context.shellColors;
+    final style = _SheetStyle.of(context);
     final letterTier =
         spec.control == null || spec.control == _OskControl.space;
     return Semantics(
@@ -32,38 +38,50 @@ class _SheetKeyCap extends StatelessWidget {
       onTap: cap.onActivate,
       child: ValueListenableBuilder<bool>(
         valueListenable: cap.pressed,
-        builder: (context, pressed, _) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: letterTier != pressed
-                ? colors.surfaceContainerHighest
-                : colors.surfaceContainer,
-            borderRadius: _SheetStyle.of(context).keyRadius,
-            // A darker lower edge: a cap that presses.
-            boxShadow: const [
-              BoxShadow(color: ShellMediaColors.shadow, offset: Offset(0, 1)),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Center(
-              child: _content(
-                context,
-                constraints.biggest,
-                selected
-                    ? context.shellTheme.accentPalette.primary
-                    : letterTier || pressed
-                    ? colors.panelText
-                    : colors.textSecondary,
-                pressed: pressed,
+        builder: (context, pressed, _) {
+          final tier = letterTier != pressed ? style.tier2 : style.tier1;
+          final rest = letterTier || pressed
+              ? colors.panelText
+              : colors.textSecondary;
+          final (:fill, :ink) = selected
+              ? context.shellTheme.markOn(
+                  context.shellTheme.painted(tier),
+                  ground: context.shellTheme.painted(tier),
+                  ink: _SheetStyle.accentOf(context),
+                  rest: rest,
+                )
+              : (fill: tier, ink: rest);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill == tier
+                  ? tier
+                  : Color.alphaBlend(fill, tier.withValues(alpha: 1)),
+              borderRadius: style.keyRadius,
+              // A darker lower edge: a cap that presses.
+              boxShadow: const [
+                BoxShadow(color: ShellMediaColors.shadow, offset: Offset(0, 1)),
+              ],
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Center(
+                child: _content(
+                  context,
+                  style,
+                  constraints.biggest,
+                  ink,
+                  pressed: pressed,
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 
   Widget _content(
     BuildContext context,
+    _SheetStyle style,
     Size size,
     Color foreground, {
     required bool pressed,
@@ -82,10 +100,10 @@ class _SheetKeyCap extends StatelessWidget {
           ),
           color: foreground,
           fontSize: math.min(
-            _SheetStyle.of(context).letterSize,
+            style.letterSize,
             size.height * OskLook.letterShare,
           ),
-          weight: _SheetStyle.of(context).medium,
+          weight: style.medium,
         );
       case _OskControl.space:
         final label = cap.spaceLabel;
@@ -95,8 +113,8 @@ class _SheetKeyCap extends StatelessWidget {
           color: pressed
               ? context.shellColors.panelText
               : context.shellColors.textSecondary,
-          fontSize: _SheetStyle.of(context).spaceLabelSize,
-          weight: _SheetStyle.of(context).regular,
+          fontSize: style.spaceLabelSize,
+          weight: style.regular,
         );
       case _OskControl.shift:
         return glyph(switch (cap.shift) {
@@ -127,15 +145,20 @@ class _SheetKeyCap extends StatelessWidget {
       case _OskControl.enter:
         final action = _enterActionIcon;
         if (action == null) return glyph(OskGlyphShape.enter);
-        return Icon(action, color: foreground, size: iconSize);
+        return ShellBuiltInIcon(
+          action,
+          color: foreground,
+          size: iconSize,
+          lines: true,
+        );
       default:
         return _SheetLabel(
           _functionLabel(context),
           color: foreground,
           fontSize: spec.isShortcut
-              ? _SheetStyle.of(context).shortcutLabelSize
-              : _SheetStyle.of(context).functionLabelSize,
-          weight: _SheetStyle.of(context).medium,
+              ? style.shortcutLabelSize
+              : style.functionLabelSize,
+          weight: style.medium,
         );
     }
   }
@@ -311,6 +334,7 @@ class _BalloonLayerState extends State<_BalloonLayer>
         rect.bottom - widget.inset,
       ),
       panelWidth: widget.width,
+      letterSize: _SheetStyle.of(context).letterSize,
       choices: bubble.choices == null
           ? null
           : (left: bubble.left(widget.width), width: bubble.width),
@@ -341,20 +365,20 @@ class _Balloon extends StatelessWidget {
   final Animation<double> enter;
   final Animation<double> exit;
 
-  static const _curve = Cubic(0.2, 0, 0, 1);
+  static const _curve = Motion.md3Emphasized;
 
   @override
   Widget build(BuildContext context) {
     final bounds = shape.bounds;
     final key = shape.key.shift(-bounds.topLeft);
     final head = shape.head.shift(-bounds.topLeft);
-    final colors = context.shellColors;
-    final fill = colors.surfaceContainerHighest.withValues(alpha: 1);
+    final style = _SheetStyle.of(context);
     final balloon = CustomPaint(
       painter: OskBalloonPainter(
         shape: shape,
         origin: bounds.topLeft,
-        color: fill,
+        color: style.tier2.withValues(alpha: 1),
+        radius: style.keyRadius.topLeft.x,
       ),
     );
     final headRow = _headRow(context);
@@ -405,17 +429,24 @@ class _Balloon extends StatelessWidget {
     final colors = context.shellColors;
     final choices = bubble.choices;
     final labels = choices == null
-        ? [bubble.placed.spec.outputText(capital: capital)]
+        ? [bubble.placed.spec.shownText(capital: capital)]
         : [
             for (final choice in choices)
               capital ? choice.toUpperCase() : choice,
           ];
-    final style = ShellText.cardTitle.copyWith(
+    final style = _SheetStyle.of(context);
+    final word = ShellText.cardTitle.copyWith(
       color: colors.panelText,
       fontSize: shape.glyph,
-      fontWeight: _SheetStyle.of(context).medium,
+      fontWeight: style.medium,
       height: 1,
     );
+    final mark = context.shellTheme.markOn(
+      colors.panelText.withValues(alpha: style.veil),
+      ground: style.tier2,
+      ink: colors.panelText,
+    );
+    bool picked(int index) => choices != null && index == bubble.selected;
     return Row(
       children: [
         for (var index = 0; index < labels.length; index++)
@@ -423,17 +454,17 @@ class _Balloon extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
               decoration: BoxDecoration(
-                color: choices != null && index == bubble.selected
-                    ? colors.panelText.withValues(
-                        alpha: _SheetStyle.of(context).veil,
-                      )
-                    : null,
-                borderRadius: _SheetStyle.of(context).keyRadius,
+                color: picked(index) ? mark.fill : null,
+                borderRadius: style.keyRadius,
               ),
               alignment: Alignment.center,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(labels[index], softWrap: false, style: style),
+                child: Text(
+                  labels[index],
+                  softWrap: false,
+                  style: picked(index) ? word.copyWith(color: mark.ink) : word,
+                ),
               ),
             ),
           ),
@@ -467,20 +498,24 @@ class _SheetShortcutsFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
+    final style = _SheetStyle.of(context);
+    final mark = context.shellTheme.markOn(
+      colors.panelText.withValues(alpha: style.veil),
+      ground: colors.panelBackground,
+      ink: colors.panelText,
+    );
     return Container(
       width: 40,
       height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: shown
-            ? colors.panelText.withValues(alpha: _SheetStyle.of(context).veil)
-            : null,
-        borderRadius: context.shellTheme.borderRadius(8),
+        color: shown ? mark.fill : null,
+        borderRadius: style.keyRadius,
       ),
       child: OskGlyph(
         OskGlyphShape.terminal,
         size: OskLook.iconSize,
-        color: shown ? colors.panelText : colors.textSecondary,
+        color: shown ? mark.ink : colors.textSecondary,
       ),
     );
   }
@@ -491,44 +526,99 @@ class _SheetShortcutsFace extends StatelessWidget {
 Rect _sheetCapRect(Rect rect, double inset) =>
     Rect.fromLTRB(rect.left, rect.top + inset, rect.right, rect.bottom - inset);
 
-/// The sheet's type, corners, veil and timing, from the shell theme: the
-/// letters are the theme's heading in its medium weight, function keys its
-/// body, the shortcut row its caption, the space bar and suggestions its
-/// body and title in its regular weight. Keys are shapes set into the
-/// pointer-sized base radius.
+/// The flat shape's fills, type, corners, veil and timing, from the shell
+/// theme: the letters are the theme's heading in its medium weight, function
+/// keys its body, the shortcut row its caption, the space bar and
+/// suggestions its body and title in its regular weight. Keys are shapes set
+/// into the pointer-sized base radius.
+///
+/// A password is typed on these keys, so a theme's extremes stop where a key
+/// could no longer be read: sizes stay within [OskLook]'s, a strip's text
+/// within its strip, and nothing shows longer than
+/// [ShellMotionScale.longestEcho] after the finger lifts.
 @immutable
 class _SheetStyle {
   _SheetStyle.of(BuildContext context)
-    : this._(context.shellTheme, context.shellTheme.type(ShellDensity.touch));
+    : this._(
+        context.shellTheme,
+        context.shellTheme.type(ShellDensity.touch),
+        MediaQuery.textScalerOf(context),
+      );
 
-  _SheetStyle._(ShellThemeData theme, ShellTypeSteps type)
-    : keyRadius = theme.borderRadius(
+  _SheetStyle._(ShellThemeData theme, ShellTypeSteps type, TextScaler scaler)
+    : tier1 = _tier(theme, ShellSurfaceTier.tier1),
+      tier2 = _tier(theme, ShellSurfaceTier.tier2),
+      keyRadius = theme.borderRadius(
         theme.tokens.radii.nested(
           theme.tokens.radii.baseFor(ShellDensity.pointer),
         ),
       ),
-      letterSize = type.heading.size,
-      functionLabelSize = type.body.size,
-      shortcutLabelSize = type.caption.size,
-      spaceLabelSize = type.body.size,
-      suggestionSize = type.title.size,
+      letterSize = math.max(OskLook.leastLetter, type.heading.size),
+      functionLabelSize = _label(type.body, scaler),
+      shortcutLabelSize = _label(type.caption, scaler),
+      spaceLabelSize = _label(type.body, scaler),
+      suggestionSize = _label(type.title, scaler),
+      chipLabelSize = _label(type.title, scaler, OskLook.chipLine),
       medium = theme.tokens.type.medium,
       regular = theme.tokens.type.regular,
-      veil = theme.tokens.states.veil,
-      balloonIn = theme.tokens.motion.microIn,
-      balloonOut = theme.tokens.motion.microOut;
+      veil = math.min(theme.tokens.states.veil, OskLook.mostVeil),
+      pressHold = _echo(theme.tokens.motion.tuned.pressHold),
+      balloonIn = _echo(theme.tokens.motion.microIn),
+      balloonOut = _echo(theme.tokens.motion.microOut);
 
+  /// The tier opaque where the theme's are, else in the scheme's colour as
+  /// it is: the keys never take the card opacity, over which they could not
+  /// be told apart.
+  static Color _tier(ShellThemeData theme, ShellSurfaceTier tier) {
+    final tokens = theme.tokens;
+    if (tokens.states.opaqueTiers || tokens.surfaces == ShellSurfaces.opaque) {
+      return theme.surface(tier);
+    }
+    return tier == ShellSurfaceTier.tier2
+        ? theme.colors.surfaceContainerHighest
+        : theme.colors.surfaceContainer;
+  }
+
+  /// The accent of a key that is on, moved in tone where it would not show
+  /// on the caps: a Shift nobody sees is a password nobody can type.
+  static Color accentOf(BuildContext context) => context.shellTheme.accentInk;
+
+  /// A label in [step], large enough to read and, in the reader's text size,
+  /// no taller than [line].
+  static double _label(
+    ShellTypeStep step,
+    TextScaler scaler, [
+    double line = OskLook.stripLine,
+  ]) {
+    final size = math.max(OskLook.leastLabel, step.size);
+    final drawn = scaler.scale(size);
+    return drawn <= line ? size : size * line / drawn;
+  }
+
+  static Duration _echo(Duration duration) =>
+      duration < ShellMotionScale.longestEcho
+      ? duration
+      : ShellMotionScale.longestEcho;
+
+  /// Keys that act, and keys that type; a press swaps them.
+  final Color tier1;
+  final Color tier2;
   final BorderRadius keyRadius;
   final double letterSize;
   final double functionLabelSize;
   final double shortcutLabelSize;
   final double spaceLabelSize;
   final double suggestionSize;
+  final double chipLabelSize;
   final FontWeight medium;
   final FontWeight regular;
 
   /// Ink over a key or slot that is chosen or shown, as an alpha.
   final double veil;
+
+  /// The least time a press shows, at every animation speed: it answers the
+  /// finger, it does not move.
+  final Duration pressHold;
   final Duration balloonIn;
   final Duration balloonOut;
 }

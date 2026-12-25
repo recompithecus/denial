@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/notification_groups.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
@@ -434,7 +435,7 @@ class _ColorOsNotificationReveal extends StatelessWidget {
     final phase = ((entrance * total - staggerIndex * stagger) / duration)
         .clamp(0.0, 1.0)
         .toDouble();
-    return Curves.easeOutCubic.transform(phase);
+    return Motion.standard.transform(phase);
   }
 
   @override

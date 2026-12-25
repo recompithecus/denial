@@ -2,6 +2,7 @@
 // and menus as their icons.
 import 'package:denial_desktop/src/desktop/system_tray_module.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/services.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,32 +38,36 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: 240,
-                child: SystemTrayModule(
-                  horizontal: false,
-                  titles: true,
-                  accent: const Color(0xffd0bcff),
-                  items: const [_item],
-                  onInvoke: (item, action, _) {
-                    calls.add('${item.id} ${action.name}');
-                    return true;
-                  },
-                  onLoadMenu: (_) async => const [
-                    SystemTrayMenuEntry(
-                      id: 1,
-                      label: 'Pause syncing',
-                      enabled: true,
-                      visible: true,
-                      separator: false,
-                      toggleType: SystemTrayMenuToggleType.none,
-                      toggleState: 0,
-                      destructive: false,
-                      children: [],
-                    ),
-                  ],
-                  onInvokeMenu: (item, id) {
-                    calls.add('${item.id} menu $id');
-                    return true;
-                  },
+                child: ShellTrayItemScope(
+                  builder: (context, item) => Text(item.title),
+                  menuAlignment: AlignmentDirectional.topEnd,
+                  menuOffset: Offset.zero,
+                  child: SystemTrayModule(
+                    horizontal: false,
+                    accent: const Color(0xffd0bcff),
+                    items: const [_item],
+                    onInvoke: (item, action, _) {
+                      calls.add('${item.id} ${action.name}');
+                      return true;
+                    },
+                    onLoadMenu: (_) async => const [
+                      SystemTrayMenuEntry(
+                        id: 1,
+                        label: 'Pause syncing',
+                        enabled: true,
+                        visible: true,
+                        separator: false,
+                        toggleType: SystemTrayMenuToggleType.none,
+                        toggleState: 0,
+                        destructive: false,
+                        children: [],
+                      ),
+                    ],
+                    onInvokeMenu: (item, id) {
+                      calls.add('${item.id} menu $id');
+                      return true;
+                    },
+                  ),
                 ),
               ),
             ),

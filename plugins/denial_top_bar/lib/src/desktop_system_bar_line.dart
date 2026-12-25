@@ -8,15 +8,44 @@ enum _LineFold { song, date, load, dndWords, tray, percent }
 
 /// The bar as one opaque strip ([ShellTopBarStyle.line]): workspaces first,
 /// then room, then everything else with the time last.
-class _LineSystemBar extends ConsumerWidget {
-  const _LineSystemBar({required this.monitorId, required this.side});
+class _LineSystemBar extends ConsumerStatefulWidget {
+  const _LineSystemBar({
+    required this.monitorId,
+    required this.side,
+    required this.marks,
+  });
 
   final int monitorId;
   final PanelEdge side;
+  final List<ShellStatusMark> marks;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final look = ShellTopBarLook.of(context);
+  ConsumerState<_LineSystemBar> createState() => _LineSystemBarState();
+}
+
+class _LineSystemBarState extends ConsumerState<_LineSystemBar> {
+  int get monitorId => widget.monitorId;
+  PanelEdge get side => widget.side;
+
+  @override
+  void initState() {
+    super.initState();
+    PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
+    super.dispose();
+  }
+
+  /// A theme's font may arrive after the first frame, and other widths with
+  /// it.
+  void _fontsChanged() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LineLook.of(context);
     final strings = context.pluginStrings;
     final telemetry = context.telemetryServices;
     final workspaces = ref.watch(context.workspaceServices.workspacesEnabled)
@@ -41,6 +70,7 @@ class _LineSystemBar extends ConsumerWidget {
       workspaces: workspaces,
       doNotDisturb: ref.watch(context.notificationServices.doNotDisturb),
       song: playback != null && playback.available ? _songOf(playback) : null,
+      marks: [for (final mark in widget.marks) ?mark.watch(context, ref)],
       loads: loads,
       tray: ref.watch(context.trayServices.trayVisible)
           ? ref.watch(
@@ -51,17 +81,21 @@ class _LineSystemBar extends ConsumerWidget {
       date: strings.shortDate(now),
       time: strings.time(now),
     );
-    return ColoredBox(
-      color: look.ground,
-      child: Material(
-        type: MaterialType.transparency,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final measure = _LineMeasure(context, look, facts);
-            return side.isHorizontal
-                ? _across(context, look, facts, measure.foldsFor(box.maxWidth))
-                : _down(context, look, facts, measure.traysIn(box.maxHeight));
-          },
+    return ShellBackdropBlur(
+      blur: look.ground.a < 1,
+      blendMode: BlendMode.srcOver,
+      child: ColoredBox(
+        color: look.ground,
+        child: Material(
+          type: MaterialType.transparency,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final measure = _LineMeasure(context, look, facts);
+              return side.isHorizontal
+                  ? _across(context, look, facts, measure, box.maxWidth)
+                  : _down(context, look, facts, measure.traysIn(box.maxHeight));
+            },
+          ),
         ),
       ),
     );
@@ -69,16 +103,27 @@ class _LineSystemBar extends ConsumerWidget {
 
   Widget _across(
     BuildContext context,
-    ShellTopBarLook look,
+    _LineLook look,
     _LineFacts facts,
-    Set<_LineFold> folds,
+    _LineMeasure measure,
+    double room,
   ) {
     final bar = look.bar;
+    final folds = measure.foldsFor(room);
     final loadFolded = facts.loads.isNotEmpty && folds.contains(_LineFold.load);
-    final trayFolded = facts.tray > 0 && folds.contains(_LineFold.tray);
+    final trayFolded = facts.hasTray && folds.contains(_LineFold.tray);
     final groups = <Widget>[
       if (facts.doNotDisturb)
         _LineDoNotDisturb(words: !folds.contains(_LineFold.dndWords)),
+      if (facts.marks.isNotEmpty && !trayFolded)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final mark in facts.marks)
+              _LineMark(monitorId: monitorId, side: side, mark: mark),
+          ],
+        ),
       if (facts.song != null)
         _LineMusic(
           monitorId: monitorId,
@@ -87,20 +132,14 @@ class _LineSystemBar extends ConsumerWidget {
         ),
       if (facts.loads.isNotEmpty && !loadFolded)
         _LineLoad(monitorId: monitorId, side: side),
-      if (facts.tray > 0 && !trayFolded)
-        Center(
-          widthFactor: 1,
-          child: context.trayServices.buildSystemTray(
-            context,
-            horizontal: true,
-          ),
-        ),
+      if (facts.tray > 0 && !trayFolded) _LineTray(side: side),
       if (loadFolded || trayFolded)
         _LineMore(
           monitorId: monitorId,
           side: side,
           load: loadFolded,
-          tray: trayFolded,
+          tray: trayFolded && facts.tray > 0,
+          marks: trayFolded ? facts.marks : const [],
         ),
       Row(
         mainAxisSize: MainAxisSize.min,
@@ -115,26 +154,48 @@ class _LineSystemBar extends ConsumerWidget {
         ],
       ),
     ];
+    final ends = Row(
+      mainAxisSize: MainAxisSize.min,
+      // As deep as the bar, so that the screen's edge hits an item.
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in groups) ...[SizedBox(width: bar.groupGap), group],
+      ],
+    );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: bar.edgeInset),
-      child: Row(
-        // As deep as the bar, so that the screen's edge hits an item.
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: facts.workspaces == 0
-                ? const SizedBox.shrink()
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: _LineWorkspaces(
-                      monitorId: monitorId,
-                      horizontal: true,
-                    ),
-                  ),
-          ),
-          for (final group in groups) ...[SizedBox(width: bar.groupGap), group],
-        ],
-      ),
+      child: measure.endsLength(folds) > room - 2 * bar.edgeInset
+          // A theme's own sizes, or very large text: the time stays in sight
+          // and the rest scrolls to it.
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (facts.workspaces > 0)
+                    _LineWorkspaces(monitorId: monitorId, horizontal: true),
+                  ends,
+                ],
+              ),
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: facts.workspaces == 0
+                      ? const SizedBox.shrink()
+                      : SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: _LineWorkspaces(
+                            monitorId: monitorId,
+                            horizontal: true,
+                          ),
+                        ),
+                ),
+                ends,
+              ],
+            ),
     );
   }
 
@@ -142,12 +203,12 @@ class _LineSystemBar extends ConsumerWidget {
   /// under the other, the load always in "More".
   Widget _down(
     BuildContext context,
-    ShellTopBarLook look,
+    _LineLook look,
     _LineFacts facts,
     bool trayFits,
   ) {
     final bar = look.bar;
-    final trayFolded = facts.tray > 0 && !trayFits;
+    final trayFolded = facts.hasTray && !trayFits;
     return Padding(
       padding: EdgeInsets.symmetric(vertical: bar.edgeInset),
       child: Column(
@@ -165,21 +226,18 @@ class _LineSystemBar extends ConsumerWidget {
           ),
           if (facts.doNotDisturb)
             const _LineDoNotDisturb(words: false, inset: 0),
+          if (!trayFolded)
+            for (final mark in facts.marks)
+              _LineMark(monitorId: monitorId, side: side, mark: mark),
           if (facts.song != null) _LineMusic(monitorId: monitorId, side: side),
-          if (facts.tray > 0 && !trayFolded)
-            Center(
-              heightFactor: 1,
-              child: context.trayServices.buildSystemTray(
-                context,
-                horizontal: false,
-              ),
-            ),
+          if (facts.tray > 0 && !trayFolded) _LineTray(side: side),
           if (facts.loads.isNotEmpty || trayFolded)
             _LineMore(
               monitorId: monitorId,
               side: side,
               load: facts.loads.isNotEmpty,
-              tray: trayFolded,
+              tray: trayFolded && facts.tray > 0,
+              marks: trayFolded ? facts.marks : const [],
             ),
           if (facts.battery != null)
             const _LineBattery(percent: false, inset: 0),
@@ -215,6 +273,7 @@ class _LineFacts {
     required this.workspaces,
     required this.doNotDisturb,
     required this.song,
+    required this.marks,
     required this.loads,
     required this.tray,
     required this.battery,
@@ -226,11 +285,17 @@ class _LineFacts {
   final bool doNotDisturb;
   final String? song;
 
+  /// What plugins show as on.
+  final List<StatusMarkState> marks;
+
   /// The name of every meter: the CPU's and each GPU's.
   final List<String> loads;
 
   /// How many apps are in the tray.
   final int tray;
+
+  /// The tray and the marks fold together.
+  bool get hasTray => tray > 0 || marks.isNotEmpty;
   final int? battery;
   final String date;
   final String time;
@@ -242,7 +307,7 @@ class _LineMeasure {
   _LineMeasure(this.context, this.look, this.facts);
 
   final BuildContext context;
-  final ShellTopBarLook look;
+  final _LineLook look;
   final _LineFacts facts;
 
   ShellTopBarTokens get _bar => look.bar;
@@ -272,13 +337,18 @@ class _LineMeasure {
 
   double _item(double content) => content + 2 * _bar.itemInset;
 
-  double _length(Set<_LineFold> folds) {
+  double _length(Set<_LineFold> folds) =>
+      2 * _bar.edgeInset + _workspaces + endsLength(folds);
+
+  double get _workspaces => facts.workspaces * _bar.item;
+
+  /// Everything after the workspaces, a gap before each group.
+  double endsLength(Set<_LineFold> folds) {
     double words(String words, [TextStyle? style]) =>
         text(context, words, style ?? look.words);
     bool folded(_LineFold fold) => folds.contains(fold);
     final strings = context.pluginStrings;
     final groups = <double>[
-      if (facts.workspaces > 0) facts.workspaces * _bar.item,
       if (facts.doNotDisturb)
         _item(
           _bar.glyph +
@@ -286,6 +356,8 @@ class _LineMeasure {
                   ? 0
                   : _bar.itemGap + words(strings.doNotDisturb)),
         ),
+      if (facts.marks.isNotEmpty && !folded(_LineFold.tray))
+        facts.marks.length * _item(_bar.glyph),
       if (facts.song case final song?)
         _item(
           _bar.glyph +
@@ -297,7 +369,7 @@ class _LineMeasure {
         _item(_LineLoad.length(context, look, facts.loads)),
       if (facts.tray > 0 && !folded(_LineFold.tray)) facts.tray * _bar.item,
       if (facts.loads.isNotEmpty && folded(_LineFold.load) ||
-          facts.tray > 0 && folded(_LineFold.tray))
+          facts.hasTray && folded(_LineFold.tray))
         _item(words(strings.moreItems)),
       (facts.battery == null
               ? 0
@@ -313,9 +385,7 @@ class _LineMeasure {
                 (folded(_LineFold.date) ? 0 : words(facts.date) + _bar.itemGap),
           ),
     ];
-    return 2 * _bar.edgeInset +
-        groups.fold<double>(0, (sum, group) => sum + group) +
-        _bar.groupGap * (groups.length - 1);
+    return groups.fold<double>(0, (sum, group) => sum + _bar.groupGap + group);
   }
 
   /// Whether the tray's icons fit a strip [room] high on a side edge.
@@ -323,6 +393,7 @@ class _LineMeasure {
     final items =
         facts.workspaces +
         facts.tray +
+        facts.marks.length +
         (facts.doNotDisturb ? 1 : 0) +
         (facts.song == null ? 0 : 1) +
         (facts.loads.isEmpty ? 0 : 1) +

@@ -433,8 +433,8 @@ whole multi-monitor scene. Register interactive overlay bounds with
 its attention indicator; application-supplied icon colors remain intact.
 Subscribe to `trayItemIds` and pass an ordered `itemIds` subset to
 `buildSystemTray` when splitting tray icons between inline and overflow areas.
-Omitting the subset renders all items; removed IDs are ignored. With
-`titles: true` the items are rows of a menu, named beside their icons, and
+Omitting the subset renders all items; removed IDs are ignored. A
+`ShellTrayItemScope` around it lays the items out as the surface wants them, and
 `trayWantsAttention` says whether one of them asks for the user. `doNotDisturb`
 is read-only. Keep activation
 and context menus in the shared renderer rather than duplicating native handling.
@@ -673,7 +673,7 @@ them all:
 |---|---|---|
 | `ShellDashboardCard` | `dashboard.dart` | A card in the desktop's dashboard |
 | `ShellQuickTile` | `dashboard.dart` | A tile in the phone's quick settings |
-| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar, for a state the user left on |
+| `ShellStatusMark` | `status_bar.dart` | A mark in the phone's status bar and the desktop's top bar where the theme makes it a line, for a state the user left on |
 | `ShellLauncherSource` | `launcher.dart` | Results in the launcher's search |
 | `ShellLockWidget` | `lock_screen.dart` | A widget on the lock screen |
 
@@ -925,16 +925,85 @@ A theme can also be data: `~/.local/share/denial/themes/quiet.json`, or
 file gives the theme. No build and no restart: choosing it, editing it and
 deleting it change the running shell.
 
+A theme with fonts of its own is a folder, `themes/quiet/`, with the same JSON
+as `theme.json` and up to eight `.ttf` or `.otf` files, 8 MiB each, in
+`fonts/`. Within one themes folder it goes before `quiet.json`. The theme names
+the fonts by their own family names; nothing else in the shell finds them. A
+name that starts with `theme-font-` or `theme-icons-` is the shell's own, and a
+file that gives one is refused. A
+font that cannot be used is skipped with a line in the log.
+
+Icons of its own are SVG files in the same folder's `icons/`, one for each
+meaning: `icons/search.svg`, and `icons/pin.on.svg` beside `icons/pin.svg` for
+the few that can be on. `packages/denial_flutter_sdk/theme_icons/meanings.json`
+lists every name and what it says. A file is drawn on a 24 grid with plain
+shapes only (`path`, `circle`, `ellipse`, `rect`, `line`, `polyline`,
+`polygon`), no colour and no group or transform; an icon from Lucide works as it
+comes. `icons.stroke` gives the stroke, 0.5 to 4 of the 24, 2 without it. An icon
+the theme lacks is Denial's own. A family that has under four fifths of what the
+shell draws is left out whole, with a line in the log.
+
+Nothing from a package's files is drawn where someone unlocks, types, proves who
+they are, allows or refuses something, or restarts or switches off: the PIN and
+SIM pads, the password panels, an app's request to confirm who you are, the hint
+after a rejected finger, the keyboard with its popups and candidates, all of
+Bluetooth's and Wi-Fi's own surfaces, the power menus and the buttons that open
+them, and all of setup. An icon can be blank and a font
+can draw one digit as another, and the shell cannot tell. There the icons are
+Denial's own: Material glyphs, or line icons where the theme has
+`components.glyphs: bare` or, on the keyboard, `components.keyboard: flat`. The
+text is in the user's font, or in the family the theme names if the system has
+it. Colours, sizes and corners stay the theme's. The lock that says whether the
+phone is locked is Denial's too.
+
+Put such a surface of your own under `ShellTrustedControls`, the whole of it: a
+style read above it is not covered. `ShellBuiltInIcon(Icons.x)` is one icon by the
+same rule, for a control on a surface that is otherwise the theme's.
+It is also the icon of whatever deletes or removes something at a single tap: a
+blank one there clears what someone meant to keep. The icons' script lists them.
+
+Below `ShellTrustedControls`, `context.shellTheme` is the theme's checked copy:
+each ink reads at 3:1 on every surface as it is painted, and each size a control
+needs lies between a floor and a limit. For a control on a surface whose icons
+and fonts are the theme's, such as a menu's row, use `ShellCheckedControls`, or
+read `context.checkedTheme`. An ink that is to be fainter goes through
+`fadedInk`, never through `withValues`: that would undo the check.
+What is chosen or on goes through `markOn`, which gives its fill and its ink: a
+theme's veil may be nothing, and its fill the ground's own colour. Where no fill
+shows and leaves the ink readable, the two change places.
+The line icons are in `shell_line_drawings.dart`: an icon new to one of these
+surfaces needs its drawing there, or its Material glyph stands among them.
+
+Draw any other icon with `ShellIcon(Icons.x)` rather than `Icon`, and give a new
+`Icons.x` its meaning in `shell_icon_meanings.dart`. After a merge,
+`dart packages/denial_flutter_sdk/tool/shell_icons.dart` does the first and names
+what is left of the second. A theme's icons are drawn as text, and so should
+a glyph of your own be, or as filled shapes. With Vulkan, Denial composes those
+straight to the screen and rasterizes a slice first that strokes a path or blurs
+a shadow by more than 24 device pixels. That is read from the engine's source
+and not measured; with GLES there is no such path.
+
 ```json
 {
   "format": 1,
   "id": "quiet",
   "name": "Quiet",
+  "surfaces": "opaque",
+  "icons": { "stroke": 1.75 },
+  "suggests": { "accent": "#a9bfd8" },
   "shell": {
     "fontFamily": "Inter",
+    "colors": {
+      "light": { "panelBackground": "#f5f5f9" },
+      "dark": { "panelBackground": "#14171d" }
+    },
+    "elevation": {
+      "shadow": { "offset": { "y": 10 }, "blur": 34, "alpha": 0.42 }
+    },
     "states": { "opaqueTiers": true, "inFlowOutlines": false },
     "motion": { "quick": 150 },
-    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null }
+    "recents": { "load": "strip", "bad": "#d2453b", "cardLabel": null },
+    "components": { "keyboard": "flat" }
   }
 }
 ```
@@ -948,6 +1017,81 @@ version, else the compiled theme of that id applies, else Denial's look. An
 unknown field is logged and ignored. A file without `shell` is no theme for the
 shell; other sections (`apps`) are not the shell's.
 
+`suggests.accent` is an opaque colour. It shows only while the user's accent
+source is `theme`; choosing a theme never changes that setting.
+
+`colors.light` and `colors.dark` have `ShellColorScheme`'s fields and come
+together, for the user picks which one shows. Text must be readable or the file
+is refused: `textPrimary` and `panelText` at least 4.5:1, and `textSecondary`,
+`textTertiary`, `performanceWarning` and `performanceBad` at least 3:1, on every
+surface with text, each at least 90 % opaque. The last three say what is wrong on
+the lock, in prompts and in the power menus. That holds on the plain
+surfaces only: over a tint, a veil or a fill in a status colour, take the ink from
+`shellInkOn(own, fills)`, which judges both as they are painted.
+
+A theme also sets fills in its own ink (`states.veil`, `states.hover`,
+`shade.dialogTileFill`), slider tracks and, with `suggests`, the accent. Whatever
+stands on one takes `context.shellTheme.inkOn(own, fills)`: its own ink while that
+reaches 3:1, else the stronger of white and black. Where the fill lies under other
+widgets' content, `tintUnder` keeps it no stronger than their inks can bear.
+`accentInk` is the accent to write or draw with; `fills_test.dart` holds the
+surfaces that take a password or an answer to all of it.
+
+`surfaces`, beside the sections, is `opaque` or `glass` for the shell and the
+apps alike; left out, the user's transparency setting decides. `elevation` has a `hairline` (`width` to 8, `alpha`) and a `shadow`
+for what floats, and `inFlowShadows` for cards in a list. `states.highlightInset`
+is how far a highlight stands in from its row. These are one value, or one each
+for `touch` and `pointer`. `motion.curves` has `standard`, `emphasized`,
+`decelerate` and `accelerate`, each the four numbers of a cubic Bézier. Without
+a theme's, every surface and animation keeps its own.
+
+The theme has one shadow for everything that floats. A desktop window's own
+shadow and a dragged icon's are not a theme's yet.
+
+A widget says what a colour stands for, and the theme picks it
+(`ShellThemeRoles` on `context.shellTheme`). Denial draws all of these in the
+accent; a theme with `states.accentFills` false keeps it for what is on:
+
+| Role | For |
+| --- | --- |
+| `onMark`, `onGlyph` | what is on: a switch, a tile's glyph, a joined network |
+| `focusLine`, `chosenInk` | the focus, the one chosen among several |
+| `action`, `onAction` | the one button a surface is there for |
+| `level`, `meter` | the filled part of a slider, of a bar |
+| `tint`, `wash`, `caret` | decoration, a text field's cursor |
+
+`accentPalette.container` and its inks follow by themselves. A row, card or
+button in flow takes its line from `flowBorder`, text its weight from
+`context.nameWeight` or `context.textWeight` and its role from
+`context.textRoles`, and the glyph that leads a row is a `ShellGlyphPlate`. A
+test holds the shell's own code to this, with a named list of what is on.
+
+A widget that floats goes in a `ShellFloating`, outside anything that clips it
+to its shape, or takes `context.floatingShadow()` in a `ShellSurfaceDecoration`.
+
+`topBar` is the desktop's bar. Its `style` is `pills`, Denial's glass pill for
+each part, or `line`, one strip in the theme's ground whose parts move into a menu
+as it narrows; the lengths beside it (`item`, `itemInset`, `itemGap`, `edgeInset`,
+`groupGap`, `glyph`, `trayIcon`, `songWidth`, `menuWidth`, `menuRow`, `menuInset`,
+`menuGap`) are the line's. `dashboardAtTime` opens the dashboard beside the time,
+where the user chose no other place. The bar's edge, thickness and outputs are the
+user's settings, never a theme's. `components.topBar` named the shape before: a
+file that still has `cards` or `strip` gets `pills` or `line`, unless
+`topBar.style` says otherwise.
+
+`notifications.themeCorners` gives a phone's cards, groups and banners the theme's
+`radii.notification`, at the user's roundness, everywhere; false keeps Denial's
+own corners.
+
+`components` picks the shape of a whole part of the shell, each from a list the
+shell draws itself.
+`keyboard` is the on-screen keyboard: `outlined`, Denial's own, or `flat`, caps
+without outlines in two tiers of fill, with line icons and a balloon joined to
+the held key, which takes its type, weights, corners and timing from the theme. Both have the same
+keys in the same places and are as tall; the input deck's keyboard is always
+Denial's.
+`glyphs` is `plate`, a disc under the glyph that leads a row, or `bare`.
+
 Lengths go from 0 to 10000, text sizes from 1 to 200, shares and alphas from 0
 to 1, other ratios from 0.01 to 10 and durations to 60000. Two are stricter: a
 PIN digit's share of its key (`lock.digitShare`, 0.3 to 0.9) and a drawer
@@ -956,14 +1100,14 @@ slowest decay at least 1 per second. Whatever a file sets, the lock's PIN pad
 gets its room first (`lock_pin_fit.dart`): a widget that is needed to get into
 the phone holds in its layout, not by a file's ranges.
 
-The shell follows the themes folder and the two above it with inotify, so it
+The shell follows the theme's folder, the themes folder and the two above it with inotify, so it
 sees the file replaced, written, created or deleted, and those folders made,
 renamed away or, being links, turned. It cannot see a change above the data
 folder (a Nix profile switch) or a symlinked file's target edited in place;
 the next change of any shell setting reads it again.
 
-`ShellThemeFile.sectionOf(tokens)` writes compiled tokens as a `shell` section,
-to turn a plugin's theme into a file. A field added to a token class needs its
+`ShellThemeFile.fileOf(tokens)` writes compiled tokens as a theme file, and
+`sectionOf` its `shell` section alone. A field added to a token class needs its
 line in `shell_theme_codec*.dart`; a test says so.
 
 ## Make an action available to shortcuts

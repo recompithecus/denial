@@ -677,6 +677,12 @@ abstract class AppLocalizations {
   /// **'Brightness'**
   String get brightnessTitle;
 
+  /// What the brightness slider reads below the backlight's lowest level, where software dimming takes over: how far into extra dim it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra dim {percent}%'**
+  String brightnessExtraDim(int percent);
+
   /// English UI text for celsiusUnit.
   ///
   /// In en, this message translates to:
@@ -5198,6 +5204,24 @@ abstract class AppLocalizations {
   /// **'Vertical'**
   String get settingsWorkspaceSwitchingVertical;
 
+  /// Opens the system bar items that did not fit.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get systemBarMore;
+
+  /// Opens the power page of Settings from the desktop bar's battery menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Power settings'**
+  String get systemBarPowerSettings;
+
+  /// The active workspace and how many there are, on a narrow desktop bar.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} of {total}'**
+  String systemBarWorkspacePosition(int active, int total);
+
   /// Accessible and visible label for a numbered workspace.
   ///
   /// In en, this message translates to:
@@ -6409,12 +6433,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apps in the tray'**
   String get systemBarTrayApps;
-
-  /// Opens the system bar items that did not fit.
-  ///
-  /// In en, this message translates to:
-  /// **'More'**
-  String get systemBarMore;
 
   /// English UI text for settingsTwoHours.
   ///
@@ -9924,6 +9942,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I wrote it down'**
   String get setupRecoveryDone;
+
+  /// First-boot setup: button under the shown recovery key while the screen is too small for all of it; it goes further down, and is setupRecoveryDone once the last digits were on the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the rest'**
+  String get setupRecoveryRest;
 
   /// First-boot setup: under the encryption question; reason is the helper's message.
   ///

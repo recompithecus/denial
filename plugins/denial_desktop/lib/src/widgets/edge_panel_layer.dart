@@ -619,14 +619,14 @@ class _ScrollThumbState extends ConsumerState<_ScrollThumb>
       tween: Tween(
         begin: 0.0,
         end: _ScrollThumb._nudgeHeight,
-      ).chain(CurveTween(curve: Curves.easeOutCubic)),
+      ).chain(CurveTween(curve: Motion.standard)),
       weight: 40,
     ),
     TweenSequenceItem(
       tween: Tween(
         begin: _ScrollThumb._nudgeHeight,
         end: 0.0,
-      ).chain(CurveTween(curve: Curves.easeInOutCubic)),
+      ).chain(CurveTween(curve: Motion.travel)),
       weight: 60,
     ),
   ]).animate(_nudge);

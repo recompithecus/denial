@@ -1,6 +1,6 @@
-import 'package:denial_flutter_sdk/controls.dart';
 import 'package:denial_flutter_sdk/panels.dart';
 import 'package:denial_flutter_sdk/services.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/theme.dart';
 import 'package:denial_sdk/system.dart';
 import 'package:denial_top_bar/denial_top_bar.dart';
@@ -63,6 +63,7 @@ Future<FakeBarServices> pumpBar(
   double thickness = 33,
   double roundness = 1,
   double textScale = 1,
+  List<ShellStatusMark> marks = const [],
   Widget Function(String app, double size)? icon,
 }) async {
   tester.view
@@ -113,6 +114,7 @@ Future<FakeBarServices> pumpBar(
                         monitorId: 1,
                         side: side,
                         services: services,
+                        statusMarks: marks,
                       ),
                     ),
                   ),
@@ -249,14 +251,11 @@ class FakeBarServices implements ShellServices {
     bool wrap = false,
     Color? foregroundColor,
     List<String>? itemIds,
-    bool titles = false,
   }) {
-    final look = ShellTopBarLook.of(context);
-    final (box, size, gap) = look.isLine
-        ? (look.bar.item, look.bar.trayIcon, 0.0)
-        : (22.0, 18.0, 4.0);
+    final scope = ShellTrayItemScope.maybeOf(context);
+    final size = scope?.icon ?? 18;
     Widget mark(String app) => SizedBox.square(
-      dimension: box,
+      dimension: size + 4,
       child: Center(
         child: SizedBox.square(
           dimension: size,
@@ -271,29 +270,34 @@ class FakeBarServices implements ShellServices {
         ),
       ),
     );
-    final items = [
-      for (final (index, app) in facts.tray.indexed) ...[
-        if (index > 0 && !titles) SizedBox.square(dimension: gap),
-        GestureDetector(
-          key: ValueKey('tray-$app'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => calls.add('tray $app'),
-          child: titles
-              ? ShellTopBarMenuRow(leading: mark(app), title: app, acts: true)
-              : mark(app),
-        ),
+    return Flex(
+      direction: horizontal ? Axis.horizontal : Axis.vertical,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: scope == null
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, app) in facts.tray.indexed) ...[
+          if (index > 0 && scope == null) const SizedBox.square(dimension: 4),
+          GestureDetector(
+            key: ValueKey('tray-$app'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => calls.add('tray $app'),
+            child:
+                scope?.builder(
+                  context,
+                  ShellTrayItemView(
+                    title: app,
+                    icon: mark(app),
+                    menuOpen: false,
+                    focused: false,
+                  ),
+                ) ??
+                mark(app),
+          ),
+        ],
       ],
-    ];
-    return titles
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: items,
-          )
-        : Flex(
-            direction: horizontal ? Axis.horizontal : Axis.vertical,
-            mainAxisSize: MainAxisSize.min,
-            children: items,
-          );
+    );
   }
 
   @override

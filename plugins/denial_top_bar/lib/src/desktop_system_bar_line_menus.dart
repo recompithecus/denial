@@ -54,7 +54,7 @@ class _LineMenuItemState extends State<_LineMenuItem> {
     if (layout.childPaintTransform.determinant() == 0) {
       return const SizedBox.shrink();
     }
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final services = ShellServicesScope.of(context);
     return Consumer(
       builder: (context, ref, child) {
@@ -89,16 +89,7 @@ class _LineMenuItemState extends State<_LineMenuItem> {
             if (event is KeyDownEvent) _close();
             return KeyEventResult.handled;
           },
-          child: Material(
-            type: MaterialType.transparency,
-            child: DecoratedBox(
-              decoration: look.menu,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(look.bar.menuInset),
-                child: Builder(builder: widget.menu),
-              ),
-            ),
-          ),
+          child: _LineMenuPanel(child: Builder(builder: widget.menu)),
         ),
       ),
     );
@@ -192,6 +183,72 @@ class _LineMenuLayout extends SingleChildLayoutDelegate {
       old.leastWidth != leastWidth;
 }
 
+/// A menu's floating panel, with the theme's line and shadow.
+class _LineMenuPanel extends StatelessWidget {
+  const _LineMenuPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LineLook.of(context);
+    final space = look.theme.space(ShellDensity.pointer);
+    final corners = BorderRadius.all(look.menuCorner);
+    return DecoratedBox(
+      decoration: ShellSurfaceDecoration(
+        color: look.ground,
+        borderRadius: corners,
+        border: look.theme.floatingBorder(ShellDensity.pointer),
+        boxShadow: look.theme.floatingShadow(
+          ShellDensity.pointer,
+          own: [
+            BoxShadow(
+              color: look.theme.colors.shadow,
+              blurRadius: space.xl,
+              offset: Offset(0, space.m),
+            ),
+          ],
+        ),
+      ),
+      child: ShellBackdropBlur(
+        blur: look.ground.a < 1,
+        borderRadius: corners,
+        child: Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(look.bar.menuInset),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a plugin shows as on: its glyph in the accent. A click names it.
+class _LineMark extends StatelessWidget {
+  const _LineMark({
+    required this.monitorId,
+    required this.side,
+    required this.mark,
+  });
+
+  final int monitorId;
+  final PanelEdge side;
+  final StatusMarkState mark;
+
+  @override
+  Widget build(BuildContext context) => _LineMenuItem(
+    key: ValueKey<String>('system-bar-mark-${mark.label}'),
+    monitorId: monitorId,
+    side: side,
+    label: mark.label,
+    inset: side.isHorizontal ? null : 0,
+    menu: (_) => _LineMenuRow(title: mark.label),
+    child: _LineGlyph(icon: mark.icon, on: true),
+  );
+}
+
 /// The music glyph, in the accent while a player plays.
 class _LineMusic extends ConsumerWidget {
   const _LineMusic({required this.monitorId, required this.side, this.song});
@@ -251,7 +308,7 @@ class _LineMediaMenuState extends ConsumerState<_LineMediaMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final bar = look.bar;
     final strings = context.pluginStrings;
     final commands = ref.read(context.mediaServices.mediaCommands);
@@ -285,12 +342,12 @@ class _LineMediaMenuState extends ConsumerState<_LineMediaMenu> {
                   .clamp(0.0, 1.0)
                   .toDouble(),
               borderRadius: BorderRadius.all(look.itemCorner),
-              color: look.theme.colors.textSecondary,
+              color: look.second,
               backgroundColor: look.current,
             ),
             SizedBox(height: bar.itemGap),
             Text(
-              '${_formatMediaTime(position)} / ${_formatMediaTime(length)}',
+              '${formatMediaTime(position)} / ${formatMediaTime(length)}',
               style: look.quiet,
             ),
           ],
@@ -329,7 +386,7 @@ class _LineMediaAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final action = onPressed;
     final height = look.bar.item + look.bar.itemGap;
     final text = SizedBox(
@@ -339,7 +396,7 @@ class _LineMediaAction extends StatelessWidget {
         child: Text(
           word,
           style: action == null
-              ? look.strong.copyWith(color: look.theme.colors.textTertiary)
+              ? look.strong.copyWith(color: look.third)
               : look.strong,
         ),
       ),
@@ -371,14 +428,14 @@ class _LineLoad extends ConsumerWidget {
   final PanelEdge side;
 
   /// Values keep the room of the longest one, so that a sample moves nothing.
-  static double _loadRoom(BuildContext context, ShellTopBarLook look) =>
+  static double _loadRoom(BuildContext context, _LineLook look) =>
       _LineMeasure.text(context, _percent(context, 100), look.words);
-  static double _heatRoom(BuildContext context, ShellTopBarLook look) =>
+  static double _heatRoom(BuildContext context, _LineLook look) =>
       _LineMeasure.text(context, _celsius(context, 100), look.words);
 
   static double length(
     BuildContext context,
-    ShellTopBarLook look,
+    _LineLook look,
     List<String> names,
   ) =>
       names.fold<double>(
@@ -394,7 +451,7 @@ class _LineLoad extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final meters = _meters(context, ref);
     return _LineMenuItem(
       key: const ValueKey<String>('system-bar-load'),
@@ -461,16 +518,18 @@ class _LineMore extends ConsumerWidget {
     required this.side,
     required this.load,
     required this.tray,
+    required this.marks,
   });
 
   final int monitorId;
   final PanelEdge side;
   final bool load;
   final bool tray;
+  final List<StatusMarkState> marks;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final word = context.pluginStrings.moreItems;
     final asks = tray && ref.watch(context.trayServices.trayWantsAttention);
     return _LineMenuItem(
@@ -479,16 +538,14 @@ class _LineMore extends ConsumerWidget {
       side: side,
       label: word,
       inset: side.isHorizontal ? null : 0,
-      menu: (_) => _LineMoreMenu(load: load, tray: tray),
+      menu: (_) => _LineMoreMenu(load: load, tray: tray, marks: marks),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           word,
           maxLines: 1,
           // An app in the tray asks for the user, as its icon would show.
-          style: asks
-              ? look.words.copyWith(color: look.theme.accent)
-              : look.words,
+          style: asks ? look.words.copyWith(color: look.on) : look.words,
         ),
       ),
     );
@@ -497,21 +554,26 @@ class _LineMore extends ConsumerWidget {
 
 /// A row per meter with its graph, then a row per app in the tray.
 class _LineMoreMenu extends ConsumerWidget {
-  const _LineMoreMenu({required this.load, required this.tray});
+  const _LineMoreMenu({
+    required this.load,
+    required this.tray,
+    this.marks = const [],
+  });
 
   final bool load;
   final bool tray;
+  final List<StatusMarkState> marks;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (load)
           for (final (name, series) in _meters(context, ref))
-            ShellTopBarMenuRow(
+            _LineMenuRow(
               title: name,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -521,7 +583,7 @@ class _LineMoreMenu extends ConsumerWidget {
                       size: _graph,
                       painter: _SparklinePainter(
                         history: series.history,
-                        accent: look.theme.colors.textTertiary,
+                        accent: look.third,
                       ),
                     ),
                   ),
@@ -536,8 +598,13 @@ class _LineMoreMenu extends ConsumerWidget {
                 ],
               ),
             ),
+        for (final mark in marks)
+          _LineMenuRow(
+            leading: _LineGlyph(icon: mark.icon, on: true),
+            title: mark.label,
+          ),
         if (tray) ...[
-          if (load) SizedBox(height: look.bar.itemInset),
+          if (load || marks.isNotEmpty) SizedBox(height: look.bar.itemInset),
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: look.bar.itemInset,
@@ -545,15 +612,28 @@ class _LineMoreMenu extends ConsumerWidget {
             ),
             child: Text(context.pluginStrings.trayApps, style: look.quiet),
           ),
-          context.trayServices.buildSystemTray(
-            context,
-            horizontal: false,
-            titles: true,
+          ShellTrayItemScope(
+            builder: _trayRow,
+            icon: look.bar.trayIcon,
+            menuAlignment: AlignmentDirectional.topEnd,
+            menuOffset: Offset(look.bar.menuGap, 0),
+            child: context.trayServices.buildSystemTray(
+              context,
+              horizontal: false,
+              foregroundColor: look.on,
+            ),
           ),
         ],
       ],
     );
   }
+
+  static Widget _trayRow(BuildContext context, ShellTrayItemView item) =>
+      _LineTrayItem(
+        item: item,
+        row: _LineLook.of(context).bar.menuRow,
+        child: _LineMenuRow(leading: item.icon, title: item.title),
+      );
 
   static const Size _graph = Size(38, 14);
 }

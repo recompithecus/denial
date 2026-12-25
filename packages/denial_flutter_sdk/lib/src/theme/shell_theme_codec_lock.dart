@@ -189,4 +189,5 @@ ShellNotificationTokens _notificationTokens(
   groupRowSpacing: f.field('groupRowSpacing', d.groupRowSpacing, As.length),
   groupRows: f.field('groupRows', d.groupRows, As.count),
   lockGroupRows: f.field('lockGroupRows', d.lockGroupRows, As.count),
+  themeCorners: f.field('themeCorners', d.themeCorners, As.flag),
 );

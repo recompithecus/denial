@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/models.dart'
         DenialKeyboardConfiguration;
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart' show ShellTrustedControls;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/widgets.dart';
@@ -152,7 +153,7 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
     }
 
     final shape = ref.watch(oskShapeProvider);
-    return ShellOskPanel(
+    final panel = ShellOskPanel(
       presentation: widget.presentation,
       layout: oskLetterLayout(layout.layout, layout.variant),
       layoutName: layoutName,
@@ -222,6 +223,7 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
       onCandidatePage: (forward) =>
           activeBridge.turnInputMethodPage(forward: forward),
     );
+    return ShellTrustedControls(child: panel);
   }
 }
 

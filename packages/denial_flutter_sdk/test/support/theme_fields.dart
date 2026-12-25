@@ -61,12 +61,18 @@ class RecordingFields implements ShellThemeFields {
   }
 
   @override
+  T? retired<T extends Object>(String key, ShellThemeValue<T> kind) => null;
+
+  @override
+  bool gives(String key) => true;
+
+  @override
   void check(bool right, String why) {}
 }
 
 /// Every field of [tokens] but its id, by path.
 Map<String, Object?> fieldsOf(ShellDesignTokens tokens) {
   final recorder = RecordingFields();
-  shellDesignTokens(recorder, tokens, id: tokens.id);
-  return recorder.values;
+  shellDesignTokens(recorder, tokens, id: tokens.id, surfaces: tokens.surfaces);
+  return {...recorder.values, 'surfaces': tokens.surfaces};
 }

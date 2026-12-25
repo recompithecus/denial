@@ -1,8 +1,13 @@
+import 'dart:math';
+
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
 import 'package:denial_desktop/src/widgets/lock/lock_screen_layer.dart';
+import 'package:denial_flutter_sdk/platform.dart'
+    show AuthenticationPromptStyle;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_sdk/system.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,8 +26,18 @@ const pinSizes = <String, Size>{
 const leastKey = 48.0;
 
 class _Locked extends AuthenticationController {
-  _Locked({this.rejected = false});
+  _Locked({
+    this.rejected = false,
+    this.password = false,
+    this.over = false,
+    this.wrong,
+  });
   final bool rejected;
+  final bool password;
+
+  /// The password was refused, and nothing asks for the next one yet.
+  final bool over;
+  final String? wrong;
   @override
   AuthenticationState build() {
     super.build();
@@ -30,16 +45,23 @@ class _Locked extends AuthenticationController {
       synchronized: true,
       locked: true,
       available: true,
-      busy: false,
+      busy: password && !over,
       attemptId: 0,
       cooldown: Duration.zero,
       statusMessage: null,
-      prompt: null,
-      resultMessage: null,
-      resultIsError: false,
+      prompt: password && !over
+          ? const AuthenticationPrompt(
+              attemptId: 0,
+              sequence: 1,
+              style: AuthenticationPromptStyle.echoOff,
+              message: 'Password',
+            )
+          : null,
+      resultMessage: wrong,
+      resultIsError: wrong != null,
       fingerprintRejected: rejected,
       fingerprintAfterTyped: true,
-      pinLength: 12,
+      pinLength: password ? 0 : 12,
     );
   }
 
@@ -53,11 +75,16 @@ class _Battery extends BatteryController {
 }
 
 /// The phone's lock with [notes], opened by a swipe up from its pill, as a
-/// thumb does; with [sim], the SIM's pad, which opens by itself. [inset] is
+/// thumb does; with [sim], the SIM's pad, which opens by itself, and with
+/// [password], the password's panel in place of a pad, saying [wrong]. [inset] is
 /// what the screen keeps for its camera and corners.
 SurfaceScene pinScene({
   bool sim = false,
   bool rejected = false,
+  bool password = false,
+  bool over = false,
+  String? wrong,
+  Color wallpaper = const Color(0xff000000),
   int notes = 0,
   EdgeInsets inset = EdgeInsets.zero,
 }) => (
@@ -65,7 +92,14 @@ SurfaceScene pinScene({
   overrides: () => [
     // Its notifications; the lock's state is this scene's own.
     ...lockOfScene('pin', surfaceApps(notes)).overrides().skip(1),
-    authenticationProvider.overrideWith(() => _Locked(rejected: rejected)),
+    authenticationProvider.overrideWith(
+      () => _Locked(
+        rejected: rejected,
+        password: password,
+        over: over,
+        wrong: wrong,
+      ),
+    ),
     referenceShellProfileProvider.overrideWithValue(
       ReferenceShellProfile.mobile,
     ),
@@ -89,7 +123,10 @@ SurfaceScene pinScene({
   build: (size, props) => Builder(
     builder: (context) => MediaQuery(
       data: MediaQuery.of(context).copyWith(padding: inset, viewPadding: inset),
-      child: const LockScreenLayer(unlockProgress: kAlwaysDismissedAnimation),
+      child: ColoredBox(
+        color: wallpaper,
+        child: const LockScreenLayer(unlockProgress: kAlwaysDismissedAnimation),
+      ),
     ),
   ),
   then: (tester, size, props) async {
@@ -127,6 +164,44 @@ Rect rectOf(Element element) {
   return MatrixUtils.transformRect(
     box.getTransformTo(null),
     Offset.zero & box.size,
+  );
+}
+
+/// The contrast between the lightest and the darkest point drawn in [rect].
+Future<double> drawnContrast(WidgetTester tester, Rect rect) async {
+  final board = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(surfaceBoard),
+  );
+  return (await tester.runAsync(() async {
+    final image = await board.toImage();
+    final bytes = (await image.toByteData())!;
+    var least = 1.0, most = 0.0;
+    for (var y = rect.top.ceil(); y < rect.bottom; y++) {
+      for (var x = rect.left.ceil(); x < rect.right; x++) {
+        final at = (y * image.width + x) * 4;
+        final light = Color.fromARGB(
+          255,
+          bytes.getUint8(at),
+          bytes.getUint8(at + 1),
+          bytes.getUint8(at + 2),
+        ).computeLuminance();
+        least = min(least, light);
+        most = max(most, light);
+      }
+    }
+    image.dispose();
+    return (most + 0.05) / (least + 0.05);
+  }))!;
+}
+
+/// The part of a digit's key its digit is drawn in, clear of the key's edge.
+Rect digitFace(Element key) {
+  final rect = rectOf(key);
+  return Rect.fromLTRB(
+    rect.left + 24,
+    rect.top + 12,
+    rect.right - 24,
+    rect.bottom - 12,
   );
 }
 

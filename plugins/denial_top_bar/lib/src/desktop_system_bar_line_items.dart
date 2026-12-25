@@ -32,7 +32,7 @@ class _LineItemState extends State<_LineItem> {
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final lit = _hovered || _focused || widget.open;
     return Semantics(
       button: true,
@@ -57,9 +57,7 @@ class _LineItemState extends State<_LineItem> {
                 decoration: BoxDecoration(
                   color: lit ? look.lit : null,
                   borderRadius: BorderRadius.all(look.itemCorner),
-                  border: _focused
-                      ? Border.all(color: look.theme.colors.textPrimary)
-                      : null,
+                  border: _focused ? Border.all(color: look.ink) : null,
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
@@ -92,14 +90,14 @@ class _LineGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
+        ShellIcon(
           icon,
           size: look.bar.glyph,
-          color: on ? look.theme.accent : look.theme.colors.textSecondary,
+          color: on ? look.on : look.second,
         ),
         if (words case final words?) ...[
           SizedBox(width: look.bar.itemGap),
@@ -187,7 +185,7 @@ class _LineWorkspaceState extends State<_LineWorkspace> {
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final strings = context.pluginStrings;
     final state = widget.occupied
         ? strings.workspaceOccupied
@@ -212,7 +210,9 @@ class _LineWorkspaceState extends State<_LineWorkspace> {
                 strings.numberValue(widget.workspace),
                 maxLines: 1,
                 style: widget.current
-                    ? look.strong
+                    ? look.strong.copyWith(
+                        color: look.theme.inkOn(look.ink, [look.current]),
+                      )
                     : widget.occupied
                     ? look.words
                     : look.quiet,
@@ -234,7 +234,7 @@ class _LineDoNotDisturb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final label = context.pluginStrings.doNotDisturb;
     return _LineItem(
       key: const ValueKey<String>('system-bar-do-not-disturb'),
@@ -250,7 +250,7 @@ class _LineDoNotDisturb extends StatelessWidget {
             Text(
               label,
               maxLines: 1,
-              style: look.words.copyWith(color: look.theme.accent),
+              style: look.words.copyWith(color: look.on),
             ),
           ],
         ],
@@ -269,11 +269,11 @@ class _LineBattery extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     final strings = context.pluginStrings;
     final status = ref.watch(context.telemetryServices.battery);
     final capacity = status.capacity ?? 0;
-    final ink = look.theme.colors.textSecondary;
+    final ink = look.second;
     return _LineItem(
       key: systemBarBatteryButtonKey,
       label:
@@ -292,9 +292,7 @@ class _LineBattery extends ConsumerWidget {
                 accent: ink,
                 outline: ink,
                 // The bolt stands on the charge once that reaches it.
-                foreground: capacity >= 50
-                    ? look.ground
-                    : look.theme.colors.textPrimary,
+                foreground: capacity >= 50 ? look.ground : look.ink,
                 cornerRadiusScale: look.theme.cornerRadiusScale,
               ),
             ),
@@ -324,19 +322,19 @@ class _LineClock extends StatelessWidget {
       if (part.isNotEmpty) part,
   ];
 
-  static double _lineHeight(BuildContext context, ShellTopBarLook look) =>
+  static double _lineHeight(BuildContext context, _LineLook look) =>
       MediaQuery.textScalerOf(context).scale(look.time.fontSize!) +
       look.bar.itemGap / 2;
 
   static double stackHeight(
     BuildContext context,
-    ShellTopBarLook look,
+    _LineLook look,
     String time,
   ) => _lines(time).length * _lineHeight(context, look) + 2 * look.bar.itemGap;
 
   @override
   Widget build(BuildContext context) {
-    final look = ShellTopBarLook.of(context);
+    final look = _LineLook.of(context);
     return _LineItem(
       key: systemBarClockButtonKey,
       label: context.pluginStrings.openDashboard,
@@ -369,6 +367,88 @@ class _LineClock extends StatelessWidget {
                 Text(time, maxLines: 1, style: look.time),
               ],
             ),
+    );
+  }
+}
+
+/// The tray's apps as squares of the bar's depth; the host keeps their icons,
+/// clicks and menus.
+class _LineTray extends StatelessWidget {
+  const _LineTray({required this.side});
+
+  final PanelEdge side;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LineLook.of(context);
+    final gap = look.bar.menuGap;
+    return ShellTrayItemScope(
+      builder: side.isHorizontal ? _across : _down,
+      icon: look.bar.trayIcon,
+      menuAlignment: switch (side) {
+        PanelEdge.left => AlignmentDirectional.topEnd,
+        PanelEdge.bottom || PanelEdge.right => AlignmentDirectional.topStart,
+        _ => AlignmentDirectional.bottomStart,
+      },
+      menuOffset: side.isHorizontal ? Offset(0, gap) : Offset(gap, 0),
+      child: context.trayServices.buildSystemTray(
+        context,
+        horizontal: side.isHorizontal,
+        foregroundColor: look.on,
+      ),
+    );
+  }
+
+  static Widget _across(BuildContext context, ShellTrayItemView item) =>
+      SizedBox(
+        width: _LineLook.of(context).bar.item,
+        child: _LineTrayItem(item: item, child: item.icon),
+      );
+
+  static Widget _down(BuildContext context, ShellTrayItemView item) => SizedBox(
+    height: _LineLook.of(context).bar.item,
+    child: _LineTrayItem(item: item, child: item.icon),
+  );
+}
+
+/// One app of the tray, lit as the bar's own items are.
+class _LineTrayItem extends StatefulWidget {
+  const _LineTrayItem({required this.item, required this.child, this.row});
+
+  final ShellTrayItemView item;
+  final Widget child;
+
+  /// In a menu: the row's height; null is a square on the bar.
+  final double? row;
+
+  @override
+  State<_LineTrayItem> createState() => _LineTrayItemState();
+}
+
+class _LineTrayItemState extends State<_LineTrayItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LineLook.of(context);
+    final item = widget.item;
+    final row = widget.row;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Center(
+        heightFactor: 1,
+        child: Container(
+          height: row ?? look.bar.item,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: _hovered || item.focused || item.menuOpen ? look.lit : null,
+            borderRadius: BorderRadius.all(look.itemCorner),
+            border: item.focused ? Border.all(color: look.ink) : null,
+          ),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

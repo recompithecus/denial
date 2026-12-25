@@ -6,7 +6,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import 'src/widgets/shell_tray_item_scope.dart' show ShellTrayItemScope;
 import 'system_services.dart' show WifiNetwork;
+
+export 'src/widgets/shell_tray_item_scope.dart'
+    show ShellTrayItemScope, ShellTrayItemView;
 
 /// Public read-only workspace projection, without desktop-controller exposure.
 class WorkspaceStatus {
@@ -231,15 +235,14 @@ abstract interface class ShellTrayServices {
 
   /// Null renders all items; a subset renders these IDs in order, ignoring
   /// removed IDs. Native activation and menu ownership remain host-side.
-  /// With [titles] the items are rows of a menu, one under the other, each
-  /// with its name beside its icon; [horizontal] and [wrap] are then unused.
+  /// A [ShellTrayItemScope] around it lays the items out as the surface
+  /// wants them.
   Widget buildSystemTray(
     BuildContext context, {
     required bool horizontal,
     bool wrap = false,
     Color? foregroundColor,
     List<String>? itemIds,
-    bool titles = false,
   });
 }
 

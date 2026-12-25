@@ -39,6 +39,11 @@ class ShellTopBarTokens {
   /// Denial's bar, as upstream draws it.
   static const ShellTopBarTokens denial = ShellTopBarTokens();
 
+  /// Denial's sizes in [style].
+  static const ShellTopBarTokens line = ShellTopBarTokens(
+    style: ShellTopBarStyle.line,
+  );
+
   final ShellTopBarStyle style;
 
   /// An item's height, and a workspace's and a tray icon's width. A thinner

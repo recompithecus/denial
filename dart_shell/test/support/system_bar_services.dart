@@ -94,7 +94,6 @@ class SystemBarServices implements ShellServices {
     bool wrap = false,
     Color? foregroundColor,
     List<String>? itemIds,
-    bool titles = false,
   }) => SizedBox.fromSize(
     size: Size(trayItemSize.width * trayItems, trayItemSize.height),
   );

@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../settings/settings_controller.dart';
+import '../../state/shell_theme_file.dart';
 import '../../settings/shell_settings.dart';
 import '../../state/display_layout.dart';
 import '../../state/notifier_lifecycle.dart';
@@ -55,10 +56,14 @@ final shellAccentProvider = Provider<WallpaperAccent>((ref) {
   final appearance = ref.watch(
     shellSettingsProvider.select((settings) => settings.appearance),
   );
-  if (appearance.accentSource == ShellAccentSource.custom) {
-    return WallpaperAccent(appearance.customAccentColor);
-  }
-  return ref.watch(wallpaperAccentProvider);
+  return switch (appearance.accentSource) {
+    ShellAccentSource.wallpaper => ref.watch(wallpaperAccentProvider),
+    ShellAccentSource.custom => WallpaperAccent(appearance.customAccentColor),
+    ShellAccentSource.theme => WallpaperAccent(
+      ref.watch(shellThemeFileProvider.select((theme) => theme.accent)) ??
+          appearance.customAccentColor,
+    ),
+  };
 });
 
 class WallpaperAccentController extends Notifier<WallpaperAccent>
