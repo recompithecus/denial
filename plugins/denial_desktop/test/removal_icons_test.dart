@@ -2,6 +2,8 @@
 // theme package brings: a blank or swapped icon there clears what someone
 // meant to keep. And the words that ask before an app is uninstalled are in
 // no font of a package.
+import 'dart:io';
+
 import 'package:denial_desktop/src/widgets/notification_banner.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/shell_icons.dart';
@@ -10,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import 'support/capture_scenes.dart';
 import 'support/desk_scenes.dart';
 import 'support/flow_scenes.dart';
 import 'support/floating_scenes.dart';
@@ -92,9 +95,56 @@ final _scenes = <String, (SurfaceScene, Size, List<IconData>)>{
     _phone,
     [Icons.remove_rounded],
   ),
+  // Its neighbours too: Delete with the pencil of Edit is as bad.
+  'a capture\'s actions': (
+    captureScene,
+    _phone,
+    [Icons.edit_rounded, Icons.share_rounded, Icons.delete_outline_rounded],
+  ),
 };
 
+/// Every file that draws an icon of removal, how many, and what keeps each
+/// Denial's own. A branch that adds one names it here, or the test below
+/// fails.
+const _drawn = <String, (int, String)>{
+  'desktop/system_tray_module.dart': (1, 'removes nothing: a box half ticked'),
+  'launcher/widgets/app_menu_panel.dart': (1, 'uninstall, which asks first'),
+  'launcher/widgets/home_app_menu_layer.dart': (3, 'the scenes above'),
+  'launcher/widgets/home_page_editor.dart': (1, 'the scenes above'),
+  'launcher/widgets/home_resize_frame.dart': (1, 'the scenes above'),
+  'widgets/clipboard_tray_surface.dart': (1, 'the scenes above'),
+  'widgets/connectivity/bluetooth_device_list.dart': (2, 'trusted controls'),
+  'widgets/connectivity/wifi_network_list.dart': (2, 'trusted controls'),
+  'widgets/notification_center.dart': (1, 'the scenes above'),
+  'widgets/phone_trigger_points_layer.dart': (1, 'clears a draft, not saved'),
+  'widgets/screenshot_preview/screenshot_preview_parts.dart': (
+    1,
+    'the scenes above',
+  ),
+  'widgets/shade/mobile_notification_history_rows.dart': (
+    1,
+    'the scenes above',
+  ),
+};
+
+final _removal = RegExp(
+  r'Icons\.(?:delete|remove|clear_all|folder_off|auto_delete|'
+  r'playlist_remove|person_remove)\w*',
+);
+
 void main() {
+  test('every icon of removal is named here', () {
+    final found = <String, int>{};
+    for (final file in Directory('lib/src').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final drawn = _removal.allMatches(file.readAsStringSync()).length;
+      if (drawn > 0) found[file.path.substring('lib/src/'.length)] = drawn;
+    }
+    expect(found, {
+      for (final MapEntry(:key, :value) in _drawn.entries) key: value.$1,
+    });
+  });
+
   for (final glyphs in ShellGlyphShape.values) {
     for (final MapEntry(key: name, value: (scene, size, icons))
         in _scenes.entries) {

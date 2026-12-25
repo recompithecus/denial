@@ -29,6 +29,7 @@ import '../home_drawer_search.dart';
 import '../photos/home_drawer_photo_search.dart';
 import '../photos/home_drawer_photo_slivers.dart';
 import '../photos/home_drawer_photo_tiles.dart';
+import '../home_grid_geometry.dart' show homeIconSizeProvider;
 import 'home_drawer_metrics.dart';
 import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
@@ -374,7 +375,11 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     final tile = grid
         .tileAt(0, scroll: _scroll.hasClients ? _scroll.offset : 0)
         .shift(box.localToGlobal(_translation.value));
-    _launch(first, HomeDrawerMetrics.of(context).iconRectIn(tile));
+    _launch(
+      first,
+      HomeDrawerMetrics.of(context)
+          .iconRectIn(tile, ref.read(homeIconSizeProvider)),
+    );
   }
 
   void _activate(LauncherSourceHit hit) {

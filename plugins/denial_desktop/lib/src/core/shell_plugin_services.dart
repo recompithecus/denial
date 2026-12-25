@@ -29,6 +29,7 @@ import '../state/quick_settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
+import '../launcher/widgets/app_icon_slot.dart';
 import '../widgets/notification_media.dart';
 import '../state/phone_desk.dart';
 
@@ -509,12 +510,21 @@ class _ApplicationIcon extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final local = ref.watch(localFlutterApplicationRegistryProvider)[appId];
-    if (local != null) return ShellIcon(local.icon, size: 28);
+    if (local != null) {
+      return AppIconSlot(
+        path: null,
+        symbol: local.icon,
+        original: ShellIcon(local.icon, size: 28),
+      );
+    }
     final normalizedId = _normalizeDesktopAppId(appId);
     final path = ref.watch(
       _applicationIconPaths.select((icons) => icons[normalizedId]),
     );
-    return AppIconImage(iconPath: path);
+    return AppIconSlot(
+      path: path,
+      original: AppIconImage(iconPath: path),
+    );
   }
 }
 

@@ -70,7 +70,6 @@ ShellLockTokens _lockTokens(
   statusInFaceInk: f.field('statusInFaceInk', d.statusInFaceInk, As.flag),
   notesBottomShare: f.field('notesBottomShare', d.notesBottomShare, As.share),
   notesOverrun: f.field('notesOverrun', d.notesOverrun, As.length),
-  notesFade: f.field('notesFade', d.notesFade, As.length),
   cards: f.optionalObject('cards', d.cards, _cards),
   notesGroups: f.field('notesGroups', d.notesGroups, const Optional(As.count)),
 );
