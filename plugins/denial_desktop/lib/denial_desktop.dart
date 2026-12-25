@@ -7,6 +7,7 @@ import 'src/widgets/lock/encrypted_home_unlock.dart';
 
 import 'package:denial_flutter_sdk/application.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
+import 'package:denial_flutter_sdk/theme_engine.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
@@ -39,6 +40,7 @@ class ReferenceDesktop implements ShellApplication {
     this.petHolds,
     this.petShadows,
     this.windowFrame,
+    this.themeEngine,
     this.themes = const [],
   });
   final List<ShellSurface> surfaces;
@@ -63,6 +65,10 @@ class ReferenceDesktop implements ShellApplication {
   /// What draws the frame of decorated windows. Without one, the desktop
   /// draws its own border.
   final ShellWindowFrame? windowFrame;
+
+  /// What draws parts of the shell in place of Denial's own drawings. Without
+  /// one, the shell looks as Denial made it.
+  final ShellThemeEngine? themeEngine;
 
   /// Looks the user can pick in `appearance.theme`, beside Denial's own.
   final List<ShellThemeContribution> themes;
@@ -95,6 +101,7 @@ class ReferenceDesktop implements ShellApplication {
       desktopPetHolds: petHolds,
       desktopPetShadows: petShadows,
       desktopWindowFrame: windowFrame,
+      themeEngine: themeEngine,
       themes: themes,
     );
   }
