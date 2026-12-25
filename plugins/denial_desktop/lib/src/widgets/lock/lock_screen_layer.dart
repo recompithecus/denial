@@ -431,9 +431,9 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
           final desktop =
               shellProfile == ReferenceShellProfile.desktop ||
               outputs.length > 1;
-          late final Widget scene;
+          late final Widget parts;
           if (outputs.length <= 1) {
-            scene = Stack(
+            parts = Stack(
               fit: StackFit.expand,
               children: [
                 _LockBackdrop(
@@ -493,7 +493,7 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
           } else {
             final authenticationMonitorId = layout?.mainOutput?.monitorId;
             final hasAtlasGaps = layout?.hasAtlasGaps ?? false;
-            scene = Stack(
+            parts = Stack(
               fit: StackFit.expand,
               children: [
                 if (!hasAtlasGaps)
@@ -535,6 +535,8 @@ class _LockScreenLayerState extends ConsumerState<LockScreenLayer>
               ],
             );
           }
+          // No engine draws its digits here in a theme package's font.
+          final scene = ShellProtectedSurface(child: parts);
           if (ambientOnly) {
             // Hidden, it is laid out and keeps its images, but neither
             // paints, animates nor takes touches.

@@ -43,6 +43,21 @@ class ShellTrustedControls extends StatelessWidget {
   }
 }
 
+/// The lock screen, or another surface that a stranger can hold and that tells
+/// its owner something: what a theme engine draws there ([ShellPieceSlot]) is
+/// below a [ShellTrustedControls], whichever engine or plugin draws it. A
+/// package's font could turn the digits of its clock or battery into others.
+class ShellProtectedSurface extends InheritedWidget {
+  const ShellProtectedSurface({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellProtectedSurface>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(ShellProtectedSurface oldWidget) => false;
+}
+
 /// The theme's checked copy ([ShellThemeData.checked]) for a control on a
 /// surface whose icons and fonts are otherwise the theme's: a menu's rows.
 class ShellCheckedControls extends StatelessWidget {
