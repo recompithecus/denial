@@ -154,7 +154,15 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
           bottom:
               MobileNotificationMetrics.of(context).verticalContentInset - 6,
         ),
-        child: _body(context, heading, controls, position, length, playback),
+        child: _body(
+          context,
+          heading,
+          controls,
+          position,
+          length,
+          playback,
+          held: held != null,
+        ),
       ),
     );
 
@@ -315,8 +323,9 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
     Widget controls,
     Duration position,
     Duration length,
-    MprisPlaybackState playback,
-  ) {
+    MprisPlaybackState playback, {
+    required bool held,
+  }) {
     final visual = MobileUiMetrics.of(context).visual;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -340,7 +349,9 @@ class _MobileMediaCardState extends ConsumerState<MobileMediaCard> {
               _MediaSeekBar(
                 position: position,
                 length: length,
+                playing: playback.playing,
                 seekable: playback.seekable,
+                held: held,
                 onHold: _hold,
                 onRelease: _release,
                 onStep: _seekBy,

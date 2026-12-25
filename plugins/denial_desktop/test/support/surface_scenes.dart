@@ -163,8 +163,11 @@ class _Grid extends HomeGridController {
 }
 
 class _Notes extends DesktopNotificationsController {
-  _Notes(this.notes);
+  _Notes(this.notes, {this.banners = const []});
   final List<DesktopNotification> notes;
+
+  /// The IDs of those that show as a banner.
+  final List<int> banners;
   @override
   DesktopNotificationsState build() => DesktopNotificationsState(
     active: {for (final note in notes) note.id: note},
@@ -176,6 +179,7 @@ class _Notes extends DesktopNotificationsController {
           unread: false,
         ),
     ],
+    bannerQueue: banners,
   );
 }
 
@@ -330,6 +334,7 @@ SurfaceScene _hold({required bool fromDrawer}) => (
   then: (tester, size, props) async {
     props.interactions.drag.drag.value = HomeDrag(
       item: _app('Firefox'),
+      iconSize: HomeTileMetrics.icon,
       source: fromDrawer ? -1 : 4,
       inFolder: false,
       fromDrawer: fromDrawer,
@@ -472,15 +477,12 @@ final List<SurfaceScene> surfaceScenes = [
   ),
   (
     name: 'banner',
-    overrides: () => _locked(notes: true),
-    build: (size, props) => Align(
-      alignment: Alignment.topCenter,
-      child: MobileNotificationBannerView(
-        notification: _popup,
-        onHide: (_) {},
-        onDefaultAction: (_) => true,
+    overrides: () => [
+      desktopNotificationsProvider.overrideWith(
+        () => _Notes([_popup], banners: [_popup.id]),
       ),
-    ),
+    ],
+    build: (size, props) => const NotificationBannerLayer(mobile: true),
     then: (tester, size, props) async {
       // The banner comes in the frame after it is built.
       await tester.pump();
