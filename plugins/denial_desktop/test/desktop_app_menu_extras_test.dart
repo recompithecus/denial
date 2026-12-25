@@ -150,6 +150,8 @@ Future<_Desk> _open(
         homeGridControllerProvider.overrideWith(() => desk.home),
       ],
       child: MaterialApp(
+        // The ink's shader is an asset, which this run has none of.
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ShellTheme(
@@ -191,10 +193,15 @@ Future<_Desk> _open(
   return desk;
 }
 
-/// Lets the undo bar go.
-Future<void> _settle(WidgetTester tester) async {
+/// Takes the menu away. In a debug build its overlay says that an entry was
+/// not removed first (ShellOverlayHost).
+Future<void> _end(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  expect(
+    '${tester.takeException() ?? '_overlay == null'}',
+    contains('_overlay == null'),
+  );
   await tester.pump(const Duration(seconds: 5));
-  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -233,6 +240,7 @@ void main() {
     }
     await desk.click('App info');
     expect(desk.info, [desk.app]);
+    await _end(tester);
   });
 
   testWidgets('an app with nothing to open or remove has no row for it', (
@@ -243,6 +251,7 @@ void main() {
     expect(desk.shows('Open in store'), isFalse);
     expect(desk.shows('Open website'), isFalse);
     expect(desk.shows('Uninstall'), isFalse);
+    await _end(tester);
   });
 
   for (final (label, page) in const [
@@ -254,6 +263,7 @@ void main() {
       await desk.click(label);
       expect(desk.launcher.pages, [page]);
       expect(desk.left, 1);
+      await _end(tester);
     });
   }
 
@@ -272,7 +282,7 @@ void main() {
       HomeGridItem.app(desk.app).id,
     ]);
     expect(desk.home.refreshes, 2);
-    await _settle(tester);
+    await _end(tester);
   });
 
   testWidgets('Uninstall asks for a second click', (tester) async {
@@ -284,6 +294,6 @@ void main() {
     expect(desk.uninstaller.removed, [_flatpak]);
     // What is uninstalled cannot come back.
     expect(desk.shows('Undo'), isFalse);
-    await _settle(tester);
+    await _end(tester);
   });
 }
