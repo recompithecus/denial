@@ -139,6 +139,19 @@ class NotificationCard extends StatelessWidget {
                   MobileNotificationMetrics.of(context).detailsIcon) /
               2,
     );
+    // Over a line of word actions (and the word that clears the card) the
+    // control centres on that line instead of on the copy's corner.
+    final wordLine =
+        mobile &&
+        tokens.actionStyle == ShellNotificationActionStyle.words &&
+        ((showActions && namedActions.isNotEmpty && onAction != null) ||
+            (words && (onHide != null || onDismiss != null)));
+    final cornerBottom = wordLine
+        ? visual(
+            tokens.verticalContentInset +
+                (tokens.actionHeight - tokens.detailsExtent) / 2,
+          )
+        : cornerOffset;
     final decoration = DecoratedBox(
       decoration: _surfaceDecoration(context, panelSurface, radius),
       child: Padding(
@@ -170,7 +183,7 @@ class NotificationCard extends StatelessWidget {
               if (corner != null)
                 Positioned(
                   right: cornerOffset,
-                  bottom: cornerOffset,
+                  bottom: cornerBottom,
                   child: corner,
                 ),
               ?topCross,
@@ -376,6 +389,7 @@ class NotificationCard extends StatelessWidget {
         text: l10n.notificationHide,
         hint: l10n.notificationHideLabel,
         scale: scale,
+        start: true,
         onPressed: onHide,
       );
     }
@@ -389,6 +403,7 @@ class NotificationCard extends StatelessWidget {
           ? l10n.notificationDismiss
           : l10n.notificationGroupClearAllLabel(stack.members.length, appName),
       scale: scale,
+      start: true,
       onPressed: onDismiss,
     );
   }
