@@ -3,6 +3,7 @@
 
 mod access;
 mod app_chooser;
+mod denial_files;
 mod file_chooser;
 mod inhibit;
 mod location;
@@ -206,7 +207,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             .init();
     }
 
-    let dialog = dialog_argument()?;
+    let (dialog, backend) = arguments()?;
+    if backend == Backend::DenialFiles {
+        return denial_files::serve(dialog);
+    }
     let (socket, initial) = connect_to_compositor(CONNECT_TIMEOUT)?;
     let socket = Arc::new(socket);
     let broker = Arc::new(remote_desktop::EisBroker::new(Arc::clone(&socket)));
@@ -291,11 +295,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     receive_updates(&socket, &connection, &cache, &broker)
 }
 
+/// Which backend this process is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Backend {
+    /// `org.freedesktop.impl.portal.desktop.denial`, every interface.
+    Denial,
+    /// `--denial-files`: `org.freedesktop.impl.portal.desktop.denial-files`,
+    /// FileChooser alone, in the Denial Files picker.
+    DenialFiles,
+}
+
 /// `--dialog PROGRAM`: the program Access requests start as
 /// `PROGRAM --access`, app choices as `PROGRAM --app-chooser` and file
-/// choices as `PROGRAM --file-chooser`.
-fn dialog_argument() -> Result<PathBuf, Box<dyn Error>> {
+/// choices as `PROGRAM --file-chooser`. `--denial-files`: the denial-files
+/// backend, whose file choices start `PROGRAM --denial-files`.
+fn arguments() -> Result<(PathBuf, Backend), Box<dyn Error>> {
     let mut dialog = PathBuf::from(DEFAULT_DIALOG_PROGRAM);
+    let mut backend = Backend::Denial;
     let mut arguments = std::env::args_os().skip(1);
     while let Some(argument) = arguments.next() {
         match argument.to_str() {
@@ -313,14 +329,15 @@ fn dialog_argument() -> Result<PathBuf, Box<dyn Error>> {
                     "--dialog-bundle is gone; using {DEFAULT_DIALOG_PROGRAM}"
                 );
             }
+            Some("--denial-files") => backend = Backend::DenialFiles,
             Some("--help") => {
-                println!("denial-portal [--dialog PROGRAM]");
+                println!("denial-portal [--dialog PROGRAM] [--denial-files]");
                 std::process::exit(0);
             }
             _ => return Err(format!("unknown argument {}", argument.to_string_lossy()).into()),
         }
     }
-    Ok(dialog)
+    Ok((dialog, backend))
 }
 
 fn receive_updates(
