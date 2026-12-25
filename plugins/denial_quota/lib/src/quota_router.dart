@@ -1,0 +1,301 @@
+/// The quota router's HTTP contract: cliproxyapi-nix, docs/quota-router.md.
+/// The router owns the credentials; this plugin names only accounts. The
+/// rules came from Forgerie's account meters (`accountOverride.ts`,
+/// `redeemReset.ts`).
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'quota_reading.dart';
+
+/// The origin the router allows for this plugin.
+const quotaOrigin = 'denial://quota';
+
+/// A request as it goes out. [body] is JSON.
+typedef RouterRequest = ({
+  String method,
+  Uri url,
+  Map<String, String> headers,
+  Object? body,
+  Duration timeout,
+});
+
+/// The router's answer. [body] is null when it is not JSON.
+typedef RouterResponse = ({int status, Object? body});
+
+/// Sends one request, or throws when there is no answer.
+typedef RouterTransport = Future<RouterResponse> Function(
+  RouterRequest request,
+);
+
+/// What became of a change of a pin.
+sealed class PinOutcome {
+  const PinOutcome();
+}
+
+final class PinHeld extends PinOutcome {
+  const PinHeld(this.pin, {required this.applied});
+
+  final QuotaPin pin;
+  final bool applied;
+}
+
+/// Also when there was none.
+final class PinGone extends PinOutcome {
+  const PinGone();
+}
+
+/// Nothing changed. [message] is the router's, or empty.
+final class PinRefused extends PinOutcome {
+  const PinRefused(this.result, this.message);
+
+  final String result;
+  final String message;
+}
+
+/// Nobody can say. The next reading shows it.
+final class PinUncertain extends PinOutcome {
+  const PinUncertain();
+}
+
+/// What became of a refill.
+sealed class RefillOutcome {
+  const RefillOutcome();
+}
+
+/// It is gone: spent now, or [already] by an earlier request.
+final class RefillSpent extends RefillOutcome {
+  const RefillSpent({this.already = false});
+
+  final bool already;
+}
+
+/// None was spent.
+final class RefillRefused extends RefillOutcome {
+  const RefillRefused(this.result, this.message);
+
+  final String result;
+  final String message;
+}
+
+/// Nobody can say. The same request id asks again and spends nothing more.
+final class RefillUncertain extends RefillOutcome {
+  const RefillUncertain();
+}
+
+final class QuotaRouter {
+  const QuotaRouter(this.address, {this.transport = sendOverHttp});
+
+  /// Where the reading is: `https://…/quota`.
+  final Uri address;
+  final RouterTransport transport;
+
+  static const _readTimeout = Duration(seconds: 15);
+  static const _pinTimeout = Duration(seconds: 25);
+
+  /// Under the minute that Settings waits, so that it hears "uncertain".
+  static const _refillTimeout = Duration(seconds: 50);
+
+  static const _pinRefusals = {
+    'invalid_request',
+    'confirmation_required',
+    'origin_rejected',
+    'account_not_found',
+    'ambiguous_account',
+    'unavailable',
+    'unsupported_provider',
+  };
+  static const _refillRefusals = {
+    'invalid_request',
+    'confirmation_required',
+    'origin_rejected',
+    'not_limited',
+    'cooldown',
+    'ineligible',
+    'unavailable',
+    'account_not_found',
+    'ambiguous_account',
+    'request_conflict',
+  };
+
+  Future<QuotaReading> read() async {
+    final answer = await transport((
+      method: 'GET',
+      url: address,
+      headers: const {'Accept': 'application/json'},
+      body: null,
+      timeout: _readTimeout,
+    ));
+    if (answer.status != HttpStatus.ok) {
+      throw HttpException('status ${answer.status}', uri: address);
+    }
+    return QuotaReading.fromJson(answer.body);
+  }
+
+  Future<PinOutcome> pin(String group, String email, PinMode mode) async {
+    final answer = await _change('PUT', {
+      'provider': group,
+      'email': email,
+      'mode': mode.wire,
+    });
+    final body = answer?.body;
+    if (answer?.status == HttpStatus.ok &&
+        body is Map &&
+        body['result'] == 'set' &&
+        body['provider'] == group &&
+        body['mode'] == mode.wire) {
+      final pin = QuotaPin.tryRead(body);
+      final applied = body['applied'];
+      if (pin != null &&
+          pin.email.toLowerCase() == email.toLowerCase() &&
+          applied is bool) {
+        return PinHeld(pin, applied: applied);
+      }
+    }
+    return _pinFailure(answer);
+  }
+
+  Future<PinOutcome> unpin(String group) async {
+    final answer = await _change('DELETE', {'provider': group});
+    final body = answer?.body;
+    if (answer?.status == HttpStatus.ok &&
+        body is Map &&
+        const {'cleared', 'none'}.contains(body['result']) &&
+        body['provider'] == group) {
+      return const PinGone();
+    }
+    return _pinFailure(answer);
+  }
+
+  Future<RouterResponse?> _change(String method, Map<String, String> body) =>
+      _write((
+        method: method,
+        url: _beside('override'),
+        headers: const {'X-Quota-Override-Confirmation': 'use-this-account'},
+        body: body,
+        timeout: _pinTimeout,
+      ));
+
+  PinOutcome _pinFailure(RouterResponse? answer) =>
+      switch (_refusal(answer, _pinRefusals)) {
+        (final result, final message)? => PinRefused(result, message),
+        null => const PinUncertain(),
+      };
+
+  /// Spends one refill of the account. [requestId] is a lowercase UUID v4
+  /// made once for a confirmation; sending it again, with the same account,
+  /// gets the recorded answer.
+  Future<RefillOutcome> refill({
+    required String group,
+    required String email,
+    required bool restarts,
+    required String requestId,
+  }) async {
+    final answer = await _write((
+      method: 'POST',
+      url: _beside('resets/redeem'),
+      headers: const {'X-Quota-Reset-Confirmation': 'use-one-reset'},
+      body: {
+        'provider': group,
+        'email': email,
+        'requestId': requestId,
+        'confirm': true,
+        'clockPolicy': restarts ? 'restart' : 'preserve',
+      },
+      timeout: _refillTimeout,
+    ));
+    final body = answer?.body;
+    if (answer?.status == HttpStatus.ok && body is Map) {
+      if (body['result'] == 'reset') return const RefillSpent();
+      if (body['result'] == 'already_used') {
+        return const RefillSpent(already: true);
+      }
+    }
+    return switch (_refusal(answer, _refillRefusals)) {
+      (final result, final message)? => RefillRefused(result, message),
+      null => const RefillUncertain(),
+    };
+  }
+
+  /// `…/quota` with [path] after it.
+  Uri _beside(String path) => address.replace(
+    path: '${address.path.replaceFirst(RegExp(r'/+$'), '')}/$path',
+  );
+
+  /// Null without an answer: the router may have had the request.
+  Future<RouterResponse?> _write(RouterRequest request) async {
+    try {
+      return await transport((
+        method: request.method,
+        url: request.url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Origin': quotaOrigin,
+          ...request.headers,
+        },
+        body: request.body,
+        timeout: request.timeout,
+      ));
+    } on Exception {
+      return null;
+    }
+  }
+
+  /// A refusal the contract names, with its words. Anything else is unclear.
+  static (String, String)? _refusal(
+    RouterResponse? answer,
+    Set<String> refusals,
+  ) {
+    final body = answer?.body;
+    if (answer == null || answer.status < 400 || answer.status >= 500) {
+      return null;
+    }
+    if (body is! Map || !refusals.contains(body['result'])) return null;
+    final message = body['message'];
+    return (body['result'] as String, message is String ? message : '');
+  }
+}
+
+/// More than any answer of the router.
+const _maximumBytes = 1024 * 1024;
+
+Future<RouterResponse> sendOverHttp(RouterRequest request) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    return await _exchange(client, request).timeout(request.timeout);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<RouterResponse> _exchange(
+  HttpClient client,
+  RouterRequest request,
+) async {
+  final out = await client.openUrl(request.method, request.url);
+  // A change goes to the address it was meant for, or nowhere.
+  out.followRedirects = false;
+  request.headers.forEach(out.headers.set);
+  if (request.body case final body?) {
+    final bytes = utf8.encode(jsonEncode(body));
+    out.contentLength = bytes.length;
+    out.add(bytes);
+  }
+  final answer = await out.close();
+  final bytes = <int>[];
+  await for (final chunk in answer) {
+    bytes.addAll(chunk);
+    if (bytes.length > _maximumBytes) {
+      throw HttpException('answer too long', uri: request.url);
+    }
+  }
+  Object? body;
+  try {
+    body = jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    body = null;
+  }
+  return (status: answer.statusCode, body: body);
+}

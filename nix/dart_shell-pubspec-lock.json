@@ -1,5 +1,5 @@
 {
-  "source_sha256": "7390fbbbdb1aa61c57d8346069c6214226ff09aaad530e42024bd960f609562e",
+  "source_sha256": "039243c08874b5ca33d82b5d84858be0a18c8105b44a0eda82b02a0afefb6b3b",
   "packages": {
     "_fe_analyzer_shared": {
       "dependency": "transitive",
@@ -200,6 +200,15 @@
       "dependency": "direct main",
       "description": {
         "path": "../plugins/denial_pets",
+        "relative": true
+      },
+      "source": "path",
+      "version": "0.0.0"
+    },
+    "denial_quota": {
+      "dependency": "direct main",
+      "description": {
+        "path": "../plugins/denial_quota",
         "relative": true
       },
       "source": "path",

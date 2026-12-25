@@ -163,6 +163,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  denial_quota:
+    dependency: "direct main"
+    description:
+      path: "../plugins/denial_quota"
+      relative: true
+    source: path
+    version: "0.0.0"
   denial_sdk:
     dependency: "direct dev"
     description:

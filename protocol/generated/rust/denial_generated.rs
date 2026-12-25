@@ -3077,6 +3077,180 @@ impl flatbuffers::SimpleToVerifyInSlice for ShortcutTarget {}
 pub struct ShortcutTargetUnionTableOffset {}
 
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+pub const ENUM_MIN_PLUGIN_PAGE_REQUEST_KIND: u8 = 0;
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+pub const ENUM_MAX_PLUGIN_PAGE_REQUEST_KIND: u8 = 1;
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+#[allow(non_camel_case_types)]
+pub const ENUM_VALUES_PLUGIN_PAGE_REQUEST_KIND: [PluginPageRequestKind; 2] = [
+  PluginPageRequestKind::Read,
+  PluginPageRequestKind::Act,
+];
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[repr(transparent)]
+pub struct PluginPageRequestKind(pub u8);
+#[allow(non_upper_case_globals)]
+impl PluginPageRequestKind {
+  pub const Read: Self = Self(0);
+  pub const Act: Self = Self(1);
+
+  pub const ENUM_MIN: u8 = 0;
+  pub const ENUM_MAX: u8 = 1;
+  pub const ENUM_VALUES: &'static [Self] = &[
+    Self::Read,
+    Self::Act,
+  ];
+  /// Returns the variant's name or "" if unknown.
+  pub fn variant_name(self) -> Option<&'static str> {
+    match self {
+      Self::Read => Some("Read"),
+      Self::Act => Some("Act"),
+      _ => None,
+    }
+  }
+}
+impl core::fmt::Debug for PluginPageRequestKind {
+  fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+    if let Some(name) = self.variant_name() {
+      f.write_str(name)
+    } else {
+      f.write_fmt(format_args!("<UNKNOWN {:?}>", self.0))
+    }
+  }
+}
+impl<'a> flatbuffers::Follow<'a> for PluginPageRequestKind {
+  type Inner = Self;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    let b = unsafe { flatbuffers::read_scalar_at::<u8>(buf, loc) };
+    Self(b)
+  }
+}
+
+impl flatbuffers::Push for PluginPageRequestKind {
+    type Output = PluginPageRequestKind;
+    #[inline]
+    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
+        unsafe { flatbuffers::emplace_scalar::<u8>(dst, self.0); }
+    }
+}
+
+impl flatbuffers::EndianScalar for PluginPageRequestKind {
+  type Scalar = u8;
+  #[inline]
+  fn to_little_endian(self) -> u8 {
+    self.0.to_le()
+  }
+  #[inline]
+  #[allow(clippy::wrong_self_convention)]
+  fn from_little_endian(v: u8) -> Self {
+    let b = u8::from_le(v);
+    Self(b)
+  }
+}
+
+impl<'a> flatbuffers::Verifiable for PluginPageRequestKind {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    u8::run_verifier(v, pos)
+  }
+}
+
+impl flatbuffers::SimpleToVerifyInSlice for PluginPageRequestKind {}
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+pub const ENUM_MIN_PLUGIN_PAGE_OUTCOME: u8 = 0;
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+pub const ENUM_MAX_PLUGIN_PAGE_OUTCOME: u8 = 2;
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+#[allow(non_camel_case_types)]
+pub const ENUM_VALUES_PLUGIN_PAGE_OUTCOME: [PluginPageOutcome; 3] = [
+  PluginPageOutcome::Done,
+  PluginPageOutcome::Refused,
+  PluginPageOutcome::Uncertain,
+];
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[repr(transparent)]
+pub struct PluginPageOutcome(pub u8);
+#[allow(non_upper_case_globals)]
+impl PluginPageOutcome {
+  pub const Done: Self = Self(0);
+  pub const Refused: Self = Self(1);
+  pub const Uncertain: Self = Self(2);
+
+  pub const ENUM_MIN: u8 = 0;
+  pub const ENUM_MAX: u8 = 2;
+  pub const ENUM_VALUES: &'static [Self] = &[
+    Self::Done,
+    Self::Refused,
+    Self::Uncertain,
+  ];
+  /// Returns the variant's name or "" if unknown.
+  pub fn variant_name(self) -> Option<&'static str> {
+    match self {
+      Self::Done => Some("Done"),
+      Self::Refused => Some("Refused"),
+      Self::Uncertain => Some("Uncertain"),
+      _ => None,
+    }
+  }
+}
+impl core::fmt::Debug for PluginPageOutcome {
+  fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+    if let Some(name) = self.variant_name() {
+      f.write_str(name)
+    } else {
+      f.write_fmt(format_args!("<UNKNOWN {:?}>", self.0))
+    }
+  }
+}
+impl<'a> flatbuffers::Follow<'a> for PluginPageOutcome {
+  type Inner = Self;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    let b = unsafe { flatbuffers::read_scalar_at::<u8>(buf, loc) };
+    Self(b)
+  }
+}
+
+impl flatbuffers::Push for PluginPageOutcome {
+    type Output = PluginPageOutcome;
+    #[inline]
+    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
+        unsafe { flatbuffers::emplace_scalar::<u8>(dst, self.0); }
+    }
+}
+
+impl flatbuffers::EndianScalar for PluginPageOutcome {
+  type Scalar = u8;
+  #[inline]
+  fn to_little_endian(self) -> u8 {
+    self.0.to_le()
+  }
+  #[inline]
+  #[allow(clippy::wrong_self_convention)]
+  fn from_little_endian(v: u8) -> Self {
+    let b = u8::from_le(v);
+    Self(b)
+  }
+}
+
+impl<'a> flatbuffers::Verifiable for PluginPageOutcome {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    u8::run_verifier(v, pos)
+  }
+}
+
+impl flatbuffers::SimpleToVerifyInSlice for PluginPageOutcome {}
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_PET_REQUEST_KIND: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MAX_PET_REQUEST_KIND: u8 = 1;
@@ -3649,10 +3823,10 @@ impl flatbuffers::SimpleToVerifyInSlice for WidgetEventKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_PAYLOAD: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_PAYLOAD: u8 = 28;
+pub const ENUM_MAX_PAYLOAD: u8 = 30;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_PAYLOAD: [Payload; 29] = [
+pub const ENUM_VALUES_PAYLOAD: [Payload; 31] = [
   Payload::NONE,
   Payload::InputLayout,
   Payload::WindowSnapshot,
@@ -3682,6 +3856,8 @@ pub const ENUM_VALUES_PAYLOAD: [Payload; 29] = [
   Payload::PluginWindowRules,
   Payload::WidgetRequest,
   Payload::WidgetEvent,
+  Payload::PluginPageRequest,
+  Payload::PluginPageResponse,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -3718,9 +3894,11 @@ impl Payload {
   pub const PluginWindowRules: Self = Self(26);
   pub const WidgetRequest: Self = Self(27);
   pub const WidgetEvent: Self = Self(28);
+  pub const PluginPageRequest: Self = Self(29);
+  pub const PluginPageResponse: Self = Self(30);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 28;
+  pub const ENUM_MAX: u8 = 30;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::NONE,
     Self::InputLayout,
@@ -3751,6 +3929,8 @@ impl Payload {
     Self::PluginWindowRules,
     Self::WidgetRequest,
     Self::WidgetEvent,
+    Self::PluginPageRequest,
+    Self::PluginPageResponse,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -3784,6 +3964,8 @@ impl Payload {
       Self::PluginWindowRules => Some("PluginWindowRules"),
       Self::WidgetRequest => Some("WidgetRequest"),
       Self::WidgetEvent => Some("WidgetEvent"),
+      Self::PluginPageRequest => Some("PluginPageRequest"),
+      Self::PluginPageResponse => Some("PluginPageResponse"),
       _ => None,
     }
   }
@@ -14731,6 +14913,285 @@ impl core::fmt::Debug for PluginActionInvocation<'_> {
       ds.finish()
   }
 }
+pub enum PluginPageRequestOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+pub struct PluginPageRequest<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for PluginPageRequest<'a> {
+  type Inner = PluginPageRequest<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> PluginPageRequest<'a> {
+  pub const VT_KIND: flatbuffers::VOffsetT = 4;
+  pub const VT_PAGE: flatbuffers::VOffsetT = 6;
+  pub const VT_ROW: flatbuffers::VOffsetT = 8;
+  pub const VT_ACTION: flatbuffers::VOffsetT = 10;
+  pub const VT_PRESS_ID: flatbuffers::VOffsetT = 12;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    PluginPageRequest { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args PluginPageRequestArgs<'args>
+  ) -> flatbuffers::WIPOffset<PluginPageRequest<'bldr>> {
+    let mut builder = PluginPageRequestBuilder::new(_fbb);
+    if let Some(x) = args.press_id { builder.add_press_id(x); }
+    if let Some(x) = args.action { builder.add_action(x); }
+    if let Some(x) = args.row { builder.add_row(x); }
+    if let Some(x) = args.page { builder.add_page(x); }
+    builder.add_kind(args.kind);
+    builder.finish()
+  }
+
+
+  #[inline]
+  pub fn kind(&self) -> PluginPageRequestKind {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<PluginPageRequestKind>(PluginPageRequest::VT_KIND, Some(PluginPageRequestKind::Read)).unwrap()}
+  }
+  #[inline]
+  pub fn page(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(PluginPageRequest::VT_PAGE, None)}
+  }
+  #[inline]
+  pub fn row(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(PluginPageRequest::VT_ROW, None)}
+  }
+  #[inline]
+  pub fn action(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(PluginPageRequest::VT_ACTION, None)}
+  }
+  #[inline]
+  pub fn press_id(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(PluginPageRequest::VT_PRESS_ID, None)}
+  }
+}
+
+impl flatbuffers::Verifiable for PluginPageRequest<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<PluginPageRequestKind>("kind", Self::VT_KIND, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("page", Self::VT_PAGE, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("row", Self::VT_ROW, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("action", Self::VT_ACTION, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("press_id", Self::VT_PRESS_ID, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct PluginPageRequestArgs<'a> {
+    pub kind: PluginPageRequestKind,
+    pub page: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub row: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub action: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub press_id: Option<flatbuffers::WIPOffset<&'a str>>,
+}
+impl<'a> Default for PluginPageRequestArgs<'a> {
+  #[inline]
+  fn default() -> Self {
+    PluginPageRequestArgs {
+      kind: PluginPageRequestKind::Read,
+      page: None,
+      row: None,
+      action: None,
+      press_id: None,
+    }
+  }
+}
+
+pub struct PluginPageRequestBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> PluginPageRequestBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_kind(&mut self, kind: PluginPageRequestKind) {
+    self.fbb_.push_slot::<PluginPageRequestKind>(PluginPageRequest::VT_KIND, kind, PluginPageRequestKind::Read);
+  }
+  #[inline]
+  pub fn add_page(&mut self, page: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(PluginPageRequest::VT_PAGE, page);
+  }
+  #[inline]
+  pub fn add_row(&mut self, row: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(PluginPageRequest::VT_ROW, row);
+  }
+  #[inline]
+  pub fn add_action(&mut self, action: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(PluginPageRequest::VT_ACTION, action);
+  }
+  #[inline]
+  pub fn add_press_id(&mut self, press_id: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(PluginPageRequest::VT_PRESS_ID, press_id);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> PluginPageRequestBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    PluginPageRequestBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<PluginPageRequest<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for PluginPageRequest<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("PluginPageRequest");
+      ds.field("kind", &self.kind());
+      ds.field("page", &self.page());
+      ds.field("row", &self.row());
+      ds.field("action", &self.action());
+      ds.field("press_id", &self.press_id());
+      ds.finish()
+  }
+}
+pub enum PluginPageResponseOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+pub struct PluginPageResponse<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for PluginPageResponse<'a> {
+  type Inner = PluginPageResponse<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> PluginPageResponse<'a> {
+  pub const VT_OUTCOME: flatbuffers::VOffsetT = 4;
+  pub const VT_MESSAGE: flatbuffers::VOffsetT = 6;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    PluginPageResponse { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args PluginPageResponseArgs<'args>
+  ) -> flatbuffers::WIPOffset<PluginPageResponse<'bldr>> {
+    let mut builder = PluginPageResponseBuilder::new(_fbb);
+    if let Some(x) = args.message { builder.add_message(x); }
+    builder.add_outcome(args.outcome);
+    builder.finish()
+  }
+
+
+  #[inline]
+  pub fn outcome(&self) -> PluginPageOutcome {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<PluginPageOutcome>(PluginPageResponse::VT_OUTCOME, Some(PluginPageOutcome::Uncertain)).unwrap()}
+  }
+  #[inline]
+  pub fn message(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(PluginPageResponse::VT_MESSAGE, None)}
+  }
+}
+
+impl flatbuffers::Verifiable for PluginPageResponse<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<PluginPageOutcome>("outcome", Self::VT_OUTCOME, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("message", Self::VT_MESSAGE, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct PluginPageResponseArgs<'a> {
+    pub outcome: PluginPageOutcome,
+    pub message: Option<flatbuffers::WIPOffset<&'a str>>,
+}
+impl<'a> Default for PluginPageResponseArgs<'a> {
+  #[inline]
+  fn default() -> Self {
+    PluginPageResponseArgs {
+      outcome: PluginPageOutcome::Uncertain,
+      message: None,
+    }
+  }
+}
+
+pub struct PluginPageResponseBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> PluginPageResponseBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_outcome(&mut self, outcome: PluginPageOutcome) {
+    self.fbb_.push_slot::<PluginPageOutcome>(PluginPageResponse::VT_OUTCOME, outcome, PluginPageOutcome::Uncertain);
+  }
+  #[inline]
+  pub fn add_message(&mut self, message: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(PluginPageResponse::VT_MESSAGE, message);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> PluginPageResponseBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    PluginPageResponseBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<PluginPageResponse<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for PluginPageResponse<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("PluginPageResponse");
+      ds.field("outcome", &self.outcome());
+      ds.field("message", &self.message());
+      ds.finish()
+  }
+}
 pub enum PetRequestOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
@@ -16892,6 +17353,36 @@ impl<'a> Envelope<'a> {
     }
   }
 
+  #[inline]
+  #[allow(non_snake_case)]
+  pub fn payload_as_plugin_page_request(&self) -> Option<PluginPageRequest<'a>> {
+    if self.payload_type() == Payload::PluginPageRequest {
+      self.payload().map(|t| {
+       // Safety:
+       // Created from a valid Table for this object
+       // Which contains a valid union in this slot
+       unsafe { PluginPageRequest::init_from_table(t) }
+     })
+    } else {
+      None
+    }
+  }
+
+  #[inline]
+  #[allow(non_snake_case)]
+  pub fn payload_as_plugin_page_response(&self) -> Option<PluginPageResponse<'a>> {
+    if self.payload_type() == Payload::PluginPageResponse {
+      self.payload().map(|t| {
+       // Safety:
+       // Created from a valid Table for this object
+       // Which contains a valid union in this slot
+       unsafe { PluginPageResponse::init_from_table(t) }
+     })
+    } else {
+      None
+    }
+  }
+
 }
 
 impl flatbuffers::Verifiable for Envelope<'_> {
@@ -16934,6 +17425,8 @@ impl flatbuffers::Verifiable for Envelope<'_> {
           Payload::PluginWindowRules => v.verify_union_variant::<flatbuffers::ForwardsUOffset<PluginWindowRules>>("Payload::PluginWindowRules", pos),
           Payload::WidgetRequest => v.verify_union_variant::<flatbuffers::ForwardsUOffset<WidgetRequest>>("Payload::WidgetRequest", pos),
           Payload::WidgetEvent => v.verify_union_variant::<flatbuffers::ForwardsUOffset<WidgetEvent>>("Payload::WidgetEvent", pos),
+          Payload::PluginPageRequest => v.verify_union_variant::<flatbuffers::ForwardsUOffset<PluginPageRequest>>("Payload::PluginPageRequest", pos),
+          Payload::PluginPageResponse => v.verify_union_variant::<flatbuffers::ForwardsUOffset<PluginPageResponse>>("Payload::PluginPageResponse", pos),
           _ => Ok(()),
         }
      })?
@@ -17200,6 +17693,20 @@ impl core::fmt::Debug for Envelope<'_> {
         },
         Payload::WidgetEvent => {
           if let Some(x) = self.payload_as_widget_event() {
+            ds.field("payload", &x)
+          } else {
+            ds.field("payload", &"InvalidFlatbuffer: Union discriminant does not match value.")
+          }
+        },
+        Payload::PluginPageRequest => {
+          if let Some(x) = self.payload_as_plugin_page_request() {
+            ds.field("payload", &x)
+          } else {
+            ds.field("payload", &"InvalidFlatbuffer: Union discriminant does not match value.")
+          }
+        },
+        Payload::PluginPageResponse => {
+          if let Some(x) = self.payload_as_plugin_page_response() {
             ds.field("payload", &x)
           } else {
             ds.field("payload", &"InvalidFlatbuffer: Union discriminant does not match value.")

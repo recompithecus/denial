@@ -47,6 +47,9 @@ pub(super) fn synchronize_flutter_window_management(
     if let Some(pages) = runtime.take_settings_pages() {
         events.plugin_settings_pages = pages;
     }
+    while let Some(answer) = runtime.take_plugin_page_answer() {
+        events.plugin_page_presses.answer(answer);
+    }
     if let Some(rules) = runtime.take_window_rules() {
         events.frontend_mut().set_window_rules(rules);
     }
@@ -886,7 +889,12 @@ fn synchronize_control_settings(
                 expected_revision,
                 mouse,
             } => apply_control_mouse(events, expected_revision, mouse),
+            SettingsControlCommand::PressPluginPage(press) => {
+                crate::plugin_pages::press(runtime, events, press, reply);
+                continue;
+            }
             SettingsControlCommand::ReadPluginPages => {
+                crate::plugin_pages::note_read(runtime, events);
                 Ok(json!({ "pages": events.plugin_settings_pages }))
             }
             SettingsControlCommand::ReadShortcuts => control_shortcut_snapshot(events),
