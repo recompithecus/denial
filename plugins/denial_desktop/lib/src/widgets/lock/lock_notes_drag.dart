@@ -17,8 +17,18 @@ class _LockNotesDrag {
   Offset? _down;
   Drag? _drag;
 
-  /// Where the finger came down.
-  void down(Offset globalPosition) => _down = globalPosition;
+  /// The foot of the screen, where the swipe pill is.
+  static const double _pillReach =
+      ReferenceShellMetrics.gestureHitHeight +
+      ReferenceShellMetrics.gestureBottomInset;
+
+  /// Where the finger came down on a face [height] tall. From the swipe
+  /// pill it always moves the face: a list that covers the screen, or has
+  /// no near end, leaves that way to the PIN.
+  void down(DragDownDetails details, double height) =>
+      _down = details.localPosition.dy < height - _pillReach
+      ? details.globalPosition
+      : null;
 
   /// Whether the list takes the drag the pan just accepted at
   /// [globalPosition]: the way it moved from [down] decides.
