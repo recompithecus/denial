@@ -728,7 +728,7 @@ void activate(WidgetRef ref) => openPluginSettingsPage(ref, 'vpn.settings');
 ```
 
 A shell of its own overrides `settingsPageOpenerProvider` to put its surfaces
-away first.
+away first, and to open nothing under its lock screen: the default does neither.
 
 ## Offer options in Settings
 
