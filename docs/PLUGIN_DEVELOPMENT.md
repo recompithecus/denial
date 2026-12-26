@@ -677,6 +677,46 @@ them all:
 Anyone can read the lock screen: show nothing private there. A status mark
 shows there too unless its state says `private`.
 
+A quick tile with more than on and off also implements `ShellQuickTileDetail`
+(`quick_tile_detail.dart`). A long press on the tile then opens a panel that
+the shell draws as it draws Wi-Fi's: the title, a switch that does what a tap
+does, and the rows `watchDetail` returns. Choosing a row calls
+`activateDetailRow` with its id. A panel that names a `ShellSettingsPage` in
+`settingsPageId` ends with More settings, which closes quick settings and
+opens that page in Settings:
+
+```dart
+@Provides(ShellQuickTile)
+final class VpnTile implements ShellQuickTile, ShellQuickTileDetail {
+  // id, watch and activate as for any tile.
+
+  @override
+  QuickTileDetail watchDetail(BuildContext context, WidgetRef ref) =>
+      QuickTileDetail(
+        title: 'VPN',
+        settingsPageId: 'vpn.settings',
+        sections: [
+          QuickTileDetailSection(
+            title: 'Servers',
+            rows: [
+              for (final server in ref.watch(serversProvider))
+                QuickTileDetailRow(
+                  id: server.id,
+                  icon: Icons.dns_rounded,
+                  title: server.name,
+                  selected: server.inUse,
+                ),
+            ],
+          ),
+        ],
+      );
+
+  @override
+  void activateDetailRow(WidgetRef ref, String row) =>
+      ref.read(serversProvider.notifier).use(row);
+}
+```
+
 ## Offer options in Settings
 
 Declare each option once, list it on a `ShellSettingsPage`, and watch it where it
