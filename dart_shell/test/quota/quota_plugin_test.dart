@@ -92,6 +92,16 @@ class _Router {
   }
 }
 
+/// The router's address, which a test can take away.
+class _Address extends Notifier<Uri?> {
+  @override
+  Uri? build() => Uri.parse('https://router.example/quota');
+
+  void clear() => state = null;
+}
+
+final _typed = NotifierProvider<_Address, Uri?>(_Address.new);
+
 class _Bridge extends DenialBridge {
   String published = '';
   final events = StreamController<DenialPluginPageEvent>.broadcast(sync: true);
@@ -693,6 +703,49 @@ void main() {
     await tester.pump();
     expect(bridge.published, contains('Offline, last read just now'));
     expect(bridge.published, contains('denial_quota.routerUrl'));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('an answer about the router URL comes with its row', (
+    tester,
+  ) async {
+    final router = _Router()..status = 502;
+    final bridge = _Bridge();
+    addTearDown(bridge.events.close);
+    final container = ProviderContainer(
+      overrides: [
+        denialBridgeProvider.overrideWithValue(bridge),
+        routerAddressProvider.overrideWith((ref) => ref.watch(_typed)),
+        routerTransportProvider.overrideWithValue(router.call),
+        quotaClockProvider.overrideWithValue(() => now),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ShellSettingsPagesBinding(
+          pages: [QuotaSettingsPage()],
+          child: SizedBox.shrink(),
+        ),
+      ),
+    );
+    final quota = container.read(quotaProvider.notifier);
+    await quota.refresh();
+    await tester.pump();
+    // A refill without a clear answer, tried again once the address is bad.
+    const row = 'claude/work@example.com/refill';
+    await _press(quota, row, 'refill');
+    // The reading that follows a press.
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(bridge.published, isNot(contains('denial_quota.routerUrl')));
+    container.read(_typed.notifier).clear();
+    final answer = await _press(quota, row, 'refill');
+    expect(answer.outcome, SettingsPressOutcome.refused);
+    expect(answer.message, 'Check the router URL.');
+    await tester.pump();
+    expect(bridge.published, contains('denial_quota.routerUrl'));
+    expect(router.sent, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
