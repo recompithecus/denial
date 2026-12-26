@@ -164,7 +164,10 @@ void main() {
         backAt: '2026-10-09T07:40:00Z',
       );
       final timed = await pinSpare(PinMode.hours12) as PinHeld;
-      expect((timed.pin as RestingPin).backAt, DateTime.utc(2026, 10, 9, 7, 40));
+      expect(
+        (timed.pin as RestingPin).backAt,
+        DateTime.utc(2026, 10, 9, 7, 40),
+      );
       server.answer = _set(state: 'resting');
       final open = await pinSpare() as PinHeld;
       expect((open.pin as RestingPin).backAt, isNull);

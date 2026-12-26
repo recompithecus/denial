@@ -413,6 +413,7 @@ void main() {
       const row = 'codex/spare@example.com/pin';
       final answer = await _press(quota, row, 'pin');
       expect(answer.outcome, SettingsPressOutcome.done);
+      // Without its mode the router would take it for 12 hours.
       expect(router.sent.single.body, {
         'provider': 'codex',
         'email': 'spare@example.com',
