@@ -16,11 +16,11 @@ import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/services.dart';
-import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/tokens.dart';
+import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
 
+import 'desktop_menu_style.dart';
 import 'system_tray_laid_out.dart';
 
 @immutable
@@ -598,24 +598,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         output.add(
           _menuInputRegion(
             debugLabel: 'System tray menu separator',
-            child: _scope == null
-                ? Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: 6,
-                    endIndent: 6,
-                    color: context.shellColors.hairlineSoft,
-                  )
-                : Divider(
-                    height:
-                        context.shellTheme
-                                .space(ShellDensity.of(context))
-                                .panelPad *
-                            2 +
-                        1,
-                    thickness: 1,
-                    color: context.shellColors.hairline,
-                  ),
+            child: DesktopMenuDivider(laidOut: _scope != null),
           ),
         );
         continue;
@@ -627,20 +610,9 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         reserveSpace: reservesToggleColumn,
       );
       final style = _menuButtonStyle(context, destructive: entry.destructive);
-      final child = Padding(
+      final child = DesktopMenuLabel(
+        label,
         key: systemTrayMenuEntryLabelKey(entry.id),
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
-          textHeightBehavior: const TextHeightBehavior(
-            applyHeightToFirstAscent: true,
-            applyHeightToLastDescent: true,
-            leadingDistribution: TextLeadingDistribution.even,
-          ),
-        ),
       );
       if ((entry.hasSubmenu || children.isNotEmpty) && entry.enabled) {
         output.add(
@@ -651,7 +623,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
               leadingIcon: leadingIcon,
               style: style,
               menuStyle: menuStyle,
-              clipBehavior: _menuClip(context),
+              clipBehavior: desktopMenuClip(context),
               useRootOverlay: false,
               hoverOpenDelay: const Duration(milliseconds: 140),
               onOpen: entry.hasSubmenu
@@ -713,132 +685,36 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         debugLabel: 'System tray submenu status',
         child: MenuItemButton(
           onPressed: null,
-          style: _menuButtonStyle(context, destructive: false),
+          style: _menuButtonStyle(context),
           child: Text(label),
         ),
       ),
     ];
   }
 
-  /// Material clips a menu to its shape, and with it the theme's shadow that
-  /// [_TrayMenuShape] paints round it. A menu's rows stay inside it anyway.
-  Clip _menuClip(BuildContext context) =>
-      context.floatingShadow().isEmpty ? Clip.antiAlias : Clip.none;
-
-  MenuStyle _menuStyle(BuildContext context) {
-    final theme = context.shellTheme;
-    final density = ShellDensity.of(context);
-    final shadows = theme.floatingShadow(density);
-    // Material's own shadow until the theme has one, and the accent's line
-    // until the theme has a hairline.
-    final themed = theme.tokens.elevation;
-    final laidOut = _scope != null;
-    final space = theme.space(density);
-    final viewHeight = _menuArea?.height ?? MediaQuery.sizeOf(context).height;
-    return MenuStyle(
-      backgroundColor: WidgetStatePropertyAll<Color>(
-        theme.veiled(context.shellColors.panelBackgroundBottom),
-      ),
-      shadowColor: WidgetStatePropertyAll<Color>(context.shellColors.shadow),
-      surfaceTintColor: WidgetStatePropertyAll<Color>(
-        ShellMediaColors.transparentDark,
-      ),
-      elevation: WidgetStatePropertyAll<double>(themed.shadow == null ? 14 : 0),
-      padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-        EdgeInsets.symmetric(vertical: laidOut ? space.panelPad : 4),
-      ),
-      minimumSize: WidgetStatePropertyAll<Size>(Size(164, 0)),
-      maximumSize: WidgetStatePropertyAll<Size>(
-        Size(320, (viewHeight - 16).clamp(120, 560).toDouble()),
-      ),
-      side: WidgetStatePropertyAll<BorderSide>(
-        themed.hairline == null
-            ? BorderSide(color: theme.accentPalette.outline, width: 1)
-            : theme.floatingSide(density),
-      ),
-      shape: WidgetStatePropertyAll<OutlinedBorder>(
-        _TrayMenuShape(
-          borderRadius: laidOut
-              ? BorderRadius.circular(theme.baseRadius(density))
-              : theme.outerBorderRadius(10),
-          shadows: shadows,
-        ),
-      ),
-      visualDensity: VisualDensity.compact,
-    );
-  }
+  MenuStyle _menuStyle(BuildContext context) => desktopMenuStyle(
+    context,
+    viewHeight: _menuArea?.height ?? MediaQuery.sizeOf(context).height,
+    laidOut: _scope != null,
+  );
 
   ButtonStyle _menuButtonStyle(
     BuildContext context, {
-    required bool destructive,
+    bool destructive = false,
   }) {
-    if (_scope != null) {
-      final theme = context.shellTheme;
-      final density = ShellDensity.of(context);
-      return laidOutTrayEntryStyle(
-        context,
-        destructive: destructive,
-        shape: _rowShape(theme, density, radius: theme.baseRadius(density)),
-      );
+    if (_scope == null) {
+      return desktopMenuButtonStyle(context, destructive: destructive);
     }
-    final accent = ShellTheme.of(context).accentPalette;
-    Color fill(Set<WidgetState> states) =>
-        states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.focused)
-        ? accent.subtle
-        : ShellMediaColors.transparentDark;
-    Color ink(Set<WidgetState> states, Color own) => context.shellTheme.inkOn(
-      own,
-      [context.shellColors.panelBackgroundBottom, fill(states)],
-    );
-    return ButtonStyle(
-      foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return context.shellColors.textTertiary;
-        }
-        return ink(
-          states,
-          destructive
-              ? context.shellColors.performanceBad
-              : context.shellColors.textPrimary,
-        );
-      }),
-      iconColor: WidgetStateProperty.resolveWith<Color>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return context.shellColors.textTertiary;
-        }
-        return ink(
-          states,
-          destructive
-              ? context.shellColors.performanceBad
-              : context.shellColors.textSecondary,
-        );
-      }),
-      backgroundColor: WidgetStateProperty.resolveWith<Color>(fill),
-      overlayColor: WidgetStatePropertyAll<Color>(
-        ShellMediaColors.transparentDark,
+    final theme = context.shellTheme;
+    final density = ShellDensity.of(context);
+    return laidOutTrayEntryStyle(
+      context,
+      destructive: destructive,
+      shape: desktopMenuRowShape(
+        theme,
+        density,
+        radius: theme.baseRadius(density),
       ),
-      textStyle: WidgetStatePropertyAll<TextStyle>(
-        TextStyle(
-          fontFamilyFallback: ShellText.fallbackFontFamilies,
-          fontSize: 12,
-          height: 1.25,
-          leadingDistribution: TextLeadingDistribution.even,
-          fontWeight: FontWeight.w500,
-          decoration: TextDecoration.none,
-        ),
-      ),
-      padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-        EdgeInsets.symmetric(horizontal: 10),
-      ),
-      minimumSize: WidgetStatePropertyAll<Size>(Size(164, 28)),
-      maximumSize: WidgetStatePropertyAll<Size>(Size(320, 28)),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.standard,
-      shape: WidgetStatePropertyAll<OutlinedBorder>(
-        _rowShape(context.shellTheme, ShellDensity.of(context)),
-      ),
-      alignment: AlignmentDirectional.centerStart,
     );
   }
 
@@ -913,7 +789,7 @@ class _SystemTrayButtonState extends ConsumerState<_SystemTrayButton> {
         controller: _menuController,
         consumeOutsideTap: false,
         useRootOverlay: false,
-        clipBehavior: _menuClip(context),
+        clipBehavior: desktopMenuClip(context),
         style: scope == null
             ? _menuStyle(context)
             : _menuStyle(context).copyWith(alignment: scope.menuAlignment),
@@ -1149,58 +1025,3 @@ String _statusSemantics(SystemTrayStatus status) => switch (status) {
   SystemTrayStatus.active => 'Active',
   SystemTrayStatus.needsAttention => 'Needs attention',
 };
-
-/// A highlighted entry's shape: the row, or the theme's pill inside it.
-OutlinedBorder _rowShape(
-  ShellThemeData theme,
-  ShellDensity density, {
-  double? radius,
-}) {
-  final inset = theme.highlightInset(density);
-  final row = radius ?? theme.scaledRadius(6);
-  return inset == 0
-      ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(row))
-      : ShellPillBorder(
-          inset: inset,
-          radius: theme.tokens.radii.highlight(row, inset),
-        );
-}
-
-/// A menu's shape with the theme's shadow round it: Material draws only
-/// shadows of its own kind.
-class _TrayMenuShape extends RoundedRectangleBorder {
-  const _TrayMenuShape({
-    super.side,
-    super.borderRadius,
-    this.shadows = const [],
-  });
-
-  final List<BoxShadow> shadows;
-
-  @override
-  _TrayMenuShape copyWith({
-    BorderSide? side,
-    BorderRadiusGeometry? borderRadius,
-  }) => _TrayMenuShape(
-    side: side ?? this.side,
-    borderRadius: borderRadius ?? this.borderRadius,
-    shadows: shadows,
-  );
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final shape = borderRadius.resolve(textDirection).toRRect(rect);
-    paintSurfaceShadows(canvas, shape, shadows);
-    super.paint(canvas, rect, textDirection: textDirection);
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is _TrayMenuShape &&
-      other.side == side &&
-      other.borderRadius == borderRadius &&
-      listEquals(other.shadows, shadows);
-
-  @override
-  int get hashCode => Object.hash(side, borderRadius, Object.hashAll(shadows));
-}

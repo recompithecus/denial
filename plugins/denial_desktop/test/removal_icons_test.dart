@@ -218,10 +218,6 @@ void main() {
       deskScenes.firstWhere((it) => it.scene.name == 'app-menu').scene,
       deskSize,
     ),
-    (
-      deskScenes.firstWhere((it) => it.scene.name == 'app-menu-touch').scene,
-      surfacePortrait,
-    ),
   ]) {
     testWidgets('the question before an uninstall, in ${scene.name}', (
       tester,

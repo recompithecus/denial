@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:denial_desktop/src/launcher/widgets/app_menu_panel.dart';
 import 'package:denial_desktop/src/widgets/osk/osk_glyphs.dart' show OskGlyph;
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -141,8 +140,7 @@ List<_Thing> _things(
     covered =
         covered ||
         widget is ShellTrustedControls ||
-        widget is ShellCheckedControls ||
-        widget is AppMenuPanel;
+        widget is ShellCheckedControls;
     if (widget is Semantics) {
       usable = switch (widget.properties.enabled) {
         null => usable,

@@ -247,7 +247,6 @@ ShellLockTokens _lock(ShellLockTokens own) => ShellLockTokens(
   statusInFaceInk: own.statusInFaceInk,
   notesBottomShare: own.notesBottomShare,
   notesOverrun: own.notesOverrun,
-  notesFade: own.notesFade,
   cards: own.cards,
   notesGroups: own.notesGroups,
 );
