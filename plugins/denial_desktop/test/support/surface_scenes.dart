@@ -33,6 +33,7 @@ import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,10 +89,16 @@ Future<void> pumpSurface(
   Locale? locale,
   ShellTransparencyMode transparency = ShellTransparencyMode.off,
   Color backdrop = const Color(0xff000000),
+  bool resampled = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // Denial's Flutter resamples a finger's path, in tests by a clock that is
+  // not the one they stamp their touches with: a swipe up then ends with a
+  // speed down, now and then. test/lock_swipe_test.dart has it as a phone does.
+  GestureBinding.instance.resamplingEnabled = resampled;
+  addTearDown(() => GestureBinding.instance.resamplingEnabled = true);
   final theme = surfaceTheme(
     tokens,
     colors: colors,
