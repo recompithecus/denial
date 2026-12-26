@@ -123,7 +123,7 @@ void main() {
           tester,
           find.byKey(surfaceBoard),
           // The strip has no scope: nobody unlocks there.
-          everything: name.contains('strip'),
+          everything: name.contains('top bar'),
           // The letter that is held lies under its accents.
           only: name.contains('accents')
               ? (thing) => thing.toLowerCase() != 'e'

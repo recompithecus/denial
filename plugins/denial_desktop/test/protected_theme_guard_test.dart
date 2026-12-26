@@ -145,7 +145,7 @@ void main() {
         protectedPhone,
         null,
       ),
-  }..removeWhere((name, _) => name.contains('strip'));
+  }..removeWhere((name, _) => name.contains('top bar'));
 
   for (final MapEntry(key: name, value: (scene, size, before))
       in surfaces.entries) {

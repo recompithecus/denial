@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 /// host draws it in the status bar, in the open shade's header and on the
 /// lock screen, at the height and in the color of its own marks.
 /// A desktop bar that has a place for marks may draw them too, as the top bar
-/// does where the theme makes it a strip.
+/// does where the theme makes it a line.
 @ExtensionPoint(cardinality: ContributionCardinality.zeroOrMore)
 abstract interface class ShellStatusMark {
   /// Unique, package-qualified identity.
