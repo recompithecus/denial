@@ -76,6 +76,10 @@ void main() {
       await _glyph(tester, const _Tile(QuickTileTint.none)),
       _theme.colors.panelText,
     );
+    expect(
+      await _glyph(tester, const _Tile(QuickTileTint.plain)),
+      _theme.colors.panelText,
+    );
     expect(await _glyph(tester, const _Tile(QuickTileTint.refill)), _accent);
     expect(
       await _glyph(tester, const _Tile(QuickTileTint.warning)),
