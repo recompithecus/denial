@@ -72,12 +72,10 @@ final class QuotaSettingsPage
   List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref) {
     // Settings alone keeps the page read: this runs when nobody looks, too.
     if (ref.watch(settingsPagesShownProvider)) ref.watch(quotaPollProvider);
+    final state = ref.watch(quotaProvider);
     return [
-      ...quotaRows(
-        ref.watch(quotaProvider),
-        QuotaWords(clock24: isTwentyFourHourClock(context)),
-      ),
-      _addressRow,
+      ...quotaRows(state, QuotaWords(clock24: isTwentyFourHourClock(context))),
+      if (state.unreached) _addressRow,
     ];
   }
 

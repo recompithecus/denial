@@ -95,6 +95,12 @@ final class QuotaState {
     final read => withoutSpent(withPinChanges(read, pinChanges), spent),
   };
 
+  /// The router cannot be reached: its address may be why.
+  bool get unreached => switch (link) {
+    QuotaLink.offline || QuotaLink.badAddress => true,
+    QuotaLink.starting || QuotaLink.online => false,
+  };
+
   /// The router answers, but its own reading had stopped when it did.
   bool get stalled {
     final read = this.read, readAt = this.readAt;
@@ -251,7 +257,7 @@ final class QuotaController extends Notifier<QuotaState> {
     Future<PinOutcome> Function(QuotaRouter router) send,
   ) async {
     final router = _router;
-    if (router == null) return const PinRefused('', '');
+    if (router == null) return const PinRefused(PinRefusal.noAddress);
     final outcome = await send(router);
     if (!ref.mounted || ref.read(routerAddressProvider) != router.address) {
       return outcome;
@@ -283,14 +289,14 @@ final class QuotaController extends Notifier<QuotaState> {
     required String requestId,
   }) async {
     final router = _router;
-    if (router == null) return const RefillRefused('', '');
+    if (router == null) return const RefillRefused(RefillRefusal.noAddress);
     final refill = _sent.putIfAbsent(
       requestId,
       () => (group: group, email: email, restarts: restarts),
     );
     if (_sent.length > _rememberedRefills) _sent.remove(_sent.keys.first);
     if (refill.group != group || refill.email != email) {
-      return const RefillRefused('request_conflict', '');
+      return const RefillRefused(RefillRefusal.requestConflict);
     }
     final outcome = await router.refill(
       group: refill.group,
