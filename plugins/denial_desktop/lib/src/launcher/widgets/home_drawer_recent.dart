@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../widgets/mobile_ui_metrics.dart';
+import 'home_app_tile.dart' show HomeTileGround;
 import 'home_drawer_metrics.dart';
 
 /// The recent-history id the SDK records for [app]'s launch
@@ -73,7 +74,7 @@ class HomeDrawerFoundPill extends StatelessWidget {
       MobileUiMetrics.sheetBacking(theme),
       theme.onMark,
       HomeDrawerMetrics.foundAccentShare,
-    )!;
+    )!.withValues(alpha: 1);
     final radius = theme.tokens.radii.nested(
       theme.baseRadius(ShellDensity.touch),
     );
@@ -88,12 +89,12 @@ class HomeDrawerFoundPill extends StatelessWidget {
           bottom: -outset,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: fill.withValues(alpha: 1),
+              color: fill,
               borderRadius: BorderRadius.circular(radius),
             ),
           ),
         ),
-        child,
+        HomeTileGround(color: fill, child: child),
       ],
     );
   }
