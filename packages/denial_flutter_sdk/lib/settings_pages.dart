@@ -10,8 +10,9 @@ import 'state.dart' show denialBridgeProvider;
 typedef SettingsPageOpener = void Function(WidgetRef ref, String page);
 
 /// How this shell opens Settings at a page. A shell with surfaces over its
-/// windows overrides it to put them away first; without that Settings only
-/// starts at the page.
+/// windows, or a lock screen, overrides it: to put the surfaces away first,
+/// and to open nothing while it is locked. Without that Settings starts at the
+/// page, whatever is over the windows.
 final settingsPageOpenerProvider = Provider<SettingsPageOpener>(
   (ref) =>
       (ref, page) => launchDenialSettings(ref, page: page),
@@ -20,7 +21,8 @@ final settingsPageOpenerProvider = Provider<SettingsPageOpener>(
 /// Opens Settings at the plugin page whose `ShellSettingsPage.id` is [id],
 /// for a tile or a card that has more to say there. The reference desktop
 /// closes quick settings first and brings a running Settings forward, which
-/// then turns to the page. Under the lock screen it opens nothing.
+/// then turns to the page; while its lock screen shows it opens nothing.
+/// Another shell does what its [settingsPageOpenerProvider] says.
 void openPluginSettingsPage(WidgetRef ref, String id) =>
     ref.read(settingsPageOpenerProvider)(ref, pluginSettingsPage(id));
 

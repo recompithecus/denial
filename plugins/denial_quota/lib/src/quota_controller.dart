@@ -9,36 +9,60 @@ import 'quota_overlay.dart';
 import 'quota_reading.dart';
 import 'quota_router.dart';
 
-const defaultRouterAddress =
-    'https://cliproxyapi.hummingbird-lake.ts.net/quota';
+/// Empty until someone sets it: the router is on the user's own network.
+const routerAddressOption = TextOption('denial_quota.routerUrl');
 
-const routerAddressOption = TextOption(
-  'denial_quota.routerUrl',
-  initial: defaultRouterAddress,
-);
+/// Where the router is, as far as the user has said.
+@immutable
+sealed class RouterAddress {
+  const RouterAddress();
+}
 
-/// The router's address; null when what the user typed is none.
-final routerAddressProvider = Provider<Uri?>(
+final class RouterUnset extends RouterAddress {
+  const RouterUnset();
+}
+
+/// What was typed is no address.
+final class RouterInvalid extends RouterAddress {
+  const RouterInvalid();
+}
+
+final class RouterAt extends RouterAddress {
+  const RouterAt(this.uri);
+
+  final Uri uri;
+
+  @override
+  bool operator ==(Object other) => other is RouterAt && other.uri == uri;
+
+  @override
+  int get hashCode => uri.hashCode;
+}
+
+final routerAddressProvider = Provider<RouterAddress>(
   (ref) => parseRouterAddress(
     ref.watch(shellSettingsProvider.select(routerAddressOption.read)),
   ),
 );
 
-/// Nothing typed is the default.
-Uri? parseRouterAddress(String typed) {
+RouterAddress parseRouterAddress(String typed) {
   final text = typed.trim();
-  final uri = Uri.tryParse(text.isEmpty ? defaultRouterAddress : text);
-  return uri != null &&
-          const {'http', 'https'}.contains(uri.scheme) &&
-          uri.host.isNotEmpty
-      ? Uri(
-          scheme: uri.scheme,
-          userInfo: uri.userInfo,
-          host: uri.host,
-          port: uri.hasPort ? uri.port : null,
-          path: uri.path,
-        )
-      : null;
+  if (text.isEmpty) return const RouterUnset();
+  final uri = Uri.tryParse(text);
+  if (uri == null ||
+      !const {'http', 'https'}.contains(uri.scheme) ||
+      uri.host.isEmpty) {
+    return const RouterInvalid();
+  }
+  return RouterAt(
+    Uri(
+      scheme: uri.scheme,
+      userInfo: uri.userInfo,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+    ),
+  );
 }
 
 /// How requests go out.
@@ -53,6 +77,9 @@ final quotaClockProvider = Provider<DateTime Function()>(
 );
 
 enum QuotaLink {
+  /// The user has given no address.
+  noAddress,
+
   /// Nothing was asked yet.
   starting,
   online,
@@ -60,7 +87,7 @@ enum QuotaLink {
   /// The last reading failed.
   offline,
 
-  /// The address is none.
+  /// What the user gave is no address.
   badAddress,
 }
 
@@ -97,7 +124,7 @@ final class QuotaState {
 
   /// The router cannot be reached: its address may be why.
   bool get unreached => switch (link) {
-    QuotaLink.offline || QuotaLink.badAddress => true,
+    QuotaLink.noAddress || QuotaLink.offline || QuotaLink.badAddress => true,
     QuotaLink.starting || QuotaLink.online => false,
   };
 
@@ -134,9 +161,10 @@ final quotaProvider = NotifierProvider<QuotaController, QuotaState>(
 );
 
 /// Reads the router every two minutes for as long as something watches this:
-/// the tile while quick settings shows, the page while Settings does.
+/// the tile while quick settings shows, the page while Settings does. Without
+/// an address there is nothing to read.
 final quotaPollProvider = Provider.autoDispose<void>((ref) {
-  ref.watch(routerAddressProvider);
+  if (ref.watch(routerAddressProvider) is! RouterAt) return;
   final quota = ref.watch(quotaProvider.notifier);
   final timers = [
     // After the build that opened this: it may not change the state.
@@ -178,27 +206,37 @@ final class QuotaController extends Notifier<QuotaState> {
     return _empty(ref.read(routerAddressProvider));
   }
 
-  QuotaState _empty(Uri? address) => QuotaState(
-    link: address == null ? QuotaLink.badAddress : QuotaLink.starting,
+  QuotaState _empty(RouterAddress address) => QuotaState(
+    link: switch (address) {
+      RouterUnset() => QuotaLink.noAddress,
+      RouterInvalid() => QuotaLink.badAddress,
+      RouterAt() => QuotaLink.starting,
+    },
     now: _now,
   );
 
   DateTime get _now => ref.read(quotaClockProvider)();
 
   QuotaRouter? get _router => switch (ref.read(routerAddressProvider)) {
-    null => null,
-    final address => QuotaRouter(
-      address,
+    RouterAt(:final uri) => QuotaRouter(
+      uri,
       transport: ref.read(routerTransportProvider),
     ),
+    RouterUnset() || RouterInvalid() => null,
   };
+
+  /// Another address was set since [router] was asked: its answer is about
+  /// accounts that no longer show.
+  bool _left(QuotaRouter router) =>
+      !ref.mounted ||
+      ref.read(routerAddressProvider) != RouterAt(router.address);
 
   /// What is known now, for a press.
   QuotaState get current => state;
 
   /// An answer that sends the user to the address needs its row on the page.
   void _askAddress() =>
-      state = state.copyWith(link: QuotaLink.badAddress, now: _now);
+      state = _empty(ref.read(routerAddressProvider));
 
   void tick() => state = state.copyWith(now: _now);
 
@@ -226,10 +264,7 @@ final class QuotaController extends Notifier<QuotaState> {
     } on Exception {
       reading = null;
     }
-    // Another address since: its own reading counts.
-    if (!ref.mounted || ref.read(routerAddressProvider) != router.address) {
-      return;
-    }
+    if (_left(router)) return;
     _refreshing = null;
     final now = _now;
     state = reading == null
@@ -266,9 +301,7 @@ final class QuotaController extends Notifier<QuotaState> {
       return const PinRefused(PinRefusal.noAddress);
     }
     final outcome = await send(router);
-    if (!ref.mounted || ref.read(routerAddressProvider) != router.address) {
-      return outcome;
-    }
+    if (_left(router)) return outcome;
     final change = switch (outcome) {
       PinHeld(:final pin, :final applied) => PinSet(pin, applied: applied),
       PinGone() => PinCleared(_now),
@@ -314,9 +347,7 @@ final class QuotaController extends Notifier<QuotaState> {
       restarts: refill.restarts,
       requestId: requestId,
     );
-    if (!ref.mounted || ref.read(routerAddressProvider) != router.address) {
-      return outcome;
-    }
+    if (_left(router)) return outcome;
     if (outcome is RefillSpent && _confirmed.add(requestId)) {
       final key = accountKey(group, email);
       state = state.copyWith(

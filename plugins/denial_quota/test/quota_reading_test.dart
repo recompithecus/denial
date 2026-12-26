@@ -82,7 +82,7 @@ void main() {
       final read = _claudePin(pin('work@example.com'))!;
       expect(read.mode, PinMode.untilDrained);
       expect(read.expiresAt, isNull);
-      expect(read.resting, isFalse);
+      expect(read, isA<ActivePin>());
       expect(read.inForce(DateTime.utc(2030)), isTrue);
     });
 
@@ -111,11 +111,9 @@ void main() {
           backAt: '2026-10-09T07:40:00Z',
         ),
       )!;
-      expect(timed.resting, isTrue);
-      expect(timed.backAt, DateTime.utc(2026, 10, 9, 7, 40));
+      expect((timed as RestingPin).backAt, DateTime.utc(2026, 10, 9, 7, 40));
       final open = _claudePin(pin('work@example.com', state: 'resting'))!;
-      expect(open.resting, isTrue);
-      expect(open.backAt, isNull);
+      expect((open as RestingPin).backAt, isNull);
     });
 
     test('from a router without modes is one for 12 hours', () {

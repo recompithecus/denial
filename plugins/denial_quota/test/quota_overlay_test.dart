@@ -7,11 +7,10 @@ import 'support/readings.dart';
 final _after = DateTime.utc(2026, 10, 9, 4, 50);
 final _before = DateTime.utc(2026, 10, 9, 4, 40);
 
-QuotaPin _pinAt(DateTime at, {bool resting = false}) => QuotaPin(
+QuotaPin _pinAt(DateTime at) => ActivePin(
   email: 'spare@example.com',
   mode: PinMode.untilDrained,
   setAt: at,
-  resting: resting,
 );
 
 QuotaGroup _codex(QuotaReading read, PinChange change) =>
@@ -35,9 +34,16 @@ void main() {
   test('a pin that rests moves no work', () {
     final resting = _codex(
       read,
-      PinSet(_pinAt(_after, resting: true), applied: true),
+      PinSet(
+        RestingPin(
+          email: 'spare@example.com',
+          mode: PinMode.untilDrained,
+          setAt: _after,
+        ),
+        applied: true,
+      ),
     );
-    expect(resting.pin!.resting, isTrue);
+    expect(resting.pin, isA<RestingPin>());
     expect(resting.inUse!.email, 'team@example.com');
   });
 

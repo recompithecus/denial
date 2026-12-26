@@ -18,6 +18,14 @@ QuickTileState quotaTileState(QuotaState state, QuotaWords words) {
   if (state.link == QuotaLink.starting) {
     return QuickTileState(icon: icon, title: 'Quota', tint: _plain);
   }
+  if (state.link == QuotaLink.noAddress) {
+    return QuickTileState(
+      icon: icon,
+      title: 'Quota',
+      subtitle: 'Set the router address',
+      tint: _plain,
+    );
+  }
   final pinned = reading != null && anyPin(reading, state.now);
   if (!state.live || reading == null) {
     return QuickTileState(
@@ -43,7 +51,7 @@ QuickTileState quotaTileState(QuotaState state, QuotaWords words) {
     tint: switch (first) {
       null => _plain,
       final at when expiresSoon(at, state.now) => QuickTileTint.warning,
-      _ => QuickTileTint.refill,
+      _ => QuickTileTint.accent,
     },
   );
 }

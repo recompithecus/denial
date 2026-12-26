@@ -264,14 +264,12 @@ enum PinMode {
 }
 
 /// The account the user chose for a group.
-final class QuotaPin {
+sealed class QuotaPin {
   const QuotaPin({
     required this.email,
     required this.mode,
     required this.setAt,
     this.expiresAt,
-    this.resting = false,
-    this.backAt,
   });
 
   /// The router's `override`; null when there is none, or none that can be
@@ -289,14 +287,20 @@ final class QuotaPin {
     }
     final endless = mode == PinMode.untilDrained && json['expiresAt'] == null;
     if (expiresAt == null && !endless) return null;
-    return QuotaPin(
-      email: email,
-      mode: mode,
-      setAt: setAt,
-      expiresAt: expiresAt,
-      resting: json['state'] == 'resting',
-      backAt: tryInstant(json['backAt']),
-    );
+    return json['state'] == 'resting'
+        ? RestingPin(
+            email: email,
+            mode: mode,
+            setAt: setAt,
+            expiresAt: expiresAt,
+            backAt: tryInstant(json['backAt']),
+          )
+        : ActivePin(
+            email: email,
+            mode: mode,
+            setAt: setAt,
+            expiresAt: expiresAt,
+          );
   }
 
   final String email;
@@ -304,15 +308,33 @@ final class QuotaPin {
   final DateTime setAt;
   final DateTime? expiresAt;
 
-  /// The account's 5 hours are spent: the group uses others until they are
-  /// back.
-  final bool resting;
-
-  /// When it is used again. Null while [resting] when the router cannot say.
-  final DateTime? backAt;
-
   /// The router drops a pin past its end at its next poll.
   bool inForce(DateTime now) => expiresAt?.isAfter(now) ?? true;
+}
+
+/// The group uses the account.
+final class ActivePin extends QuotaPin {
+  const ActivePin({
+    required super.email,
+    required super.mode,
+    required super.setAt,
+    super.expiresAt,
+  });
+}
+
+/// The account's 5 hours are spent: the group uses others until they are
+/// back.
+final class RestingPin extends QuotaPin {
+  const RestingPin({
+    required super.email,
+    required super.mode,
+    required super.setAt,
+    super.expiresAt,
+    this.backAt,
+  });
+
+  /// When it is used again; null when the router cannot say.
+  final DateTime? backAt;
 }
 
 DateTime? tryInstant(Object? value) =>

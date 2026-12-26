@@ -68,6 +68,7 @@ SettingsNotice? _notice(QuotaState state) {
       at == null ? null : age(state.now.difference(at));
   final text = switch (state.link) {
     QuotaLink.starting => 'Reading quota…',
+    QuotaLink.noAddress => 'Set the router address',
     QuotaLink.badAddress => 'Check the router URL',
     QuotaLink.offline => [
       'Offline',
@@ -147,11 +148,11 @@ List<SettingsEntry> _card(
 }
 
 String _pinNote(QuotaPin pin, QuotaWords words) => switch (pin) {
-  QuotaPin(resting: true, :final backAt?) => 'Back at ${words.time(backAt)}',
-  QuotaPin(resting: true) => 'Resting',
-  QuotaPin(mode: PinMode.hours12, :final expiresAt?) =>
+  RestingPin(:final backAt?) => 'Back at ${words.time(backAt)}',
+  RestingPin() => 'Resting',
+  ActivePin(mode: PinMode.hours12, :final expiresAt?) =>
     'Until ${words.time(expiresAt)}',
-  _ => '',
+  ActivePin() => '',
 };
 
 /// The points that [before] lacks go on the bars after a refill.
@@ -175,7 +176,7 @@ List<SettingsBar> _bars(
         Standing.short => SettingsTone.bad,
       },
       pace: evenSpend(window, now),
-      refilled: before == null
+      added: before == null
           ? null
           : window.remaining - before[index].remaining,
     ),
