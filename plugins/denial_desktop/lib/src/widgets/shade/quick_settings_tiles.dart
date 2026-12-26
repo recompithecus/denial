@@ -304,7 +304,7 @@ class _QuickTileState extends State<QuickTile>
       // An accent fill has an ink of its own, and no other is read on it.
       QuickTileTint.plain =>
         theme.tokens.states.accentFills ? null : theme.colors.panelText,
-      QuickTileTint.refill => theme.accentInk,
+      QuickTileTint.accent => theme.accentInk,
       QuickTileTint.warning => theme.colors.performanceWarning,
     };
     return own != null && shellInkOn(own, fills) == own ? own : null;

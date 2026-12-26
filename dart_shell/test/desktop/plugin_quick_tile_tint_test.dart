@@ -102,7 +102,7 @@ void main() {
         ]),
       );
       expect(
-        await _glyph(tester, const _Tile(QuickTileTint.refill), theme),
+        await _glyph(tester, const _Tile(QuickTileTint.accent), theme),
         theme.accentInk,
       );
       expect(
@@ -129,7 +129,7 @@ void main() {
     expect(
       await _glyph(
         tester,
-        const _Tile(QuickTileTint.refill, active: true),
+        const _Tile(QuickTileTint.accent, active: true),
         filled,
       ),
       filled.onAction,
