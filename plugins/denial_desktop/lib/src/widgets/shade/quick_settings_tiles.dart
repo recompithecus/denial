@@ -643,7 +643,7 @@ class _QuickTileState extends State<QuickTile>
       secondary: context.shellColors.textTertiary,
       glyph: switch (widget.tint) {
         QuickTileTint.none || QuickTileTint.plain => null,
-        QuickTileTint.refill => theme.accent,
+        QuickTileTint.accent => theme.accent,
         QuickTileTint.warning => theme.colors.performanceWarning,
       },
     );
