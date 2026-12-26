@@ -62,7 +62,7 @@ final class SettingsBar {
     this.reset = '',
     this.tone = SettingsTone.none,
     this.pace,
-    this.refilled,
+    this.added,
   });
 
   final String label;
@@ -87,7 +87,7 @@ final class SettingsBar {
 
   /// How many points an action adds, on the bars of
   /// [SettingsConfirmation.after].
-  final double? refilled;
+  final double? added;
 }
 
 /// A line of buttons on the card. One button stands at the right of the

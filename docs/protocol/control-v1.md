@@ -686,11 +686,11 @@ be left out.
 | `action` | `button`: `{id,label,enabled}`, `note`, `noteTone`, `icon?`, `confirm?` |
 | `notice` | `text`, `tone` |
 
-- A bar is `{label,remaining,value,reset,tone,pace?,refilled?}`. `remaining` is
+- A bar is `{label,remaining,value,reset,tone,pace?,added?}`. `remaining` is
   what is left, from 0 to 100, `value` and `reset` the words beside the bar.
   `pace`, on the same scale, is what an even spend would leave: the bar is cut
   there, with what is left over past it and what ran out early up to it.
-  Without it the bar is plain. `refilled` is how many points an action adds, on
+  Without it the bar is plain. `added` is how many points an action adds, on
   `confirm.after` bars only.
 - `tone` and `noteTone` are `none`, `warning` (some will expire unspent) or
   `bad` (it runs out early, or has).
