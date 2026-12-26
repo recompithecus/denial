@@ -235,8 +235,7 @@ final class QuotaController extends Notifier<QuotaState> {
   QuotaState get current => state;
 
   /// An answer that sends the user to the address needs its row on the page.
-  void _askAddress() =>
-      state = _empty(ref.read(routerAddressProvider));
+  void _askAddress() => state = _empty(ref.read(routerAddressProvider));
 
   void tick() => state = state.copyWith(now: _now);
 
