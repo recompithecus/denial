@@ -100,7 +100,7 @@ void main() {
       final radii = _corners(tester);
       expect(radii, isNotEmpty);
       // On the lock a card that leaves the list gets smaller, corners and all.
-      final (still, leaving) = place == 'lock'
+      final (still, leaving) = place.startsWith('lock')
           ? (radii.where((radius) => radius > 25), radii)
           : (radii, const <double>[]);
       expect(still, isNotEmpty);
