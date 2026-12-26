@@ -62,6 +62,8 @@ use denial_window_layout::keyboard_resize;
 #[path = "deniald/kms_pipeline.rs"]
 mod kms_pipeline;
 use denial_kms::kms_render;
+#[path = "deniald/keyring_step.rs"]
+mod keyring_step;
 #[path = "deniald/kms_session.rs"]
 mod kms_session;
 use denial_kms::kms_state;
