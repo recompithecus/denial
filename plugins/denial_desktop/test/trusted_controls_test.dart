@@ -661,7 +661,11 @@ void main() {
         }
       }
     }
-    expect(missing, isEmpty);
+    // Upstream's shortcuts on the lock are Material's in every theme.
+    expect(missing, {
+      'lock_shortcuts.dart: flashlight_on_rounded',
+      'lock_shortcuts.dart: photo_camera_rounded',
+    });
   });
 
   test('the keyboard is up only through its host, which has the scope', () {

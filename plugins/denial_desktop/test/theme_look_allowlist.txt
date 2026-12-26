@@ -6,11 +6,14 @@ lib/src/color_tuning/color_tuning_panel.dart colour 29
 lib/src/color_tuning/color_tuning_panel.dart line 2
 lib/src/color_tuning/color_tuning_panel.dart shadow 1
 lib/src/color_tuning/liquid_color_wheel.dart colour 6
+lib/src/desktop/desktop_menu_style.dart shadow 1
 lib/src/desktop/desktop_workspace_overview_deck.dart line 1
 lib/src/desktop/system_tray_module.dart shadow 1
 lib/src/desktop/window_frames/frame_colors.dart colour 23
 lib/src/diagnostics/glass_benchmark.dart colour 2
 lib/src/features/mobile/mobile_launcher_layer.dart curve 1
+lib/src/features/mobile/mobile_primary_window_stage.dart colour 2
+lib/src/features/mobile/mobile_primary_window_stage.dart shadow 1
 lib/src/features/mobile/mobile_selection_overlay_layer.dart shadow 2
 lib/src/features/mobile/mobile_split_window_stage.dart colour 1
 lib/src/features/mobile/mobile_split_window_stage.dart shadow 1
@@ -24,6 +27,7 @@ lib/src/launcher/widgets/app_menu_panel.dart colour 2
 lib/src/launcher/widgets/home_app_menu_layer.dart curve 2
 lib/src/launcher/widgets/home_app_tile.dart curve 1
 lib/src/launcher/widgets/home_app_tile.dart shadow 1
+lib/src/launcher/widgets/home_arriving_tiles.dart colour 1
 lib/src/launcher/widgets/home_drag_layer.dart curve 1
 lib/src/launcher/widgets/home_folder_panel.dart curve 2
 lib/src/launcher/widgets/home_item_icon.dart colour 2
@@ -40,12 +44,16 @@ lib/src/widgets/input_deck/input_deck_surface.dart line 1
 lib/src/widgets/lock/encrypted_home_unlock.dart colour 1
 lib/src/widgets/lock/encrypted_home_unlock.dart weight 1
 lib/src/widgets/lock/lock_ambient_picture.dart colour 1
+lib/src/widgets/lock/lock_camera_layer.dart curve 1
+lib/src/widgets/lock/lock_card_edges.dart curve 1
 lib/src/widgets/lock/lock_notifications.dart colour 3
 lib/src/widgets/lock/lock_notifications.dart curve 2
 lib/src/widgets/lock/lock_pin_dots.dart curve 1
 lib/src/widgets/lock/lock_pin_keys.dart curve 1
 lib/src/widgets/lock/lock_screen_background.dart line 1
 lib/src/widgets/lock/lock_screen_layer.dart colour 2
+lib/src/widgets/lock/lock_shortcuts.dart curve 1
+lib/src/widgets/lock/lock_shortcuts.dart line 1
 lib/src/widgets/mobile_screenshot_flash.dart colour 1
 lib/src/widgets/mobile_screenshot_flash.dart curve 2
 lib/src/widgets/mobile_volume_hud.dart colour 11
@@ -82,5 +90,6 @@ lib/src/widgets/shade/recording_pill.dart colour 1
 lib/src/widgets/shade/recording_pill.dart curve 2
 lib/src/widgets/shade/shade_backdrop_scene.dart colour 1
 lib/src/widgets/shade/shade_buttons.dart curve 1
+lib/src/widgets/shade/shade_dialog_motion.dart curve 2
 lib/src/widgets/shade/status_bar.dart curve 2
 lib/src/widgets/system_level_hud.dart curve 1

@@ -76,7 +76,8 @@ _Controls _controls() {
           above.widget is ShellTrustedControls ||
           const {
             '_MenuRow',
-            '_AppMenuRow',
+            // The launcher's app menu is one of the desk's.
+            'MenuItemButton',
           }.contains('${above.widget.runtimeType}');
       return !covered;
     });
