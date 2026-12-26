@@ -49,8 +49,6 @@ const CLIENT_IO_TIMEOUT: Duration = Duration::from_secs(3);
 const APPLY_TIMEOUT: Duration = Duration::from_secs(15);
 const SHELL_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 const SETTINGS_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
-/// A plugin may ask a service on the network before it answers a press.
-const PLUGIN_PAGE_PRESS_TIMEOUT: Duration = Duration::from_secs(60);
 const SYSTEM_CONTROL_TIMEOUT: Duration = Duration::from_secs(5);
 const UI_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -2413,25 +2411,7 @@ fn handle_connection(
         "settings.plugins.get" => {
             queue_settings(request.id, SettingsControlCommand::ReadPluginPages, events)
         }
-        "settings.plugins.act" => {
-            match parse_settings_params::<super::plugin_pages::PluginPagePress>(
-                request.id,
-                request.params,
-            ) {
-                Ok(press) if press.valid() => queue_settings_within(
-                    request.id,
-                    SettingsControlCommand::PressPluginPage(press),
-                    events,
-                    PLUGIN_PAGE_PRESS_TIMEOUT,
-                ),
-                Ok(_) => error_response(
-                    Some(request.id),
-                    "invalid_params",
-                    "page, row, action and requestId must name one press",
-                ),
-                Err(response) => response,
-            }
-        }
+        "settings.plugins.act" => super::plugin_pages::act(request.id, request.params, events),
         "settings.shortcuts.get" => {
             queue_settings(request.id, SettingsControlCommand::ReadShortcuts, events)
         }
@@ -2890,7 +2870,10 @@ fn handle_connection(
     write_response(&mut stream, &response)
 }
 
-fn parse_settings_params<T: for<'de> Deserialize<'de>>(id: u64, params: Value) -> Result<T, Value> {
+pub(super) fn parse_settings_params<T: for<'de> Deserialize<'de>>(
+    id: u64,
+    params: Value,
+) -> Result<T, Value> {
     serde_json::from_value(params)
         .map_err(|error| error_response(Some(id), "invalid_params", error.to_string()))
 }
@@ -2919,7 +2902,7 @@ fn queue_settings(
     queue_settings_within(id, command, events, SETTINGS_COMMAND_TIMEOUT)
 }
 
-fn queue_settings_within(
+pub(super) fn queue_settings_within(
     id: u64,
     command: SettingsControlCommand,
     events: &SyncSender<ControlEvent>,
@@ -3243,7 +3226,7 @@ fn success_response(id: u64, result: impl Serialize) -> Value {
     })
 }
 
-fn error_response(id: Option<u64>, code: &str, message: impl Into<String>) -> Value {
+pub(super) fn error_response(id: Option<u64>, code: &str, message: impl Into<String>) -> Value {
     json!({
         "version": PROTOCOL_VERSION,
         "id": id,
