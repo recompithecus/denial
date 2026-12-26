@@ -149,9 +149,11 @@ void main() {
         hasTapAction: true,
       ),
     );
+    // Hidden, the banner is gone, and its word with it.
+    final container = ProviderScope.containerOf(tester.element(hide));
     await _tap(tester, hide);
     expect(surfaceCleared, ['hide:4']);
-    final container = ProviderScope.containerOf(tester.element(hide));
+    expect(hide, findsNothing);
     final state = container.read(desktopNotificationsProvider);
     expect(
       state.history.map((record) => record.notification.id),
