@@ -30,6 +30,60 @@ typedef RouterTransport = Future<RouterResponse> Function(
   RouterRequest request,
 );
 
+/// Why a pin did not change. The router's own words are for its log; the page
+/// has its own for each of these.
+enum PinRefusal {
+  invalidRequest('invalid_request'),
+  confirmationRequired('confirmation_required'),
+  originRejected('origin_rejected'),
+  accountNotFound('account_not_found'),
+  ambiguousAccount('ambiguous_account'),
+
+  /// The router's last reading shows no quota for the account that was
+  /// chosen, whatever the others have.
+  unavailable('unavailable'),
+  unsupportedProvider('unsupported_provider'),
+
+  /// Nothing was sent: there is no address.
+  noAddress(null);
+
+  const PinRefusal(this.wire);
+
+  final String? wire;
+}
+
+/// Why no refill was spent.
+enum RefillRefusal {
+  invalidRequest('invalid_request'),
+  confirmationRequired('confirmation_required'),
+  originRejected('origin_rejected'),
+  accountNotFound('account_not_found'),
+  ambiguousAccount('ambiguous_account'),
+  unavailable('unavailable'),
+
+  /// The service takes one only near a limit.
+  notLimited('not_limited'),
+  cooldown('cooldown'),
+  ineligible('ineligible'),
+
+  /// The id belongs to another confirmation.
+  requestConflict('request_conflict'),
+
+  /// An earlier refill of the account has no known outcome, and the router
+  /// takes no other until it has. It sent nothing for this one.
+  earlierPending('pending'),
+
+  /// The service did not take the account's login.
+  loginRejected('upstream_auth_error'),
+
+  /// Nothing was sent: there is no address.
+  noAddress(null);
+
+  const RefillRefusal(this.wire);
+
+  final String? wire;
+}
+
 /// What became of a change of a pin.
 sealed class PinOutcome {
   const PinOutcome();
@@ -47,12 +101,10 @@ final class PinGone extends PinOutcome {
   const PinGone();
 }
 
-/// Nothing changed. [message] is the router's, or empty.
 final class PinRefused extends PinOutcome {
-  const PinRefused(this.result, this.message);
+  const PinRefused(this.why);
 
-  final String result;
-  final String message;
+  final PinRefusal why;
 }
 
 /// Nobody can say. The next reading shows it.
@@ -72,12 +124,10 @@ final class RefillSpent extends RefillOutcome {
   final bool already;
 }
 
-/// None was spent.
 final class RefillRefused extends RefillOutcome {
-  const RefillRefused(this.result, this.message);
+  const RefillRefused(this.why);
 
-  final String result;
-  final String message;
+  final RefillRefusal why;
 }
 
 /// Nobody can say. The same request id asks again and spends nothing more.
@@ -97,28 +147,6 @@ final class QuotaRouter {
 
   /// Under the minute that Settings waits, so that it hears "uncertain".
   static const _refillTimeout = Duration(seconds: 50);
-
-  static const _pinRefusals = {
-    'invalid_request',
-    'confirmation_required',
-    'origin_rejected',
-    'account_not_found',
-    'ambiguous_account',
-    'unavailable',
-    'unsupported_provider',
-  };
-  static const _refillRefusals = {
-    'invalid_request',
-    'confirmation_required',
-    'origin_rejected',
-    'not_limited',
-    'cooldown',
-    'ineligible',
-    'unavailable',
-    'account_not_found',
-    'ambiguous_account',
-    'request_conflict',
-  };
 
   Future<QuotaReading> read() async {
     final answer = await transport((
@@ -178,11 +206,13 @@ final class QuotaRouter {
         timeout: _pinTimeout,
       ));
 
-  PinOutcome _pinFailure(RouterResponse? answer) =>
-      switch (_refusal(answer, _pinRefusals)) {
-        (final result, final message)? => PinRefused(result, message),
-        null => const PinUncertain(),
-      };
+  PinOutcome _pinFailure(RouterResponse? answer) {
+    final result = _refusal(answer);
+    final why = PinRefusal.values
+        .where((why) => why.wire != null && why.wire == result)
+        .firstOrNull;
+    return why == null ? const PinUncertain() : PinRefused(why);
+  }
 
   /// Spends one refill of the account. [requestId] is a lowercase UUID v4
   /// made once for a confirmation; sending it again, with the same account,
@@ -213,10 +243,29 @@ final class QuotaRouter {
         return const RefillSpent(already: true);
       }
     }
-    return switch (_refusal(answer, _refillRefusals)) {
-      (final result, final message)? => RefillRefused(result, message),
-      null => const RefillUncertain(),
-    };
+    return _refillFailure(answer);
+  }
+
+  RefillOutcome _refillFailure(RouterResponse? answer) {
+    final body = answer?.body;
+    // The one refusal the router gives as a failure of the service.
+    final result =
+        answer?.status == HttpStatus.badGateway &&
+            body is Map &&
+            body['result'] == RefillRefusal.loginRejected.wire
+        ? RefillRefusal.loginRejected.wire
+        : _refusal(answer);
+    final why = RefillRefusal.values
+        .where((why) => why.wire != null && why.wire == result)
+        .firstOrNull;
+    // "Pending" is about an earlier request unless the router replays this
+    // one: then it was sent, and nobody knows what became of it.
+    final unclear =
+        why == RefillRefusal.earlierPending &&
+        (body is! Map || body['replayed'] != false);
+    return why == null || unclear
+        ? const RefillUncertain()
+        : RefillRefused(why);
   }
 
   /// `…/quota` with [path] after it.
@@ -243,18 +292,16 @@ final class QuotaRouter {
     }
   }
 
-  /// A refusal the contract names, with its words. Anything else is unclear.
-  static (String, String)? _refusal(
-    RouterResponse? answer,
-    Set<String> refusals,
-  ) {
+  /// The code of an answer that says nothing was done.
+  static String? _refusal(RouterResponse? answer) {
     final body = answer?.body;
     if (answer == null || answer.status < 400 || answer.status >= 500) {
       return null;
     }
-    if (body is! Map || !refusals.contains(body['result'])) return null;
-    final message = body['message'];
-    return (body['result'] as String, message is String ? message : '');
+    return switch (body) {
+      {'result': final String result} => result,
+      _ => null,
+    };
   }
 }
 

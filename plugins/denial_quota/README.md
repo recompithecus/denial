@@ -9,7 +9,8 @@ What is left of the Claude and Codex accounts behind a
   page.
 - **Settings page** (`ShellSettingsPage`): the windows of each account, its pin
   (until its week is spent, or for 12 hours) and its refills.
-- **Router URL** on that page: where `GET /quota` is.
+- **Router URL**: where `GET /quota` is. The page shows it only while the router
+  cannot be reached.
 
 The plugin reads the router every two minutes while quick settings or a plugin
 page in Settings shows, and never otherwise. It sends `Origin: denial://quota`

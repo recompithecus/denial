@@ -251,7 +251,7 @@ void main() {
         at: now.add(const Duration(minutes: 3)),
       );
       final seen = _seen(state);
-      expect(seen.first, "! Can't reach quota · 3 min ago");
+      expect(seen.first, '! Offline, last read 3 min ago');
       expect(seen, contains('*Until drained off / 12 hours off / Unpin off'));
       expect(seen, contains('1 refill by Oct 22 none off'));
       expect(seen, contains('Pin off'));
@@ -261,13 +261,13 @@ void main() {
       String only(QuotaLink link) =>
           _seen(QuotaState(link: link, now: now)).single;
       expect(only(QuotaLink.starting), '! Reading quota…');
-      expect(only(QuotaLink.offline), "! Can't reach quota");
+      expect(only(QuotaLink.offline), '! Offline');
       expect(only(QuotaLink.badAddress), '! Check the router URL');
     });
 
     test('says when the router itself stopped reading', () {
       final seen = _seen(_state(reading(updatedAt: '2026-10-09T04:33:00Z')));
-      expect(seen.first, '! Last reading · 12 min ago');
+      expect(seen.first, '! Last read 12 min ago');
       expect(seen, contains('Pin off'));
     });
   });
@@ -326,7 +326,7 @@ void main() {
       final state = tile(reading());
       expect(state.icon, quotaLevelGlyph(17));
       expect((state.title, state.subtitle), ('Quota', '17% left'));
-      expect((state.active, state.tint), (false, QuickTileTint.none));
+      expect((state.active, state.tint), (false, QuickTileTint.plain));
     });
 
     test('is tinted for a refill, and amber for one about to expire', () {
@@ -345,6 +345,12 @@ void main() {
       final state = tile(reading(codexPin: pin('spare@example.com')));
       expect(state.active, isTrue);
       expect(state.subtitle, '17% left, pinned');
+      // Its colour would mean a refill.
+      expect(state.tint, QuickTileTint.plain);
+      final banked = tile(
+        reading(codexPin: pin('spare@example.com'), workResets: claudeResets()),
+      );
+      expect((banked.active, banked.tint), (true, QuickTileTint.refill));
     });
 
     test('is plain when offline, with the last level', () {
@@ -353,8 +359,13 @@ void main() {
         link: QuotaLink.offline,
       );
       expect((state.title, state.subtitle), ('Quota offline', null));
-      expect(state.tint, QuickTileTint.none);
+      expect(state.tint, QuickTileTint.plain);
       expect(state.icon, quotaLevelGlyph(17));
+      final pinned = tile(
+        reading(codexPin: pin('spare@example.com')),
+        link: QuotaLink.offline,
+      );
+      expect((pinned.active, pinned.tint), (true, QuickTileTint.plain));
     });
 
     test('is empty only at 0 and full only at 100', () {
@@ -409,18 +420,75 @@ void main() {
       expect(container.read(quotaProvider).reading!.group('codex')!.pin, null);
     });
 
-    test('that the router refuses says why', () async {
+    test('that the router refuses says why in our words', () async {
       final (quota, router, container) = await online();
-      router
-        ..status = 409
-        ..answer = {
-          'result': 'unavailable',
-          'message': 'No other account has quota.',
-        };
-      final answer = await _press(quota, 'codex/spare@example.com/pin', 'pin');
-      expect(answer.outcome, SettingsPressOutcome.refused);
-      expect(answer.message, 'No other account has quota.');
+      const said = {
+        PinRefusal.invalidRequest: "The router can't read this request.",
+        PinRefusal.confirmationRequired: "The router can't read this request.",
+        PinRefusal.originRejected: "The router doesn't allow this phone.",
+        PinRefusal.accountNotFound: 'That account is gone.',
+        PinRefusal.ambiguousAccount: 'That account is signed in twice.',
+        PinRefusal.unavailable: 'That account has no quota right now.',
+        PinRefusal.unsupportedProvider: "Codex accounts can't be pinned.",
+      };
+      for (final why in PinRefusal.values) {
+        if (why.wire == null) continue;
+        router
+          ..status = 409
+          ..answer = {'result': why.wire, 'message': 'For the log.'};
+        for (final action in ['pin', 'unpin']) {
+          final answer = await _press(
+            quota,
+            'codex/spare@example.com/pin',
+            action,
+          );
+          expect(answer.outcome, SettingsPressOutcome.refused);
+          expect(answer.message, said[why], reason: '$why');
+        }
+      }
       expect(container.read(quotaProvider).reading!.group('codex')!.pin, null);
+    });
+
+    test('that refills and is refused says why in our words', () async {
+      final (quota, router, container) = await online();
+      const said = {
+        RefillRefusal.invalidRequest: "The router can't read this request.",
+        RefillRefusal.confirmationRequired:
+            "The router can't read this request.",
+        RefillRefusal.originRejected: "The router doesn't allow this phone.",
+        RefillRefusal.accountNotFound: 'That account is gone.',
+        RefillRefusal.ambiguousAccount: 'That account is signed in twice.',
+        RefillRefusal.unavailable: "There's no refill to use right now.",
+        RefillRefusal.notLimited: "Claude won't take a refill yet.\nTry again when it's nearly empty.",
+        RefillRefusal.cooldown:
+            "Claude won't take a refill yet.\nTry again later.",
+        RefillRefusal.ineligible: "That account can't use refills.",
+        RefillRefusal.requestConflict: 'Open the refill again.',
+        RefillRefusal.earlierPending:
+            "An earlier refill hasn't had a clear answer yet.",
+        RefillRefusal.loginRejected: 'Claude needs you to sign in again.',
+      };
+      for (final why in RefillRefusal.values) {
+        if (why.wire == null) continue;
+        router
+          ..status = why == RefillRefusal.loginRejected ? 502 : 409
+          ..answer = {
+            'result': why.wire,
+            'message': 'For the log.',
+            'replayed': false,
+          };
+        final answer = await _press(
+          quota,
+          'claude/work@example.com/refill',
+          'refill',
+        );
+        expect(answer.outcome, SettingsPressOutcome.refused);
+        expect(answer.message, said[why], reason: '$why');
+      }
+      expect(
+        _seen(container.read(quotaProvider)),
+        contains('1 refill by Oct 22 none'),
+      );
     });
 
     test('that makes no sense any more sends nothing', () async {
@@ -463,10 +531,9 @@ void main() {
       final (quota, router, container) = await online();
       router.answer = {'result': 'reset'};
       const row = 'claude/work@example.com/refill';
-      expect(
-        (await _press(quota, row, 'refill')).outcome,
-        SettingsPressOutcome.done,
-      );
+      final answer = await _press(quota, row, 'refill');
+      expect(answer.outcome, SettingsPressOutcome.done);
+      expect(answer.message, 'Refilled');
       expect(router.sent.single.url.path, '/quota/resets/redeem');
       expect((router.sent.single.body! as Map)['requestId'], _requestId);
       expect(
@@ -491,7 +558,7 @@ void main() {
       expect(first.outcome, SettingsPressOutcome.uncertain);
       expect(
         first.message,
-        'No clear answer. Try again uses the same request.',
+        "No clear answer. Trying again won't use a second refill.",
       );
 
       // The refill was spent after all: the next reading has none.
@@ -579,7 +646,7 @@ void main() {
     await tester.pump(const Duration(minutes: 10));
     expect(router.reads, 0);
     expect(bridge.published, contains('Reading quota'));
-    expect(bridge.published, contains('denial_quota.routerUrl'));
+    expect(bridge.published, isNot(contains('denial_quota.routerUrl')));
 
     bridge.events.add(const DenialPluginPagesRead());
     await tester.pump();
@@ -587,11 +654,45 @@ void main() {
     await tester.pump();
     expect(router.reads, 1);
     expect(bridge.published, contains('Now on work'));
+    expect(bridge.published, isNot(contains('denial_quota.routerUrl')));
 
     // Settings went away: twelve seconds later nobody reads any more.
     await tester.pump(const Duration(seconds: 13));
     await tester.pump(const Duration(minutes: 10));
     expect(router.reads, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the page offers the router URL while it cannot reach it', (
+    tester,
+  ) async {
+    final router = _Router()..reachable = false;
+    final bridge = _Bridge();
+    addTearDown(bridge.events.close);
+    final container = _container(router, bridge: bridge);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ShellSettingsPagesBinding(
+          pages: [QuotaSettingsPage()],
+          child: SizedBox.shrink(),
+        ),
+      ),
+    );
+    final quota = container.read(quotaProvider.notifier);
+    await quota.refresh();
+    await tester.pump();
+    expect(bridge.published, contains('denial_quota.routerUrl'));
+    router.reachable = true;
+    await quota.refresh();
+    await tester.pump();
+    expect(bridge.published, contains('Now on work'));
+    expect(bridge.published, isNot(contains('denial_quota.routerUrl')));
+    router.reachable = false;
+    await quota.refresh();
+    await tester.pump();
+    expect(bridge.published, contains('Offline, last read just now'));
+    expect(bridge.published, contains('denial_quota.routerUrl'));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

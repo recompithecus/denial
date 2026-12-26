@@ -69,9 +69,12 @@ SettingsNotice? _notice(QuotaState state) {
   final text = switch (state.link) {
     QuotaLink.starting => 'Reading quota…',
     QuotaLink.badAddress => 'Check the router URL',
-    QuotaLink.offline => ["Can't reach quota", ?old(state.readAt)].join(' · '),
+    QuotaLink.offline => [
+      'Offline',
+      if (old(state.readAt) case final old?) 'last read $old',
+    ].join(', '),
     QuotaLink.online when state.stalled =>
-      'Last reading · ${old(state.read?.updatedAt)}',
+      'Last read ${old(state.read?.updatedAt)}',
     QuotaLink.online => null,
   };
   return text == null ? null : SettingsNotice('notice', text: text);

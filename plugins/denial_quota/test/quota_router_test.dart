@@ -189,33 +189,20 @@ void main() {
       }
     });
 
-    test(
-      'is refused with the reason, also for want of another account',
-      () async {
+    test('is refused by each code of the contract', () async {
+      for (final why in PinRefusal.values) {
+        final code = why.wire;
+        if (code == null) continue;
         server
-          ..status = 409
-          ..answer = {
-            'result': 'unavailable',
-            'message': 'No other account has quota.',
-          };
-        final refused = await pinSpare() as PinRefused;
-        expect(refused.result, 'unavailable');
-        expect(refused.message, 'No other account has quota.');
-        for (final (status, result) in const [
-          (400, 'invalid_request'),
-          (400, 'confirmation_required'),
-          (403, 'origin_rejected'),
-          (409, 'account_not_found'),
-          (409, 'ambiguous_account'),
-          (409, 'unsupported_provider'),
-        ]) {
-          server
-            ..status = status
-            ..answer = {'result': result};
-          expect(await pinSpare(), isA<PinRefused>(), reason: result);
-        }
-      },
-    );
+          ..status = switch (why) {
+            PinRefusal.invalidRequest || PinRefusal.confirmationRequired => 400,
+            PinRefusal.originRejected => 403,
+            _ => 409,
+          }
+          ..answer = {'result': code, 'message': 'For the log.'};
+        expect((await pinSpare() as PinRefused).why, why);
+      }
+    });
 
     test('is uncertain when nothing clear comes back', () async {
       for (final (status, result) in const [
@@ -305,21 +292,32 @@ void main() {
       }
     });
 
-    test('is refused by name', () async {
-      for (final result in [
-        'not_limited',
-        'cooldown',
-        'ineligible',
-        'unavailable',
-        'account_not_found',
-        'request_conflict',
-      ]) {
+    test('is refused by each code of the contract', () async {
+      for (final why in RefillRefusal.values) {
+        final code = why.wire;
+        if (code == null) continue;
         server
-          ..status = 409
-          ..answer = {'result': result, 'message': 'No.'};
-        final refused = await refill() as RefillRefused;
-        expect((refused.result, refused.message), (result, 'No.'));
+          ..status = switch (why) {
+            RefillRefusal.invalidRequest ||
+            RefillRefusal.confirmationRequired => 400,
+            RefillRefusal.originRejected => 403,
+            RefillRefusal.loginRejected => 502,
+            _ => 409,
+          }
+          ..answer = {
+            'result': code,
+            'message': 'For the log.',
+            'replayed': false,
+          };
+        expect((await refill() as RefillRefused).why, why);
       }
+    });
+
+    test('that was sent and is still pending has no clear answer', () async {
+      server
+        ..status = 409
+        ..answer = {'result': 'pending', 'replayed': true};
+      expect(await refill(), isA<RefillUncertain>());
     });
 
     test('is never spent or refused when nobody can say', () async {
@@ -327,7 +325,7 @@ void main() {
         (409, 'pending'),
         (409, 'something_new'),
         (502, 'unknown'),
-        (502, 'upstream_auth_error'),
+        (502, 'not_limited'),
       ]) {
         server
           ..status = status
