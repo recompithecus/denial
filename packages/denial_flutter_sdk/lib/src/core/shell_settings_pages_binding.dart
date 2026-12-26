@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../live_settings_page.dart';
 import '../../plugin_settings.dart';
 import '../platform/denial_bridge.dart';
 import '../platform/denial_bridge_provider.dart';
 
 /// Tells Settings which pages the composition's plugins have. Mounted under
 /// the shell's localizations, so a change of language publishes them again.
+/// A [ShellLiveSettingsPage]'s rows are watched: a change publishes again.
 class ShellSettingsPagesBinding extends ConsumerStatefulWidget {
   const ShellSettingsPagesBinding({
     super.key,
@@ -29,25 +31,21 @@ class _ShellSettingsPagesBindingState
   late final DenialBridge _bridge = ref.read(denialBridgeProvider);
   String _published = '[]';
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _publish();
-  }
-
-  @override
-  void didUpdateWidget(ShellSettingsPagesBinding oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _publish();
-  }
-
+  // Runs after a language change, a new list of pages, and a change in what
+  // a live page watches: each rebuilds this widget.
   void _publish() {
     final pages = jsonEncode([
       for (final page in widget.pages)
         {
           'id': page.id,
           'title': page.title(context),
-          'rows': [for (final row in page.rows(context)) _describe(row)],
+          'rows': [
+            for (final row in switch (page) {
+              final ShellLiveSettingsPage live => live.watchRows(context, ref),
+              _ => page.rows(context),
+            })
+              _describe(row),
+          ],
         },
     ]);
     if (pages == _published) return;
@@ -93,5 +91,8 @@ class _ShellSettingsPagesBindingState
   };
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    _publish();
+    return widget.child;
+  }
 }
