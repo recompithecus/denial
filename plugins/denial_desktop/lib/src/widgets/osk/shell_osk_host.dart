@@ -143,12 +143,12 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
       if (keyboard.layouts.length > 1) {
         onLanguageKeyHeld = activeBridge.nextKeyboardLayout;
       }
-    } else if (keyboard.layouts.length > 1) {
-      layoutName = layout.label;
-      onNextLayout = activeBridge.nextKeyboardLayout;
     } else {
-      layoutName = null;
-      onNextLayout = null;
+      // The sheet's space bar names the layout, even the only one.
+      layoutName = layout.label;
+      onNextLayout = keyboard.layouts.length > 1
+          ? activeBridge.nextKeyboardLayout
+          : null;
     }
 
     final shape = ref.watch(oskShapeProvider);
@@ -160,6 +160,7 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
       onLanguageKeyHeld: onLanguageKeyHeld,
       onKeyDown: vibrate ? haptics.tick : null,
       onSwipeKey: vibrate && swipeVibrate ? haptics.textureTick : null,
+      onLongPress: vibrate ? haptics.heavyClick : null,
       autocorrect: osk.autocorrect,
       showKeyPopup: osk.keyPopup,
       split: shape.split,
