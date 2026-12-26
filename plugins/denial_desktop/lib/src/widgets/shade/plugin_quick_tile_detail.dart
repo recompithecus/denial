@@ -25,6 +25,7 @@ QuickTile pluginQuickTile(
   active: state.active,
   enabled: state.enabled,
   busy: state.busy,
+  tint: state.tint,
   onTap: () => tile.activate(ref),
   onLongPress: tile is ShellQuickTileDetail
       ? () => openPluginQuickTileDetail(ref, tile)
