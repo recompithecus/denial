@@ -37,6 +37,13 @@ final _look = <String, RegExp>{
   // A hairline drawn whatever the theme does with outlines.
   'line': RegExp(r'\b(?:Border\.all|BorderSide)\(\s*color:\s*[\w.]*\bhairline'),
   'curve': RegExp(r'\bCurves\.(?!linear\b)|\bCubic\('),
+  // An ink or a ground that stays light or dark whatever the theme. On a fill
+  // that a theme gives, a fixed ink can be lost: it goes through inkOn there
+  // (ShellThemeData.inkOn, fixed_ink_test.dart). Those counted lie on the
+  // wallpaper, on a scrim, on artwork or on a ground as fixed as they are.
+  'fixed': RegExp(
+    r'\bShellMediaColors\s*\.(?:light\w*|contrastLight|darkSurface|darkness)\b',
+  ),
 };
 
 final _lineComment = RegExp(r'//.*$', multiLine: true);
@@ -134,6 +141,7 @@ void main() {
       reason:
           'New literals: take the size, radius, duration, colour, shadow, '
           'curve, weight or line from the theme (context.shellTokens, context.shellColors, '
+          'and a fixed ink through inkOn, '
           'ShellThemeData, context.floatingShadow, ShellRadii, Motion).',
     );
     // A list without the strict line (a fork's, covering branches merged

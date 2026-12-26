@@ -476,10 +476,8 @@ class ScreenshotPreviewTextButton extends StatelessWidget {
 
   /// Its label's look, and the press target around it: a notification
   /// action's inset and minimum width.
-  static TextStyle style(BuildContext context, Color color) => context
-      .textRoles
-      .cardTitle
-      .copyWith(fontSize: ShellText.base.fontSize, color: color);
+  static TextStyle style(ShellTextRoles roles, Color color) =>
+      roles.cardTitle.copyWith(fontSize: ShellText.base.fontSize, color: color);
   static const double inset = MobileNotificationMetrics.actionHorizontalInset;
   static const double minimumWidth =
       MobileNotificationMetrics.actionMinimumWidth;
@@ -492,7 +490,7 @@ class ScreenshotPreviewTextButton extends StatelessWidget {
       widthFactor: 1,
       child: Text(
         label,
-        style: style(context, color ?? context.shellColors.panelText),
+        style: style(context.textRoles, color ?? context.shellColors.panelText),
       ),
     ),
   );

@@ -30,6 +30,7 @@ import '../home_grid_geometry.dart' show homeIconSizeProvider;
 import '../photos/home_drawer_photo_search.dart';
 import '../photos/home_drawer_photo_slivers.dart';
 import '../photos/home_drawer_photo_tiles.dart';
+import 'home_app_tile.dart' show HomeTileGround;
 import 'home_drawer_metrics.dart';
 import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
@@ -741,7 +742,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
                 .columnsFor(_size.width - 2 * _edge),
           )
         : const PhotoSection();
-    return CustomScrollView(
+    final backing = MobileUiMetrics.sheetBacking(ShellTheme.of(context));
+    final list = CustomScrollView(
       controller: _scroll,
       physics: _physics,
       reverse: _searching,
@@ -750,7 +752,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           decoration: BoxDecoration(
             // Dark like the wallpaper under home: the labels are white. With
             // nothing blurred behind it, it hides home instead.
-            color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
+            color: backing,
           ),
           sliver: SliverMainAxisGroup(
             slivers: [
@@ -826,6 +828,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         ),
       ],
     );
+    return backing.a < 1 ? list : HomeTileGround(color: backing, child: list);
   }
 
   Widget _appTile(

@@ -2351,12 +2351,13 @@ class _MoveToDeskButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+    final own = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
     final fill = theme.opaque
         ? theme.surface(ShellSurfaceTier.ground)
         : dark
         ? const Color(0x73000000)
         : const Color(0x8CFFFFFF);
+    final ink = theme.opaque ? theme.inkOn(own, [fill]) : own;
     final border = dark ? const Color(0x24FFFFFF) : const Color(0x1F000000);
     final label = context.l10n.moveToMonitor;
     return AnimatedBuilder(

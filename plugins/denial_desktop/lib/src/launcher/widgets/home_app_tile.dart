@@ -59,14 +59,22 @@ class HomeAppTile extends StatelessWidget {
   ];
 
   /// An icon's name: the theme's label in light ink, over its shadow; the
-  /// user's label size applies on top. Inside a [HomeTileLabelScope], the
-  /// scope's style.
-  static TextStyle labelStyleOf(BuildContext context) =>
-      HomeTileLabelScope.maybeOf(context) ??
-      context.shellTokens.home.label.copyWith(
-        color: ShellMediaColors.lightForeground,
-        shadows: labelShadowsOf(context),
-      );
+  /// user's label size applies on top. On a [HomeTileGround] the light ink
+  /// cannot be read on, another without one. Inside a [HomeTileLabelScope],
+  /// the scope's style.
+  static TextStyle labelStyleOf(BuildContext context) {
+    final scoped = HomeTileLabelScope.maybeOf(context);
+    if (scoped != null) return scoped;
+    const light = ShellMediaColors.lightForeground;
+    final ground = HomeTileGround.maybeOf(context);
+    final ink = ground == null
+        ? light
+        : context.shellTheme.inkOn(light, [ground]);
+    return context.shellTokens.home.label.copyWith(
+      color: ink,
+      shadows: ink == light ? labelShadowsOf(context) : const [],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +157,20 @@ class HomeTileLabelScope extends InheritedWidget {
   @override
   bool updateShouldNotify(HomeTileLabelScope oldWidget) =>
       style != oldWidget.style;
+}
+
+/// The colour the tiles below lie on, where that is a theme's and not the
+/// wallpaper: a theme may give its dark sheet any.
+class HomeTileGround extends InheritedWidget {
+  const HomeTileGround({super.key, required this.color, required super.child});
+
+  final Color color;
+
+  static Color? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomeTileGround>()?.color;
+
+  @override
+  bool updateShouldNotify(HomeTileGround oldWidget) => color != oldWidget.color;
 }
 
 /// The folder plate that grows behind an app a dragged app rests on.
