@@ -77,7 +77,8 @@ class _Battery extends BatteryController {
 /// The phone's lock with [notes], opened by a swipe up from its pill, as a
 /// thumb does; with [sim], the SIM's pad, which opens by itself, and with
 /// [password], the password's panel in place of a pad, saying [wrong]. [inset] is
-/// what the screen keeps for its camera and corners.
+/// what the screen keeps for its camera and corners. [deniald] answers in place
+/// of a lock that stays as it is.
 SurfaceScene pinScene({
   bool sim = false,
   bool rejected = false,
@@ -87,18 +88,20 @@ SurfaceScene pinScene({
   Color wallpaper = const Color(0xff000000),
   int notes = 0,
   EdgeInsets inset = EdgeInsets.zero,
+  AuthenticationController Function()? deniald,
 }) => (
   name: 'pin',
   overrides: () => [
     // Its notifications; the lock's state is this scene's own.
     ...lockOfScene('pin', surfaceApps(notes)).overrides().skip(1),
     authenticationProvider.overrideWith(
-      () => _Locked(
-        rejected: rejected,
-        password: password,
-        over: over,
-        wrong: wrong,
-      ),
+      deniald ??
+          () => _Locked(
+            rejected: rejected,
+            password: password,
+            over: over,
+            wrong: wrong,
+          ),
     ),
     referenceShellProfileProvider.overrideWithValue(
       ReferenceShellProfile.mobile,
