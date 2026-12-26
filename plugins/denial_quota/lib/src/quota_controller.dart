@@ -196,6 +196,10 @@ final class QuotaController extends Notifier<QuotaState> {
   /// What is known now, for a press.
   QuotaState get current => state;
 
+  /// An answer that sends the user to the address needs its row on the page.
+  void _askAddress() =>
+      state = state.copyWith(link: QuotaLink.badAddress, now: _now);
+
   void tick() => state = state.copyWith(now: _now);
 
   Future<void> readIfOld() async {
@@ -257,7 +261,10 @@ final class QuotaController extends Notifier<QuotaState> {
     Future<PinOutcome> Function(QuotaRouter router) send,
   ) async {
     final router = _router;
-    if (router == null) return const PinRefused(PinRefusal.noAddress);
+    if (router == null) {
+      _askAddress();
+      return const PinRefused(PinRefusal.noAddress);
+    }
     final outcome = await send(router);
     if (!ref.mounted || ref.read(routerAddressProvider) != router.address) {
       return outcome;
@@ -289,7 +296,10 @@ final class QuotaController extends Notifier<QuotaState> {
     required String requestId,
   }) async {
     final router = _router;
-    if (router == null) return const RefillRefused(RefillRefusal.noAddress);
+    if (router == null) {
+      _askAddress();
+      return const RefillRefused(RefillRefusal.noAddress);
+    }
     final refill = _sent.putIfAbsent(
       requestId,
       () => (group: group, email: email, restarts: restarts),
