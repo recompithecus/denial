@@ -28,6 +28,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `folder-remove-from` | Take out of the folder | Lucide `folder-minus` |
 | `go` | Go on | Lucide `arrow-right` |
 | `headphones` | Headphones | Lucide `headphones` |
+| `hide` | Hide | Lucide `eye-off` |
 | `hibernate` | Hibernate: save everything and switch off | Lucide `snowflake` |
 | `key` | A password or a key | Lucide `key-round` |
 | `key-backspace` | Backspace key | Lucide `delete` |
@@ -49,6 +50,7 @@ licence: `LICENSES/Lucide-ISC-MIT.txt`. The ones drawn here have the licence of 
 | `restart-shell` | Restart Denial, not the device | Lucide `refresh-cw` |
 | `retry` | Try again, or refresh | Lucide `rotate-cw` |
 | `review-details` | Look at what was found | Lucide `text-search` |
+| `risk` | This may show something private | Lucide `shield-alert` |
 | `scan-stop` | Stop looking | drawn here |
 | `scanning` | Looking for networks | Lucide `radar` |
 | `search` | Search | Lucide `search` |

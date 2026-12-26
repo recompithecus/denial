@@ -1,4 +1,3 @@
-import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
@@ -42,12 +41,26 @@ class PrivateDetailsActions {
 abstract final class PrivateDetailsTone {
   static Color of(ShellColorScheme colors) => colors.performanceWarning;
 
-  /// Ink on the tone: the card's own dark on the dark scheme's amber,
-  /// white on the light scheme's dark amber.
-  static Color inkOn(ShellColorScheme colors) =>
-      colors.brightness == Brightness.dark
-      ? colors.panelBackground.withValues(alpha: 1)
-      : const Color(0xFFFFFFFF);
+  /// The tone as a button's fill at rest and pressed, when it stays and only
+  /// its ink dims a little, and an ink that reads on both: the card's own
+  /// dark on the dark scheme's amber, white on the light scheme's dark amber,
+  /// and another where a theme's tone is neither.
+  static ({Color rest, Color pressed, Color ink}) button(ShellThemeData theme) {
+    final colors = theme.colors;
+    final rest = of(colors);
+    final faded = rest.withValues(alpha: 0.85);
+    final pressed = theme.isPlain
+        ? faded
+        : Color.alphaBlend(faded, colors.panelBackground.withValues(alpha: 1));
+    final own = colors.brightness == Brightness.dark
+        ? colors.panelBackground.withValues(alpha: 1)
+        : const Color(0xFFFFFFFF);
+    return (
+      rest: rest,
+      pressed: pressed,
+      ink: theme.fadedInk(own, 1, [rest.withValues(alpha: 1), pressed]),
+    );
+  }
 }
 
 /// The grown card's parts in [grown]'s rects: "3 private details" (the
@@ -99,7 +112,9 @@ List<(Rect, Widget)> privateDetailsParts(
   ];
 }
 
-/// The title, what it is about, and the one word to tap beside it.
+/// The title, what it is about, and the one word to tap beside it. As with
+/// the rows, nothing of it is from a theme package's files: a blank shield or
+/// a "Not now" that says "Hide" would tell of private details wrongly.
 class PrivateDetailsWords extends StatelessWidget {
   const PrivateDetailsWords({
     required this.details,
@@ -167,7 +182,12 @@ class PrivateDetailsWords extends StatelessWidget {
   }) {
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
-    final style = DefaultTextStyle.of(context).style;
+    // As they are drawn, below ShellTrustedControls.
+    final style = ShellTrustedControls.textOf(
+      context,
+      DefaultTextStyle.of(context).style,
+    );
+    final roles = context.shellTheme.trusted.tokens.type.roles;
     TextPainter painter(String text, TextStyle textStyle, int lines) =>
         TextPainter(
           text: TextSpan(text: text, style: style.merge(textStyle)),
@@ -178,7 +198,7 @@ class PrivateDetailsWords extends StatelessWidget {
         );
     final word = painter(
       _word(context, details),
-      ScreenshotPreviewTextButton.style(context, const Color(0xFF000000)),
+      ScreenshotPreviewTextButton.style(roles, const Color(0xFF000000)),
       1,
     )..layout();
     final wordWidth = (word.width + 2 * ScreenshotPreviewTextButton.inset)
@@ -204,7 +224,10 @@ class PrivateDetailsWords extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ShellTrustedControls(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final colors = context.shellColors;
     final hidden = details.hidden;
     final tone = PrivateDetailsTone.of(colors);
@@ -216,7 +239,7 @@ class PrivateDetailsWords extends StatelessWidget {
           if (!hidden) ...[
             Padding(
               padding: const EdgeInsets.only(top: 5),
-              child: ShellIcon(
+              child: ShellBuiltInIcon(
                 Icons.gpp_maybe_outlined,
                 size: shieldSize,
                 color: tone,
@@ -336,21 +359,28 @@ class PrivateDetailsHideButton extends StatelessWidget {
   static const double fontSize = 17;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.shellColors;
+  Widget build(BuildContext context) =>
+      ShellTrustedControls(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final label = context.l10n.screenshotPreviewHide(count);
-    final ink = PrivateDetailsTone.inkOn(colors);
+    final (:rest, :pressed, :ink) = PrivateDetailsTone.button(
+      context.shellTheme,
+    );
     return ScreenshotPreviewPressable(
       label: label,
       onTap: onTap,
-      fill: PrivateDetailsTone.of(colors),
-      // Pressed, the tone stays; only its ink dims a little.
-      pressedFill: PrivateDetailsTone.of(colors).withValues(alpha: 0.85),
+      fill: rest,
+      pressedFill: pressed,
       height: PrivateDetailsMetrics.hideHeight,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          ShellIcon(Icons.visibility_off_outlined, size: iconSize, color: ink),
+          ShellBuiltInIcon(
+            Icons.visibility_off_outlined,
+            size: iconSize,
+            color: ink,
+          ),
           const SizedBox(width: iconGap),
           Flexible(
             child: Text(
