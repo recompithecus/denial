@@ -101,6 +101,15 @@ final _scenes = <String, (SurfaceScene, Size, List<IconData>)>{
     _phone,
     [Icons.edit_rounded, Icons.share_rounded, Icons.delete_outline_rounded],
   ),
+  'a capture\'s private details': (
+    privateCaptureScene(hidden: false),
+    _phone,
+    [
+      Icons.manage_search_rounded,
+      Icons.share_rounded,
+      Icons.delete_outline_rounded,
+    ],
+  ),
 };
 
 /// Every file that draws an icon of removal, how many, and what keeps each
@@ -117,6 +126,10 @@ const _drawn = <String, (int, String)>{
   'widgets/connectivity/wifi_network_list.dart': (2, 'trusted controls'),
   'widgets/notification_center.dart': (1, 'the scenes above'),
   'widgets/phone_trigger_points_layer.dart': (1, 'clears a draft, not saved'),
+  'widgets/screenshot_preview/private_details_card.dart': (
+    1,
+    'the scenes above',
+  ),
   'widgets/screenshot_preview/screenshot_preview_parts.dart': (
     1,
     'the scenes above',

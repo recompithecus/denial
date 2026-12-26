@@ -1,6 +1,8 @@
 // The card of a screenshot or a recording that was just taken.
 import 'dart:typed_data';
 
+import 'package:denial_desktop/src/widgets/screenshot_preview/private_details.dart';
+import 'package:denial_desktop/src/widgets/screenshot_preview/private_details_card.dart';
 import 'package:denial_desktop/src/widgets/screenshot_preview/screenshot_preview_parts.dart';
 import 'package:denial_desktop/src/widgets/screenshot_preview/screenshot_preview_plan.dart';
 import 'package:denial_desktop/src/widgets/screenshot_preview/screenshot_preview_surface.dart';
@@ -48,3 +50,34 @@ final captureScene = captureCard('capture', [
     onUndo: () {},
   ),
 ]);
+
+/// What can be done with a screenshot that shows private details, before
+/// and after they are hidden.
+SurfaceScene privateCaptureScene({required bool hidden}) =>
+    captureCard('private', [
+      PrivateDetailsRows(
+        details: PrivateDetails(
+          PrivateDetailsCheck.parse(
+            '{"v":1,"command":"check","status":"found",'
+            '"context":"screenshot","path":"/home/user/Screenshot.png",'
+            '"width":100,"height":200,"count":1,"title":"1 private detail",'
+            '"kinds_text":"Email","finds":[{"kind":"email","label":"Email",'
+            '"boxes":[{"x":10,"y":10,"w":50,"h":10}]}],'
+            '"route":"test","read_by":"test",'
+            '"timing":{"total_ms":1,"read_ms":1},"preview":null,"skip":null}',
+          )!,
+          preview: null,
+          hidden: hidden,
+        ),
+        actions: PrivateDetailsActions(
+          onHide: () {},
+          onUndo: () {},
+          onNotNow: () {},
+          onReview: () {},
+          onEdit: () {},
+          onShare: () {},
+          onDelete: () {},
+        ),
+        grid: false,
+      ),
+    ]);
