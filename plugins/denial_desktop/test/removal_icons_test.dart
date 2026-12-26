@@ -117,7 +117,6 @@ final _scenes = <String, (SurfaceScene, Size, List<IconData>)>{
 /// fails.
 const _drawn = <String, (int, String)>{
   'desktop/system_tray_module.dart': (1, 'removes nothing: a box half ticked'),
-  'launcher/widgets/app_menu_panel.dart': (1, 'uninstall, which asks first'),
   'launcher/widgets/home_app_menu_layer.dart': (3, 'the scenes above'),
   'launcher/widgets/home_page_editor.dart': (1, 'the scenes above'),
   'launcher/widgets/home_resize_frame.dart': (1, 'the scenes above'),
