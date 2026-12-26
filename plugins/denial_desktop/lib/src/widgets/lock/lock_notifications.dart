@@ -33,11 +33,6 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
     with TickerProviderStateMixin {
   static const double _clockGap = 24;
 
-  /// How far up from the screen's foot a swipe that starts on the pill may be
-  /// seen to start: Denial's Flutter tells of a touch up to a frame late, and
-  /// has the finger where it is by then.
-  static const double _swipeStart = 72;
-
   late final _gaps = NotificationGaps(
     vsync: this,
     onChanged: () => setState(() {}),
@@ -94,20 +89,34 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
     };
     // The cards leave in the gap to the clock, and in as much at the far end.
     final room = metrics.visual(_clockGap);
+    final place = Rect.fromLTRB(
+      rect.left,
+      rect.top - room,
+      rect.right,
+      rect.bottom + room,
+    );
+    // Over the whole screen, for a fast finger is first seen past the card it
+    // went down on.
     final Widget list = RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
       gestures: {
         _LockCardsDragRecognizer:
             GestureRecognizerFactoryWithHandlers<_LockCardsDragRecognizer>(
               () => _LockCardsDragRecognizer(scroll),
               (recognizer) => recognizer
                 ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
-                ..left = margin
-                ..right = rect.width - margin
-                // The list is [room] taller than [rect] at each end.
-                ..foot =
+                ..cards = Rect.fromLTRB(
+                  place.left + margin,
+                  place.top,
+                  place.right - margin,
+                  // The swipe pill's own strip is the face's.
+                  math.min(
+                    place.bottom,
                     MediaQuery.sizeOf(context).height -
-                    _swipeStart -
-                    (rect.top - room),
+                        ReferenceShellMetrics.gestureHitHeight -
+                        ReferenceShellMetrics.gestureBottomInset,
+                  ),
+                ),
             ),
       },
       // A scrollbar's thumb would take the swipe to the PIN.
@@ -116,6 +125,7 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
         child: BackdropGroup(
           child: LockCardList(
             controller: scroll,
+            place: place,
             room: room,
             // The recognizer drives it.
             physics: const NeverScrollableScrollPhysics(
@@ -201,13 +211,7 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
         ),
       ),
     );
-    return Positioned.fromRect(
-      rect: Rect.fromLTRB(
-        rect.left,
-        rect.top - room,
-        rect.right,
-        rect.bottom + room,
-      ),
+    return Positioned.fill(
       child: cards == null
           ? list
           : NotificationTokensScope(tokens: cards, child: list),
@@ -270,19 +274,15 @@ class _LockCardsDragRecognizer extends VerticalDragGestureRecognizer {
   ScrollHoldController? _hold;
   Drag? _drag;
 
-  /// The cards' sides: a drag that starts beside them is the face's.
-  double left = 0.0;
-  double right = 0.0;
-
-  /// And from here down it is the swipe that asks for the PIN.
-  double foot = double.infinity;
+  /// Where a finger has to go down for the cards to scroll: from anywhere
+  /// else the drag is the face's.
+  Rect cards = Rect.zero;
 
   @override
   bool isPointerAllowed(PointerEvent event) =>
       _scroll.position.maxScrollExtent > 0.0 &&
-      event.localPosition.dx >= left &&
-      event.localPosition.dx <= right &&
-      event.localPosition.dy < foot &&
+      event is PointerDownEvent &&
+      cards.contains(TouchOrigins.localOf(event)) &&
       super.isPointerAllowed(event);
 
   @override
