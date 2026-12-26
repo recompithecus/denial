@@ -33,6 +33,25 @@ class ShellMotionScale {
   /// Denial's motion.
   static const ShellMotionScale denial = ShellMotionScale();
 
+  /// The durations as the theme gave them, before the user's animation
+  /// speed.
+  ({
+    Duration pressHold,
+    Duration microIn,
+    Duration microOut,
+    Duration quick,
+    Duration settle,
+    Duration structural,
+  })
+  get tuned => (
+    pressHold: _pressHold,
+    microIn: _microIn,
+    microOut: _microOut,
+    quick: _quick,
+    settle: _settle,
+    structural: _structural,
+  );
+
   /// The least time a press shows, however short the tap.
   Duration get pressHold => Motion.scaled(_pressHold);
 
