@@ -33,6 +33,11 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
     with TickerProviderStateMixin {
   static const double _clockGap = 24;
 
+  /// How far up from the screen's foot a swipe that starts on the pill may be
+  /// seen to start: Denial's Flutter tells of a touch up to a frame late, and
+  /// has the finger where it is by then.
+  static const double _swipeStart = 72;
+
   late final _gaps = NotificationGaps(
     vsync: this,
     onChanged: () => setState(() {}),
@@ -97,7 +102,12 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
               (recognizer) => recognizer
                 ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
                 ..left = margin
-                ..right = rect.width - margin,
+                ..right = rect.width - margin
+                // The list is [room] taller than [rect] at each end.
+                ..foot =
+                    MediaQuery.sizeOf(context).height -
+                    _swipeStart -
+                    (rect.top - room),
             ),
       },
       // A scrollbar's thumb would take the swipe to the PIN.
@@ -264,11 +274,15 @@ class _LockCardsDragRecognizer extends VerticalDragGestureRecognizer {
   double left = 0.0;
   double right = 0.0;
 
+  /// And from here down it is the swipe that asks for the PIN.
+  double foot = double.infinity;
+
   @override
   bool isPointerAllowed(PointerEvent event) =>
       _scroll.position.maxScrollExtent > 0.0 &&
       event.localPosition.dx >= left &&
       event.localPosition.dx <= right &&
+      event.localPosition.dy < foot &&
       super.isPointerAllowed(event);
 
   @override

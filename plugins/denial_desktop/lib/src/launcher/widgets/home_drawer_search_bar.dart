@@ -56,10 +56,13 @@ class HomeDrawerSearchBar extends StatelessWidget {
             alpha: theme.effectivePanelOpacity,
           )
         : ShellMediaColors.glassSurfaceStrong;
+    // Light on a dark field, and still read where a theme's is not dark.
+    Color inkOf(Color light) =>
+        theme.opaque ? theme.inkOn(light, [backing]) : light;
+    final ink = inkOf(ShellMediaColors.lightForeground);
+    final secondInk = inkOf(ShellMediaColors.lightForegroundSecondary);
     final l10n = context.l10n;
-    final style = ShellText.base
-        .merge(metrics.fieldText)
-        .copyWith(color: ShellMediaColors.lightForeground);
+    final style = ShellText.base.merge(metrics.fieldText).copyWith(color: ink);
     return Semantics(
       textField: true,
       label: l10n.desktopSearchApplications,
@@ -92,7 +95,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                       ShellIcon(
                         Icons.search_rounded,
                         size: metrics.glyph,
-                        color: ShellMediaColors.lightForegroundSecondary,
+                        color: secondInk,
                       ),
                       SizedBox(width: metrics.glyphGap),
                       Expanded(
@@ -107,8 +110,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: style.copyWith(
-                                      color: ShellMediaColors
-                                          .lightForegroundSecondary,
+                                      color: secondInk,
                                       fontWeight: metrics.placeholderWeight,
                                     ),
                                   ),
@@ -130,8 +132,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                               child: ShellIcon(
                                 Icons.close_rounded,
                                 size: metrics.glyph,
-                                color:
-                                    ShellMediaColors.lightForegroundSecondary,
+                                color: secondInk,
                               ),
                             ),
                           ),
@@ -156,8 +157,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                   onSubmitted: (_) => onSubmit(),
                   style: style,
                   cursorColor: theme.caret,
-                  backgroundCursorColor:
-                      ShellMediaColors.lightForegroundSecondary,
+                  backgroundCursorColor: secondInk,
                   selectionColor: theme.selectionOn(
                     theme.accentPalette.selection,
                     ink: theme.colors.textPrimary,
