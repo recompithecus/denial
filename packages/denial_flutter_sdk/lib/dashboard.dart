@@ -40,7 +40,7 @@ enum QuickTileTint {
   plain,
 
   /// Something is there to use: the theme's accent.
-  refill,
+  accent,
 
   /// Something runs out soon: the theme's warning colour.
   warning,
