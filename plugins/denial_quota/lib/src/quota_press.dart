@@ -14,7 +14,7 @@ final _uuidV4 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 );
 
-const _gone = SettingsPressAnswer.refused('That account is gone.');
+const _gone = SettingsPressAnswer.refused(_accountGone);
 const _offline = SettingsPressAnswer.refused("Can't reach quota.");
 
 Future<SettingsPressAnswer> pressQuota(
@@ -35,24 +35,55 @@ Future<SettingsPressAnswer> pressQuota(
       ? PinMode.untilDrained
       : PinMode.of(press.action);
   if (mode != null) {
-    return _pinAnswer(await quota.pin(row.group, row.email, mode));
+    return _pinAnswer(group!, await quota.pin(row.group, row.email, mode));
   }
   return press.action == QuotaButton.unpin
-      ? _pinAnswer(await quota.unpin(row.group))
+      ? _pinAnswer(group!, await quota.unpin(row.group))
       : _gone;
 }
 
-SettingsPressAnswer _pinAnswer(PinOutcome outcome) => switch (outcome) {
-  PinHeld() || PinGone() => const SettingsPressAnswer.done(),
-  PinRefused(message: '', :final result) => SettingsPressAnswer.refused(
-    result == 'unavailable'
-        ? "That account can't be pinned now."
-        : 'The router refused.',
-  ),
-  PinRefused(:final message) => SettingsPressAnswer.refused(message),
-  PinUncertain() => const SettingsPressAnswer.uncertain(
-    'No clear answer. This page shows what happened soon.',
-  ),
+SettingsPressAnswer _pinAnswer(QuotaGroup group, PinOutcome outcome) =>
+    switch (outcome) {
+      PinHeld() || PinGone() => const SettingsPressAnswer.done(),
+      PinRefused(:final why) => SettingsPressAnswer.refused(
+        pinRefusalWords(group.name, why),
+      ),
+      PinUncertain() => const SettingsPressAnswer.uncertain(
+        'No clear answer. This page will show what happened.',
+      ),
+    };
+
+const _unread = "The router can't read this request.";
+const _notAllowed = "The router doesn't allow this phone.";
+const _accountGone = 'That account is gone.';
+const _signedInTwice = 'That account is signed in twice.';
+const _noAddress = 'Check the router URL.';
+
+String pinRefusalWords(String service, PinRefusal why) => switch (why) {
+  PinRefusal.invalidRequest || PinRefusal.confirmationRequired => _unread,
+  PinRefusal.originRejected => _notAllowed,
+  PinRefusal.accountNotFound => _accountGone,
+  PinRefusal.ambiguousAccount => _signedInTwice,
+  PinRefusal.unavailable => 'That account has no quota right now.',
+  PinRefusal.unsupportedProvider => "$service accounts can't be pinned.",
+  PinRefusal.noAddress => _noAddress,
+};
+
+String refillRefusalWords(String service, RefillRefusal why) => switch (why) {
+  RefillRefusal.invalidRequest || RefillRefusal.confirmationRequired => _unread,
+  RefillRefusal.originRejected => _notAllowed,
+  RefillRefusal.accountNotFound => _accountGone,
+  RefillRefusal.ambiguousAccount => _signedInTwice,
+  RefillRefusal.unavailable => "There's no refill to use right now.",
+  RefillRefusal.notLimited => refillTooEarly(service),
+  RefillRefusal.cooldown =>
+    "$service won't take a refill yet.\nTry again later.",
+  RefillRefusal.ineligible => "That account can't use refills.",
+  RefillRefusal.requestConflict => 'Open the refill again.',
+  RefillRefusal.earlierPending =>
+    "An earlier refill hasn't had a clear answer yet.",
+  RefillRefusal.loginRejected => '$service needs you to sign in again.',
+  RefillRefusal.noAddress => _noAddress,
 };
 
 Future<SettingsPressAnswer> _refill(
@@ -90,19 +121,15 @@ Future<SettingsPressAnswer> _refill(
     requestId: requestId,
   );
   return switch (outcome) {
-    RefillSpent(already: false) => const SettingsPressAnswer.done(),
+    RefillSpent(already: false) => const SettingsPressAnswer.done('Refilled'),
     RefillSpent() => const SettingsPressAnswer.done(
       'This refill was already used.',
     ),
-    RefillRefused(result: 'not_limited') => SettingsPressAnswer.refused(
-      refillTooEarly(service),
+    RefillRefused(:final why) => SettingsPressAnswer.refused(
+      refillRefusalWords(service, why),
     ),
-    RefillRefused(message: '') => const SettingsPressAnswer.refused(
-      'The router refused.',
-    ),
-    RefillRefused(:final message) => SettingsPressAnswer.refused(message),
     RefillUncertain() => const SettingsPressAnswer.uncertain(
-      'No clear answer. Try again uses the same request.',
+      "No clear answer. Trying again won't use a second refill.",
     ),
   };
 }
