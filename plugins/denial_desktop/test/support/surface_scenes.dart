@@ -400,8 +400,10 @@ final List<SurfaceScene> surfaceScenes = [
     overrides: () => _locked(notes: true),
     build: _lock,
     then: (tester, size, props) async {
-      await tester.fling(
-        find.byType(LockScreenLayer),
+      // From above the clock: a drag on a list of cards with more to show
+      // scrolls it instead.
+      await tester.flingFrom(
+        Offset(size.width * 0.25, size.height * 0.1),
         Offset(0, -size.height * 0.6),
         2000,
       );
