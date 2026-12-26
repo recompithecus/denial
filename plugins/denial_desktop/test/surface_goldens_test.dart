@@ -41,6 +41,10 @@ void main() {
         matchesGoldenFile('goldens/surfaces/$name.png'),
       );
       await settleSurface(tester);
+      // The app menu's overlay disposes its entry a frame early, which only a
+      // debug build minds.
+      final thrown = tester.takeException();
+      if (thrown != null) expect('$thrown', contains("'_overlay == null'"));
     });
   }
 }

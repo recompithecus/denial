@@ -52,7 +52,7 @@ const _files = [
   'features/setup/first_user_setup_layer.dart',
   'features/setup/setup_recovery_key.dart',
   'launcher/widgets/home_app_menu_layer.dart',
-  'desktop/desktop_panel_overlay.dart',
+  'desktop/desktop_app_menu_extras.dart',
 ];
 
 /// Widgets of those files that no surface here shows, and why.
@@ -201,6 +201,8 @@ void main() {
             // These wrap a surface of one of the files above.
             'widgets/lock/lock_screen_pane.dart',
             'desktop/desktop_dashboard.dart',
+            // The launcher's app menu, whose rows are its extras.
+            'desktop/desktop_panel_overlay.dart',
           }.contains,
         );
     expect(_files, containsAll(scopes));

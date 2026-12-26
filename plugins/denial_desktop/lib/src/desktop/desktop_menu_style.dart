@@ -104,6 +104,9 @@ ButtonStyle desktopMenuButtonStyle(
     ),
     textStyle: WidgetStatePropertyAll<TextStyle>(
       TextStyle(
+        // A button's style replaces the one its text would inherit, and with
+        // it the family that the user or the theme chose.
+        fontFamily: context.shellTheme.paintedFontFamily,
         fontFamilyFallback: ShellText.fallbackFontFamilies,
         fontSize: 12,
         height: 1.25,
