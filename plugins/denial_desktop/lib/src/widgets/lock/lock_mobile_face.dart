@@ -356,7 +356,7 @@ class _MobileFace {
         false,
       );
     }
-    final sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
+    var sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
     final baseline = this.baseline;
     var top = centred != null && baseline != null
         ? baseline + centred.notesGap
@@ -375,6 +375,14 @@ class _MobileFace {
       top = math.min(top, bottom);
     }
     var above = false;
+    if (tablet &&
+        !identical(look, ShellLockTokens.denial) &&
+        bottom - top < _leastCards) {
+      // On a low screen not one of a theme's taller cards goes above the
+      // shortcuts: they go between them, as far down as without.
+      sideMargin = math.max(sideMargin, _LockShortcuts.sideReach - cardMargin);
+      bottom = size.height * 0.92;
+    }
     if (tablet) {
       final aboveTop = size.height / 16 + 30.0;
       final aboveBottom = clockReach - gap;
@@ -394,6 +402,9 @@ class _MobileFace {
       above,
     );
   }
+
+  /// About a card with its line of actions.
+  static const double _leastCards = 180.0;
 
   /// The share of a tablet's area notifications leave free on each side.
   static const double _tabletSideMargin = 0.08;
