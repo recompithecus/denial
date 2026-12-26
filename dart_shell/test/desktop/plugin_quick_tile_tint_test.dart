@@ -136,6 +136,21 @@ void main() {
     );
   });
 
+  testWidgets('a plain glyph stays plain when the tile is lit', (tester) async {
+    final quiet = _theme(accentFills: false);
+    Future<Color?> lit(QuickTileTint tint, ShellThemeData theme) =>
+        _glyph(tester, _Tile(tint, active: true), theme);
+    expect(await lit(QuickTileTint.plain, quiet), quiet.colors.panelText);
+    // Without it the theme marks what is on, as before.
+    expect(await lit(QuickTileTint.none, quiet), quiet.accentInk);
+    final filled = _theme();
+    expect(await lit(QuickTileTint.plain, filled), filled.onAction);
+    expect(
+      await _glyph(tester, const _Tile(QuickTileTint.plain), quiet),
+      await _glyph(tester, const _Tile(QuickTileTint.none), quiet),
+    );
+  });
+
   testWidgets('a tint does not say that the tile is on', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(

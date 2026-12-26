@@ -296,6 +296,9 @@ class _QuickTileState extends State<QuickTile>
   Color? _tintOn(ShellThemeData theme, List<Color> fills) {
     final own = switch (widget.tint) {
       QuickTileTint.none => null,
+      // An accent fill has an ink of its own, and no other is read on it.
+      QuickTileTint.plain =>
+        theme.tokens.states.accentFills ? null : theme.colors.panelText,
       QuickTileTint.refill => theme.accentInk,
       QuickTileTint.warning => theme.colors.performanceWarning,
     };
