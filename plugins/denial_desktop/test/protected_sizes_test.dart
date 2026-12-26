@@ -92,9 +92,7 @@ _Controls _controls() {
       covered =
           covered ||
           above.widget is ShellTrustedControls ||
-          const {
-            '_MenuRow',
-          }.contains('${above.widget.runtimeType}');
+          const {'_MenuRow'}.contains('${above.widget.runtimeType}');
       return !covered;
     });
     if (!covered) continue;
@@ -118,11 +116,7 @@ _Controls _controls() {
       Semantics(:final properties) => properties.label!,
       _ => _words(element),
     };
-    found[name] = (
-      element: element,
-      rect: _at(element),
-      words: words,
-    );
+    found[name] = (element: element, rect: _at(element), words: words);
   }
   return found;
 }
@@ -135,8 +129,12 @@ Future<_Controls> _shown(
   Size size,
   ShellDesignTokens tokens,
 ) async {
-  // Setup starts from its first page each time.
-  if (scene.startsWith('setup,')) await settleSurface(tester);
+  // Setup starts from its first page each time, and the desktop's menu with a
+  // mouse of its own.
+  if (scene.startsWith('setup,') || scene == 'an app\'s menu') {
+    await settleSurface(tester);
+    while (tester.takeException() != null) {}
+  }
   await pumpSurface(tester, _scenes[scene]!, size, tokens);
   while (tester.takeException() != null) {}
   return _controls();
