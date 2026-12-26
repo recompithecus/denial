@@ -176,9 +176,7 @@ List<SettingsBar> _bars(
         Standing.short => SettingsTone.bad,
       },
       pace: evenSpend(window, now),
-      added: before == null
-          ? null
-          : window.remaining - before[index].remaining,
+      added: before == null ? null : window.remaining - before[index].remaining,
     ),
 ];
 
