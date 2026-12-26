@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../plugins/denial_desktop/test/support/desk_scenes.dart';
 import '../../../plugins/denial_desktop/test/support/flow_scenes.dart';
+import '../../../plugins/denial_desktop/test/support/section_theme.dart';
 import '../../../plugins/denial_desktop/test/support/surface_scenes.dart';
 
 class _Settings extends ShellSettingsController {
@@ -63,25 +64,21 @@ final _places = <String, ({SurfaceScene scene, Size size})>{
 };
 
 /// A theme file with motion values no part of Mix has.
-ShellDesignTokens _file() {
-  if (Platform.environment['SECTION'] case final path?) {
-    final parts = ShellThemeFile.parts(File(path).readAsStringSync(), 'f', []);
-    return ShellThemeFile.tokens(
-      parts.shell,
+ShellDesignTokens _file() =>
+    sectionTheme() ??
+    ShellThemeFile.tokens(
+      {
+        'motion': {
+          'microIn': 700,
+          'microOut': 700,
+          'quick': 900,
+          'settle': 1100,
+        },
+        'fontFamily': 'JetBrains Mono',
+      },
       'f',
       [],
-      surfaces: parts.surfaces,
     );
-  }
-  return ShellThemeFile.tokens(
-    {
-      'motion': {'microIn': 700, 'microOut': 700, 'quick': 900, 'settle': 1100},
-      'fontFamily': 'JetBrains Mono',
-    },
-    'f',
-    [],
-  );
-}
 
 typedef _Choice = ({ThemePart part, String id});
 

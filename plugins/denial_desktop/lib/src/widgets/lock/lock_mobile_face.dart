@@ -368,10 +368,14 @@ class _MobileFace {
     var bottom = tablet
         ? math.min(size.height * 0.92, clear)
         // A theme's cards reach further down, as far as the shortcuts.
-        : math.max(
-            phoneBottom,
-            math.min(phoneBottom + look.notesOverrun, clear),
-          );
+        : identical(look, ShellLockTokens.denial)
+        ? phoneBottom
+        : math.min(phoneBottom + look.notesOverrun, clear);
+    // Whatever a theme sets, the swipe from the screen's foot is not the
+    // cards' to scroll: it asks for the PIN.
+    if (!tablet && !identical(look, ShellLockTokens.denial)) {
+      top = math.min(top, bottom);
+    }
     var above = false;
     if (tablet) {
       final aboveTop = size.height / 16 + 30.0;
