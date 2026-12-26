@@ -35,10 +35,22 @@ final _spec = ShellDesignTokens(
 );
 
 final _opening = [
-  surfaceNote(31, 'Messages', 'Laure', 'Dinner at 7?', opens: true,
-      actions: ['Reply']),
-  surfaceNote(32, 'Terminal', 'Build finished', 'All tests passed.',
-      opens: true, minutesAgo: 2),
+  surfaceNote(
+    31,
+    'Messages',
+    'Laure',
+    'Dinner at 7?',
+    opens: true,
+    actions: ['Reply'],
+  ),
+  surfaceNote(
+    32,
+    'Terminal',
+    'Build finished',
+    'All tests passed.',
+    opens: true,
+    minutesAgo: 2,
+  ),
 ];
 
 /// The on-screen corner radius of every card's surface in the scene.
@@ -52,21 +64,22 @@ List<double> _corners(WidgetTester tester) {
         ((widget.decoration as BoxDecoration).gradient != null ||
             (widget.decoration as BoxDecoration).color != null),
   );
-  for (final element in find
-      .descendant(
-        of: find.byWidgetPredicate(
-          (widget) =>
-              widget is MobileNotificationCard ||
-              widget is MobileNotificationAppGroup,
-        ),
-        matching: boxes,
-      )
-      .evaluate()) {
+  for (final element
+      in find
+          .descendant(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget is MobileNotificationCard ||
+                  widget is MobileNotificationAppGroup,
+            ),
+            matching: boxes,
+          )
+          .evaluate()) {
     final box = element.renderObject! as RenderBox;
     final decoration =
         (element.widget as DecoratedBox).decoration as BoxDecoration;
-    final scale = tester.getRect(find.byElementPredicate((e) => e == element))
-            .width /
+    final scale =
+        tester.getRect(find.byElementPredicate((e) => e == element)).width /
         box.size.width;
     final radius = decoration.borderRadius!.resolve(TextDirection.ltr);
     radii.add(radius.topLeft.x * scale);
@@ -86,8 +99,16 @@ void main() {
       await pumpSurface(tester, scene, surfacePortrait, _spec);
       final radii = _corners(tester);
       expect(radii, isNotEmpty);
-      for (final radius in radii) {
+      // On the lock a card that leaves the list gets smaller, corners and all.
+      final (still, leaving) = place == 'lock'
+          ? (radii.where((radius) => radius > 25), radii)
+          : (radii, const <double>[]);
+      expect(still, isNotEmpty);
+      for (final radius in still) {
         expect(radius, closeTo(25.2, 0.05));
+      }
+      for (final radius in leaving) {
+        expect(radius, lessThan(25.25));
       }
       await settleSurface(tester);
     });

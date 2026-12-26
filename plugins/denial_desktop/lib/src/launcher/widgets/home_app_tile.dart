@@ -137,9 +137,8 @@ class HomeTileLabelScope extends InheritedWidget {
 
   final TextStyle style;
 
-  static TextStyle? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<HomeTileLabelScope>()
-      ?.style;
+  static TextStyle? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomeTileLabelScope>()?.style;
 
   @override
   bool updateShouldNotify(HomeTileLabelScope oldWidget) =>
