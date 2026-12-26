@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 class HomeEmptyState extends StatelessWidget {
@@ -17,7 +18,7 @@ class HomeEmptyState extends StatelessWidget {
           fontSize: 16,
 
           height: 1.2,
-          fontWeight: FontWeight.w600,
+          fontWeight: context.textWeight(FontWeight.w600),
           letterSpacing: 0,
         ),
       ),

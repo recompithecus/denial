@@ -56,7 +56,7 @@ class EmptyOverviewState extends StatelessWidget {
             style: TextStyle(
               color: context.shellColors.textPrimary,
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.textWeight(FontWeight.w600),
               decoration: TextDecoration.none,
             ),
           ),

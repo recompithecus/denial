@@ -4,8 +4,11 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'backdrop_blur_level.dart';
+import '../icons/shell_engine_fonts.dart' show isEngineFont;
 import 'shell_accent_rule.dart';
+import 'shell_checked_tokens.dart';
 import 'glass_configuration.dart';
+import 'motion.dart';
 import 'shell_color_scheme.dart';
 import 'shell_density.dart';
 import 'shell_design_tokens.dart';
@@ -29,7 +32,7 @@ class ShellThemeData {
     this.windowCornerRadiusScale = ShellRoundness.normal,
     this.panelOpacity = ShellOpacity.panel,
     this.cardOpacity = ShellOpacity.card,
-    this.transparencyMode = ShellTransparencyMode.blur,
+    this._transparencyMode = ShellTransparencyMode.blur,
     this.backdropBlurLevel = ShellBackdropBlurLevel.fast,
     this.backdropBlurOpacityThreshold = 0.2,
     this.glass = const ShellGlassConfiguration(),
@@ -64,7 +67,7 @@ class ShellThemeData {
   final double windowCornerRadiusScale;
   final double panelOpacity;
   final double cardOpacity;
-  final ShellTransparencyMode transparencyMode;
+  final ShellTransparencyMode _transparencyMode;
   final ShellBackdropBlurLevel backdropBlurLevel;
   final double backdropBlurOpacityThreshold;
   final ShellGlassConfiguration glass;
@@ -84,8 +87,93 @@ class ShellThemeData {
   static final Expando<_ShellThemeResolution> _resolutionCache =
       Expando<_ShellThemeResolution>('ShellThemeData resolution');
 
+  static final _checkedCache = Expando<ShellThemeData>('checked theme');
+  static final _trustedCache = Expando<ShellThemeData>('trusted theme');
+  static final _isChecked = Expando<bool>('is a checked theme');
+
+  /// Whether this is a [checked] copy, or needs none.
+  bool get isChecked => _plain || (_isChecked[this] ?? false);
+
+  /// This theme with nothing in it that hides a control: every ink at 3:1 on
+  /// every surface as it is painted, and every size a control needs within a
+  /// floor and a limit ([checkedTokens]). What someone unlocks, types or
+  /// confirms with takes its colours and sizes from here and never from the
+  /// theme itself. The same instance when there is nothing to change, as in
+  /// Denial without a theme.
+  ShellThemeData get checked {
+    if (isChecked) return this;
+    return _checkedCache[this] ??= _check();
+  }
+
+  ShellThemeData _check() {
+    var look = copyWith(
+      tokens: checkedTokens(tokens),
+      // Midway between two themes the accent is not one of either's.
+      accentPalette: _resolvedAccentPalette,
+      generatedColorScheme: _resolvedGeneratedColorScheme,
+    );
+    bool lost(Color ink) =>
+        shellInkOnAll(ink, look._resolution.grounds) == null;
+    if (lost(colors.panelText)) {
+      // The cards show so much of what is under them that no ink can be read
+      // on all of it: whole ones, then.
+      look = look.copyWith(
+        cardOpacity: 1,
+        glass: look.glass.copyWith(opacity: 1),
+        accentPalette: _resolvedAccentPalette,
+        generatedColorScheme: _resolvedGeneratedColorScheme,
+      );
+    }
+    final grounds = look._resolution.grounds;
+    Color read(Color ink) =>
+        shellInkOnAll(ink, grounds) ?? shellFadedInk(ink, 1, grounds);
+    // A panel that runs between two colours has a middle that neither is.
+    final across = shellReadAcross(
+      colors.panelBackground,
+      colors.panelBackgroundBottom,
+      [
+        colors.textPrimary,
+        colors.panelText,
+        colors.textSecondary,
+        colors.textTertiary,
+        colors.performanceBad,
+        look._resolution.accentInk,
+      ].map(read),
+    );
+    final inks = colors.withInks(
+      read,
+      panelBottom: across ? null : colors.panelBackground,
+    );
+    if (inks != colors) {
+      look = look.copyWith(
+        colors: inks,
+        accentPalette: _resolvedAccentPalette,
+        generatedColorScheme: _resolvedGeneratedColorScheme,
+      );
+    }
+    _isChecked[look] = true;
+    return look;
+  }
+
+  /// This theme for a [ShellTrustedControls]: [checked], and no font of a
+  /// package's file in it.
+  ShellThemeData get trusted {
+    final plain = tokens.withoutPackageFonts ?? tokens.withoutEngineFont();
+    if (identical(plain, tokens) && !isEngineFont(fontFamily)) return checked;
+    return _trustedCache[this] ??= copyWith(
+      tokens: plain,
+      fontFamily: isEngineFont(fontFamily) ? '' : fontFamily,
+      accentPalette: _resolvedAccentPalette,
+      generatedColorScheme: _resolvedGeneratedColorScheme,
+    ).checked;
+  }
+
   _ShellThemeResolution get _resolution =>
       _resolutionCache[this] ??= _ShellThemeResolution(this);
+
+  /// What surfaces are made of: the theme's, when it says, else the user's.
+  ShellTransparencyMode get transparencyMode =>
+      tokens.surfaces?.transparencyMode ?? _transparencyMode;
 
   double get backdropBlurSigma => backdropBlurLevel.sigma;
 
@@ -125,6 +213,95 @@ class ShellThemeData {
 
   /// Seed-derived accent roles resolved once for this immutable theme value.
   ShellAccentPalette get accentPalette => _resolution.accentPalette;
+
+  /// Denial without a theme, whose colours are all its own.
+  bool get _plain => identical(tokens, ShellDesignTokens.denial);
+
+  /// The accent where it is written or drawn with, not filled with
+  /// ([shellInkOnAll]).
+  Color get accentInk => _plain ? accent : _resolution.accentInk;
+
+  /// The ink of what is off or cannot be used now.
+  Color get inactiveInk =>
+      _plain ? colors.glyphInactive : _resolution.inactiveInk;
+
+  /// [own] where it can be read over [fills], the lowest first, else the
+  /// stronger of white and black ([shellInkOn]). For whatever stands on a
+  /// fill that a theme sets apart from the surfaces its inks are checked on.
+  Color inkOn(Color own, List<Color> fills, {double least = 3}) =>
+      _plain ? own : shellInkOn(own, fills, least: least);
+
+  /// [ink] at [share] of its strength where it can be read so on each of
+  /// [grounds], else whole ([shellFadedInk]).
+  Color fadedInk(
+    Color ink,
+    double share,
+    List<Color> grounds, {
+    double least = 3,
+  }) => _plain
+      ? ink.withValues(alpha: ink.a * share)
+      : shellFadedInk(ink, share, grounds, least: least);
+
+  /// [surface] as it is painted on a panel, which shows through it where it is
+  /// not opaque.
+  Color painted(Color surface) => surface.a == 1
+      ? surface
+      : Color.alphaBlend(surface, colors.panelBackground.withValues(alpha: 1));
+
+  /// How the one chosen, or what is on, is drawn over [ground]
+  /// ([shellMarkOn]).
+  ShellMark markOn(
+    Color own, {
+    required Color ground,
+    required Color ink,
+    Color? off,
+    Color? rest,
+  }) => _plain
+      ? (fill: own, ink: ink)
+      : shellMarkOn(own, ground: ground, ink: ink, off: off, rest: rest);
+
+  /// Whether this is Denial without a theme.
+  bool get isPlain => _plain;
+
+  /// How strong a button that cannot be used is drawn: [share], or as much
+  /// more as leaves [ink] on [fill] in sight over [ground].
+  double fadedButton(
+    double share, {
+    required Color ink,
+    required Color fill,
+    required Color ground,
+  }) {
+    if (_plain) return share;
+    final under = ground.withValues(alpha: 1);
+    final whole = Color.alphaBlend(fill, under);
+    final label = Color.alphaBlend(ink, whole);
+    for (var shown = share; shown < 1; shown += 0.05) {
+      if (shellContrast(
+            Color.lerp(under, label, shown)!,
+            Color.lerp(under, whole, shown)!,
+          ) >=
+          1.8) {
+        return shown;
+      }
+    }
+    return 1;
+  }
+
+  /// [tint] no stronger than [inks] can be read over ([shellTintUnder]).
+  Color tintUnder(Color tint, List<Color> inks, Color surface) =>
+      _plain ? tint : shellTintUnder(tint, inks, surface);
+
+  /// The fill behind selected text: [own] while [ink] can be read on it over
+  /// [field], else a light veil of the ink. A field draws its text in one
+  /// ink, selected or not.
+  Color selectionOn(Color own, {required Color ink, required Color field}) {
+    if (_plain) return own;
+    final ground = field.withValues(alpha: 1);
+    final fill = Color.alphaBlend(own, ground);
+    return shellDrawnContrast(ink, fill) >= 3
+        ? own
+        : shellTintUnder(ink.withValues(alpha: 0.25), [ink], ground);
+  }
 
   /// The normalized primary role. [accentSeed] is the persisted source color.
   Color get accent => accentPalette.primary;
@@ -178,6 +355,11 @@ class ShellThemeData {
   String get effectiveFontFamily =>
       fontFamily.isEmpty ? tokens.fontFamily : fontFamily;
 
+  /// [effectiveFontFamily] for text that a painter draws, which inherits
+  /// none; null for the system's.
+  String? get paintedFontFamily =>
+      effectiveFontFamily.isEmpty ? null : effectiveFontFamily;
+
   /// The theme's type steps for [density].
   ShellTypeSteps type(ShellDensity density) => tokens.type.of(density);
 
@@ -186,6 +368,7 @@ class ShellThemeData {
 
   /// How far a highlight stands in from its row for [density].
   double highlightInset(ShellDensity density) =>
+      tokens.states.highlightInset?.of(density) ??
       tokens.space.of(density).unit * tokens.states.highlightShare;
 
   /// The fill of a surface [tier]: opaque when the theme separates tiers by
@@ -210,7 +393,7 @@ class ShellThemeData {
       : cardOpacity.clamp(ShellOpacity.minimumCard, 1.0).toDouble();
 
   bool get _opaqueWithoutBlur =>
-      tokens.states.opaqueTiers &&
+      (tokens.states.opaqueTiers || tokens.surfaces == ShellSurfaces.opaque) &&
       transparencyMode == ShellTransparencyMode.off;
 
   Color panelColor(Color color) => _resolution.panelColor(color);
@@ -251,8 +434,12 @@ class ShellThemeData {
     double? unfocusedWindowOpacity,
     bool? liquidAnimations,
     ShellDesignTokens? tokens,
+    ShellAccentPalette? accentPalette,
+    ColorScheme? generatedColorScheme,
   }) {
     return ShellThemeData(
+      resolvedAccentPalette: accentPalette,
+      resolvedGeneratedColorScheme: generatedColorScheme,
       tokens: tokens ?? this.tokens,
       colors: colors ?? this.colors,
       accent: accent ?? accentSeed,
@@ -262,7 +449,7 @@ class ShellThemeData {
           windowCornerRadiusScale ?? this.windowCornerRadiusScale,
       panelOpacity: panelOpacity ?? this.panelOpacity,
       cardOpacity: cardOpacity ?? this.cardOpacity,
-      transparencyMode: transparencyMode ?? this.transparencyMode,
+      transparencyMode: transparencyMode ?? _transparencyMode,
       backdropBlurLevel: backdropBlurLevel ?? this.backdropBlurLevel,
       backdropBlurOpacityThreshold:
           backdropBlurOpacityThreshold ?? this.backdropBlurOpacityThreshold,
@@ -334,8 +521,8 @@ class ShellThemeData {
       panelOpacity: blend(first.panelOpacity, second.panelOpacity),
       cardOpacity: blend(first.cardOpacity, second.cardOpacity),
       transparencyMode: t < 0.5
-          ? first.transparencyMode
-          : second.transparencyMode,
+          ? first._transparencyMode
+          : second._transparencyMode,
       backdropBlurLevel: t < 0.5
           ? first.backdropBlurLevel
           : second.backdropBlurLevel,
@@ -375,7 +562,7 @@ class ShellThemeData {
         other.windowCornerRadiusScale == windowCornerRadiusScale &&
         other.panelOpacity == panelOpacity &&
         other.cardOpacity == cardOpacity &&
-        other.transparencyMode == transparencyMode &&
+        other._transparencyMode == _transparencyMode &&
         other.backdropBlurLevel == backdropBlurLevel &&
         other.backdropBlurOpacityThreshold == backdropBlurOpacityThreshold &&
         other.glass == glass &&
@@ -396,7 +583,7 @@ class ShellThemeData {
     windowCornerRadiusScale,
     panelOpacity,
     cardOpacity,
-    transparencyMode,
+    _transparencyMode,
     backdropBlurLevel,
     backdropBlurOpacityThreshold,
     glass,
@@ -469,6 +656,18 @@ class _AnimatedShellThemeState
   _ShellThemeDataTween? _theme;
 
   @override
+  void initState() {
+    super.initState();
+    Motion.useCurves(widget.data.tokens.motion.curves);
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedShellTheme oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    Motion.useCurves(widget.data.tokens.motion.curves);
+  }
+
+  @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
     _theme = visitor(
       _theme,
@@ -494,6 +693,10 @@ extension ShellThemeBuildContext on BuildContext {
   ShellThemeData get shellTheme => ShellTheme.of(this);
 
   ShellColorScheme get shellColors => ShellTheme.colorsOf(this);
+
+  /// The theme's checked copy ([ShellThemeData.checked]), for a control that
+  /// is not below a [ShellTrustedControls].
+  ShellThemeData get checkedTheme => ShellTheme.of(this).checked;
 
   /// The theme's design tokens.
   ShellDesignTokens get shellTokens => ShellTheme.of(this).tokens;

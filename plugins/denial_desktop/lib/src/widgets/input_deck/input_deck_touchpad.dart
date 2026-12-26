@@ -170,10 +170,7 @@ class _InputDeckTouchpadState extends State<InputDeckTouchpad>
       child: ClipRect(
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: _ContactPainter(
-              _contacts,
-              context.shellTheme.accentPalette.primary,
-            ),
+            painter: _ContactPainter(_contacts, context.shellTheme.tint),
             child: const SizedBox.expand(),
           ),
         ),
@@ -207,7 +204,7 @@ class _ClickZone extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Color.lerp(
                     colors.textTertiary.withValues(alpha: 0.35),
-                    accent.primary,
+                    context.shellTheme.tint,
                     t,
                   ),
                   borderRadius: const BorderRadius.all(Radius.circular(2)),

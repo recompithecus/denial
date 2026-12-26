@@ -17,8 +17,9 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 // SUPER+TAB is transitional desktop chrome rather than an application
-// surface. Keep it visually stable over every wallpaper and shell theme.
-const _windowSwitcherColors = ShellColorScheme.dark;
+// surface. Keep it dark in both appearances, in the theme's dark colours.
+ShellColorScheme _windowSwitcherColors(BuildContext context) =>
+    context.shellTokens.colors.dark;
 
 /// Geometry and stacking for SUPER+TAB's existing desktop window widgets.
 ///
@@ -381,8 +382,10 @@ class DesktopWindowSwitcherBackdrop extends StatelessWidget {
               : Motion.windowSwitcherCollapse,
           curve: Motion.md3Emphasized,
           color: expanded
-              ? _windowSwitcherColors.background.withValues(alpha: 0.72)
-              : _windowSwitcherColors.background.withValues(alpha: 0.0),
+              ? _windowSwitcherColors(context).background
+                    .withValues(alpha: 0.72)
+              : _windowSwitcherColors(context).background
+                    .withValues(alpha: 0.0),
         ),
       ),
     );
@@ -408,7 +411,7 @@ class DesktopWindowSwitcherLayer extends StatelessWidget {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final expanded = switcher.expandedChromeVisible;
     final chromeTheme = context.shellTheme.copyWith(
-      colors: _windowSwitcherColors,
+      colors: _windowSwitcherColors(context),
     );
     final duration = reduceMotion
         ? Duration.zero
@@ -456,7 +459,8 @@ class DesktopWindowSwitcherLayer extends StatelessWidget {
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: chromeTheme.cardColor(
-                                    _windowSwitcherColors.panelBackground,
+                                    _windowSwitcherColors(context)
+                                        .panelBackground,
                                   ),
                                   borderRadius: chromeTheme.borderRadius(
                                     ShellRadii.chip,
@@ -474,10 +478,12 @@ class DesktopWindowSwitcherLayer extends StatelessWidget {
                                           switcher.selectedIndex + 1,
                                           switcher.objectIds.length,
                                         ),
-                                        style: ShellText.cardTitle.copyWith(
-                                          color: _windowSwitcherColors
-                                              .textSecondary,
-                                        ),
+                                        style: context.textRoles.cardTitle
+                                            .copyWith(
+                                              color: _windowSwitcherColors(
+                                                context,
+                                              ).textSecondary,
+                                            ),
                                       ),
                                       const SizedBox(width: 12.0),
                                       Flexible(
@@ -490,10 +496,12 @@ class DesktopWindowSwitcherLayer extends StatelessWidget {
                                                 ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: ShellText.cardTitle.copyWith(
-                                            color: _windowSwitcherColors
-                                                .textPrimary,
-                                          ),
+                                          style: context.textRoles.cardTitle
+                                              .copyWith(
+                                                color: _windowSwitcherColors(
+                                                  context,
+                                                ).textPrimary,
+                                              ),
                                         ),
                                       ),
                                     ],

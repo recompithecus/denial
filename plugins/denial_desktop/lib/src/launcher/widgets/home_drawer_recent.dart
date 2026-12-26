@@ -1,6 +1,5 @@
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
@@ -50,7 +49,7 @@ class HomeDrawerRecentLabel extends StatelessWidget {
         context.l10n.homeDrawerRecent,
         style: ShellText.base
             .merge(metrics.recentText)
-            .copyWith(color: ShellColorScheme.dark.textTertiary),
+            .copyWith(color: HomeDrawerMetrics.colorsOf(context).textTertiary),
       ),
     );
   }
@@ -72,7 +71,7 @@ class HomeDrawerFoundPill extends StatelessWidget {
     final outset = metrics.foundOutset;
     final fill = Color.lerp(
       MobileUiMetrics.sheetBacking(theme),
-      theme.accent,
+      theme.onMark,
       HomeDrawerMetrics.foundAccentShare,
     )!;
     final radius = theme.tokens.radii.nested(

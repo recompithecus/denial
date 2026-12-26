@@ -93,11 +93,30 @@ class _ShellThemeResolution {
       ShellSurfaceTier.tier1 => colors.surfaceContainer,
       ShellSurfaceTier.tier2 => colors.surfaceContainerHighest,
     };
-    if (theme.tokens.states.opaqueTiers) return color.withValues(alpha: 1);
+    if (theme.tokens.states.opaqueTiers ||
+        theme.tokens.surfaces == ShellSurfaces.opaque) {
+      return color.withValues(alpha: 1);
+    }
     return tier == ShellSurfaceTier.ground
         ? panelColor(color)
         : cardColor(color);
   }
+
+  /// What an ink of the theme's may lie on, as it is painted.
+  late final List<Color> grounds = shellGrounds(theme.colors, card: cardColor);
+
+  late final Color accentInk =
+      shellInkOnAll(accentPalette.primary, grounds) ?? theme.colors.panelText;
+
+  /// The ink of what is off or cannot be used now. Fainter than text may be,
+  /// and never fainter than Denial's own.
+  late final Color inactiveInk =
+      grounds.every(
+        (ground) =>
+            shellDrawnContrast(theme.colors.glyphInactive, ground) >= 2.3,
+      )
+      ? theme.colors.glyphInactive
+      : theme.colors.textTertiary;
 
   late final ColorScheme generatedColorScheme =
       theme._resolvedGeneratedColorScheme ??
@@ -105,7 +124,16 @@ class _ShellThemeResolution {
 
   late final ShellAccentPalette accentPalette =
       theme._resolvedAccentPalette ??
-      ShellAccentPalette._fromGenerated(generatedColorScheme, theme.colors);
+      switch (ShellAccentPalette._fromGenerated(
+        generatedColorScheme,
+        theme.colors,
+      )) {
+        final palette when theme.tokens.states.accentFills => palette,
+        final palette => palette._withoutFills(
+          theme.colors,
+          theme.tokens.states,
+        ),
+      };
 
   static const int _materialStrengthSteps = 32;
   final Map<

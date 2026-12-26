@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,7 +53,6 @@ class HomeDrawerSearchBar extends StatelessWidget {
     final theme = context.shellTheme;
     final metrics = HomeDrawerMetrics.of(context);
     final height = metrics.fieldHeight;
-    final accent = theme.accentPalette;
     final radius = theme.borderRadius(height / 2);
     final frosted =
         theme.effectivePanelOpacity < 1 &&
@@ -61,7 +61,10 @@ class HomeDrawerSearchBar extends StatelessWidget {
             theme.backdropBlurSigma > 0);
     // Dark in a light theme too, as the drawer is: its text is white. With
     // nothing to frost the apps beneath, it hides them instead.
-    final backing = frosted
+    final backing = theme.opaque
+        ? HomeDrawerMetrics.colorsOf(context).surfaceContainerHighest
+              .withValues(alpha: 1)
+        : frosted
         ? ShellMediaColors.darkSurface.withValues(
             alpha: theme.effectivePanelOpacity,
           )
@@ -93,16 +96,15 @@ class HomeDrawerSearchBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: backing,
                     borderRadius: radius,
-                    border: Border.all(
-                      color: focusNode.hasFocus
-                          ? accent.primary
-                          : ShellMediaColors.lightOutline,
+                    border: theme.flowBorder(
+                      focused: focusNode.hasFocus,
+                      own: ShellMediaColors.lightOutline,
                     ),
                   ),
                   child: Row(
                     children: [
                       SizedBox(width: metrics.fieldInset),
-                      Icon(
+                      ShellIcon(
                         Icons.search_rounded,
                         size: metrics.glyph,
                         color: ShellMediaColors.lightForegroundSecondary,
@@ -161,7 +163,7 @@ class HomeDrawerSearchBar extends StatelessWidget {
                                 : onLeaveLikeThis,
                             child: SizedBox.square(
                               dimension: metrics.clearTarget,
-                              child: Icon(
+                              child: ShellIcon(
                                 Icons.close_rounded,
                                 size: metrics.glyph,
                                 color:
@@ -189,10 +191,14 @@ class HomeDrawerSearchBar extends StatelessWidget {
                   onEditingComplete: () {},
                   onSubmitted: (_) => onSubmit(),
                   style: style,
-                  cursorColor: accent.primary,
+                  cursorColor: theme.caret,
                   backgroundCursorColor:
                       ShellMediaColors.lightForegroundSecondary,
-                  selectionColor: accent.selection,
+                  selectionColor: theme.selectionOn(
+                    theme.accentPalette.selection,
+                    ink: theme.colors.textPrimary,
+                    field: theme.colors.surfaceContainerHigh,
+                  ),
                   inputFormatters: _inputFormatters,
                 ),
               ),

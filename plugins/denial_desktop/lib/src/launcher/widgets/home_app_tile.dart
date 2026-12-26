@@ -99,7 +99,7 @@ class HomeAppTile extends StatelessWidget {
                             duration: Motion.scaled(
                               const Duration(milliseconds: 160),
                             ),
-                            curve: Curves.easeOutCubic,
+                            curve: Motion.standard,
                             child: HomeItemIcon(item: item),
                           )
                         : HomeItemIcon(item: item),
