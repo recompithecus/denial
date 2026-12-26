@@ -40,7 +40,7 @@ QuotaReading withPinChanges(
       return group.withPin(null);
     case PinSet(:final pin, :final applied):
       final pinned = group.withPin(pin);
-      return applied && !pin.resting
+      return applied && pin is ActivePin
           ? pinned.map(
               (account) => account.copyWith(selected: account.isAt(pin.email)),
             )
