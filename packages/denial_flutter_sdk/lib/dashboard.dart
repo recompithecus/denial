@@ -32,8 +32,12 @@ abstract interface class ShellQuickTile {
 /// A colour on a tile's glyph for something that waits for the user. It says
 /// nothing about whether the tile is on: that is [QuickTileState.active].
 enum QuickTileTint {
-  /// The tile's own ink.
+  /// The tile's own ink. A theme may colour it while the tile is on.
   none,
+
+  /// The ink of a tile that is off, also while this one is on: for a tile
+  /// whose glyph takes a colour only when something waits.
+  plain,
 
   /// Something is there to use: the theme's accent.
   refill,
