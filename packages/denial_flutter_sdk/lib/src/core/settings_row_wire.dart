@@ -59,7 +59,7 @@ Map<String, Object> _bar(SettingsBar bar) => {
   'reset': bar.reset,
   'tone': bar.tone.name,
   'pace': ?bar.pace,
-  'refilled': ?bar.refilled,
+  'added': ?bar.added,
 };
 
 Map<String, Object> _confirmation(SettingsConfirmation confirmation) => {

@@ -63,7 +63,7 @@ const _rows = <SettingsEntry>[
           reset: '1d',
           tone: SettingsTone.warning,
           pace: 20.5,
-          refilled: 83,
+          added: 83,
         ),
       ],
       confirmLabel: 'Refill',
@@ -268,7 +268,7 @@ void main() {
           'line': 'Next reset is still Sat 8:00 AM.',
           'before': [bar],
           'after': [
-            {...bar, 'remaining': 100, 'value': '100', 'refilled': 83},
+            {...bar, 'remaining': 100, 'value': '100', 'added': 83},
           ],
           'confirmLabel': 'Refill',
           'held': "Claude won't take a refill yet.",

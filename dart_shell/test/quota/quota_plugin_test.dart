@@ -93,14 +93,14 @@ class _Router {
 }
 
 /// The router's address, which a test can take away.
-class _Address extends Notifier<Uri?> {
+class _Address extends Notifier<String> {
   @override
-  Uri? build() => Uri.parse('https://router.example/quota');
+  String build() => 'https://router.example/quota';
 
-  void clear() => state = null;
+  void type(String text) => state = text;
 }
 
-final _typed = NotifierProvider<_Address, Uri?>(_Address.new);
+final _typed = NotifierProvider<_Address, String>(_Address.new);
 
 class _Bridge extends DenialBridge {
   String published = '';
@@ -121,7 +121,7 @@ ProviderContainer _container(
   final container = ProviderContainer(
     overrides: [
       routerAddressProvider.overrideWithValue(
-        Uri.parse('https://router.example/quota'),
+        RouterAt(Uri.parse('https://router.example/quota')),
       ),
       routerTransportProvider.overrideWithValue(router.call),
       quotaClockProvider.overrideWithValue(clock ?? () => now),
@@ -273,6 +273,7 @@ void main() {
       expect(only(QuotaLink.starting), '! Reading quota…');
       expect(only(QuotaLink.offline), '! Offline');
       expect(only(QuotaLink.badAddress), '! Check the router URL');
+      expect(only(QuotaLink.noAddress), '! Set the router address');
     });
 
     test('says when the router itself stopped reading', () {
@@ -294,7 +295,7 @@ void main() {
         ('5h', '73'),
         ('7d', '17'),
       ]);
-      expect(sheet.after.map((bar) => (bar.value, bar.reset, bar.refilled)), [
+      expect(sheet.after.map((bar) => (bar.value, bar.reset, bar.added)), [
         ('100', '3h', 27),
         ('100', '1d', 83),
       ]);
@@ -341,7 +342,7 @@ void main() {
 
     test('is tinted for a refill, and amber for one about to expire', () {
       final refill = tile(reading(workResets: claudeResets()));
-      expect(refill.tint, QuickTileTint.refill);
+      expect(refill.tint, QuickTileTint.accent);
       expect(refill.subtitle, '17% left, 1 refill by Oct 22');
       expect(refill.active, isFalse);
       final soon = tile(
@@ -360,7 +361,7 @@ void main() {
       final banked = tile(
         reading(codexPin: pin('spare@example.com'), workResets: claudeResets()),
       );
-      expect((banked.active, banked.tint), (true, QuickTileTint.refill));
+      expect((banked.active, banked.tint), (true, QuickTileTint.accent));
     });
 
     test('is plain when offline, with the last level', () {
@@ -706,6 +707,56 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('without an address the page asks for it and reads nothing', (
+    tester,
+  ) async {
+    final router = _Router();
+    final bridge = _Bridge();
+    addTearDown(bridge.events.close);
+    // The option as it is before anyone sets it.
+    expect(routerAddressOption.initial, isEmpty);
+    final container = ProviderContainer(
+      overrides: [
+        denialBridgeProvider.overrideWithValue(bridge),
+        routerAddressProvider.overrideWithValue(
+          parseRouterAddress(routerAddressOption.initial),
+        ),
+        routerTransportProvider.overrideWithValue(router.call),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const ShellSettingsPagesBinding(
+          pages: [QuotaSettingsPage()],
+          child: SizedBox.shrink(),
+        ),
+      ),
+    );
+    final tile = container.listen(quotaPollProvider, (_, _) {});
+    for (var read = 0; read < 60; read++) {
+      bridge.events.add(const DenialPluginPagesRead());
+      await tester.pump(const Duration(seconds: 5));
+    }
+    final page = (jsonDecode(bridge.published) as List).single as Map;
+    expect(
+      [
+        for (final row in page['rows'] as List)
+          ((row as Map)['kind'], row['text'] ?? row['label'], row['initial']),
+      ],
+      [('notice', 'Set the router address', null), ('text', 'Router URL', '')],
+    );
+    expect(router.reads, 0);
+    expect(router.sent, isEmpty);
+    final shown = quotaTileState(container.read(quotaProvider), words);
+    expect((shown.title, shown.subtitle), ('Quota', 'Set the router address'));
+    expect(shown.active, isFalse);
+    tile.close();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 13));
+  });
+
   testWidgets('an answer about the router URL comes with its row', (
     tester,
   ) async {
@@ -715,7 +766,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         denialBridgeProvider.overrideWithValue(bridge),
-        routerAddressProvider.overrideWith((ref) => ref.watch(_typed)),
+        routerAddressProvider.overrideWith(
+          (ref) => parseRouterAddress(ref.watch(_typed)),
+        ),
         routerTransportProvider.overrideWithValue(router.call),
         quotaClockProvider.overrideWithValue(() => now),
       ],
@@ -739,7 +792,7 @@ void main() {
     // The reading that follows a press.
     await tester.pump(const Duration(milliseconds: 1));
     expect(bridge.published, isNot(contains('denial_quota.routerUrl')));
-    container.read(_typed.notifier).clear();
+    container.read(_typed.notifier).type('nowhere');
     final answer = await _press(quota, row, 'refill');
     expect(answer.outcome, SettingsPressOutcome.refused);
     expect(answer.message, 'Check the router URL.');
@@ -750,14 +803,14 @@ void main() {
   });
 
   test('a router URL is http or https with a host', () {
-    const address = parseRouterAddress;
-    expect(address('').toString(), defaultRouterAddress);
+    expect(parseRouterAddress(''), const RouterUnset());
+    expect(parseRouterAddress('  '), const RouterUnset());
     expect(
-      address(' http://10.0.0.2:8318/quota?x=1#y ').toString(),
-      'http://10.0.0.2:8318/quota',
+      parseRouterAddress(' http://10.0.0.2:8318/quota?x=1#y '),
+      RouterAt(Uri.parse('http://10.0.0.2:8318/quota')),
     );
-    expect(address('ftp://a/quota'), isNull);
-    expect(address('quota'), isNull);
-    expect(address('https://'), isNull);
+    for (final typed in ['ftp://a/quota', 'quota', 'https://']) {
+      expect(parseRouterAddress(typed), const RouterInvalid(), reason: typed);
+    }
   });
 }

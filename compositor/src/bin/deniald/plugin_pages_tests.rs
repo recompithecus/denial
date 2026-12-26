@@ -42,6 +42,20 @@ fn a_press_names_a_page_a_row_a_button_and_one_request() {
 }
 
 #[test]
+fn only_a_whole_press_reaches_the_compositor() {
+    // No room in the queue: what gets that far is answered with "busy".
+    let (events, _queue) = mpsc::sync_channel(0);
+    let code = |params| act(7, params, &events)["error"]["code"].clone();
+    assert_eq!(code(params(|_| {})), "busy");
+    assert_eq!(
+        code(params(|params| params["row"] = json!(""))),
+        "invalid_params"
+    );
+    assert_eq!(code(json!({"page": "a"})), "invalid_params");
+    assert_eq!(code(json!(null)), "invalid_params");
+}
+
+#[test]
 fn a_request_id_is_a_lowercase_uuid_v4() {
     for bad in [
         "0B8C7D0E-6A1F-4C2B-9D3E-1F2A3B4C5D6E",

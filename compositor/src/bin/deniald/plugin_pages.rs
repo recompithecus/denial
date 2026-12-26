@@ -11,15 +11,20 @@ use serde_json::{Value, json};
 use tracing::warn;
 
 use super::flutter_runtime::FlutterRuntime;
-use super::output_control::{OutputControlFailure, SettingsReply};
+use super::output_control::{
+    ControlEvent, OutputControlFailure, SettingsControlCommand, SettingsReply, error_response,
+    parse_settings_params, queue_settings_within,
+};
 use super::runtime_state::RuntimeState;
 
 pub const MAX_ID_BYTES: usize = 256;
 pub const MAX_MESSAGE_BYTES: usize = 2048;
 /// More than one Settings window can wait for.
 const MAX_WAITING: usize = 16;
-/// Settings has given up by then: its worker waits 60 seconds.
-const FORGET_AFTER: Duration = Duration::from_secs(65);
+/// A plugin may ask a service on the network before it answers a press.
+const PRESS_TIMEOUT: Duration = Duration::from_secs(60);
+/// Settings has given up by then.
+const FORGET_AFTER: Duration = PRESS_TIMEOUT.saturating_add(Duration::from_secs(5));
 /// Settings reads the pages every two seconds while one shows. The shell
 /// hears of it often enough to know that somebody looks.
 const READ_NOTICE_INTERVAL: Duration = Duration::from_secs(5);
@@ -157,6 +162,25 @@ impl PluginPagePresses {
 
 fn answer_json(answer: &PluginPageAnswer) -> Value {
     json!({ "result": answer.outcome.name(), "message": answer.message })
+}
+
+/// Answers `settings.plugins.act` on the control socket's worker: waits until
+/// the plugin has answered the press in `params`.
+pub(super) fn act(id: u64, params: Value, events: &SyncSender<ControlEvent>) -> Value {
+    match parse_settings_params::<PluginPagePress>(id, params) {
+        Ok(press) if press.valid() => queue_settings_within(
+            id,
+            SettingsControlCommand::PressPluginPage(press),
+            events,
+            PRESS_TIMEOUT,
+        ),
+        Ok(_) => error_response(
+            Some(id),
+            "invalid_params",
+            "page, row, action and requestId must name one press",
+        ),
+        Err(response) => response,
+    }
 }
 
 /// Why a press cannot reach a plugin.
