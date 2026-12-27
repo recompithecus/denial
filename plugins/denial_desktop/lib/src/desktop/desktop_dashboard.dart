@@ -28,6 +28,8 @@ import 'desktop_dashboard_power_modes.dart';
 import 'desktop_workspace.dart';
 import '../state/phone_desk.dart';
 
+import 'package:denial_desktop/src/widgets/shell_closing.dart';
+
 const _dashboardBluetoothMaxHeight = 240.0;
 
 enum _DashboardDetail { power, notifications }
@@ -690,10 +692,14 @@ class _DashboardNotificationCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  DashboardIconButton(
-                    semanticLabel: l10n.notificationsCloseCenter,
-                    icon: Icons.close_rounded,
-                    onTap: onClose,
+                  ShellCloseControl(
+                    label: l10n.notificationsCloseCenter,
+                    onPressed: onClose,
+                    mark: DashboardIconButton(
+                      semanticLabel: l10n.notificationsCloseCenter,
+                      icon: Icons.close_rounded,
+                      onTap: onClose,
+                    ),
                   ),
                 ],
               ),
