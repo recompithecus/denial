@@ -17,6 +17,7 @@ import '../desktop/system_tray_module.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
+import 'package:denial_flutter_sdk/models.dart' show SystemTrayStatus;
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/state.dart';
@@ -390,6 +391,9 @@ final class DesktopShellServices implements ShellServices {
   void commitVolume(double value) =>
       ref.read(quickSettingsProvider.notifier).commitDashboardVolume(value);
   @override
+  ProviderListenable<bool> get doNotDisturb =>
+      desktopNotificationsProvider.select((state) => state.doNotDisturb);
+  @override
   ProviderListenable<LoadSeries> get cpu => cpuUsageProvider;
   @override
   ProviderListenable<List<GpuLoad>> get gpus => gpuUsageProvider;
@@ -411,6 +415,11 @@ final class DesktopShellServices implements ShellServices {
   ProviderListenable<bool> get trayVisible => _trayVisible;
   @override
   ProviderListenable<List<String>> get trayItemIds => _trayItemIds;
+  @override
+  ProviderListenable<bool> get trayWantsAttention => systemTrayProvider.select(
+    (items) =>
+        items.any((item) => item.status == SystemTrayStatus.needsAttention),
+  );
   @override
   ProviderListenable<WorkspaceStatus> workspace(int monitorId) =>
       _workspace(monitorId);
@@ -588,6 +597,12 @@ final class _Strings implements ShellStrings {
   String get notConnected => context.l10n.commonNotConnected;
   @override
   String get openDashboard => context.l10n.settingsShortcutActionOpenDashboard;
+  @override
+  String get doNotDisturb => context.l10n.systemBarDoNotDisturb;
+  @override
+  String get moreItems => context.l10n.systemBarMore;
+  @override
+  String get trayApps => context.l10n.systemBarTrayApps;
   @override
   String get percentSign => context.l10n.percentSign;
   @override

@@ -17,11 +17,7 @@ export 'src/theme/shell_accent_rule.dart'
         shellInkOn,
         shellTintUnder;
 export 'src/theme/shell_component_tokens.dart'
-    show
-        ShellComponentTokens,
-        ShellGlyphShape,
-        ShellKeyboardShape,
-        ShellTopBarShape;
+    show ShellComponentTokens, ShellGlyphShape, ShellKeyboardShape;
 export 'src/theme/shell_curve_scale.dart' show ShellCurveScale;
 export 'src/theme/shell_density.dart'
     show ShellByInput, ShellDensity, ShellDensityScope;
@@ -68,6 +64,8 @@ export 'src/theme/shell_surface_shadow.dart'
         paintSurfaceShadows,
         shadowReach;
 export 'src/theme/shell_theme_catalog.dart' show ShellThemeCatalog;
+export 'src/theme/shell_top_bar_tokens.dart'
+    show ShellTopBarStyle, ShellTopBarTokens;
 export 'src/theme/shell_theme_elevation.dart'
     show
         ShellElevationBuildContext,
