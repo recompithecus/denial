@@ -788,7 +788,7 @@ changes:
 
 ```dart
 @override
-List<SettingsRow> watchRows(BuildContext context, WidgetRef ref) => [
+List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref) => [
   SettingsRow(
     ChoiceOption('example_plugin.address', initial: ref.watch(addressProvider)),
     label: 'Address',
