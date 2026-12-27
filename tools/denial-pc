@@ -1309,7 +1309,7 @@ check_plugins() (
     "$ROOT/tools/denial-flutter-engine" prepare-app-build
     local dart="$FLUTTER_SDK_ROOT/bin/cache/dart-sdk/bin/dart"
     local package
-    for package in packages/denial_flutter_sdk plugins/denial_top_bar plugins/denial_desktop plugins/denial_launcher plugins/denial_clock plugins/denial_clock/ui plugins/denial_pets; do
+    for package in packages/denial_flutter_sdk plugins/denial_top_bar plugins/denial_desktop plugins/denial_launcher plugins/denial_clock plugins/denial_clock/ui plugins/denial_pets plugins/denial_quota; do
         (
             cd -- "$ROOT/$package"
             "$FLUTTER" pub get --enforce-lockfile
@@ -1336,6 +1336,10 @@ PYSDK
             fi
             if [[ "$package" == plugins/denial_pets ]]; then
                 # The perching rule is plain Dart.
+                "$dart" test
+            fi
+            if [[ "$package" == plugins/denial_quota ]]; then
+                # The quota rules and the router's contract are plain Dart.
                 "$dart" test
             fi
         )
