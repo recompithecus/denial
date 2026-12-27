@@ -1,6 +1,7 @@
 import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/osk_app_scale.dart';
 import 'package:denial_desktop/src/state/osk_strip_halves.dart';
 
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -47,6 +48,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
     );
     final shape = ref.watch(oskShapeProvider);
     final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
+    final appScale = ref.watch(oskAppScaleProvider);
     final edgePanelDrag = ref
         .read(referenceShellProvider.notifier)
         .edgePanelDrag;
@@ -85,6 +87,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     overlay.geometry!.size,
                     keyboard,
                     stripOverHalves: stripOverHalves,
+                    appScale: appScale,
                     shortcuts: shortcuts,
                     shape: shape,
                   );
