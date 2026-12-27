@@ -275,15 +275,19 @@ class _LockCardsDragRecognizer extends VerticalDragGestureRecognizer {
   Drag? _drag;
 
   /// Where a finger has to go down for the cards to scroll: from anywhere
-  /// else the drag is the face's.
+  /// else, or from nobody knows where, the drag is the face's.
   Rect cards = Rect.zero;
 
   @override
-  bool isPointerAllowed(PointerEvent event) =>
-      _scroll.position.maxScrollExtent > 0.0 &&
-      event is PointerDownEvent &&
-      cards.contains(TouchOrigins.localOf(event)) &&
-      super.isPointerAllowed(event);
+  bool isPointerAllowed(PointerEvent event) {
+    if (event is! PointerDownEvent || _scroll.position.maxScrollExtent <= 0.0) {
+      return false;
+    }
+    final down = TouchOrigins.localOf(event);
+    return down != null &&
+        cards.contains(down) &&
+        super.isPointerAllowed(event);
+  }
 
   @override
   bool hasSufficientGlobalDistanceToAccept(
