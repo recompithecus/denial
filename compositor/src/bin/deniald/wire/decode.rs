@@ -1487,8 +1487,22 @@ fn decode_notification_command(
     if notification_id == 0 {
         return Err(WireError::Identity);
     }
+    let reply = command.kind() == fb::DesktopNotificationCommandKind::Reply;
+    if !reply && command.reply_text().is_some() {
+        return Err(WireError::String);
+    }
 
     match command.kind() {
+        fb::DesktopNotificationCommandKind::Reply => {
+            let text = command
+                .reply_text()
+                .filter(|text| valid_reply_text(text) && command.action_key().is_none())
+                .ok_or(WireError::String)?;
+            Ok(NotificationCommand::Reply {
+                notification_id,
+                text: text.to_owned(),
+            })
+        }
         fb::DesktopNotificationCommandKind::InvokeAction => {
             validate_required_string(command.action_key())?;
             Ok(NotificationCommand::InvokeAction {
@@ -1515,6 +1529,11 @@ fn decode_notification_command(
         }
         _ => Err(WireError::Enumeration),
     }
+}
+
+/// Words to send: never empty, never cut, and nothing D-Bus cannot carry.
+fn valid_reply_text(text: &str) -> bool {
+    !text.trim().is_empty() && text.len() <= MAX_STRING_BYTES && !text.contains('\0')
 }
 
 fn decode_xembed_tray_command(

@@ -298,11 +298,7 @@ class _AppGroupRow extends StatelessWidget {
     final actions = [
       if (onAction != null)
         for (final action in notification.actions)
-          if (action.key != 'default')
-            (
-              label: action.label.isEmpty ? action.key : action.label,
-              onPressed: () => onAction(record, action.key),
-            ),
+          if (action.key != 'default') action,
     ];
     Widget row = Padding(
       padding: EdgeInsets.fromLTRB(
@@ -325,7 +321,21 @@ class _AppGroupRow extends StatelessWidget {
           ),
           if (actions.isNotEmpty) ...[
             SizedBox(height: visual(tokens.sectionSpacing)),
-            _NotificationWordActions(actions: actions),
+            _NotificationActions(
+              key: const ValueKey('actions'),
+              notification: notification,
+              mobile: true,
+              onAction: (key) => onAction!(record, key),
+              builder: (context, press) => _NotificationWordActions(
+                actions: [
+                  for (final action in actions)
+                    (
+                      label: action.label.isEmpty ? action.key : action.label,
+                      onPressed: () => press(action.key),
+                    ),
+                ],
+              ),
+            ),
           ],
         ],
       ),
