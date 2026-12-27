@@ -34,7 +34,7 @@ use smithay::wayland::xwayland_shell::{
     XWaylandShellCachedState, XWaylandShellHandler, XWaylandShellState,
 };
 use smithay::xwayland::xwm::settings::Value as XSettingValue;
-use smithay::xwayland::xwm::{Reorder, ResizeEdge, WmWindowProperty, XwmId};
+use smithay::xwayland::xwm::{Reorder, ResizeEdge, WmInputModel, WmWindowProperty, XwmId};
 use smithay::xwayland::{
     X11Surface, X11Wm, XWayland, XWaylandClientData, XWaylandEvent, XwmHandler,
 };
@@ -928,8 +928,8 @@ fn root_surface_for_x11(surface: &X11Surface) -> Option<WlSurface> {
     surface.wl_surface()
 }
 
-fn initial_map_activates(override_redirect: bool) -> bool {
-    !override_redirect
+fn initial_map_activates(override_redirect: bool, input_model: WmInputModel) -> bool {
+    !override_redirect && super::managed_window::x11_input_model_takes_focus(input_model)
 }
 
 fn constrain_x11_size_to_output(
@@ -979,6 +979,7 @@ fn map_x11_window(state: &mut RuntimeState, surface: X11Surface, override_redire
     }
 
     let geometry = surface.last_configure();
+    let activates = initial_map_activates(override_redirect, surface.input_model());
     let window = Window::new_x11_window(surface.clone());
     let (configured, restored_record) = {
         let frontend = state.frontend_mut();
@@ -1051,14 +1052,15 @@ fn map_x11_window(state: &mut RuntimeState, surface: X11Surface, override_redire
         // Override-redirect surfaces are client-owned popups. Mapping one may
         // raise it visually, but must not clear the managed owner's active
         // state or publish the popup itself as the active desktop window.
-        frontend.space.map_element(
-            window.clone(),
-            configured.loc,
-            initial_map_activates(override_redirect),
-        );
+        // Nor may a window that takes no input (ICCCM No Input model).
+        frontend
+            .space
+            .map_element(window.clone(), configured.loc, activates);
         frontend.update_window_output_membership(&window);
         if !override_redirect {
             frontend.announce_foreign_toplevel(&window);
+        }
+        if activates {
             for candidate in frontend.space.elements() {
                 let changed = candidate.set_activated(candidate == &window);
                 if changed && let Some(toplevel) = candidate.toplevel() {
@@ -1086,6 +1088,7 @@ fn map_x11_window(state: &mut RuntimeState, surface: X11Surface, override_redire
     if !override_redirect && let Err(error) = surface.configure(configured) {
         warn!(%error, window = surface.window_id(), "could not configure a new X11 window");
     }
+    let mut opened_away = None;
     if !override_redirect {
         // Publish the compositor's bounded geometry immediately. The game's
         // first buffer may still have virtual-desktop dimensions until it
@@ -1095,14 +1098,15 @@ fn map_x11_window(state: &mut RuntimeState, surface: X11Surface, override_redire
             .frontend_mut()
             .set_window_geometry_target(&window, configured);
         import_x11_above(state.frontend_mut(), &surface);
-        let opened_away = assign_x11_by_rule(state.frontend_mut(), &window);
+        opened_away = assign_x11_by_rule(state.frontend_mut(), &window);
         state.frontend_mut().reconcile_window_layout(&window);
         state.frontend_mut().configure_mobile_window(&window);
         if let Some((_, restored)) = restored_record {
             queue_restored_window_state(state, &window, restored, configured);
         }
         import_x11_client_state(state, &window, &surface);
-
+    }
+    if activates {
         let keyboard = state
             .frontend()
             .seat
@@ -1124,10 +1128,10 @@ fn map_x11_window(state: &mut RuntimeState, surface: X11Surface, override_redire
                 .pending
                 .push(PendingWindowEvent::Activated(window_id));
         }
-        // Last: a window opened on a hidden workspace gives the focus back.
-        if let Some(opened) = opened_away {
-            super::window_rules::settle(state, opened);
-        }
+    }
+    // Last: a window opened on a hidden workspace gives the focus back.
+    if let Some(opened) = opened_away {
+        super::window_rules::settle(state, opened);
     }
     state.scene_sync.mark_dirty();
     info!(
@@ -1982,7 +1986,7 @@ const fn x11_property_affects_scene(property: WmWindowProperty) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        ResourceDpiSlot, WmWindowProperty, initial_map_activates, with_resource_dpi,
+        ResourceDpiSlot, WmInputModel, WmWindowProperty, initial_map_activates, with_resource_dpi,
         x11_property_affects_scene,
     };
 
@@ -2024,7 +2028,10 @@ mod tests {
 
     #[test]
     fn override_redirect_mapping_does_not_take_activation() {
-        assert!(initial_map_activates(false));
-        assert!(!initial_map_activates(true));
+        assert!(initial_map_activates(false, WmInputModel::Passive));
+        assert!(!initial_map_activates(true, WmInputModel::Passive));
+        // ICCCM No Input model: WM_HINTS input false and no WM_TAKE_FOCUS.
+        assert!(!initial_map_activates(false, WmInputModel::None));
+        assert!(initial_map_activates(false, WmInputModel::GloballyActive));
     }
 }
