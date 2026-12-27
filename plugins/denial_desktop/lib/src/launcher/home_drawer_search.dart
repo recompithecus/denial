@@ -1,63 +1,49 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
+import 'package:denial_flutter_sdk/launcher.dart';
 
 import 'widgets/home_app_tile.dart';
 
-/// An app of the drawer with what a search reads of it, in lowercase.
+/// An app of the drawer with what a search reads of it.
 @immutable
 class DrawerApp {
   const DrawerApp({
     required this.item,
     required this.name,
-    this.metadata = '',
-    this.description = '',
+    required this.entry,
   });
 
   factory DrawerApp.of(BuildContext context, HomeGridItem item) {
     final desktop = item.app;
-    final local = item.localApp;
+    final name = HomeAppTile.nameOf(context, item);
     return DrawerApp(
       item: item,
-      name: HomeAppTile.nameOf(context, item).toLowerCase(),
-      metadata:
-          desktop?.searchableText ??
-          [
-            ?local?.id,
-            ...?local?.categoriesFor(context),
-          ].join(' ').toLowerCase(),
-      description: desktop?.description?.toLowerCase() ?? '',
+      name: name.toLowerCase(),
+      entry: LauncherSearchEntry(
+        name: name,
+        searchableText:
+            desktop?.searchableText ??
+            item.localApp?.searchableTextFor(context) ??
+            '',
+        description: desktop?.description ?? '',
+      ),
     );
   }
 
   final HomeGridItem item;
+
+  /// In lowercase: the drawer's order.
   final String name;
 
-  /// Its ID, categories and keywords, as the desktop launcher searches them.
-  final String metadata;
-  final String description;
-
-  /// How well the app answers [query], best first, or null when it does not:
-  /// its name starts with it, a word of its name does, its name contains it,
-  /// its categories or keywords do, its description does.
-  int? rank(String query) {
-    if (name.startsWith(query)) return 0;
-    if (name.contains(' $query')) return 1;
-    if (name.contains(query)) return 2;
-    if (metadata.contains(query)) return 3;
-    if (description.contains(query)) return 4;
-    return null;
-  }
+  /// What a search reads, as the desktop launcher reads it.
+  final LauncherSearchEntry entry;
 }
 
-/// What [query] finds in [apps], those it names first; equal answers keep the
-/// order of [apps]. An empty query finds them all.
-List<HomeGridItem> searchDrawerApps(List<DrawerApp> apps, String query) {
-  final wanted = query.trim().toLowerCase();
-  if (wanted.isEmpty) return [for (final app in apps) app.item];
-  final ranks = List.generate(5, (_) => <HomeGridItem>[]);
-  for (final app in apps) {
-    if (app.rank(wanted) case final rank?) ranks[rank].add(app.item);
-  }
-  return [for (final rank in ranks) ...rank];
-}
+/// What [query] finds in [apps], best first: the same apps in the same order
+/// as the desktop launcher finds ([LauncherSearchIndex]). An empty query
+/// finds them all.
+List<HomeGridItem> searchDrawerApps(List<DrawerApp> apps, String query) => [
+  for (final app in matchLauncherSearch(apps, (app) => app.entry, query))
+    app.item,
+];

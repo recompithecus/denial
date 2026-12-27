@@ -57,6 +57,7 @@ class HomePageEditor extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final l10n = context.l10n;
+    final look = context.shellTokens.home.editor;
     // Cards keep the grid's shape at about half the screen's height.
     final cardHeight = math.min(size.height * 0.46, 620.0);
     final cardWidth = cardHeight * geometry.width / geometry.pageHeight;
@@ -64,19 +65,24 @@ class HomePageEditor extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onDone,
       child: ColoredBox(
-        color: ShellMediaColors.darkness.withValues(alpha: 0.38),
+        color: ShellMediaColors.darkness.withValues(alpha: look.dim),
         child: Padding(
-          padding: EdgeInsets.only(top: padding.top + 56, bottom: 28),
+          padding: EdgeInsets.only(
+            top: padding.top + look.top,
+            bottom: look.bottom,
+          ),
           child: Column(
             children: [
               Expanded(
                 child: Center(
                   child: SizedBox(
-                    height: cardHeight + _HomePageCard.removeOverhang,
+                    height: cardHeight + _HomePageCard.overhangOf(context),
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: look.cardsInset,
+                      ),
                       children: [
                         for (var index = 0; index < pageCount; index++) ...[
                           _HomePageCard(
@@ -93,7 +99,7 @@ class HomePageEditor extends StatelessWidget {
                               page: index,
                             ),
                           ),
-                          const SizedBox(width: 24),
+                          SizedBox(width: look.cardGap),
                         ],
                         _HomePageCard(
                           size: Size(cardWidth, cardHeight),
@@ -102,12 +108,12 @@ class HomePageEditor extends StatelessWidget {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.add_rounded,
-                                  size: 48,
+                                  size: look.addGlyph,
                                   color: ShellMediaColors.lightForeground,
                                 ),
-                                const SizedBox(height: 10),
+                                SizedBox(height: look.addGap),
                                 Text(
                                   l10n.homeEditorAddPage,
                                   style: ShellText.cardTitle.copyWith(
@@ -123,7 +129,7 @@ class HomePageEditor extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: look.islandGap),
               _HomeEditorSettings(
                 drawer: drawer,
                 newAppsOnHome: newAppsOnHome,
@@ -183,9 +189,9 @@ class _HomePageCard extends StatelessWidget {
     this.onRemove,
   });
 
-  /// Room above a card for its remove button.
-  static const double removeOverhang = 22;
-  static const double _removeSize = 44;
+  /// Room above a card for its remove button: half the button.
+  static double overhangOf(BuildContext context) =>
+      context.shellTokens.home.editor.removeSize / 2;
 
   final Size size;
   final bool current;
@@ -196,7 +202,10 @@ class _HomePageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = ShellTheme.of(context).accentPalette;
-    final radius = context.shellTheme.borderRadius(28);
+    final look = context.shellTokens.home.editor;
+    final radius = context.shellTheme.borderRadius(look.cardRadius);
+    final removeOverhang = overhangOf(context);
+    final removeSize = look.removeSize;
     final onRemove = this.onRemove;
     return SizedBox(
       width: size.width,
@@ -215,26 +224,31 @@ class _HomePageCard extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: ShellMediaColors.lightForeground.withValues(
-                    alpha: 0.08,
+                    alpha: look.cardFill,
                   ),
                   borderRadius: radius,
                   border: Border.all(
                     color: current
                         ? accent.primary
                         : ShellMediaColors.lightForeground.withValues(
-                            alpha: 0.32,
+                            alpha: look.cardBorder,
                           ),
-                    width: current ? 2.5 : 1.5,
+                    width: current
+                        ? look.currentBorderWidth
+                        : look.cardBorderWidth,
                   ),
                 ),
-                child: Padding(padding: const EdgeInsets.all(14), child: child),
+                child: Padding(
+                  padding: EdgeInsets.all(look.cardPadding),
+                  child: child,
+                ),
               ),
             ),
           ),
           if (onRemove != null)
             Positioned(
-              top: removeOverhang - _removeSize / 2,
-              left: (size.width - _removeSize) / 2,
+              top: removeOverhang - removeSize / 2,
+              left: (size.width - removeSize) / 2,
               child: Semantics(
                 button: true,
                 label: context.l10n.homeEditorRemovePage,
@@ -242,8 +256,8 @@ class _HomePageCard extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
                   child: Container(
-                    width: _removeSize,
-                    height: _removeSize,
+                    width: removeSize,
+                    height: removeSize,
                     decoration: BoxDecoration(
                       color: context.shellColors.surfaceContainerHighest,
                       shape: BoxShape.circle,
@@ -251,7 +265,7 @@ class _HomePageCard extends StatelessWidget {
                     ),
                     child: Icon(
                       Icons.remove_rounded,
-                      size: 24,
+                      size: look.removeGlyph,
                       color: context.shellColors.panelText,
                     ),
                   ),
@@ -291,14 +305,15 @@ class _HomeEditorSettings extends StatelessWidget {
     final theme = ShellTheme.of(context);
     final accent = theme.accentPalette;
     final l10n = context.l10n;
-    final radius = BorderRadius.circular(32);
+    final look = theme.tokens.home.editor;
+    final radius = BorderRadius.circular(look.islandRadius);
     return GestureDetector(
       // Taps on the island stay on it.
       onTap: () {},
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: BoxConstraints(maxWidth: look.islandMaxWidth),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(horizontal: look.islandMargin),
           child: ShellBackdropBlur(
             separateChild: true,
             blur: theme.effectivePanelOpacity < 1.0,
@@ -310,7 +325,7 @@ class _HomeEditorSettings extends StatelessWidget {
                 border: Border.all(color: context.shellColors.hairline),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 10, 22, 18),
+                padding: look.islandPadding,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -343,7 +358,7 @@ class _HomeEditorSettings extends StatelessWidget {
                       detail: l10n.homeEditorWidgetsDetail,
                       onTap: onOpenWidgets,
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: look.doneGap),
                     Semantics(
                       button: true,
                       label: l10n.homeEditorDone,
@@ -352,11 +367,13 @@ class _HomeEditorSettings extends StatelessWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: onDone,
                         child: Container(
-                          height: 48,
+                          height: look.doneHeight,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: accent.primary,
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(
+                              look.doneHeight / 2,
+                            ),
                           ),
                           child: Text(
                             l10n.homeEditorDone,
@@ -397,6 +414,7 @@ class _HomeEditorSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = ShellTheme.of(context).accentPalette;
     final colors = context.shellColors;
+    final look = context.shellTokens.home.editor;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.tile;
@@ -409,7 +427,7 @@ class _HomeEditorSwitch extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(!value),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: EdgeInsets.symmetric(vertical: look.rowPadding),
           child: Row(
             children: [
               DecoratedBox(
@@ -418,15 +436,15 @@ class _HomeEditorSwitch extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: SizedBox.square(
-                  dimension: 40,
+                  dimension: look.rowPlate,
                   child: Icon(
                     icon,
-                    size: 21,
+                    size: look.rowGlyph,
                     color: value ? accent.onContainer : colors.panelText,
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: look.rowGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,29 +455,29 @@ class _HomeEditorSwitch extends StatelessWidget {
                         color: colors.panelText,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: look.lineGap),
                     Text(
                       detail,
-                      style: ShellText.base.copyWith(
-                        color: colors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: ShellText.base
+                          .merge(look.detail)
+                          .copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: look.rowGap),
               AnimatedContainer(
                 duration: duration,
                 curve: Motion.md3EmphasizedDecelerate,
-                width: 52,
-                height: 32,
-                padding: const EdgeInsets.all(4),
+                width: look.switchSize.width,
+                height: look.switchSize.height,
+                padding: EdgeInsets.all(look.switchPadding),
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 decoration: BoxDecoration(
                   color: value ? accent.primary : colors.chip,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(
+                    look.switchSize.height / 2,
+                  ),
                   border: Border.all(
                     color: value ? accent.primary : colors.hairline,
                   ),
@@ -469,7 +487,7 @@ class _HomeEditorSwitch extends StatelessWidget {
                     color: value ? accent.onPrimary : colors.panelText,
                     shape: BoxShape.circle,
                   ),
-                  child: const SizedBox.square(dimension: 22),
+                  child: SizedBox.square(dimension: look.knob),
                 ),
               ),
             ],
@@ -496,6 +514,7 @@ class _HomeEditorAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
+    final look = context.shellTokens.home.editor;
     return Semantics(
       button: true,
       label: label,
@@ -505,7 +524,7 @@ class _HomeEditorAction extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: EdgeInsets.symmetric(vertical: look.rowPadding),
           child: Row(
             children: [
               DecoratedBox(
@@ -514,11 +533,15 @@ class _HomeEditorAction extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: SizedBox.square(
-                  dimension: 40,
-                  child: Icon(icon, size: 21, color: colors.panelText),
+                  dimension: look.rowPlate,
+                  child: Icon(
+                    icon,
+                    size: look.rowGlyph,
+                    color: colors.panelText,
+                  ),
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: look.rowGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -529,22 +552,20 @@ class _HomeEditorAction extends StatelessWidget {
                         color: colors.panelText,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: look.lineGap),
                     Text(
                       detail,
-                      style: ShellText.base.copyWith(
-                        color: colors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: ShellText.base
+                          .merge(look.detail)
+                          .copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: look.rowGap),
               Icon(
                 Icons.chevron_right_rounded,
-                size: 22,
+                size: look.chevron,
                 color: colors.textSecondary,
               ),
             ],

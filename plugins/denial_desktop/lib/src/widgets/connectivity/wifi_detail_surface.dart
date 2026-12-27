@@ -20,6 +20,8 @@ import '../network_sign_in_binding.dart';
 import 'connection_prompt.dart';
 import 'mobile_connection_dialog.dart';
 
+import 'package:denial_desktop/src/widgets/shell_closing.dart';
+
 part 'wifi_detail_controls.dart';
 part 'wifi_network_list.dart';
 
@@ -292,10 +294,14 @@ class _WifiDetailSurfaceState extends ConsumerState<WifiDetailSurface> {
                             onPressed: controller.scan,
                           ),
                           const SizedBox(width: 7),
-                          _WifiIconButton(
+                          ShellCloseControl(
                             label: l10n.wifiCloseDetails,
-                            icon: Icons.close_rounded,
                             onPressed: widget.onClose,
+                            mark: _WifiIconButton(
+                              label: l10n.wifiCloseDetails,
+                              icon: Icons.close_rounded,
+                              onPressed: widget.onClose,
+                            ),
                           ),
                         ],
                       ),

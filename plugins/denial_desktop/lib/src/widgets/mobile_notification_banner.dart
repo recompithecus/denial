@@ -121,7 +121,7 @@ class _MobileBannerViewState extends State<_MobileBannerView> {
   Widget build(BuildContext context) {
     final notification = widget.notification;
     final padding = MediaQuery.viewPaddingOf(context);
-    final top = padding.top + ReferenceShellMetrics.statusBarHeight + 8;
+    final top = MobileUiMetrics.belowStatusBar(context) + 8;
     final duration =
         MediaQuery.disableAnimationsOf(context) ||
             widget.previewMode == NotificationPreviewMode.hidden
@@ -172,14 +172,26 @@ class _MobileBannerViewState extends State<_MobileBannerView> {
             : Padding(
                 key: ValueKey(notification.id),
                 padding: EdgeInsets.fromLTRB(
-                  padding.left + MobileNotificationCard.horizontalMargin,
+                  padding.left +
+                      MobileNotificationMetrics.of(context).horizontalMargin,
                   top,
-                  padding.right + MobileNotificationCard.horizontalMargin,
+                  padding.right +
+                      MobileNotificationMetrics.of(context).horizontalMargin,
                   12,
                 ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: _card(notification),
+                // A wide screen centres the banner at its widest.
+                child: Align(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MobileNotificationMetrics.of(context)
+                          .bannerMaxWidth,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: _card(notification),
+                    ),
+                  ),
                 ),
               ),
       ),
@@ -282,7 +294,15 @@ class _MobileBannerCardState extends ConsumerState<_MobileBannerCard> {
             notification: notification,
             interactive: interactive,
             announce: true,
+            floating: true,
+            // "Hide" hides it and leaves it in the list; a swipe aside clears.
+            onHide: interactive
+                ? () => controller.hideBanner(notification.id)
+                : null,
             previewMode: widget.previewMode,
+            onDismiss: interactive
+                ? () => controller.dismiss(notification.id)
+                : null,
             onDefaultAction: interactive
                 ? () => openNotification(ref, notification.id)
                 : null,
