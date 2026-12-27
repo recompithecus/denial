@@ -104,11 +104,13 @@ abstract final class ShadeHeaderClock {
 
   /// The room the grown clock and the date have in a shade [width] logical
   /// pixels wide: up to the buttons at the end of the block, or in columns to
-  /// the end of their own column, as the buttons are in the other one.
+  /// the end of their own column, as the buttons are in the other one. A theme
+  /// may size the buttons: [actionsWidth] is how wide they are together.
   static double roomFor(
     double width, {
     required double scale,
     required bool columns,
+    double actionsWidth = ShadeHeaderClock.actionsWidth,
   }) {
     final end = columns
         ? math.min(
