@@ -30,6 +30,8 @@ export 'src/theme/shell_notification_tokens.dart'
         ShellNotificationMeta,
         ShellNotificationTokens;
 export 'src/theme/shell_radius_scale.dart' show ShellRadiusScale;
+export 'src/theme/shell_recents_tokens.dart'
+    show ShellRecentsLoad, ShellRecentsTokens;
 export 'src/theme/shell_press_state.dart' show ShellPressState;
 export 'src/theme/shell_shade_tokens.dart' show ShellShadeTokens;
 export 'src/theme/shell_space_scale.dart' show ShellSpace, ShellSpaceScale;
