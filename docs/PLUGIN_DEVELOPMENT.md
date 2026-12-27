@@ -892,6 +892,42 @@ plugin can be selected at a time; without one the desktop draws its own border.
 
 `denial_window_frames` in the plugin collection is a complete example.
 
+## Contribute a theme
+
+A plugin that provides `ShellThemeContribution` adds a look the user can pick
+by its id in `appearance.theme`. The theme is a `ShellDesignTokens`: the type
+scale and its two weights, the spacing unit, the radii and how a nested shape
+derives its radius, whether surface tiers are opaque, how highlights, pressed
+and on states look, and the motion. The user's own settings (colours, accent,
+roundness, opacity, font) still apply on top of it.
+
+```dart
+@Provides(ShellThemeContribution)
+final class QuietTheme implements ShellThemeContribution {
+  const QuietTheme();
+
+  @override
+  ShellDesignTokens get tokens => quiet;
+}
+
+const quiet = ShellDesignTokens(
+  id: 'quiet',
+  fontFamily: 'Inter',
+  states: ShellStateStyle(opaqueTiers: true, inFlowOutlines: false),
+);
+```
+
+Declare it in `pubspec.yaml` as
+`package:denial_flutter_sdk/themes.dart#ShellThemeContribution`. Any number
+can be compiled in. `denial`, Denial's own look, is always there and cannot be
+replaced; an id the build lacks shows it and is logged once. Return the same
+tokens every time: the theme is compared by identity.
+
+Widgets read the tokens through `context.shellTokens`, and
+`ShellThemeData.type`, `space`, `baseRadius`, `highlightInset` and `surface`
+resolve them for the surface's `ShellDensity` (touch on the phone, pointer on
+the desk).
+
 ## Change how the shell looks
 
 The shell asks a theme engine how some of its parts look and move, so a plugin

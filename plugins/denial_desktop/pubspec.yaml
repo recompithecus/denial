@@ -82,6 +82,10 @@ denial_plugin:
     label: Window frame
     min: 0
     max: 1
+  - contract: package:denial_flutter_sdk/themes.dart#ShellThemeContribution
+    label: Themes
+    min: 0
+    max: null
   - contract: package:denial_flutter_sdk/theme_engine.dart#ShellThemeEngine
     label: Theme engine
     min: 0
