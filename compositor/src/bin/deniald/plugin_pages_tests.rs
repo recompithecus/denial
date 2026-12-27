@@ -44,7 +44,7 @@ fn a_press_names_a_page_a_row_a_button_and_one_request() {
 #[test]
 fn only_a_whole_press_reaches_the_compositor() {
     // No room in the queue: what gets that far is answered with "busy".
-    let (events, _queue) = channel::sync_channel(1);
+    let (events, _queue) = channel::sync_channel(0);
     let code = |params| act(7, params, &events)["error"]["code"].clone();
     assert_eq!(code(params(|_| {})), "busy");
     assert_eq!(
