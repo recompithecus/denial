@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart'
     show CircularProgressIndicator, Icons;
@@ -25,6 +26,8 @@ import '../mobile/mobile_application_scene.dart'
     show mobileWallpaperGlassProvider;
 import 'fingerprint_text.dart';
 import 'first_user_account.dart';
+
+part 'setup_recovery_key.dart';
 
 /// The device's first start: before it has a person's account, the shell
 /// shows this over everything instead of its lock screen and home, and asks
@@ -91,6 +94,8 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
   final _deviceName = TextEditingController();
   final _zoneSearch = TextEditingController();
 
+  FirstUserSystem get _system => ref.read(firstUserSystemProvider);
+
   var _step = _Step.language;
 
   /// The last step change went forward: the pages slide in from the right.
@@ -148,6 +153,37 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
 
   /// The recovery key made at its step, shown until the person goes on.
   String? _recoveryKey;
+  final _keyPage = GlobalKey<_RecoveryKeyPageState>();
+
+  /// Every group of it has been on the screen; null before its first frame.
+  bool? _keyRead;
+
+  /// The next group nobody has seen is further up.
+  var _keyBack = false;
+
+  /// Runs while the end of the key has only just come: a second tap on the
+  /// button that showed it must not leave the page, which never comes back.
+  Timer? _keyTurned;
+
+  void _keyLooked({required bool read, required bool back}) {
+    if (_keyRead == true || (read == _keyRead && back == _keyBack)) return;
+    if (read && _keyRead == false) {
+      _keyTurned = Timer(const Duration(milliseconds: 700), () {});
+    }
+    setState(() {
+      _keyRead = read;
+      _keyBack = back;
+    });
+  }
+
+  /// On in the key, and off its page only once all of it was on the screen.
+  void _keyPressed() {
+    if (_keyRead != true) {
+      _keyPage.currentState?.showRest();
+    } else if (!(_keyTurned?.isActive ?? false)) {
+      unawaited(_goOn());
+    }
+  }
 
   /// The fingerprint step's session, opened by the PIN set a step before,
   /// which stays here to open it again when it expires.
@@ -205,6 +241,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     ]) {
       field.dispose();
     }
+    _keyTurned?.cancel();
     _fingerprints?.dispose();
     super.dispose();
   }
@@ -368,7 +405,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
         return;
       case _Step.recovery:
-        unawaited(_recoveryKey == null ? _makeRecoveryKey() : _goOn());
+        _recoveryKey == null ? unawaited(_makeRecoveryKey()) : _keyPressed();
         return;
       case _Step.fingerprint:
         unawaited(_start());
@@ -390,7 +427,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _busy = true;
       _error = null;
     });
-    if (_zone.isNotEmpty) await setFirstUserZone(widget.helper, _zone);
+    if (_zone.isNotEmpty) await _system.setZone(widget.helper, _zone);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -406,7 +443,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _error = null;
     });
     final pin = _pinChosen;
-    final result = await makeFirstUser(
+    final result = await _system.make(
       widget.helper,
       FirstUserAccount(
         username: _username.text,
@@ -463,7 +500,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _busy = true;
       _error = null;
     });
-    final result = await encryptFirstUser(
+    final result = await _system.encrypt(
       widget.helper,
       _accountPin,
       withoutTrustZone: _pinAloneAccepted,
@@ -512,7 +549,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _busy = true;
       _error = null;
     });
-    final made = await makeRecoveryKey(widget.helper);
+    final made = await _system.recoveryKey(widget.helper);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -531,7 +568,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     if (_fingerprintOffered && pin.isNotEmpty) {
       _fingerprintPin = pin;
       ref.read(hapticsServiceProvider).prewarm();
-      _fingerprints = firstUserFingerprints(widget.helper)
+      _fingerprints = _system.fingerprints(widget.helper)
         ..addListener(_fingerprintChanged)
         ..authenticate(pin);
       setState(() {
@@ -562,7 +599,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       _error = null;
       _starting = true;
     });
-    final failure = await startFirstUser(widget.helper);
+    final failure = await _system.start(widget.helper);
     if (!mounted || failure == null) return;
     setState(() {
       _busy = false;
@@ -633,14 +670,19 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _Header(
-                                  current: route.indexOf(_step),
-                                  count: route.length,
-                                  backLabel: context.l10n.setupBack,
-                                  showBack: _step.index > 0 && !_accountMade,
-                                  onBack: _busy ? null : _back,
-                                ),
-                                const SizedBox(height: 28),
+                                // The lowest screens keep the room for the key.
+                                if (_recoveryKey == null ||
+                                    MediaQuery.sizeOf(context).height >=
+                                        300) ...[
+                                  _Header(
+                                    current: route.indexOf(_step),
+                                    count: route.length,
+                                    backLabel: context.l10n.setupBack,
+                                    showBack: _step.index > 0 && !_accountMade,
+                                    onBack: _busy ? null : _back,
+                                  ),
+                                  const SizedBox(height: 28),
+                                ],
                                 Expanded(child: _pages(context, animate)),
                                 if (_error case final error?) ...[
                                   const SizedBox(height: 14),
@@ -771,7 +813,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       ),
     };
     final welcome = _step == _Step.language;
-    return Column(
+    final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (welcome)
@@ -810,6 +852,20 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
             ),
           ),
         ],
+      ],
+    );
+    if (_recoveryKey case final key? when _step == _Step.recovery) {
+      return _RecoveryKeyPage(
+        key: _keyPage,
+        head: head,
+        digits: key,
+        onLook: _keyLooked,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
         const SizedBox(height: 28),
         Expanded(child: _content(context)),
       ],
@@ -845,10 +901,17 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
       case _Step.recovery:
         return _SetupButton(
-          label: l10n.setupRecoveryDone,
+          label: _keyRead == true
+              ? l10n.setupRecoveryDone
+              : l10n.setupRecoveryRest,
+          icon: _keyRead == true
+              ? null
+              : _keyBack
+              ? Icons.arrow_upward_rounded
+              : Icons.arrow_downward_rounded,
           primary: true,
-          busy: _busy,
-          onPressed: _busy ? null : _goOn,
+          busy: _busy || _keyRead == null,
+          onPressed: _busy || _keyRead == null ? null : _keyPressed,
         );
       default:
     }
@@ -1004,10 +1067,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       case _Step.encryption:
         return const SizedBox.shrink();
       case _Step.recovery:
-        return switch (_recoveryKey) {
-          final key? => _RecoveryKey(key),
-          null => const SizedBox.shrink(),
-        };
+        return const SizedBox.shrink();
       case _Step.fingerprint:
         return _fingerprintContent(context);
     }
@@ -1503,12 +1563,19 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The recovery key's eight groups of six digits, two to a line, on an
-/// island; never selectable, so no copy of it stays on the device.
+/// The recovery key's eight groups of six digits, two to a line where they
+/// fit, on an island; never selectable, so no copy of it stays on the device.
 class _RecoveryKey extends StatelessWidget {
-  const _RecoveryKey(this.digits);
+  const _RecoveryKey(this.digits, {required this.keys});
+
+  /// The digits to the island's end, one line to the next, and the foot of a
+  /// line, where a digit has nothing.
+  static const double inset = 18, gap = 10, foot = 4;
 
   final String digits;
+
+  /// One for each group: where it is.
+  final List<GlobalKey> keys;
 
   @override
   Widget build(BuildContext context) {
@@ -1521,25 +1588,30 @@ class _RecoveryKey extends StatelessWidget {
       letterSpacing: 2,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    Widget group(int index) => FittedBox(
+      key: keys[index],
+      fit: BoxFit.scaleDown,
+      child: Text(groups[index], softWrap: false, style: style),
+    );
     return Align(
       alignment: Alignment.topCenter,
       child: _Island(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: inset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var line = 0; line < groups.length; line += 2)
                 Padding(
-                  padding: EdgeInsets.only(top: line == 0 ? 0 : 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  padding: EdgeInsets.only(top: line == 0 ? 0 : gap),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 24,
+                    runSpacing: gap,
                     children: [
-                      Text(groups[line], style: style),
-                      if (line + 1 < groups.length) ...[
-                        const SizedBox(width: 24),
-                        Text(groups[line + 1], style: style),
-                      ],
+                      group(line),
+                      if (line + 1 < groups.length) group(line + 1),
                     ],
                   ),
                 ),
@@ -1985,6 +2057,7 @@ class _SetupButton extends StatelessWidget {
   const _SetupButton({
     required this.label,
     required this.onPressed,
+    this.icon,
     this.primary = false,
     this.busy = false,
   });
@@ -1993,6 +2066,9 @@ class _SetupButton extends StatelessWidget {
   static const double height = 56;
 
   final String label;
+
+  /// Before the label.
+  final IconData? icon;
   final VoidCallback? onPressed;
 
   /// The step's way forward, on the accent; otherwise a smoke pill.
@@ -2051,14 +2127,28 @@ class _SetupButton extends StatelessWidget {
                             color: foreground,
                           ),
                         )
-                      : Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ShellText.cardTitle.copyWith(
-                            color: foreground,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                      // The label is the button's own already.
+                      : ExcludeSemantics(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (icon case final icon?) ...[
+                                Icon(icon, size: 20, color: foreground),
+                                const SizedBox(width: 8),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ShellText.cardTitle.copyWith(
+                                    color: foreground,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                 ),
