@@ -17,6 +17,8 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../main_output_centered_surface.dart';
 
+import 'package:denial_desktop/src/widgets/shell_closing.dart';
+
 void showPowerSessionSurface(WidgetRef ref) {
   unawaited(ref.read(sessionPowerProvider.notifier).refresh());
   ref
@@ -227,10 +229,14 @@ class _PowerHeader extends StatelessWidget {
           onPressed: onRefresh,
         ),
         const SizedBox(width: 7),
-        _PowerIconButton(
+        ShellCloseControl(
           label: l10n.powerSessionClose,
-          icon: Icons.close_rounded,
           onPressed: onClose,
+          mark: _PowerIconButton(
+            label: l10n.powerSessionClose,
+            icon: Icons.close_rounded,
+            onPressed: onClose,
+          ),
         ),
       ],
     );
