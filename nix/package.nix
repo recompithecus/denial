@@ -89,7 +89,6 @@ let
       "plugins/denial_launcher"
       "plugins/denial_clock"
       "plugins/denial_pets"
-      "plugins/denial_quota"
       "protocol"
     ];
     sourceLockHash = builtins.hashFile "sha256" (src.origSrc + "/dart_shell/pubspec.lock");
@@ -114,7 +113,6 @@ let
       "plugins/denial_launcher"
       "plugins/denial_clock"
       "plugins/denial_pets"
-      "plugins/denial_quota"
       "plugins/builtins.yaml"
       "protocol/generated/dart"
       "compositor/core/src/lib.rs"

@@ -10,5 +10,3 @@ plugins:
     default: true
   - path: denial_pets
     default: true
-  - path: denial_quota
-    default: true

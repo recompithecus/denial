@@ -3,7 +3,6 @@ import 'package:denial_desktop/denial_desktop.dart';
 import 'package:denial_flutter_sdk/shell.dart';
 import 'package:denial_launcher/denial_launcher.dart';
 import 'package:denial_pets/denial_pets.dart';
-import 'package:denial_quota/denial_quota.dart';
 import 'package:denial_top_bar/denial_top_bar.dart';
 
 Future<void> main() async {
@@ -13,8 +12,6 @@ Future<void> main() async {
       workAreas: [TopBarWorkArea()],
       launcher: LauncherPlugin(),
       actions: [OpenApplicationsAction()],
-      quickTiles: [QuotaTile()],
-      settingsPages: [QuotaSettingsPage()],
       petHolds: PerchHolds(),
       petShadows: ContactShadows(),
     ).createShell(),
