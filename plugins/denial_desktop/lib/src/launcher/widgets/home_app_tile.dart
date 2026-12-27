@@ -15,6 +15,7 @@ class HomeAppTile extends StatelessWidget {
   const HomeAppTile({
     super.key,
     required this.item,
+    required this.iconSize,
     required this.labelSize,
     this.merging = false,
     this.iconHidden = false,
@@ -23,6 +24,9 @@ class HomeAppTile extends StatelessWidget {
   });
 
   final HomeGridItem item;
+
+  /// The size of its icon, centered in [HomeTileMetrics.iconBox].
+  final double iconSize;
 
   /// The text size of its name.
   final double labelSize;
@@ -55,14 +59,22 @@ class HomeAppTile extends StatelessWidget {
   ];
 
   /// An icon's name: the theme's label in light ink, over its shadow; the
-  /// user's label size applies on top. Inside a [HomeTileLabelScope], the
-  /// scope's style.
-  static TextStyle labelStyleOf(BuildContext context) =>
-      HomeTileLabelScope.maybeOf(context) ??
-      context.shellTokens.home.label.copyWith(
-        color: ShellMediaColors.lightForeground,
-        shadows: labelShadowsOf(context),
-      );
+  /// user's label size applies on top. On a [HomeTileGround] the light ink
+  /// cannot be read on, another without one. Inside a [HomeTileLabelScope],
+  /// the scope's style.
+  static TextStyle labelStyleOf(BuildContext context) {
+    final scoped = HomeTileLabelScope.maybeOf(context);
+    if (scoped != null) return scoped;
+    const light = ShellMediaColors.lightForeground;
+    final ground = HomeTileGround.maybeOf(context);
+    final ink = ground == null
+        ? light
+        : context.shellTheme.inkOn(light, [ground]);
+    return context.shellTokens.home.label.copyWith(
+      color: ink,
+      shadows: ink == light ? labelShadowsOf(context) : const [],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,10 +95,11 @@ class HomeAppTile extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (allowMerge && item.isApp) _MergePlate(visible: merging),
+                if (allowMerge && item.isApp)
+                  _MergePlate(visible: merging, iconSize: iconSize),
                 if (!iconHidden)
                   SizedBox.square(
-                    dimension: HomeTileMetrics.icon,
+                    dimension: iconSize,
                     child: allowMerge && item.isFolder
                         ? AnimatedScale(
                             // A folder about to take an app swells to receive it.
@@ -146,11 +159,26 @@ class HomeTileLabelScope extends InheritedWidget {
       style != oldWidget.style;
 }
 
+/// The colour the tiles below lie on, where that is a theme's and not the
+/// wallpaper: a theme may give its dark sheet any.
+class HomeTileGround extends InheritedWidget {
+  const HomeTileGround({super.key, required this.color, required super.child});
+
+  final Color color;
+
+  static Color? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomeTileGround>()?.color;
+
+  @override
+  bool updateShouldNotify(HomeTileGround oldWidget) => color != oldWidget.color;
+}
+
 /// The folder plate that grows behind an app a dragged app rests on.
 class _MergePlate extends StatelessWidget {
-  const _MergePlate({required this.visible});
+  const _MergePlate({required this.visible, required this.iconSize});
 
   final bool visible;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -161,9 +189,9 @@ class _MergePlate extends StatelessWidget {
         scale: visible ? 1 : 0.86,
         duration: Motion.scaled(const Duration(milliseconds: 200)),
         curve: Curves.easeOutBack,
-        child: const SizedBox.square(
-          dimension: HomeTileMetrics.icon * 1.18,
-          child: HomeFolderPlate(),
+        child: SizedBox.square(
+          dimension: iconSize * 1.18,
+          child: const HomeFolderPlate(),
         ),
       ),
     );

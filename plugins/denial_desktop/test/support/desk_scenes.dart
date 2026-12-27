@@ -1,13 +1,14 @@
 // The desk's floating surfaces, and the phone's popups the phone scenes
 // leave out, as scenes for pumpSurface: over a wallpaper of two tones, so
 // that an outline, a shadow and see-through fills show.
+import 'dart:async';
+
 import 'package:denial_desktop/src/desktop/desktop_app_menu.dart';
+import 'package:denial_desktop/src/desktop/desktop_app_menu_extras.dart';
 import 'package:denial_desktop/src/desktop/desktop_audio_device_dropdown.dart';
 import 'package:denial_desktop/src/desktop/desktop_dashboard.dart';
 import 'package:denial_desktop/src/desktop/system_tray_module.dart';
 import 'package:denial_desktop/src/launcher/app_menu_actions.dart';
-import 'package:denial_desktop/src/launcher/app_menu_style.dart';
-import 'package:denial_desktop/src/launcher/widgets/app_menu_panel.dart';
 import 'package:denial_desktop/src/launcher/widgets/app_undo_bar.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/system_level_hud.dart';
@@ -24,6 +25,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MenuItemButton;
 
 import 'surface_scenes.dart';
 
@@ -246,52 +248,25 @@ final List<({SurfaceScene scene, Size size})> deskScenes = [
     scene: (
       name: 'app-menu',
       overrides: _none,
-      build: (size, props) =>
-          _over(ShellDensity.pointer, const SizedBox.expand()),
+      build: (size, props) => _over(ShellDensity.pointer, const _AppMenu()),
       then: (tester, size, props) async {
-        await tester.runAsync(
-          () => showDesktopAppMenu(
-            _ref,
-            app: _app,
-            name: 'Firefox',
-            position: const Offset(300, 200),
-            undo: ValueNotifier<AppUndo?>(null),
-            onDismissLauncher: () {},
-          ),
+        var opened = false;
+        unawaited(
+          tester
+              .state<_AppMenuState>(find.byType(_AppMenu))
+              .open(const Offset(300, 200))
+              .whenComplete(() => opened = true),
         );
+        // It reads the app's files, then waits for a frame.
+        for (var turn = 0; !opened && turn < 100; turn++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(opened, isTrue);
         await _settle(tester);
-        await _hover(
-          tester,
-          find
-              .descendant(
-                of: find.byType(AppMenuPanel),
-                matching: find.byType(MouseRegion),
-              )
-              .first,
-        );
-      },
-    ),
-  ),
-  (
-    size: surfacePortrait,
-    scene: (
-      name: 'app-menu-touch',
-      overrides: _none,
-      build: (size, props) =>
-          _over(ShellDensity.touch, const SizedBox.expand()),
-      then: (tester, size, props) async {
-        await tester.runAsync(
-          () => showDesktopAppMenu(
-            _ref,
-            app: _app,
-            name: 'Firefox',
-            position: const Offset(100, 200),
-            undo: ValueNotifier<AppUndo?>(null),
-            onDismissLauncher: () {},
-            metrics: AppMenuMetrics.phone,
-          ),
-        );
-        await _settle(tester);
+        await _hover(tester, find.byType(MenuItemButton).first);
       },
     ),
   ),
@@ -402,3 +377,33 @@ final List<({SurfaceScene scene, Size size})> deskScenes = [
 final _undone = ValueNotifier<AppUndo?>(
   AppUndo('Firefox hidden from home', onUndo: () {}),
 );
+
+/// The launcher's app menu with what this shell adds to it, as
+/// DesktopPanelOverlay holds it.
+class _AppMenu extends ConsumerStatefulWidget {
+  const _AppMenu();
+
+  @override
+  ConsumerState<_AppMenu> createState() => _AppMenuState();
+}
+
+class _AppMenuState extends ConsumerState<_AppMenu> {
+  final _menu = GlobalKey<DesktopAppMenuState>();
+  late final _extras = DesktopAppMenuExtras(ref, onLeave: () {});
+
+  Future<void> open(Offset position) async {
+    await _extras.load(_app);
+    await _menu.currentState!.open(_app, position);
+  }
+
+  @override
+  Widget build(BuildContext context) => ShellCheckedControls(
+    child: DesktopAppMenu(
+      key: _menu,
+      onLaunchAction: (_, _) {},
+      onOpenAppInfo: (_) {},
+      onClosed: () {},
+      extraRows: _extras.rows,
+    ),
+  );
+}

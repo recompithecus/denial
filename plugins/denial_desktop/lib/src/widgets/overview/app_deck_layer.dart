@@ -45,6 +45,7 @@ class AppDeckLayer extends StatefulWidget {
     required this.cards,
     this.windowsOver = const <int, List<DenialWindow>>{},
     this.sceneOrigin = Offset.zero,
+    required this.homeIconSize,
     required this.recents,
     this.backdrop,
     required this.onPresentationChanged,
@@ -76,6 +77,9 @@ class AppDeckLayer extends StatefulWidget {
 
   /// Phone scene origin in compositor atlas coordinates (zero unless beside a desk).
   final Offset sceneOrigin;
+
+  /// The size of the home icons the cards grow from.
+  final double homeIconSize;
 
   /// Recents is open or opening, and takes touches.
   final bool recents;
@@ -226,6 +230,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
       windowRadius: theme.windowRadius,
       switchRadius: theme.scaledRadius(18),
       ltr: Directionality.of(context) == TextDirection.ltr,
+      homeIconSize: widget.homeIconSize,
       room: recentsCardRoom(
         context,
         size: size,
@@ -252,6 +257,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
       oldWidget.deck.removeListener(_update);
       widget.deck.addListener(_update);
     }
+    if (widget.homeIconSize != oldWidget.homeIconSize) _syncGeometry();
     final cardsChanged = !identical(widget.cards, oldWidget.cards);
     if (cardsChanged) _indexCards();
     if (!widget.recents) {
@@ -1390,6 +1396,7 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
   @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
+    final accent = context.shellTheme.focusLine;
     final listenable = Listenable.merge([
       _joinRect,
       _joinFade,
@@ -1411,49 +1418,41 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
               if (joinAlpha > 0.005 && !_joinRect.value.isEmpty)
                 Positioned.fromRect(
                   rect: _joinRect.value,
-                  child: Opacity(
-                    opacity: joinAlpha,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: context.shellTheme.focusLine.withValues(
-                          alpha: 0.24,
-                        ),
-                        borderRadius: BorderRadius.circular(
-                          math.max(12.0, widget.cardRadius * 0.72),
-                        ),
-                        border: Border.all(
-                          color: context.shellTheme.focusLine.withValues(
-                            alpha: 0.92,
-                          ),
-                          width: 2.5,
-                        ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.24 * joinAlpha),
+                      borderRadius: BorderRadius.circular(
+                        math.max(12.0, widget.cardRadius * 0.72),
                       ),
-                      child: Center(
-                        child: Transform.scale(
-                          scale: lerpDouble(0.82, 1.0, joinAlpha)!,
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHigh.withValues(
-                                alpha: 0.88,
-                              ),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: context.shellTheme.focusLine.withValues(
-                                  alpha: 0.75,
-                                ),
-                                width: 1.5,
-                              ),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.92 * joinAlpha),
+                        width: 2.5,
+                      ),
+                    ),
+                    child: Center(
+                      child: Transform.scale(
+                        scale: lerpDouble(0.82, 1.0, joinAlpha)!,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHigh.withValues(
+                              alpha: 0.88 * joinAlpha,
                             ),
-                            child: ShellIcon(
-                              _joinDirection == DenialSplitDirection.left ||
-                                      _joinDirection ==
-                                          DenialSplitDirection.right
-                                  ? Icons.vertical_split_rounded
-                                  : Icons.horizontal_split_rounded,
-                              size: 22,
-                              color: colors.textPrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.75 * joinAlpha),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: ShellIcon(
+                            _joinDirection == DenialSplitDirection.left ||
+                                    _joinDirection == DenialSplitDirection.right
+                                ? Icons.vertical_split_rounded
+                                : Icons.horizontal_split_rounded,
+                            size: 22,
+                            color: colors.textPrimary.withValues(
+                              alpha: colors.textPrimary.a * joinAlpha,
                             ),
                           ),
                         ),
@@ -1467,22 +1466,17 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                   top: _barTop + 16.0,
                   width: 6.0,
                   height: math.max(32.0, _barHeight - 32.0),
-                  child: Opacity(
-                    opacity: barAlpha,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: context.shellTheme.focusLine,
-                        borderRadius: BorderRadius.circular(3.0),
-                        boxShadow: [
-                          BoxShadow(
-                            color: context.shellTheme.focusLine.withValues(
-                              alpha: 0.65,
-                            ),
-                            blurRadius: 12.0,
-                            spreadRadius: 1.0,
-                          ),
-                        ],
-                      ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: accent.a * barAlpha),
+                      borderRadius: BorderRadius.circular(3.0),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.65 * barAlpha),
+                          blurRadius: 12.0,
+                          spreadRadius: 1.0,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1519,7 +1513,7 @@ class _RecentsDraggedPreviewState extends State<_RecentsDraggedPreview>
     with SingleTickerProviderStateMixin {
   late final motor.SingleMotionController _pickup =
       motor.SingleMotionController(
-        motion: ShellSprings.appOpen,
+        motion: ShellSprings.cardPickup,
         vsync: this,
         initialValue: 0.0,
       );
@@ -2146,22 +2140,18 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
               child: CompositedTranslation(
                 translation: _pose.label,
                 devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                child: FadeTransition(
+                child: OverviewCardLabel(
+                  window: card.primaryWindow,
+                  splitWindows: card.isSplit
+                      ? card.windows
+                      : const <DenialWindow>[],
+                  trailingSpace: onMoveToDesk == null
+                      ? 0
+                      : _MoveToDeskButton.size + OverviewCardLabel.gap,
                   opacity: labelOpacity,
-                  child: Opacity(
-                    opacity: widget.hiddenByDropFlight
-                        ? 0.0
-                        : (widget.dimmedSource ? 0.35 : 1.0),
-                    child: OverviewCardLabel(
-                      window: card.primaryWindow,
-                      splitWindows: card.isSplit
-                          ? card.windows
-                          : const <DenialWindow>[],
-                      trailingSpace: onMoveToDesk == null
-                          ? 0
-                          : _MoveToDeskButton.size + OverviewCardLabel.gap,
-                    ),
-                  ),
+                  opacityMultiplier: widget.hiddenByDropFlight
+                      ? 0.0
+                      : (widget.dimmedSource ? 0.35 : 1.0),
                 ),
               ),
             ),
@@ -2191,15 +2181,13 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
                     top: 0,
                     width: widget.labelWidth,
                     height: OverviewCardLabel.height,
-                    child: FadeTransition(
-                      opacity: labelOpacity,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: _MoveToDeskButton(
-                          onTap: () {
-                            if (!_leaving) onMoveToDesk(card.primaryWindow);
-                          },
-                        ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _MoveToDeskButton(
+                        opacity: labelOpacity,
+                        onTap: () {
+                          if (!_leaving) onMoveToDesk(card.primaryWindow);
+                        },
                       ),
                     ),
                   ),
@@ -2352,40 +2340,58 @@ class _RecentsStatsDockSlot extends StatelessWidget {
 
 /// Sends a card's app to the monitor beside the phone.
 class _MoveToDeskButton extends StatelessWidget {
-  const _MoveToDeskButton({required this.onTap});
+  const _MoveToDeskButton({required this.opacity, required this.onTap});
 
   static const double size = 40;
 
+  final Animation<double> opacity;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
-    return Semantics(
-      button: true,
-      label: context.l10n.moveToMonitor,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: theme.opaque
-                ? theme.surface(ShellSurfaceTier.ground)
-                : dark
-                ? const Color(0x73000000)
-                : const Color(0x8CFFFFFF),
-            border: Border.all(
-              color: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
+    final own = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+    final fill = theme.opaque
+        ? theme.surface(ShellSurfaceTier.ground)
+        : dark
+        ? const Color(0x73000000)
+        : const Color(0x8CFFFFFF);
+    final ink = theme.opaque ? theme.inkOn(own, [fill]) : own;
+    final border = dark ? const Color(0x24FFFFFF) : const Color(0x1F000000);
+    final label = context.l10n.moveToMonitor;
+    return AnimatedBuilder(
+      animation: opacity,
+      builder: (context, _) {
+        final alpha = opacity.value.clamp(0.0, 1.0);
+        if (alpha <= 0.0) {
+          return const IgnorePointer(child: SizedBox.square(dimension: size));
+        }
+        return Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: fill.withValues(alpha: fill.a * alpha),
+                border: Border.all(
+                  color: border.withValues(alpha: border.a * alpha),
+                ),
+              ),
+              child: ShellIcon(
+                Icons.desktop_windows_rounded,
+                size: 20,
+                color: ink.withValues(alpha: ink.a * alpha),
+              ),
             ),
           ),
-          child: ShellIcon(Icons.desktop_windows_rounded, size: 20, color: ink),
-        ),
-      ),
+        );
+      },
     );
   }
 }

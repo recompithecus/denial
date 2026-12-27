@@ -198,16 +198,25 @@ const removers = <({String file, String words})>[
     file: '$_src/launcher/widgets/home_app_menu_layer.dart',
     words: 'return row == _Row.uninstall ? ShellTrustedControls(',
   ),
-  (
-    file: '$_src/launcher/widgets/app_menu_panel.dart',
-    words:
-        'widget.option.kind == AppMenuOptionKind.uninstall ? ShellBuiltInIcon(',
-  ),
-  (
-    file: '$_src/launcher/widgets/app_menu_panel.dart',
-    words: 'child: option.kind == AppMenuOptionKind.uninstall ? ShellTrustedControls(',
-  ),
 ];
+
+/// Upstream's icons that no theme draws yet: they are Denial's own in every
+/// theme. Each file may use those named, and no others.
+const untold = {
+  // The flashlight and the camera beside the lock's pill.
+  '$_src/widgets/lock/lock_shortcuts.dart': {'photo_camera_rounded'},
+  // The levels of calls, notifications and alarms.
+  '$_src/widgets/shade/volume_detail_surface.dart': {
+    'phone_disabled_rounded',
+    'ring_volume_rounded',
+    'notifications_rounded',
+    'alarm_rounded',
+  },
+  '$_src/widgets/system_level_hud.dart': {'alarm_rounded'},
+};
+
+/// Upstream's files whose `Icon(` stays Material's.
+const untouched = {'$_src/widgets/lock/lock_shortcuts.dart'};
 
 final _themed = RegExp(
   r'(?<![\w.$])(?:ShellIcon|ShellMeaningIcon|ShellGlyphPlate|ShellIconScope)'
@@ -325,7 +334,8 @@ Outcome run(Directory repo) {
     var source = after[name]!;
     final code = codeOf(source);
     for (final match in _named.allMatches(code)) {
-      if (!known.contains(match[1])) {
+      if (!known.contains(match[1]) &&
+          !(untold[name]?.contains(match[1]) ?? false)) {
         left.add('$name: Icons.${match[1]} has no meaning in $_table');
       }
     }
@@ -344,7 +354,7 @@ Outcome run(Directory repo) {
       }
     }
     final bare = _bare.allMatches(code).toList();
-    if (bare.isEmpty) continue;
+    if (bare.isEmpty || untouched.contains(name)) continue;
     for (final match in bare.reversed) {
       source = source.replaceRange(
         match.start,

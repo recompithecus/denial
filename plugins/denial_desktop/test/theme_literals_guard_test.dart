@@ -37,16 +37,28 @@ final _look = <String, RegExp>{
   // A hairline drawn whatever the theme does with outlines.
   'line': RegExp(r'\b(?:Border\.all|BorderSide)\(\s*color:\s*[\w.]*\bhairline'),
   'curve': RegExp(r'\bCurves\.(?!linear\b)|\bCubic\('),
+  // An ink or a ground that stays light or dark whatever the theme. On a fill
+  // that a theme gives, a fixed ink can be lost: it goes through inkOn there
+  // (ShellThemeData.inkOn, fixed_ink_test.dart). Those counted lie on the
+  // wallpaper, on a scrim, on artwork or on a ground as fixed as they are.
+  'fixed': RegExp(
+    r'\bShellMediaColors\.(?:light\w*|contrastLight|darkSurface|darkness)\b|'
+    r'\bColors\.(?:white|black)\w*',
+  ),
 };
 
 final _lineComment = RegExp(r'//.*$', multiLine: true);
 final _blockComment = RegExp(r'/\*.*?\*/', dotAll: true);
 
+/// A name may go on in the next line, before its dot or after it.
+final _dot = RegExp(r'\s*\.\s*');
+
 /// The literals in [source], by kind, comments left out.
 Map<String, int> literalsIn(String source, [Map<String, RegExp>? kinds]) {
   final code = source
       .replaceAll(_blockComment, '')
-      .replaceAll(_lineComment, '');
+      .replaceAll(_lineComment, '')
+      .replaceAll(_dot, '.');
   return {
     for (final MapEntry(:key, :value) in (kinds ?? _kinds).entries)
       if (value.hasMatch(code)) key: value.allMatches(code).length,
@@ -134,6 +146,7 @@ void main() {
       reason:
           'New literals: take the size, radius, duration, colour, shadow, '
           'curve, weight or line from the theme (context.shellTokens, context.shellColors, '
+          'and a fixed ink through inkOn, '
           'ShellThemeData, context.floatingShadow, ShellRadii, Motion).',
     );
     // A list without the strict line (a fork's, covering branches merged
@@ -189,6 +202,11 @@ void main() {
       fontWeight: context.nameWeight(FontWeight.w700);
       Border.all(color: context.shellColors.hairlineSoft); theme.flowBorder();
       Curves.easeOut; Cubic(0, 0, 1, 1); Motion.standard;
+      Colors.white; Colors.black87; Colors.transparent;
+      ShellMediaColors.
+          lightHigh;
+      ShellMediaColors
+          .darkness;
     ''';
     expect(literalsIn(source), {
       'size': 1,
@@ -199,6 +217,7 @@ void main() {
       'weight': 1,
       'line': 1,
       'curve': 2,
+      'fixed': 4,
     });
     expect(literalsIn(source, _look), {
       'colour': 3,
@@ -206,6 +225,7 @@ void main() {
       'weight': 1,
       'line': 1,
       'curve': 2,
+      'fixed': 4,
     });
   });
 }

@@ -26,6 +26,8 @@ import '../../widgets/edge_panel_layer.dart' show KeyboardRide;
 import '../../widgets/mobile_ui_metrics.dart';
 import '../home_drawer_reflow.dart';
 import '../home_drawer_search.dart';
+import '../home_grid_geometry.dart' show homeIconSizeProvider;
+import 'home_app_tile.dart' show HomeTileGround;
 import 'home_drawer_metrics.dart';
 import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
@@ -328,7 +330,11 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     final tile = grid
         .tileAt(0, scroll: _scroll.hasClients ? _scroll.offset : 0)
         .shift(box.localToGlobal(_translation.value));
-    _launch(first, HomeDrawerMetrics.of(context).iconRectIn(tile));
+    _launch(
+      first,
+      HomeDrawerMetrics.of(context)
+          .iconRectIn(tile, ref.read(homeIconSizeProvider)),
+    );
   }
 
   void _activate(LauncherSourceHit hit) {
@@ -661,7 +667,8 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         height: MobileUiMetrics.belowStatusBar(context) + spaces.top,
       ),
     );
-    return CustomScrollView(
+    final backing = MobileUiMetrics.sheetBacking(ShellTheme.of(context));
+    final list = CustomScrollView(
       controller: _scroll,
       physics: _physics,
       reverse: _searching,
@@ -670,7 +677,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           decoration: BoxDecoration(
             // Dark like the wallpaper under home: the labels are white. With
             // nothing blurred behind it, it hides home instead.
-            color: MobileUiMetrics.sheetBacking(ShellTheme.of(context)),
+            color: backing,
           ),
           sliver: SliverMainAxisGroup(
             slivers: [
@@ -730,6 +737,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
         ),
       ],
     );
+    return backing.a < 1 ? list : HomeTileGround(color: backing, child: list);
   }
 
   Widget _appTile(

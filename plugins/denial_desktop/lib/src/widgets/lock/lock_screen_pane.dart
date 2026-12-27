@@ -55,10 +55,10 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   Curve _motionCurve = Curves.linear;
   double _height = 0.0;
   bool _dragging = false;
-  final TextEditingController _responseController = TextEditingController();
 
-  /// The notifications' list, which takes the drags that scroll it.
-  final _notes = _LockNotesDrag();
+  /// Mobile: the cards that do not fit scroll under the finger.
+  final ScrollController _cards = ScrollController(keepScrollOffset: false);
+  final TextEditingController _responseController = TextEditingController();
 
   final FocusNode _responseFocus = FocusNode(
     debugLabel: 'lock-authentication-response',
@@ -130,11 +130,19 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   }
 
   /// The always-on picture shows the face at home: an open PIN pad or
-  /// password panel closes as it starts.
+  /// password panel closes as it starts, and scrolled cards go back once they
+  /// have faded out.
   void _ambientStatusChanged(AnimationStatus status) {
     if (status == AnimationStatus.forward && _authenticationVisible) {
       _cancelAuthentication();
     }
+    if (status == AnimationStatus.completed) {
+      _resetCards();
+    }
+  }
+
+  void _resetCards() {
+    if (_cards.hasClients) _cards.jumpTo(0.0);
   }
 
   @override
@@ -145,8 +153,8 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     widget.ambient.removeStatusListener(_ambientStatusChanged);
     _motion.dispose();
     _face.dispose();
+    _cards.dispose();
     _credentialReveal.dispose();
-    _notes.dispose();
     super.dispose();
   }
 
@@ -245,6 +253,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         // this change causes tells it again what the pane shows.
         if (next.locked && !(previous?.locked ?? false)) {
           _fingerprintOffered = null;
+          _resetCards();
         }
         // After too many wrong fingers a touch opens the PIN entry.
         if (previous != null &&
@@ -293,11 +302,20 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     );
     if (widget.authenticationEnabled) {
       // Beside a docked pad the finger works until a PIN attempt starts.
-      _syncFingerprintOffer(docked ? !authentication.busy : !credentialShown);
+      // Under the camera shown over the lock screen a reader in the panel
+      // rests too: its mark would cover the shutter, and take its touches.
+      final cameraOver =
+          authentication.fingerprintSensor != null &&
+          ref.watch(lockCameraWindowProvider.select((it) => it != null));
+      _syncFingerprintOffer(
+        !cameraOver && (docked ? !authentication.busy : !credentialShown),
+      );
     }
     final lockSettings = ref.watch(
       shellSettingsProvider.select((settings) => settings.lockScreen),
     );
+    final showClockBattery =
+        lockSettings.showSystemStatus && lockSettings.showClockBattery;
     final swipePillHidden = ref.watch(
       shellSettingsProvider.select(
         (settings) => settings.appearance.hideGesturePills,
@@ -342,8 +360,8 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         final allowsSwipe =
             widget.authenticationEnabled && !widget.desktop && !credentialShown;
         final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-        // The time, the date and the subject leave with the rest when the
-        // always-on picture keeps only the fingerprint mark.
+        // The time and the date leave with the rest when the always-on
+        // picture keeps only the fingerprint mark.
         final clockAmbient = widget.fingerprintOnly
             ? _ambientHidden
             : kAlwaysCompleteAnimation;
@@ -368,41 +386,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   if (!face.pad!.contains(_doubleTapAt)) _blankDisplays();
                 }
               : null,
-          // A drag on the notifications scrolls them while they have more
-          // to show that way; any other drag moves the face.
-          onPanDown: allowsSwipe
-              ? (details) => _notes.down(details, size.height)
-              : null,
-          onPanStart: allowsSwipe
-              ? (details) {
-                  if (!_notes.start(
-                    details.globalPosition,
-                    details.sourceTimeStamp,
-                  )) {
-                    _beginGesture();
-                  }
-                }
-              : null,
+          onPanStart: allowsSwipe ? (_) => _beginGesture() : null,
           onPanUpdate: allowsSwipe
-              ? (details) {
-                  _notes.update(details);
-                  _updateGesture(details.delta, size.height);
-                }
+              ? (details) => _updateGesture(details.delta, size.height)
               : null,
-          onPanCancel: allowsSwipe
-              ? () {
-                  _notes.cancel();
-                  _cancelGesture();
-                }
-              : null,
+          onPanCancel: allowsSwipe ? _cancelGesture : null,
           onPanEnd: allowsSwipe
-              ? (details) {
-                  _notes.end(details);
-                  _finishGesture(
-                    size.height,
-                    details.velocity.pixelsPerSecond.dy,
-                  );
-                }
+              ? (details) => _finishGesture(
+                  size.height,
+                  details.velocity.pixelsPerSecond.dy,
+                )
               : null,
           child: Stack(
             fit: StackFit.expand,
@@ -429,29 +422,36 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                               style: lockSettings.clockStyle,
                               scale: lockSettings.clockScale,
                               scaleAlignment: face.scaleAlignment,
-                              showSystemStatus: lockSettings.showSystemStatus,
+                              showBattery: showClockBattery,
                             )
                           : _LiveLockClockBlock.face(
                               face,
                               text,
                               tablet: face.tablet,
                               style: lockSettings.clockStyle,
-                              showSystemStatus: lockSettings.showSystemStatus,
+                              showBattery: showClockBattery,
                               parts: const {HomeClockPart.time},
                             ),
                     ),
                   ],
                 ),
               ),
-              // The subject stays put while the clock slides behind it.
+              // The subject stays put while the clock slides behind it. Only
+              // the wallpaper's always-on picture keeps it.
               if (!widget.desktop &&
                   (widget.authenticationEnabled || widget.ambientOnly))
                 _AmbientHidden(
-                  opacity: clockAmbient,
+                  opacity: widget.subjectFalloff
+                      ? kAlwaysCompleteAnimation
+                      : _ambientHidden,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      const _LockDepthForeground(),
+                      _LockDepthForeground(
+                        ambient: widget.subjectFalloff
+                            ? widget.ambient
+                            : kAlwaysDismissedAnimation,
+                      ),
                       if (widget.subjectFalloff)
                         CustomPaint(
                           painter: _AmbientFalloffPainter(
@@ -498,7 +498,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                           text,
                           tablet: face.tablet,
                           style: lockSettings.clockStyle,
-                          showSystemStatus: lockSettings.showSystemStatus,
+                          showBattery: showClockBattery,
                           // The phone is dark but the desk keeps the session.
                           caption: widget.ambientOnly
                               ? context.l10n.lockDesktopModeEnabled
@@ -513,7 +513,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                           text,
                           tablet: face.tablet,
                           style: lockSettings.clockStyle,
-                          showSystemStatus: lockSettings.showSystemStatus,
+                          showBattery: showClockBattery,
                           parts: const {HomeClockPart.status},
                         ),
                       ),
@@ -523,9 +523,16 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       // snapshot their blur would have nothing behind it.
                       _LockNotifications(
                         face: face,
-                        drag: _notes,
+                        scroll: _cards,
                         fade: _ambientHidden,
                         onOpen: _openAfterUnlock,
+                      ),
+                      // Their glass fades by itself, as the cards' does.
+                      _LockShortcuts(
+                        area: face.area,
+                        fade: _ambientHidden,
+                        onOpenApp: (entry) =>
+                            _openAfterUnlock(lockOpenAppKey(entry)),
                       ),
                       // The docked pad shows its own lock.
                       if (!docked)
@@ -733,11 +740,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     }
   }
 
-  /// A tapped notification opens once the session unlocks; the face leaves
-  /// for the PIN as on a swipe.
-  void _openAfterUnlock(String groupKey) {
-    if (widget.unlockProgress.value > 0.0 || _authenticationVisible) return;
-    ref.read(lockNotificationOpenProvider.notifier).request(groupKey);
+  /// A tapped notification, or the app of a button, opens once the session
+  /// unlocks; the face leaves for the PIN as on a swipe.
+  void _openAfterUnlock(String key) {
+    if (widget.unlockProgress.value > 0.0) return;
+    ref.read(lockNotificationOpenProvider.notifier).request(key);
     _showAuthentication();
   }
 

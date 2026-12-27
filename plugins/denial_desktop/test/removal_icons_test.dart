@@ -155,10 +155,6 @@ void main() {
       deskScenes.firstWhere((it) => it.scene.name == 'app-menu').scene,
       deskSize,
     ),
-    (
-      deskScenes.firstWhere((it) => it.scene.name == 'app-menu-touch').scene,
-      surfacePortrait,
-    ),
   ]) {
     testWidgets('the question before an uninstall, in ${scene.name}', (
       tester,
@@ -184,6 +180,8 @@ void main() {
       String said() => tester.widget<RichText>(words).text.toPlainText();
       final first = said();
       await tester.tap(words);
+      // A desktop menu's row answers after the frame.
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       while (tester.takeException() != null) {}
       expect(said(), isNot(first), reason: 'it asks');
