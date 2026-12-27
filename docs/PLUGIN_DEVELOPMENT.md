@@ -707,6 +707,21 @@ final seconds = showSeconds.watch(ref);
 `SliderOption`, `ChoiceOption` and `TextOption` work the same way. All of them
 are in `plugin_settings.dart`.
 
+A page whose rows show live state also implements `ShellLiveSettingsPage`
+(`live_settings_page.dart`). The shell calls its `watchRows` with a `ref`
+instead of `rows`, and gives Settings the page again whenever what it watches
+changes:
+
+```dart
+@override
+List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref) => [
+  SettingsRow(
+    ChoiceOption('example_plugin.address', initial: ref.watch(addressProvider)),
+    label: 'Address',
+  ),
+];
+```
+
 `SettingsSubpage` is a row that opens a page of its own, for options that belong
 together. Give it an `on` when they are about something that can be turned off:
 that switch comes first on the page, and the others show while it is on.
