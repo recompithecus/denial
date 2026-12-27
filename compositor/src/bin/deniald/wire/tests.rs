@@ -1320,15 +1320,18 @@ fn notification_command(
     kind: fb::DesktopNotificationCommandKind,
     notification_id: u32,
     action_key: Option<&str>,
+    reply_text: Option<&str>,
 ) -> Vec<u8> {
     let mut builder = FlatBufferBuilder::new();
     let action_key = action_key.map(|value| builder.create_string(value));
+    let reply_text = reply_text.map(|value| builder.create_string(value));
     let command = fb::DesktopNotificationCommand::create(
         &mut builder,
         &fb::DesktopNotificationCommandArgs {
             kind,
             notification_id,
             action_key,
+            reply_text,
         },
     );
     let envelope = fb::Envelope::create(
@@ -1368,6 +1371,42 @@ fn xembed_tray_command(kind: fb::XEmbedTrayCommandKind, window_id: u32, x: i32, 
     );
     fb::finish_envelope_buffer(&mut builder, envelope);
     builder.finished_data().to_vec()
+}
+
+#[test]
+fn a_reply_is_whole_words_for_one_notification() {
+    use fb::DesktopNotificationCommandKind as Kind;
+    let mut bridge = bridge();
+    let long = "é".repeat(MAX_STRING_BYTES / 2);
+    for text in ["On my way\nin 5", long.as_str()] {
+        let message = notification_command(Kind::Reply, 7, None, Some(text));
+        bridge.handle(&message).unwrap();
+        assert_eq!(
+            bridge.drain_notification_commands().collect::<Vec<_>>(),
+            [NotificationCommand::Reply {
+                notification_id: 7,
+                text: text.to_owned(),
+            }]
+        );
+    }
+    let longer = format!("{long}!");
+    for (kind, id, key, text) in [
+        (Kind::Reply, 7, None, None),
+        (Kind::Reply, 7, None, Some(" \n")),
+        (Kind::Reply, 7, None, Some("a\0b")),
+        (Kind::Reply, 7, None, Some(longer.as_str())),
+        (Kind::Reply, 7, Some("inline-reply"), Some("Yes")),
+        (Kind::Reply, 0, None, Some("Yes")),
+        (Kind::InvokeAction, 7, Some("done"), Some("Yes")),
+        (Kind::Dismiss, 7, None, Some("Yes")),
+    ] {
+        let message = notification_command(kind, id, key, text);
+        assert!(
+            bridge.handle(&message).is_err(),
+            "{kind:?} {key:?} {text:?}"
+        );
+    }
+    assert_eq!(bridge.drain_notification_commands().count(), 0);
 }
 
 #[test]
@@ -1423,6 +1462,7 @@ fn enforces_message_collection_and_command_queue_limits() {
         bridge.handle(&notification_command(
             fb::DesktopNotificationCommandKind::Dismiss,
             1,
+            None,
             None,
         )),
         Err(WireError::Count)

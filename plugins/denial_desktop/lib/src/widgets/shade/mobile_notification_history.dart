@@ -275,6 +275,8 @@ class _MobileNotificationHistoryState
                           _gaps.open(rows.indexOf(row), height);
                       final key = ValueKey<Object>(row.key);
                       return _ColorOsNotificationReveal(
+                        // A row that moves for a new one keeps what the user types.
+                        key: key,
                         reveal: _revealOf(index),
                         index: index,
                         cachedGlass: cachedGlass,
@@ -365,6 +367,7 @@ class _MobileNotificationHistoryState
                   ),
                 ),
               ),
+              const SliverToBoxAdapter(child: NotificationReplySpace()),
             ],
           ),
         ),
@@ -466,6 +469,7 @@ class _ColorOsNotificationReveal extends StatelessWidget {
     required this.index,
     required this.cachedGlass,
     required this.child,
+    super.key,
   });
 
   /// The row's eased reveal: [revealAt] its stagger.
