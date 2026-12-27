@@ -20,7 +20,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../plugins/denial_quota/test/support/readings.dart';
+import '../support/readings.dart';
 
 // The plugin over fixtures: what the page and the tile say of a reading, and
 // what a press sends. The transport is the test's own, so nothing here can
