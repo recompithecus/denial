@@ -672,7 +672,8 @@ bool _nativePayloadType(generated.PayloadTypeId type) {
       type == generated.PayloadTypeId.DesktopNotificationEvent ||
       type == generated.PayloadTypeId.SettingsResponse ||
       type == generated.PayloadTypeId.XEmbedTrayEvent ||
-      type == generated.PayloadTypeId.WidgetEvent;
+      type == generated.PayloadTypeId.WidgetEvent ||
+      type == generated.PayloadTypeId.PluginPageRequest;
 }
 
 DenialSurfaceLayer _decodeSurfaceLayer(generated.SurfaceLayer layer) {

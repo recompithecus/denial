@@ -64,6 +64,9 @@ mod screenshot_notices;
 
 pub use screenshot_notices::SavedScreenshot;
 
+#[path = "wire/plugin_pages.rs"]
+mod plugin_pages;
+
 use decode::validate_notification_event;
 use encode::{encode_display_layout, encode_windows_response};
 
@@ -1252,6 +1255,7 @@ pub struct WireBridge {
     pending_theme_accent: Option<u32>,
     pending_plugin_actions: Option<crate::plugin_actions::ActionCatalog>,
     pending_settings_pages: Option<Vec<serde_json::Value>>,
+    pending_plugin_page_answers: VecDeque<crate::plugin_pages::PluginPageAnswer>,
     pending_window_rules: Option<Vec<crate::wayland_frontend::WindowRule>>,
     pending_work_area: Option<WorkAreaOptions>,
     next_sequence: u64,
@@ -1307,6 +1311,7 @@ impl WireBridge {
             pending_theme_accent: None,
             pending_plugin_actions: None,
             pending_settings_pages: None,
+            pending_plugin_page_answers: VecDeque::new(),
             pending_window_rules: None,
             pending_work_area: None,
             next_sequence: 1,
