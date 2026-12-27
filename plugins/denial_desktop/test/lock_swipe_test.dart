@@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/input.dart' show TouchOrigins;
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -82,6 +83,20 @@ _Swipe _any(Random random) {
   }
 }
 
+/// What else the screen gets with a swipe.
+enum _With {
+  nothing,
+
+  /// A second finger, on the screen's middle, halfway through.
+  finger,
+
+  /// Many touches before it.
+  crowdBefore,
+
+  /// So many touches after its first one that its start is forgotten.
+  crowdAfter,
+}
+
 /// The last finger: the engine gives each its own number.
 var _finger = 0;
 
@@ -90,8 +105,9 @@ Future<void> _move(
   WidgetTester tester,
   Offset at,
   _Swipe swipe,
-  Random random,
-) async {
+  Random random, {
+  _With also = _With.nothing,
+}) async {
   final finger = ++_finger;
   final (:frame, :distance, :speed, :stall, :late, :hertz, :phase, woken: _) =
       swipe;
@@ -130,6 +146,39 @@ Future<void> _move(
     (whole + 1000, touch(ui.PointerChange.up, whole + 1000, distance)),
     (whole + 1000, touch(ui.PointerChange.remove, whole + 1000, distance)),
   ];
+  if (also == _With.finger) {
+    final second = ++_finger;
+    final middle = tester.view.physicalSize.center(Offset.zero);
+    ui.PointerData other(ui.PointerChange change, int after) => ui.PointerData(
+      viewId: tester.view.viewId,
+      timeStamp: Duration(microseconds: start + off + after),
+      change: change,
+      device: 2,
+      pointerIdentifier: second,
+      physicalX: middle.dx,
+      physicalY: middle.dy,
+      buttons: change == ui.PointerChange.up ? 0 : 1,
+    );
+    touches
+      ..add((whole ~/ 2, other(ui.PointerChange.add, whole ~/ 2)))
+      ..add((whole ~/ 2, other(ui.PointerChange.down, whole ~/ 2)))
+      ..add((whole + 2000, other(ui.PointerChange.up, whole + 2000)))
+      ..add((whole + 2000, other(ui.PointerChange.remove, whole + 2000)));
+    mergeSort(touches, compare: (a, b) => a.$1.compareTo(b.$1));
+  }
+  void crowd() => TouchOrigins.observePacket(
+    ui.PointerDataPacket(
+      data: [
+        for (var i = 0; i < 20; i++)
+          ui.PointerData(
+            viewId: tester.view.viewId,
+            change: ui.PointerChange.down,
+            pointerIdentifier: ++_finger,
+          ),
+      ],
+    ),
+  );
+  if (also == _With.crowdBefore) crowd();
   var now = 0;
   var stalled = stall == 0;
   while (touches.isNotEmpty) {
@@ -141,9 +190,13 @@ Future<void> _move(
     now += step;
     while (touches.isNotEmpty &&
         touches.first.$1 + off + 1500 + late * random.nextDouble() <= now) {
+      final data = touches.removeAt(0).$2;
       ui.PlatformDispatcher.instance.onPointerDataPacket!(
-        ui.PointerDataPacket(data: [touches.removeAt(0).$2]),
+        ui.PointerDataPacket(data: [data]),
       );
+      if (also == _With.crowdAfter && data.change == ui.PointerChange.down) {
+        crowd();
+      }
     }
     await tester.pump(Duration(microseconds: step));
   }
@@ -159,6 +212,7 @@ Future<({bool opened, double scrolled})> _swiped(
   int notes, {
   required Offset? Function() from,
   required Random random,
+  _With also = _With.nothing,
 }) async {
   final gestures = GestureBinding.instance;
   // Off for a moment, the resampler forgets the last test's clock.
@@ -231,7 +285,7 @@ Future<({bool opened, double scrolled})> _swiped(
   final before = offset();
   var most = 0.0;
   if (from() case final at?) {
-    await _move(tester, at, swipe, random);
+    await _move(tester, at, swipe, random, also: also);
     most = (offset() - before).abs();
     for (var i = 0; i < 90; i++) {
       await tester.pump(const Duration(milliseconds: 11));
@@ -278,7 +332,7 @@ _Swipe _straight(
   required int? woken,
   required double phase,
 }) {
-  final distance = min(512.0, size.height * 0.8);
+  final distance = min(512.0, size.height - 60);
   return (
     hertz: 240,
     speed: distance / ms * 1000,
@@ -306,7 +360,7 @@ Future<List<String>> _grid(
   final random = Random(1);
   final faults = <String>[];
   for (final ms in _all ? [40, 60, 75, 88, 98, 120, 200] : [40, 88]) {
-    for (final phase in all ? [0.0, 0.3, 0.6] : [0.0, 0.6]) {
+    for (final phase in all ? [0.0, 0.2, 0.4, 0.6, 0.8] : [0.0, 0.6]) {
       final swipe = _straight(
         size,
         frames: frames,
@@ -434,7 +488,40 @@ void main() {
           expect(missed, isEmpty);
         });
       }
-      for (final frames in [60, 90, 120])
+      // At 60 Hz it is told of some 70 px above the bottom.
+      testWidgets('$name, $side: 88 ms on 60 Hz, just woken, whatever else '
+          'touches', (tester) async {
+        addTearDown(tester.view.display.reset);
+        final faults = <String>[];
+        for (final also in _With.values) {
+          for (final phase in [0.0, 0.2, 0.4, 0.6, 0.8]) {
+            final results = <({bool opened, double scrolled})>[];
+            for (final notes in [0, 14]) {
+              results.add(
+                await _swiped(
+                  tester,
+                  _straight(size, frames: 60, ms: 88, woken: 0, phase: phase),
+                  size,
+                  tokens,
+                  notes,
+                  from: () => Offset(_pill(tester).dx, size.height - 12),
+                  random: Random(1),
+                  also: also,
+                ),
+              );
+            }
+            debugPrint('ALSO $name,$side,${also.name},$phase,$results');
+            final [none, cards] = results;
+            if (none.opened != cards.opened ||
+                also != _With.finger && !cards.opened ||
+                cards.scrolled > 0) {
+              faults.add('${also.name} at $phase: $none, over cards $cards');
+            }
+          }
+        }
+        expect(faults, isEmpty);
+      });
+      for (final frames in [60, 90, 120]) {
         for (final woken in _all ? [null, 0] : [0]) {
           testWidgets(
             '$name, $side, $frames frames a second, '
@@ -455,6 +542,7 @@ void main() {
             timeout: const Timeout(Duration(minutes: 30)),
           );
         }
+      }
     }
   }
 }
