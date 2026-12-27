@@ -19,6 +19,7 @@ import 'mobile_split_state.dart';
 import 'reference_shell_state.dart';
 import 'input_deck.dart';
 import 'left_app.dart';
+import 'opened_over.dart';
 import 'osk_shape.dart';
 import 'over_lock_window.dart';
 import 'phone_desk.dart';
@@ -241,6 +242,10 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       return;
     }
     final windows = next.openAppWindowsByObjectId;
+    // A window the shell opened over an app counts as that app's dialog.
+    final openedOver = ref.read(openedOverProvider);
+    int? parentOf(int id) =>
+        windows[id]?.transientParentObjectId ?? openedOver?.parentOf(id);
     final previousSplit =
         previous?.activeSplitWindows ?? const <DenialWindow>[];
     final nextSplit = next.activeSplitWindows;
@@ -259,7 +264,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
         previous: previous?.foregroundObjectId,
         front: next.foregroundObjectId,
         held: _heldBehind,
-        parentOf: (id) => windows[id]?.transientParentObjectId,
+        parentOf: parentOf,
       );
       _heldBehind = left.held;
       for (final id in left.minimize) {
@@ -275,13 +280,14 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       ?next.foregroundObjectId,
     };
     final ancestors = <int>{};
-    var parent = next.foregroundObjectId == null
-        ? null
-        : windows[next.foregroundObjectId]?.transientParentObjectId;
+    var parent = switch (next.foregroundObjectId) {
+      final front? => parentOf(front),
+      null => null,
+    };
     for (var depth = 0; parent != null && depth < 16; depth++) {
       activeIds.add(parent);
       ancestors.add(parent);
-      parent = windows[parent]?.transientParentObjectId;
+      parent = parentOf(parent);
     }
     final candidates = <int>{
       for (final window in previousSplit) window.objectId,
