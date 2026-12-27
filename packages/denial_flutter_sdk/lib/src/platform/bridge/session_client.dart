@@ -10,6 +10,7 @@ import '../../models/ui_development.dart';
 import '../ui_development_protocol.dart';
 import 'context.dart';
 import 'control_client.dart' show DenialOutputControlException;
+import 'system_command_arguments.dart';
 
 final class BridgeSessionClient {
   BridgeSessionClient(this._context);
@@ -48,10 +49,8 @@ final class BridgeSessionClient {
   static const int _screenshotPreparedCommand = 4;
   static const int _cancelScreenshotCommand = 5;
   static const int _restartCommand = 6;
-  static const int _systemCommandHeaderBytes = 1 + 8 + 4;
-  static const int _maxSystemCommandBytes = 64 * 1024;
-  static const int _maxSystemCommandArguments = 64;
-  static const int _maxSystemCommandArgumentBytes = 4096;
+  static const int _systemCommandHeaderBytes =
+      SystemCommandArguments.headerBytes;
   final StreamController<DenialUiDevelopmentState> _uiDevelopmentStates =
       StreamController<DenialUiDevelopmentState>.broadcast(sync: true);
   final StreamController<bool> _ambientDisplay =
@@ -433,7 +432,7 @@ final class BridgeSessionClient {
     List<String> argv = const <String>[],
     int? requestId,
   }) {
-    if (argv.length > _maxSystemCommandArguments ||
+    if (!SystemCommandArguments.accepted(argv) ||
         (requestId != null && requestId <= 0)) {
       return false;
     }
@@ -442,15 +441,7 @@ final class BridgeSessionClient {
     var size = _systemCommandHeaderBytes;
     for (final argument in argv) {
       final encoded = utf8.encode(argument);
-      if (encoded.isEmpty ||
-          encoded.length > _maxSystemCommandArgumentBytes ||
-          encoded.contains(0)) {
-        return false;
-      }
       size += 4 + encoded.length;
-      if (size > _maxSystemCommandBytes) {
-        return false;
-      }
       encodedArguments.add(encoded);
     }
 
