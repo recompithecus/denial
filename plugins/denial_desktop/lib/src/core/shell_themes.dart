@@ -13,5 +13,10 @@ ShellDesignTokens watchShellDesignTokens(WidgetRef ref) {
   final choice = ref.watch(shellThemeFileProvider);
   return ref
       .watch(shellThemeCatalogProvider)
-      .resolve(choice.id, file: choice.file, searching: choice.searching);
+      .resolve(
+        choice.id,
+        file: choice.file,
+        surfaces: choice.surfaces,
+        searching: choice.searching,
+      );
 }

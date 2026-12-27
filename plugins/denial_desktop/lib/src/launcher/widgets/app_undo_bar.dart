@@ -108,7 +108,7 @@ class _AppUndoBarState extends State<AppUndoBar>
       decoration: TextDecoration.none,
     );
     final bar = DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShellSurfaceDecoration(
         borderRadius: radius,
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -118,8 +118,8 @@ class _AppUndoBarState extends State<AppUndoBar>
             theme.panelColor(colors.panelBackgroundBottom),
           ],
         ),
-        border: Border.all(color: colors.hairline),
-        boxShadow: AppMenuStyle.undoShadow,
+        border: context.floatingBorder,
+        boxShadow: context.floatingShadow(own: AppMenuStyle.undoShadow),
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: 26, end: 8),
@@ -157,7 +157,13 @@ class _AppUndoBarState extends State<AppUndoBar>
                   child: Text(
                     context.l10n.homeAppMenuUndo,
                     style: style.copyWith(
-                      color: theme.accentPalette.primary,
+                      color: theme.inkOn(theme.accentInk, [
+                        colors.panelBackground,
+                        if (_pressed)
+                          colors.panelText.withValues(
+                            alpha: theme.tokens.states.veil,
+                          ),
+                      ]),
                       fontWeight: theme.tokens.type.medium,
                     ),
                   ),

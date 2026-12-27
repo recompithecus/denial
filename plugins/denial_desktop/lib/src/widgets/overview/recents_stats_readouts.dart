@@ -171,7 +171,7 @@ class _CpuStat extends StatelessWidget {
             reading,
             maxLines: 1,
             style: _metricStyle(
-              colors,
+              context,
               opacity: opacity,
               color: usage != null
                   ? _loadTextColor(colors, usage)
@@ -186,7 +186,7 @@ class _CpuStat extends StatelessWidget {
             painter: _CpuCoreBarsPainter(
               cores: cores,
               coreSlots: slots,
-              accent: _fade(theme.accent, opacity),
+              accent: _fade(theme.meter, opacity),
               warning: _fade(colors.performanceWarning, opacity),
               hot: _fade(colors.performanceBad, opacity),
               track: _fade(_trackColor(colors), opacity),
@@ -229,7 +229,7 @@ class _GpuStat extends StatelessWidget {
         ? null
         : lerpDouble(previous.gpuFreqFraction ?? freqFrac, freqFrac, blend);
 
-    final freqColor = Color.lerp(theme.accent, colors.performanceGood, 0.55)!;
+    final freqColor = Color.lerp(theme.meter, colors.performanceGood, 0.55)!;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -253,7 +253,7 @@ class _GpuStat extends StatelessWidget {
                 usageText ?? (freqText == null ? '--' : ''),
                 maxLines: 1,
                 style: _metricStyle(
-                  colors,
+                  context,
                   opacity: opacity,
                   color: usage != null
                       ? _loadTextColor(colors, usage)
@@ -277,7 +277,7 @@ class _GpuStat extends StatelessWidget {
                   color: _fade(
                     animatedUsage != null
                         ? _loadBarColor(
-                            theme.accent,
+                            theme.meter,
                             colors,
                             animatedUsage.clamp(0.0, 1.0),
                           )
@@ -335,8 +335,8 @@ class _RamStat extends StatelessWidget {
     );
     final pctText = fraction == null ? null : '${(fraction * 100).round()}%';
     final barColor = fraction == null
-        ? theme.accent
-        : _memoryColor(theme.accent, colors, fraction);
+        ? theme.meter
+        : _memoryColor(theme.meter, colors, fraction);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -361,7 +361,7 @@ class _RamStat extends StatelessWidget {
                   pctText ?? '--',
                   maxLines: 1,
                   style: _metricStyle(
-                    colors,
+                    context,
                     opacity: opacity,
                     color: fraction != null
                         ? _ramTextColor(colors, fraction)
@@ -408,11 +408,7 @@ class _TempStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final gpuBaseColor = Color.lerp(
-      theme.accent,
-      colors.performanceGood,
-      0.55,
-    )!;
+    final gpuBaseColor = Color.lerp(theme.meter, colors.performanceGood, 0.55)!;
 
     final sensors = <_ThermalBarData>[
       if (current.cpuTempC case final temp?)
@@ -424,7 +420,7 @@ class _TempStat extends StatelessWidget {
             _norm(temp),
             blend,
           )!,
-          color: _thermalColor(theme.accent, colors, temp),
+          color: _thermalColor(theme.meter, colors, temp),
         ),
       if (current.gpuTempC case final temp?)
         _ThermalBarData(
@@ -466,7 +462,7 @@ class _TempStat extends StatelessWidget {
                   '--',
                   maxLines: 1,
                   style: _metricStyle(
-                    colors,
+                    context,
                     opacity: opacity,
                     color: colors.textSecondary,
                   ),
@@ -480,7 +476,7 @@ class _TempStat extends StatelessWidget {
                         '${sensors[i].tag} ${sensors[i].tempC.round()}°',
                         maxLines: 1,
                         style: _metricStyle(
-                          colors,
+                          context,
                           opacity: opacity,
                           fontSize: 10.0,
                           color: _tempTextColor(colors, sensors[i].tempC),
@@ -494,7 +490,7 @@ class _TempStat extends StatelessWidget {
         if (sensors.isEmpty)
           _GrowingLine(
             fraction: 0.0,
-            color: _fade(theme.accent, opacity),
+            color: _fade(theme.meter, opacity),
             track: _fade(_trackColor(colors), opacity),
             height: 3.5,
           )
@@ -558,7 +554,7 @@ class _StatHeader extends StatelessWidget {
             style: TextStyle(
               color: _fade(colors.textSecondary, opacity),
               fontSize: 10,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.textWeight(FontWeight.w600),
               letterSpacing: 0.7,
               height: 1,
               decoration: TextDecoration.none,

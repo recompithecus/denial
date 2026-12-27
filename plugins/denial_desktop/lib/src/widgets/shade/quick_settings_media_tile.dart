@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async' show unawaited;
 
 import 'package:denial_flutter_sdk/effects.dart';
@@ -113,9 +115,7 @@ class _QuickSettingsMediaTileState
               decoration: BoxDecoration(
                 color: theme.cardColor(colors.tileOff),
                 borderRadius: BorderRadius.circular(radius),
-                border: glass
-                    ? null
-                    : Border.all(color: colors.hairlineSoft, width: 1),
+                border: glass ? null : theme.flowBorder(),
               ),
               child: Stack(
                 fit: StackFit.expand,
@@ -143,8 +143,8 @@ class _QuickSettingsMediaTileState
                         Expanded(
                           child: AnimatedSwitcher(
                             duration: duration,
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
+                            switchInCurve: Motion.standard,
+                            switchOutCurve: Motion.leave,
                             child: hasMedia
                                 ? Align(
                                     key: ValueKey(track),
@@ -162,7 +162,9 @@ class _QuickSettingsMediaTileState
                                             color: const Color(0xFFFFFFFF),
                                             fontSize: 17,
                                             height: 1.15,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: context.nameWeight(
+                                              FontWeight.w600,
+                                            ),
                                             letterSpacing: -0.1,
                                             decoration: TextDecoration.none,
                                             shadows: const [
@@ -204,7 +206,7 @@ class _QuickSettingsMediaTileState
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
+                                        ShellIcon(
                                           Icons.music_note_rounded,
                                           size: 25 * visualScale,
                                           color: colors.textTertiary.withValues(
@@ -313,9 +315,7 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
     with SingleTickerProviderStateMixin {
   late final _artwork = MediaTileArtwork<ResizeImage>(_show);
   late final _controller = MotionController(vsync: this, value: 1);
-  late final _progress = _controller.drive(
-    CurveTween(curve: Curves.easeOutCubic),
-  );
+  late final _progress = _controller.drive(CurveTween(curve: Motion.standard));
   ResizeImage? _from;
   ResizeImage? _to;
   int _direction = 0;
@@ -366,17 +366,16 @@ class _MediaTileBackdropState extends State<_MediaTileBackdrop>
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [accent.withValues(alpha: 0.38), const Color(0xFF141821)],
+          colors: [context.shellTheme.wash(0.38), const Color(0xFF141821)],
         ),
       ),
       child: Center(
-        child: Icon(
+        child: ShellIcon(
           Icons.music_note_rounded,
           color: const Color(0x40FFFFFF),
           size: 42 * widget.visualScale,
@@ -491,13 +490,13 @@ class _MediaTransportButtonState extends State<_MediaTransportButton> {
         child: AnimatedScale(
           scale: _pressed ? 0.88 : 1.0,
           duration: Motion.scaled(const Duration(milliseconds: 110)),
-          curve: Curves.easeOutCubic,
+          curve: Motion.standard,
           child: SizedBox(
             height: 48,
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Icon(widget.icon, color: iconColor, size: iconSize),
+                child: ShellIcon(widget.icon, color: iconColor, size: iconSize),
               ),
             ),
           ),

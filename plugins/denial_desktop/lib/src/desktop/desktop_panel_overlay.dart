@@ -1,6 +1,7 @@
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart' show ShellCheckedControls;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -307,12 +308,15 @@ class _DesktopPanelOverlayState extends ConsumerState<DesktopPanelOverlay> {
         if (hasLauncher)
           Positioned.fromRect(
             rect: widget.shellOutputRect ?? Offset.zero & widget.viewSize,
-            child: DesktopAppMenu(
-              key: _appMenu,
-              onLaunchAction: widget.onLaunchAppAction,
-              onOpenAppInfo: widget.onOpenAppInfo,
-              onClosed: _handleAppMenuClosed,
-              extraRows: _appMenuExtras.rows,
+            // It can remove an app: a theme's checked look.
+            child: ShellCheckedControls(
+              child: DesktopAppMenu(
+                key: _appMenu,
+                onLaunchAction: widget.onLaunchAppAction,
+                onOpenAppInfo: widget.onOpenAppInfo,
+                onClosed: _handleAppMenuClosed,
+                extraRows: _appMenuExtras.rows,
+              ),
             ),
           ),
       ],

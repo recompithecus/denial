@@ -227,7 +227,7 @@ class _ScreenshotSelectionSurfaceState
                   animation: _take,
                   selection: selection.intersect(Offset.zero & size),
                   textureId: widget.session.textureId!,
-                  accent: theme.accent,
+                  accent: context.shellTheme.focusLine,
                   canvasSize: size,
                 );
               }
@@ -253,7 +253,7 @@ class _ScreenshotSelectionSurfaceState
                         child: CustomPaint(
                           painter: _ScreenshotSelectionPainter(
                             selection: _liveSelection,
-                            accent: theme.accent,
+                            accent: context.shellTheme.focusLine,
                             radius: theme.scaledRadius(8),
                           ),
                         ),
@@ -292,7 +292,9 @@ class _ScreenshotSelectionSurfaceState
                                             '${rect.width.round()} × ${rect.height.round()}',
                                             style: ShellText.base.copyWith(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: context.textWeight(
+                                                FontWeight.w700,
+                                              ),
                                             ),
                                           ),
                                         ),
