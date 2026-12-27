@@ -1,5 +1,6 @@
 import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/state/osk_app_scale.dart';
 import 'package:denial_desktop/src/state/osk_strip_halves.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
@@ -93,6 +94,7 @@ class _MobileBackGestureLayerState extends ConsumerState<MobileBackGestureLayer>
                   shortcuts: shell.shortcuts,
                   shape: shape,
                   stripOverHalves: ref.watch(oskStripOverHalvesProvider),
+                  appScale: ref.watch(oskAppScaleProvider),
                 )
           : null,
     );
