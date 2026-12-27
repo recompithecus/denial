@@ -54,7 +54,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     GestureBinding.instance.samplingOffset = const Duration(milliseconds: -4);
-    final origins = <Offset>[];
+    final origins = <Offset?>[];
     final told = <Offset>[];
     // The view is 400 x 600, and the listener's corner lies at (20, 50).
     await tester.pumpWidget(
@@ -76,20 +76,33 @@ void main() {
     expect(told.first.dy, lessThan(490), reason: 'Flutter tells of it late.');
   });
 
-  testWidgets('without its packet, a finger is where the event says', (
+  testWidgets('without its packet, only a touch that is not changed is known', (
     tester,
   ) async {
-    Offset? origin;
+    final origins = <Offset?>[];
     await tester.pumpWidget(
       Listener(
         behavior: HitTestBehavior.opaque,
-        onPointerDown: (event) => origin = TouchOrigins.localOf(event),
+        onPointerDown: (event) => origins.add(TouchOrigins.localOf(event)),
         child: const SizedBox.expand(),
       ),
     );
-    GestureBinding.instance.resamplingEnabled = false;
-    addTearDown(() => GestureBinding.instance.resamplingEnabled = true);
+    final gestures = GestureBinding.instance;
+    addTearDown(() => gestures.resamplingEnabled = true);
+    gestures.resamplingEnabled = false;
     await tester.tapAt(const Offset(30, 40), pointer: 77);
-    expect(origin, const Offset(30, 40));
+    gestures.resamplingEnabled = true;
+    await tester.tapAt(
+      const Offset(30, 40),
+      pointer: 78,
+      kind: PointerDeviceKind.mouse,
+    );
+    expect(origins, const [Offset(30, 40), Offset(30, 40)]);
+    origins.clear();
+    await tester.tapAt(const Offset(30, 40), pointer: 79);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(origins, [null]);
   });
 }
