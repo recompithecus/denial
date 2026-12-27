@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -51,7 +52,7 @@ class WallpaperPaginationControls extends StatelessWidget {
                 total == null
                     ? l10n.wallpaperPageNumber(page)
                     : l10n.wallpaperPageOfTotal(page, total),
-                style: ShellText.cardTitle.copyWith(
+                style: context.textRoles.cardTitle.copyWith(
                   color: context.shellColors.textPrimary,
                 ),
               ),
@@ -59,7 +60,7 @@ class WallpaperPaginationControls extends StatelessWidget {
           ),
           _PageButton(
             key: const ValueKey('wallpaper-next-page'),
-            icon: Icons.chevron_right_rounded,
+            icon: ShellIcons.nextPage,
             label: l10n.wallpaperNextPage,
             onPressed: !loading && !hasError && hasMore ? onNext : null,
           ),
@@ -131,15 +132,14 @@ class _PageButtonState extends State<_PageButton> {
             decoration: BoxDecoration(
               color: context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-              border: Border.all(
-                color: enabled && _focused
-                    ? ShellTheme.of(context).accent
-                    : context.shellColors.hairline,
+              border: context.shellTheme.flowBorder(
+                focused: enabled && _focused,
+                own: context.shellColors.hairline,
               ),
             ),
             child: SizedBox.square(
               dimension: 38,
-              child: Icon(
+              child: ShellIcon(
                 widget.icon,
                 size: 22,
                 color: enabled

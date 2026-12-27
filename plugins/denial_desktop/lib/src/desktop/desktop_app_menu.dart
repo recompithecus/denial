@@ -75,7 +75,7 @@ class DesktopAppMenuState extends State<DesktopAppMenu> {
                 controller: _menu,
                 // The press that closes the menu does not close the launcher.
                 consumeOutsideTap: true,
-                clipBehavior: Clip.antiAlias,
+                clipBehavior: desktopMenuClip(context),
                 style: desktopMenuStyle(
                   context,
                   viewHeight: constraints.maxHeight,

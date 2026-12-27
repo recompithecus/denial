@@ -71,7 +71,7 @@ class _BluetoothErrorNotice extends StatelessWidget {
         padding: const EdgeInsets.only(left: 10, top: 7, bottom: 7),
         child: Row(
           children: [
-            Icon(
+            ShellIcon(
               Icons.error_outline_rounded,
               size: 17,
               color: context.shellColors.performanceBad,
@@ -87,7 +87,7 @@ class _BluetoothErrorNotice extends StatelessWidget {
                   fontSize: QuickTileDialogGrid.maybeOf(context) == null
                       ? 10.5
                       : 14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: context.textWeight(FontWeight.w600),
                 ),
               ),
             ),
@@ -129,7 +129,7 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
+    final on = context.shellTheme.switchedOn;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -166,29 +166,29 @@ class _BluetoothIconButtonState extends State<_BluetoothIconButton> {
             height: 36,
             decoration: BoxDecoration(
               color: widget.active
-                  ? context.shellTheme.accentPalette.container
+                  ? widget.enabled
+                        ? on.fill
+                        : context.shellTheme.accentPalette.container
                   : context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
-              border: Border.all(
-                color: _focused ? accent : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: widget.busy
                 ? Padding(
                     padding: const EdgeInsets.all(9),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent,
+                      color: context.shellTheme.tint,
                     ),
                   )
-                : Icon(
+                : ShellIcon(
                     widget.icon,
                     size: 18,
                     color: widget.enabled
                         ? widget.active
-                              ? context.shellTheme.accentPalette.onContainer
+                              ? on.ink
                               : context.shellColors.textSecondary
-                        : context.shellColors.glyphInactive,
+                        : context.shellTheme.inactiveInk,
                   ),
           ),
         ),
@@ -203,12 +203,16 @@ class _BluetoothInlineButton extends StatefulWidget {
     required this.icon,
     required this.onPressed,
     this.enabled = true,
+    this.on = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final bool enabled;
+
+  /// On the row of what is connected, in the fill of that.
+  final bool on;
 
   @override
   State<_BluetoothInlineButton> createState() => _BluetoothInlineButtonState();
@@ -219,7 +223,6 @@ class _BluetoothInlineButtonState extends State<_BluetoothInlineButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accent;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -255,14 +258,21 @@ class _BluetoothInlineButtonState extends State<_BluetoothInlineButton> {
             height: QuickTileDialogGrid.maybeOf(context) == null ? 30 : 48,
             decoration: BoxDecoration(
               borderRadius: context.shellTheme.borderRadius(9),
-              border: _focused ? Border.all(color: accent) : null,
+              border: _focused
+                  ? Border.all(color: context.shellTheme.focusLine)
+                  : null,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: 17,
               color: widget.enabled
-                  ? context.shellColors.textSecondary
-                  : context.shellColors.glyphInactive,
+                  ? !widget.on
+                        ? context.shellColors.textSecondary
+                        : context.shellTheme.inkOn(
+                            context.shellColors.textSecondary,
+                            [context.shellTheme.accentPalette.container],
+                          )
+                  : context.shellTheme.inactiveInk,
             ),
           ),
         ),

@@ -28,18 +28,21 @@ class WallpaperAccent {
 
   /// Card fill for system bar cards. The shell theme supplies the shared
   /// frosted-surface opacity at the point of use.
-  Color cardFill(ShellThemeData theme) =>
-      Color.lerp(theme.colors.surfaceContainer, theme.accent, 0.15)!;
+  Color cardFill(ShellThemeData theme) => theme.tokens.states.accentFills
+      ? Color.lerp(theme.colors.surfaceContainer, theme.accent, 0.15)!
+      : theme.colors.surfaceContainer;
 
   /// Top stop of the card gradient: [cardFill] nudged further toward the
   /// accent so pills read as softly lit from above.
-  Color cardFillTop(ShellThemeData theme) =>
-      Color.lerp(theme.colors.surfaceContainer, theme.accent, 0.24)!;
+  Color cardFillTop(ShellThemeData theme) => theme.tokens.states.accentFills
+      ? Color.lerp(theme.colors.surfaceContainer, theme.accent, 0.24)!
+      : theme.colors.surfaceContainer;
 
   /// Secondary text inside system bar cards, tinted toward the accent so
   /// captions re-theme with the wallpaper without losing legibility.
-  Color captionColor(ShellThemeData theme) =>
-      Color.lerp(theme.colors.textSecondary, theme.accent, 0.35)!;
+  Color captionColor(ShellThemeData theme) => theme.tokens.states.accentFills
+      ? Color.lerp(theme.colors.textSecondary, theme.accent, 0.35)!
+      : theme.colors.textSecondary;
 
   @override
   bool operator ==(Object other) =>

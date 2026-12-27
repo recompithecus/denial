@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 
@@ -341,7 +342,10 @@ class _BrowseSurface extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                 ],
-                Text(l10n.wallpaperMobileChoose, style: ShellText.cardTitle),
+                Text(
+                  l10n.wallpaperMobileChoose,
+                  style: context.textRoles.cardTitle,
+                ),
                 const SizedBox(height: 6),
                 WallpaperFolderHint(
                   directory: ref.watch(runtimePathsProvider).wallpaperDirectory,
@@ -361,6 +365,8 @@ class _BrowseSurface extends ConsumerWidget {
                   const SizedBox(height: 10),
                   WallpaperNetworkWarning(
                     onRetry: controller.retryOnlineWallpapers,
+                    surface: ShellTheme.of(context)
+                        .panelColor(context.shellColors.panelBackgroundBottom),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -544,7 +550,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
                 Text(
                   l10n.wallpaperMobilePositionHint,
                   textAlign: TextAlign.center,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: context.shellColors.textSecondary,
                   ),
                 ),
@@ -636,7 +642,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
                   context.shellColors.panelBackground,
                 ),
                 borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-                border: Border.all(color: context.shellColors.hairline),
+                border: context.floatingBorder,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -648,7 +654,7 @@ class _MobileWallpaperTopBar extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ShellText.cardTitle.copyWith(fontSize: 16),
+                  style: context.textRoles.cardTitle.copyWith(fontSize: 16),
                 ),
               ),
             ),
@@ -682,7 +688,7 @@ class _MobileWallpaperPanel extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.panelColor(context.shellColors.panelBackgroundBottom),
             borderRadius: BorderRadius.circular(theme.panelRadius),
-            border: Border.all(color: context.shellColors.hairline),
+            border: context.floatingBorder,
           ),
           child: Padding(padding: const EdgeInsets.all(16), child: child),
         ),
@@ -708,7 +714,6 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final image = wallpaperCandidateImageProvider(
       candidate,
       cacheHeight: (128 * MediaQuery.devicePixelRatioOf(context)).ceil(),
@@ -734,10 +739,9 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: context.shellColors.surfaceContainerHigh,
                 borderRadius: context.shellTheme.borderRadius(18),
-                border: Border.all(
-                  color: current
-                      ? accent.primary
-                      : context.shellColors.hairline,
+                border: context.shellTheme.flowBorder(
+                  focused: current,
+                  own: context.shellColors.hairline,
                   width: current ? 3 : 1,
                 ),
               ),
@@ -757,7 +761,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => ColoredBox(
                           color: context.shellColors.surfaceContainerHigh,
-                          child: Icon(
+                          child: ShellIcon(
                             Icons.broken_image_rounded,
                             color: context.shellColors.textTertiary,
                           ),
@@ -766,7 +770,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                     else
                       ColoredBox(
                         color: context.shellColors.surfaceContainerHigh,
-                        child: Icon(
+                        child: ShellIcon(
                           Icons.image_rounded,
                           color: context.shellColors.textTertiary,
                         ),
@@ -788,7 +792,9 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ShellText.cardTitle.copyWith(fontSize: 12),
+                            style: context.textRoles.cardTitle.copyWith(
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ),
@@ -803,7 +809,7 @@ class _MobileWallpaperCandidateCard extends StatelessWidget {
                               value: downloadProgress > 0
                                   ? downloadProgress
                                   : null,
-                              color: accent.primary,
+                              color: context.shellTheme.tint,
                               strokeWidth: 4,
                             ),
                           ),
@@ -895,8 +901,10 @@ class _MobileWallpaperActionButton extends StatelessWidget {
                 ? accent.container
                 : context.shellColors.surfaceContainerHigh,
             borderRadius: context.shellTheme.borderRadius(ShellRadii.chip),
-            border: Border.all(
-              color: primary ? accent.primary : context.shellColors.hairline,
+            border: context.shellTheme.flowBorder(
+              own: primary
+                  ? context.shellTheme.actionLine
+                  : context.shellColors.hairline,
             ),
           ),
           child: Padding(
@@ -908,7 +916,7 @@ class _MobileWallpaperActionButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (icon != null) ...[
-                  Icon(
+                  ShellIcon(
                     icon,
                     size: 20,
                     color: primary
@@ -922,7 +930,7 @@ class _MobileWallpaperActionButton extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ShellText.cardTitle.copyWith(
+                    style: context.textRoles.cardTitle.copyWith(
                       color: primary
                           ? accent.onContainer
                           : context.shellColors.textPrimary,
@@ -966,11 +974,11 @@ class _MobileWallpaperRoundButton extends StatelessWidget {
                 context.shellColors.panelBackground,
               ),
               shape: BoxShape.circle,
-              border: Border.all(color: context.shellColors.hairline),
+              border: context.floatingBorder,
             ),
             child: SizedBox.square(
               dimension: 48,
-              child: Icon(
+              child: ShellIcon(
                 icon,
                 size: 24,
                 color: context.shellColors.textPrimary,

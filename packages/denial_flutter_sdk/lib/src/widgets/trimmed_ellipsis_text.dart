@@ -152,11 +152,14 @@ class TrimmedEllipsisText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The style is the text's own, not a span's inside it: a span that names
+    // fallback fonts and no family replaces the family it would inherit.
     final limit = maxLines;
     final plain = _plainText;
     if (limit == null || plain.isEmpty) {
       return Text.rich(
-        _buildFullSpan(style),
+        _buildFullSpan(null),
+        style: style,
         maxLines: limit,
         textAlign: textAlign,
         textDirection: textDirection,
@@ -167,7 +170,8 @@ class TrimmedEllipsisText extends StatelessWidget {
       builder: (context, constraints) {
         if (!constraints.hasBoundedWidth || constraints.maxWidth <= 0) {
           return Text.rich(
-            _buildFullSpan(style),
+            _buildFullSpan(null),
+            style: style,
             maxLines: limit,
             overflow: TextOverflow.ellipsis,
             textAlign: textAlign,
@@ -199,7 +203,8 @@ class TrimmedEllipsisText extends StatelessWidget {
 
           if (spanFits(_buildFullSpan(effectiveStyle))) {
             return Text.rich(
-              _buildFullSpan(style),
+              _buildFullSpan(null),
+              style: style,
               maxLines: limit,
               textAlign: textAlign,
               textDirection: textDirection,
@@ -209,7 +214,8 @@ class TrimmedEllipsisText extends StatelessWidget {
 
           if (!spanFits(TextSpan(text: ellipsis, style: effectiveStyle))) {
             return Text.rich(
-              _buildFullSpan(style),
+              _buildFullSpan(null),
+              style: style,
               maxLines: limit,
               overflow: TextOverflow.ellipsis,
               textAlign: textAlign,
@@ -232,7 +238,8 @@ class TrimmedEllipsisText extends StatelessWidget {
             }
           }
           return Text.rich(
-            _buildTruncatedSpan(clusterEnds[low], style),
+            _buildTruncatedSpan(clusterEnds[low], null),
+            style: style,
             maxLines: limit,
             overflow: TextOverflow.ellipsis,
             textAlign: textAlign,

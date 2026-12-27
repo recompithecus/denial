@@ -30,3 +30,29 @@ class ShellDensityScope extends InheritedWidget {
   bool updateShouldNotify(ShellDensityScope oldWidget) =>
       oldWidget.density != density;
 }
+
+/// A value for a finger and one for a pointer.
+@immutable
+class ShellByInput<T extends Object> {
+  const ShellByInput({required this.touch, required this.pointer});
+
+  /// The same for both.
+  const ShellByInput.both(T value) : touch = value, pointer = value;
+
+  final T touch;
+  final T pointer;
+
+  T of(ShellDensity density) => switch (density) {
+    ShellDensity.touch => touch,
+    ShellDensity.pointer => pointer,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShellByInput<T> &&
+      other.touch == touch &&
+      other.pointer == pointer;
+
+  @override
+  int get hashCode => Object.hash(touch, pointer);
+}

@@ -2,6 +2,7 @@
 library;
 
 import 'package:denial_sdk/composition.dart';
+import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,7 +16,12 @@ export 'src/desktop_system_bar.dart'
 
 @Provides(ShellSurface)
 final class TopBarPlugin implements ShellSurface {
-  const TopBarPlugin();
+  const TopBarPlugin({this.statusMarks = const []});
+
+  /// The marks plugins put in the phone's status bar, on the desk's too where
+  /// the theme draws the bar as a strip.
+  final List<ShellStatusMark> statusMarks;
+
   @override
   String get id => 'denial_top_bar.panel';
   @override
@@ -49,6 +55,7 @@ final class TopBarPlugin implements ShellSurface {
         side:
             surface.environment.settings.layout.systemBarSide ?? PanelEdge.top,
         services: surface.services,
+        statusMarks: statusMarks,
       );
 }
 
