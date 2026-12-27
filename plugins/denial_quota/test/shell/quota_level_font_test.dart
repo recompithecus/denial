@@ -16,7 +16,8 @@ Future<void> _load(IconData glyph) async {
   final manifest =
       jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
   final entry = manifest.cast<Map<String, Object?>>().singleWhere(
-    (entry) => entry['family'] == family,
+    // The plugin's own bundle leaves the package out of the name.
+    (entry) => entry['family'] == family || entry['family'] == glyph.fontFamily,
   );
   final loader = FontLoader(family);
   for (final font in entry['fonts']! as List) {

@@ -1339,8 +1339,8 @@ PYSDK
                 "$dart" test
             fi
             if [[ "$package" == plugins/denial_quota ]]; then
-                # The quota rules and the router's contract are plain Dart.
-                "$dart" test
+                # No shell has the plugin built in, so its tile and page are tested here.
+                "$FLUTTER" test
             fi
         )
     done
