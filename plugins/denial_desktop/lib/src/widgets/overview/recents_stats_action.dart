@@ -116,7 +116,7 @@ class _RecentsStatsActionState extends ConsumerState<RecentsStatsAction> {
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : Motion.pill,
-                  curve: Curves.easeOutCubic,
+                  curve: Motion.standard,
                   child: widget.child,
                 ),
         ),

@@ -15,6 +15,8 @@ dependencies:
   flutter_riverpod: ^3.3.2
   material_ui: ^1.14.0
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
 
 denial_plugin:
@@ -23,3 +25,8 @@ denial_plugin:
   provides:
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellSurface
     - contract: package:denial_flutter_sdk/surfaces.dart#ShellWorkArea
+  requires:
+    - contract: package:denial_flutter_sdk/status_bar.dart#ShellStatusMark
+      label: Status bar marks
+      min: 0
+      max: null

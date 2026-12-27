@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/motion.dart' show Motion;
 import 'package:denial_flutter_sdk/platform.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
@@ -176,9 +177,12 @@ class ShellOskSwipe {
 /// hold for the next key; Backspace and the arrows repeat while held.
 ///
 /// The letters follow [layout]. With [onNextLayout] a language key beside
-/// the numbers key switches to the next layout; holding that key runs
-/// [onLanguageKeyHeld]. The sheet's space bar names the current layout,
-/// [layoutName]; the deck's only with [onNextLayout].
+/// the numbers key switches to the next layout, and the space bar names the
+/// current one, [layoutName].
+///
+/// The sheet is drawn in the theme's [ShellKeyboardShape]: the shape changes
+/// how a key looks, never where it is or what it does. The flat shape's
+/// space bar names the layout even without [onNextLayout].
 class ShellOskPanel extends StatefulWidget {
   const ShellOskPanel({
     super.key,
@@ -465,7 +469,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   Duration? _lastShiftDown;
   Timer? _repeat;
 
-  /// The sheet's caps stand this far in from their rows; see
+  /// The flat shape's caps stand this far in from their rows; see
   /// [OskLook.capInset].
   double _capInset = 0;
 
@@ -1222,7 +1226,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     // The finger slid to another key: it types that one instead.
     touch.longPress?.cancel();
     touch.longPress = null;
-    _pressed.lift(touch.key.spec, heldFor: _PressedKeys.minimum);
+    _pressed.lift(touch.key.spec, heldFor: _pressed.shownFor);
     touch.key = next;
     _pressed.press(next.spec);
     _popup.value = widget.showKeyPopup && next.spec.showsPopup
@@ -1241,7 +1245,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     touch.swipeKey = _geometry?.keyAt(touch.path!.last.position)?.spec;
     touch.longPress?.cancel();
     touch.longPress = null;
-    _pressed.lift(touch.key.spec, heldFor: _PressedKeys.minimum);
+    _pressed.lift(touch.key.spec, heldFor: _pressed.shownFor);
     _popup.value = null;
     _trail.begin([for (final sample in touch.path!) sample.position]);
   }
@@ -1715,10 +1719,21 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     widget.onShortcutsChanged?.call(!widget.shortcuts);
   }
 
+  /// A theme's letter spacing stays off the keys: far apart, the label of a
+  /// key a password needs would shrink to nothing.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+    style: const TextStyle(letterSpacing: 0, wordSpacing: 0),
+    child: Builder(builder: _buildPanel),
+  );
+
+  Widget _buildPanel(BuildContext context) {
     final rows = _rows;
     final deck = widget.presentation == ShellOskPresentation.deck;
+    final flat = !deck && _flatKeys(context);
+    _pressed.shownFor = flat
+        ? _SheetStyle.of(context).pressHold
+        : _PressedKeys.minimum;
     final safeBottom = deck ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final suggestions =
         widget.predictions == null && widget.inputMethodPanels == null
@@ -1767,9 +1782,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               );
         final keyGap = compact ? 5.0 : 6.0;
         final rowGap = compact ? 6.0 : 7.0;
-        _capInset = deck
-            ? 0.0
-            : OskLook.capInset(keyGap: keyGap, rowGap: rowGap);
+        _capInset = flat
+            ? OskLook.capInset(keyGap: keyGap, rowGap: rowGap)
+            : 0.0;
         final size = Size(
           constraints.maxWidth,
           math.max(0, constraints.maxHeight - stripHeight),
@@ -1873,7 +1888,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               );
         final stripRect = halves ? null : geometry.split?.strip;
 
-        final spaceLabel = deck && _onNextLayout == null ? null : _layoutName;
+        final spaceLabel = !flat && _onNextLayout == null ? null : _layoutName;
         final keys = Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: _recognizer.addPointer,
@@ -1925,7 +1940,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
                     ),
                   ),
                 ),
-                _buildKeyPopup(width: size.width, deck: deck),
+                _buildKeyPopup(width: size.width, flat: flat),
               ],
             ),
           ),
@@ -1936,9 +1951,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
     );
   }
 
-  /// The bubble over the held key, in a panel [width] wide: the deck's
-  /// box, or the sheet's balloon.
-  Widget _buildKeyPopup({required double width, required bool deck}) => !deck
+  /// The bubble over the held key, in a panel [width] wide: a box, or the
+  /// [flat] shape's balloon.
+  Widget _buildKeyPopup({required double width, required bool flat}) => flat
       ? _BalloonLayer(
           popup: _popup,
           capital: _shift != _Shift.off,
@@ -2185,6 +2200,9 @@ class _OskTouchRecognizer extends OneSequenceGestureRecognizer {
 class _PressedKeys {
   static const minimum = Duration(milliseconds: 90);
 
+  /// The least time a press shows.
+  Duration shownFor = minimum;
+
   final _held = <_OskKeySpec, int>{};
   final _lingering = <_OskKeySpec, Timer>{};
   final _notifiers = <_OskKeySpec, ValueNotifier<bool>>{};
@@ -2209,7 +2227,7 @@ class _PressedKeys {
       return;
     }
     _held.remove(spec);
-    final remaining = minimum - heldFor;
+    final remaining = shownFor - heldFor;
     if (remaining > Duration.zero) {
       _lingering[spec] = Timer(remaining, () {
         _lingering.remove(spec);
@@ -3085,7 +3103,7 @@ class _OskKeyCap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!deck) return _SheetKeyCap(this);
+    if (!deck && _flatKeys(context)) return _SheetKeyCap(this);
     final control = spec.control;
     final theme = context.shellTheme;
     final colors = context.shellColors;
@@ -3106,18 +3124,38 @@ class _OskKeyCap extends StatelessWidget {
     final highlighted = selected || enterActionAccent;
     final capital = shift != _Shift.off;
     Color surface(Color color) => deck ? theme.cardColor(color) : color;
-    final baseBackground = highlighted
-        ? accentPalette.container
-        : control == _OskControl.space
+    final restBackground = control == _OskControl.space
         ? surface(colors.surfaceContainerHighest)
         : control != null
         ? surface(colors.surfaceContainer)
         : surface(colors.surfaceContainerHigh);
-    Color foregroundFor(bool isPressed) => highlighted || (deck && isPressed)
-        ? accentPalette.onContainer
-        : control == null || isPressed
-        ? colors.panelText
-        : colors.textSecondary;
+    // On, a key can be told from what it is while it is off.
+    final mark = theme.markOn(
+      accentPalette.container,
+      ground: theme.painted(restBackground),
+      ink: accentPalette.onContainer,
+    );
+    final baseBackground = highlighted
+        ? Color.alphaBlend(mark.fill, restBackground)
+        : restBackground;
+    final pressedBackground = Color.lerp(
+      baseBackground,
+      highlighted ? mark.ink : (deck ? accentPalette.container : accent),
+      deck ? 0.85 : 0.4,
+    )!;
+    Color foregroundFor(bool isPressed) {
+      final ink = highlighted
+          ? mark.ink
+          : deck && isPressed
+          ? accentPalette.onContainer
+          : control == null || isPressed
+          ? colors.panelText
+          : colors.textSecondary;
+      return theme.inkOn(ink, [
+        theme.painted(isPressed ? pressedBackground : baseBackground),
+      ]);
+    }
+
     final icon = switch (control) {
       _OskControl.shift when shift == _Shift.locked =>
         Icons.keyboard_capslock_rounded,
@@ -3188,14 +3226,19 @@ class _OskKeyCap extends StatelessWidget {
           fontSize: fontSize,
         );
       }
-      return Icon(icon, color: color, size: iconSize);
+      // Drawn here is Denial's own shape: its Material glyphs.
+      return ShellBuiltInIcon(icon, color: color, size: iconSize, lines: false);
     }
 
     final unpressedContentColor = isLabeledSpace
         ? colors.textSecondary
         : foregroundFor(false);
     final pressedContentColor = isLabeledSpace
-        ? (deck ? foregroundFor(true) : colors.textSecondary)
+        ? (deck
+              ? foregroundFor(true)
+              : theme.inkOn(colors.textSecondary, [
+                  theme.painted(pressedBackground),
+                ]))
         : foregroundFor(true);
     final staticChild = unpressedContentColor == pressedContentColor
         ? Center(child: buildContent(unpressedContentColor))
@@ -3211,15 +3254,7 @@ class _OskKeyCap extends StatelessWidget {
         valueListenable: pressed,
         child: staticChild,
         builder: (context, isPressed, child) {
-          final background = isPressed
-              ? Color.lerp(
-                  baseBackground,
-                  highlighted
-                      ? accentPalette.onContainer
-                      : (deck ? accentPalette.container : accent),
-                  deck ? 0.85 : 0.4,
-                )!
-              : baseBackground;
+          final background = isPressed ? pressedBackground : baseBackground;
 
           final BoxDecoration decoration;
           if (deck) {
@@ -3364,6 +3399,14 @@ class _KeyPopup extends StatelessWidget {
       fontWeight: FontWeight.w600,
       height: 1,
     );
+    final theme = context.shellTheme;
+    final surface = context.shellColors.surfaceContainerHighest;
+    final ground = theme.painted(surface);
+    final picked = theme.markOn(
+      theme.accentPalette.container,
+      ground: ground,
+      ink: theme.accentPalette.onContainer,
+    );
     return Positioned(
       left: bubble.left(width),
       top: rect.top - popupHeight - 6,
@@ -3372,7 +3415,7 @@ class _KeyPopup extends StatelessWidget {
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: context.shellColors.surfaceContainerHighest,
+            color: surface,
             borderRadius: context.shellTheme.borderRadius(14),
             border: Border.all(color: context.shellColors.hairline),
             boxShadow: const [
@@ -3392,7 +3435,7 @@ class _KeyPopup extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: choices != null && index == bubble.selected
-                            ? context.shellTheme.accentPalette.container
+                            ? picked.fill
                             : null,
                         borderRadius: context.shellTheme.borderRadius(10),
                       ),
@@ -3401,12 +3444,7 @@ class _KeyPopup extends StatelessWidget {
                           labels[index],
                           softWrap: false,
                           style: choices != null && index == bubble.selected
-                              ? style.copyWith(
-                                  color: context
-                                      .shellTheme
-                                      .accentPalette
-                                      .onContainer,
-                                )
+                              ? style.copyWith(color: picked.ink)
                               : style,
                         ),
                       ),
@@ -3751,7 +3789,8 @@ class _SuggestionStrip extends StatelessWidget {
   /// Between a split board's halves: a long word shrinks to fit its slot.
   final bool narrow;
 
-  /// The sheet's look: smaller words, and a line only between two.
+  /// The sheet's, in the theme's shape. The flat one has smaller words, and
+  /// a line only between two.
   final bool sheet;
   final String? clipboardPreview;
   final VoidCallback? onPasteClipboard;
@@ -3764,6 +3803,7 @@ class _SuggestionStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shortcuts = this.shortcuts;
+    final flat = sheet && _flatKeys(context);
     if (words.isEmpty &&
         clipboardPreview != null &&
         clipboardPreview!.isNotEmpty &&
@@ -3780,6 +3820,7 @@ class _SuggestionStrip extends StatelessWidget {
                 ),
                 child: _ClipboardPasteChip(
                   narrow: narrow,
+                  flat: flat,
                   label: narrow
                       ? context.l10n.selectionActionPaste
                       : clipboardPreview!,
@@ -3794,6 +3835,7 @@ class _SuggestionStrip extends StatelessWidget {
               width: _toggleWidth,
               shown: shortcuts,
               onTap: onShortcuts,
+              sheet: sheet,
             ),
         ],
       );
@@ -3817,7 +3859,7 @@ class _SuggestionStrip extends StatelessWidget {
         else
         for (var index = 0; index < slots.length; index++) ...[
           if (index > 0)
-            sheet
+            flat
                 ? _sheetDivider(
                     context,
                     shown: slots[index] != null && slots[index - 1] != null,
@@ -3834,7 +3876,7 @@ class _SuggestionStrip extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     6,
-                    sheet && !narrow ? 6 : 0,
+                    flat && !narrow ? 6 : 0,
                     6,
                     0,
                   ),
@@ -3847,17 +3889,17 @@ class _SuggestionStrip extends StatelessWidget {
                       style: ShellText.cardTitle.copyWith(
                         color: context.shellColors.panelText,
                         // The letter keys' label size, or smaller than
-                        // the sheet's letters.
-                        fontSize: sheet
+                        // the flat shape's letters.
+                        fontSize: flat
                             ? _SheetStyle.of(context).suggestionSize
                             : narrow
                             ? 22
                             : 25,
                         fontWeight: index == 1 && autoCommit
-                            ? (sheet
+                            ? (flat
                                   ? _SheetStyle.of(context).medium
                                   : FontWeight.w600)
-                            : sheet
+                            : flat
                             ? _SheetStyle.of(context).regular
                             : FontWeight.w400,
                         height: 1,
@@ -3889,12 +3931,17 @@ class _SuggestionStrip extends StatelessWidget {
 class _ClipboardPasteChip extends StatefulWidget {
   const _ClipboardPasteChip({
     required this.narrow,
+    required this.flat,
     required this.label,
     required this.semanticLabel,
     required this.onTap,
   });
 
   final bool narrow;
+
+  /// The flat shape's: two tiers of fill, the theme's type, and an outline
+  /// only where the theme outlines what lies in flow.
+  final bool flat;
   final String label;
   final String semanticLabel;
   final VoidCallback onTap;
@@ -3916,10 +3963,15 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
   Widget build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
+    final style = widget.flat ? _SheetStyle.of(context) : null;
     final radius = BorderRadius.circular(theme.chipRadius.clamp(16.0, 24.0));
-    final fill = theme.cardColor(
-      _pressed ? colors.surfaceContainerHighest : colors.surfaceContainerHigh,
-    );
+    final fill = style != null
+        ? (_pressed ? style.tier2 : style.tier1)
+        : theme.cardColor(
+            _pressed
+                ? colors.surfaceContainerHighest
+                : colors.surfaceContainerHigh,
+          );
     return Semantics(
       button: true,
       label: widget.semanticLabel,
@@ -3932,9 +3984,11 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            border: Border.all(
-              color: _pressed ? theme.accent : colors.hairlineSoft,
-            ),
+            border: style != null
+                ? theme.flowBorder()
+                : Border.all(
+                    color: _pressed ? theme.accent : colors.hairlineSoft,
+                  ),
             color: fill,
           ),
           child: Padding(
@@ -3945,10 +3999,11 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                ShellBuiltInIcon(
                   Icons.content_paste_rounded,
                   size: widget.narrow ? 20 : 22,
                   color: colors.panelText,
+                  lines: style != null,
                 ),
                 const SizedBox(width: 9),
                 Flexible(
@@ -3959,8 +4014,9 @@ class _ClipboardPasteChipState extends State<_ClipboardPasteChip> {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.cardTitle.copyWith(
                       color: colors.panelText,
-                      fontSize: widget.narrow ? 19 : 21,
-                      fontWeight: FontWeight.w500,
+                      fontSize:
+                          style?.chipLabelSize ?? (widget.narrow ? 19 : 21),
+                      fontWeight: style?.medium ?? FontWeight.w500,
                       height: 1.0,
                     ),
                   ),
@@ -3996,7 +4052,8 @@ class _CandidateStrip extends StatelessWidget {
   /// Between a split board's halves: the text being composed takes less.
   final bool narrow;
 
-  /// The sheet's look, for the shortcut row's toggle.
+  /// The sheet's, in the theme's shape: the flat one has the theme's type
+  /// and line arrows.
   final bool sheet;
 
   @override
@@ -4004,12 +4061,34 @@ class _CandidateStrip extends StatelessWidget {
     final colors = context.shellColors;
     final candidates = panel.candidates;
     final shortcuts = this.shortcuts;
+    final style = sheet && _flatKeys(context) ? _SheetStyle.of(context) : null;
+    // The candidate a space types is told by its weight alone, and a theme
+    // may have only one.
+    var picked = style?.medium ?? FontWeight.w600;
+    var rest = style?.regular ?? FontWeight.w400;
+    if (picked.value <= rest.value) {
+      picked = ShellTypeScale.denial.medium;
+      rest = ShellTypeScale.denial.regular;
+    }
     Widget arrow(IconData icon, bool forward) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onPage(forward),
       child: SizedBox(
         width: narrow ? 32 : 44,
-        child: Icon(icon, size: 26, color: colors.textSecondary),
+        child: style == null
+            ? ShellBuiltInIcon(
+                icon,
+                size: 26,
+                color: colors.textSecondary,
+                lines: false,
+              )
+            : Center(
+                child: OskGlyph(
+                  forward ? OskGlyphShape.right : OskGlyphShape.left,
+                  size: OskLook.iconSize,
+                  color: colors.textSecondary,
+                ),
+              ),
       ),
     );
     return Row(
@@ -4026,7 +4105,8 @@ class _CandidateStrip extends StatelessWidget {
                 overflow: TextOverflow.fade,
                 style: ShellText.cardTitle.copyWith(
                   color: colors.textSecondary,
-                  fontSize: 16,
+                  fontSize: style?.functionLabelSize ?? 16,
+                  fontWeight: style?.regular,
                   height: 1,
                 ),
               ),
@@ -4051,10 +4131,8 @@ class _CandidateStrip extends StatelessWidget {
                     softWrap: false,
                     style: ShellText.cardTitle.copyWith(
                       color: colors.panelText,
-                      fontSize: 22,
-                      fontWeight: index == panel.cursor
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+                      fontSize: style?.suggestionSize ?? 22,
+                      fontWeight: index == panel.cursor ? picked : rest,
                       height: 1,
                     ),
                   ),
@@ -4088,12 +4166,17 @@ class _ShortcutsToggle extends StatelessWidget {
   final bool shown;
   final VoidCallback onTap;
 
-  /// The sheet's look: see [_SheetShortcutsFace].
+  /// The sheet's, in the theme's shape: see [_SheetShortcutsFace].
   final bool sheet;
 
   @override
   Widget build(BuildContext context) {
     final accent = context.shellTheme.accentPalette;
+    final mark = context.shellTheme.markOn(
+      accent.container,
+      ground: context.shellColors.panelBackground,
+      ink: accent.onContainer,
+    );
     return Semantics(
       button: true,
       toggled: shown,
@@ -4104,21 +4187,22 @@ class _ShortcutsToggle extends StatelessWidget {
         child: SizedBox(
           width: width,
           child: Center(
-            child: sheet
+            child: sheet && _flatKeys(context)
                 ? _SheetShortcutsFace(shown: shown)
                 : Container(
                     width: 44,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: shown ? accent.container : null,
+                      color: shown ? mark.fill : null,
                       borderRadius: context.shellTheme.borderRadius(12),
                     ),
-                    child: Icon(
+                    child: ShellBuiltInIcon(
                       Icons.terminal_rounded,
                       size: 24,
                       color: shown
-                          ? accent.onContainer
+                          ? mark.ink
                           : context.shellColors.textSecondary,
+                      lines: false,
                     ),
                   ),
           ),

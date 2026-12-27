@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart'
@@ -33,7 +35,9 @@ void showMobilePowerMenu(WidgetRef ref) {
         pointerPolicy: ShellPointerPolicy.fullScene,
         keyboardPolicy: ShellKeyboardPolicy.capture,
         dismissPolicy: ShellDismissPolicy.outsideTapAndEscape,
-        builder: (_, handle) => _MobilePowerMenu(onClose: handle.close),
+        builder: (_, handle) => ShellTrustedControls(
+          child: _MobilePowerMenu(onClose: handle.close),
+        ),
       );
 }
 
@@ -98,61 +102,70 @@ class _MobilePowerMenu extends ConsumerWidget {
             container: true,
             explicitChildNodes: true,
             label: l10n.mobilePowerMenuSemantics,
-            child: ShellBackdropBlur(
-              separateChild: true,
-              blur: theme.effectivePanelOpacity < 1.0,
+            child: ShellFloating(
               borderRadius: radius,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.panelColor(context.shellColors.panelBackground),
-                  borderRadius: radius,
-                  border: Border.all(color: context.shellColors.hairline),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 30, 28, 26),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final (index, action) in actions.indexed) ...[
-                            if (index > 0) const SizedBox(width: 22),
-                            _MobilePowerButton(
-                              action: action,
-                              enabled:
-                                  !state.busy &&
-                                  state.availabilityFor(action).enabled,
-                              armed: armed == action,
-                              busy: state.busyAction == action,
-                              onPressed: () => _press(ref, action),
-                            ),
+              child: ShellBackdropBlur(
+                separateChild: true,
+                blur: theme.effectivePanelOpacity < 1.0,
+                borderRadius: radius,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.panelColor(
+                      context.shellColors.panelBackground,
+                    ),
+                    borderRadius: radius,
+                    border: context.floatingBorder,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 30, 28, 26),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // One row, or as many as a narrow screen needs.
+                        Wrap(
+                          spacing: 22,
+                          runSpacing: 22,
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final action in actions)
+                              _MobilePowerButton(
+                                action: action,
+                                enabled:
+                                    !state.busy &&
+                                    state.availabilityFor(action).enabled,
+                                armed: armed == action,
+                                busy: state.busyAction == action,
+                                onPressed: () => _press(ref, action),
+                              ),
                           ],
-                        ],
-                      ),
-                      AnimatedSize(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : Motion.cardSettle,
-                        curve: Motion.md3EmphasizedDecelerate,
-                        child: note == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: const EdgeInsets.only(top: 20),
-                                child: Text(
-                                  note,
-                                  textAlign: TextAlign.center,
-                                  style: ShellText.base.copyWith(
-                                    color: armed == null
-                                        ? context.shellColors.textSecondary
-                                        : context.shellColors.panelText,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                        ),
+                        AnimatedSize(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : Motion.cardSettle,
+                          curve: Motion.md3EmphasizedDecelerate,
+                          child: note == null
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 20),
+                                  child: Text(
+                                    note,
+                                    textAlign: TextAlign.center,
+                                    style: ShellText.base.copyWith(
+                                      color: armed == null
+                                          ? context.shellColors.textSecondary
+                                          : context.shellColors.panelText,
+                                      fontSize: 14,
+                                      fontWeight: context.textWeight(
+                                        FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -205,11 +218,23 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
         ? (colors.tileOff, colors.textTertiary)
         : widget.armed
         ? powerOff
-              ? (colors.performanceBad, const Color(0xFFFFFFFF))
-              : (accent.primary, accent.onPrimary)
+              ? (colors.performanceBad, context.shellTheme.onBad)
+              : (context.shellTheme.action, context.shellTheme.onAction)
         : powerOff
-        ? (colors.performanceBad.withValues(alpha: 0.18), colors.performanceBad)
-        : (accent.container, accent.onContainer);
+        ? (
+            colors.performanceBad.withValues(alpha: 0.18),
+            context.shellTheme.badOnTint(
+              0.18,
+              context.shellTheme.panelColor(colors.panelBackground),
+            ),
+          )
+        : (
+            context.shellTheme.disc(accent.container),
+            context.shellTheme.inkOn(accent.onContainer, [
+              context.shellTheme.panelColor(colors.panelBackground),
+              context.shellTheme.disc(accent.container),
+            ]),
+          );
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Motion.tile;
@@ -253,13 +278,18 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
                           color: foreground,
                         ),
                       )
-                    : Icon(_icon(widget.action), size: 32, color: foreground),
+                    : ShellIcon(
+                        _icon(widget.action),
+                        size: 32,
+                        color: foreground,
+                      ),
               ),
             ),
             const SizedBox(height: 12),
             Text(
               label,
-              style: ShellText.cardTitle.copyWith(
+              textAlign: TextAlign.center,
+              style: context.textRoles.cardTitle.copyWith(
                 color: widget.enabled ? colors.panelText : colors.textTertiary,
               ),
             ),
@@ -271,7 +301,7 @@ class _MobilePowerButtonState extends State<_MobilePowerButton> {
 
   static IconData _icon(SessionPowerAction action) => switch (action) {
     SessionPowerAction.lock => Icons.lock_rounded,
-    SessionPowerAction.restartDenial => Icons.refresh_rounded,
+    SessionPowerAction.restartDenial => ShellIcons.restartShell,
     SessionPowerAction.reboot => Icons.restart_alt_rounded,
     _ => Icons.power_settings_new_rounded,
   };

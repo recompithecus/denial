@@ -96,10 +96,7 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
       curve: Motion.standard,
       reverseCurve: Curves.easeIn,
     );
-    _blendCurve = CurvedAnimation(
-      parent: _sampleBlend,
-      curve: Curves.easeOutCubic,
-    );
+    _blendCurve = CurvedAnimation(parent: _sampleBlend, curve: Motion.standard);
     _paintAnimation = Listenable.merge([_entranceCurve, _blendCurve]);
     _session =
         widget.sessionBuilder?.call(_onStats) ??

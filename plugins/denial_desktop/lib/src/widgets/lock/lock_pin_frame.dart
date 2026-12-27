@@ -149,7 +149,7 @@ class _PinStageFrame extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          ShellIcon(
             icon,
             size: fit.glyph,
             color: ShellMediaColors.lightForegroundSecondary,
