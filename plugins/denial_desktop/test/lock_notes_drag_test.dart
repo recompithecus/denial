@@ -15,6 +15,7 @@ import 'package:denial_flutter_sdk/models.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,6 +127,10 @@ Future<void> _pump(
     accent: const Color(0xffd0bcff),
     transparencyMode: ShellTransparencyMode.off,
   );
+  // These drags come as events, without the packets a changed touch is known by
+  // (TouchOrigins): so they are not changed here.
+  GestureBinding.instance.resamplingEnabled = false;
+  addTearDown(() => GestureBinding.instance.resamplingEnabled = true);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
