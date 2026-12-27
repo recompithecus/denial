@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MenuItemButton;
 
 import 'support/desk_scenes.dart';
 import 'support/floating_scenes.dart';
@@ -39,7 +40,7 @@ final _scenes = <String, SurfaceScene>{
   'the hold menu': removable(
     surfaceScenes.firstWhere((it) => it.name == 'home-hold'),
   ),
-  'an app\'s menu': removable(_named(deskScenes, 'app-menu-touch')),
+  'an app\'s menu': removable(_named(deskScenes, 'app-menu')),
   'the power menu': _named(deskScenes, 'power-menu'),
   'Wi-Fi': _named(floatingScenes, 'wifi-dialog'),
   'Bluetooth': _named(floatingScenes, 'bluetooth-dialog'),
@@ -60,6 +61,20 @@ Rect _at(Element element) {
   );
 }
 
+/// The words in [row].
+String _words(Element row) {
+  final words = StringBuffer();
+  void read(Element inside) {
+    if (inside.widget case RichText(:final text)) {
+      words.write(text.toPlainText());
+    }
+    inside.visitChildren(read);
+  }
+
+  row.visitChildren(read);
+  return '$words';
+}
+
 /// Those below a [ShellTrustedControls], and each row of a menu.
 _Controls _controls() {
   final found = <String, ({Element element, Rect rect, double words})>{};
@@ -69,15 +84,15 @@ _Controls _controls() {
         widget.properties.button == true &&
         (widget.properties.label ?? '').isNotEmpty,
   );
-  for (final element in buttons.evaluate()) {
-    var covered = false;
+  // A row of the desktop's menus says its name by its words alone.
+  final rows = find.byType(MenuItemButton);
+  for (final element in [...buttons.evaluate(), ...rows.evaluate()]) {
+    var covered = element.widget is MenuItemButton;
     element.visitAncestorElements((above) {
       covered =
+          covered ||
           above.widget is ShellTrustedControls ||
-          const {
-            '_MenuRow',
-            '_AppMenuRow',
-          }.contains('${above.widget.runtimeType}');
+          const {'_MenuRow'}.contains('${above.widget.runtimeType}');
       return !covered;
     });
     if (!covered) continue;
@@ -97,11 +112,11 @@ _Controls _controls() {
     }
 
     element.visitChildren(read);
-    found[(element.widget as Semantics).properties.label!] = (
-      element: element,
-      rect: _at(element),
-      words: words,
-    );
+    final name = switch (element.widget) {
+      Semantics(:final properties) => properties.label!,
+      _ => _words(element),
+    };
+    found[name] = (element: element, rect: _at(element), words: words);
   }
   return found;
 }
@@ -114,8 +129,12 @@ Future<_Controls> _shown(
   Size size,
   ShellDesignTokens tokens,
 ) async {
-  // Setup starts from its first page each time.
-  if (scene.startsWith('setup,')) await settleSurface(tester);
+  // Setup starts from its first page each time, and the desktop's menu with a
+  // mouse of its own.
+  if (scene.startsWith('setup,') || scene == 'an app\'s menu') {
+    await settleSurface(tester);
+    while (tester.takeException() != null) {}
+  }
   await pumpSurface(tester, _scenes[scene]!, size, tokens);
   while (tester.takeException() != null) {}
   return _controls();

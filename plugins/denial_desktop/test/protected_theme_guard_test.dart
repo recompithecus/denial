@@ -10,7 +10,6 @@
 // measured in fills_test.dart.
 import 'dart:io';
 
-import 'package:denial_desktop/src/launcher/widgets/app_menu_panel.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +50,7 @@ const _files = [
   'features/setup/first_user_setup_layer.dart',
   'features/setup/setup_recovery_key.dart',
   'launcher/widgets/home_app_menu_layer.dart',
-  'launcher/widgets/app_menu_panel.dart',
+  'desktop/desktop_app_menu_extras.dart',
 ];
 
 /// Widgets of those files that no surface here shows, and why.
@@ -99,9 +98,7 @@ List<String> _below() {
   final found = <String>[];
   void visit(Element element) {
     final widget = element.widget;
-    if (widget is ShellTrustedControls ||
-        widget is ShellCheckedControls ||
-        widget is AppMenuPanel) {
+    if (widget is ShellTrustedControls || widget is ShellCheckedControls) {
       found.add(element.renderObject!.toStringDeep().replaceAll(_identity, ''));
       return;
     }
@@ -202,6 +199,8 @@ void main() {
             // These wrap a surface of one of the files above.
             'widgets/lock/lock_screen_pane.dart',
             'desktop/desktop_dashboard.dart',
+            // The launcher's app menu, whose rows are its extras.
+            'desktop/desktop_panel_overlay.dart',
           }.contains,
         );
     expect(_files, containsAll(scopes));

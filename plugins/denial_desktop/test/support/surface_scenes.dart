@@ -33,6 +33,7 @@ import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,10 +89,16 @@ Future<void> pumpSurface(
   Locale? locale,
   ShellTransparencyMode transparency = ShellTransparencyMode.off,
   Color backdrop = const Color(0xff000000),
+  bool resampled = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // Denial's Flutter resamples a finger's path, in tests by a clock that is
+  // not the one they stamp their touches with: a swipe up then ends with a
+  // speed down, now and then. test/lock_swipe_test.dart has it as a phone does.
+  GestureBinding.instance.resamplingEnabled = resampled;
+  addTearDown(() => GestureBinding.instance.resamplingEnabled = true);
   final theme = surfaceTheme(
     tokens,
     colors: colors,
@@ -213,9 +220,16 @@ class _Grid extends HomeGridController {
 final surfaceCleared = <String>[];
 
 class _Notes extends DesktopNotificationsController {
-  _Notes(this.notes, {this.preview = NotificationPreviewMode.full});
+  _Notes(
+    this.notes, {
+    this.preview = NotificationPreviewMode.full,
+    this.banners = const [],
+  });
   final List<DesktopNotification> notes;
   final NotificationPreviewMode preview;
+
+  /// The IDs of those that show as a banner.
+  final List<int> banners;
 
   @override
   bool dismiss(int notificationId) {
@@ -244,6 +258,7 @@ class _Notes extends DesktopNotificationsController {
   @override
   DesktopNotificationsState build() => DesktopNotificationsState(
     lockPreview: preview,
+    bannerQueue: banners,
     active: {for (final note in notes) note.id: note},
     history: [
       for (final (index, note) in notes.indexed)
@@ -414,6 +429,7 @@ SurfaceScene _hold({required bool fromDrawer, bool inFolder = false}) => (
   then: (tester, size, props) async {
     props.interactions.drag.drag.value = HomeDrag(
       item: _app('Firefox'),
+      iconSize: HomeTileMetrics.icon,
       source: fromDrawer ? -1 : 4,
       inFolder: inFolder,
       fromDrawer: fromDrawer,
@@ -608,15 +624,12 @@ final List<SurfaceScene> surfaceScenes = [
   ),
   (
     name: 'banner',
-    overrides: () => _locked(notes: true),
-    build: (size, props) => Align(
-      alignment: Alignment.topCenter,
-      child: MobileNotificationBannerView(
-        notification: _popup,
-        onHide: (_) {},
-        onDefaultAction: (_) => true,
+    overrides: () => [
+      desktopNotificationsProvider.overrideWith(
+        () => _Notes([_popup], banners: [_popup.id]),
       ),
-    ),
+    ],
+    build: (size, props) => const NotificationBannerLayer(mobile: true),
     then: (tester, size, props) async {
       // The banner comes in the frame after it is built.
       await tester.pump();
@@ -808,22 +821,11 @@ SurfaceScene get bannerOfScene => (
   name: 'banner-wired',
   overrides: () => [
     authenticationProvider.overrideWith(_Auth.new),
-    desktopNotificationsProvider.overrideWith(() => _Notes([_popup, _mail])),
+    desktopNotificationsProvider.overrideWith(
+      () => _Notes([_popup, _mail], banners: [_popup.id]),
+    ),
   ],
-  build: (size, props) => Consumer(
-    builder: (context, ref, _) {
-      final controller = ref.read(desktopNotificationsProvider.notifier);
-      return Align(
-        alignment: Alignment.topCenter,
-        child: MobileNotificationBannerView(
-          notification: _popup,
-          onHide: controller.hideBanner,
-          onDismiss: controller.dismiss,
-          onDefaultAction: (_) => true,
-        ),
-      );
-    },
-  ),
+  build: (size, props) => const NotificationBannerLayer(mobile: true),
   then: (tester, size, props) async {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

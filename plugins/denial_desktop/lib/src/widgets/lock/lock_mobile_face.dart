@@ -349,20 +349,42 @@ class _MobileFace {
           math.max(padding.left, size.width / 2 - cardMargin),
           top,
           size.width - padding.right,
-          math.max(top, size.height - centred.margin),
+          math.max(
+            top,
+            // Above the shortcut in its corner.
+            size.height - math.max(centred.margin, _LockShortcuts.reach),
+          ),
         ),
         false,
       );
     }
-    final sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
+    var sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
     final baseline = this.baseline;
     var top = centred != null && baseline != null
         ? baseline + centred.notesGap
         : clockBottom + gap;
+    final clear = size.height - _LockShortcuts.reach;
+    final phoneBottom = size.height * look.notesBottomShare;
     var bottom = tablet
-        ? size.height * 0.92
-        : size.height * look.notesBottomShare + look.notesOverrun;
+        ? math.min(size.height * 0.92, clear)
+        // A theme's cards reach further down, as far as the shortcuts.
+        : identical(look, ShellLockTokens.denial)
+        ? phoneBottom
+        : math.min(phoneBottom + look.notesOverrun, clear);
+    // Whatever a theme sets, the swipe from the screen's foot is not the
+    // cards' to scroll: it asks for the PIN.
+    if (!tablet && !identical(look, ShellLockTokens.denial)) {
+      top = math.min(top, bottom);
+    }
     var above = false;
+    if (tablet &&
+        !identical(look, ShellLockTokens.denial) &&
+        bottom - top < _leastCards) {
+      // On a low screen not one of a theme's taller cards goes above the
+      // shortcuts: they go between them, as far down as without.
+      sideMargin = math.max(sideMargin, _LockShortcuts.sideReach - cardMargin);
+      bottom = size.height * 0.92;
+    }
     if (tablet) {
       final aboveTop = size.height / 16 + 30.0;
       final aboveBottom = clockReach - gap;
@@ -382,6 +404,9 @@ class _MobileFace {
       above,
     );
   }
+
+  /// About a card with its line of actions.
+  static const double _leastCards = 180.0;
 
   /// The share of a tablet's area notifications leave free on each side.
   static const double _tabletSideMargin = 0.08;

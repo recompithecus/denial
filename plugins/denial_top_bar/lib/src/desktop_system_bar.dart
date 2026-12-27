@@ -13,6 +13,7 @@ import 'package:denial_sdk/system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'sparkline_geometry.dart';
 import 'media_art.dart';
 import 'strip/top_bar_strip.dart';
 
