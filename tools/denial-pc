@@ -1338,6 +1338,10 @@ PYSDK
                 # The perching rule is plain Dart.
                 "$dart" test
             fi
+            if [[ "$package" == plugins/denial_quota ]]; then
+                # The quota rules and the router's contract are plain Dart.
+                "$dart" test
+            fi
         )
     done
     # Plugin discovery: a script the plugin manager runs with the Flutter
