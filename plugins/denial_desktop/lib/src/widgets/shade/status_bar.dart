@@ -20,6 +20,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../burn_in_shift.dart';
 import '../sampled_ink.dart';
+import 'recording_pill.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_live_scope.dart';
 import 'plugin_status_marks.dart';
@@ -584,15 +585,36 @@ class _SampledStatusRow extends StatelessWidget {
           ),
           PositionedDirectional(
             start: _StatusGeometry.collapsedHorizontalInset,
-            top: geometry.clockStartTop,
+            top: geometry.topPadding,
+            // The clock, or the pill in its place: whichever reaches further
+            // ends the room between them and the marks.
             child: _WidthReporter(
               onWidth: (width) =>
                   reach.value = (clock: width, marks: reach.value.marks),
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: sampled.clock ?? fallback),
-                duration: Motion.scaled(const Duration(milliseconds: 220)),
-                curve: Curves.easeOut,
-                builder: (context, ink, _) => _StatusClock(color: ink!),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: geometry.clockStartTop - geometry.topPadding,
+                    ),
+                    child: RecordingPillClock(
+                      child: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(end: sampled.clock ?? fallback),
+                        duration: Motion.scaled(
+                          const Duration(milliseconds: 220),
+                        ),
+                        curve: Curves.easeOut,
+                        builder: (context, ink, _) => _StatusClock(color: ink!),
+                      ),
+                    ),
+                  ),
+                  // While the screen is recorded the pill has the clock's
+                  // place.
+                  RecordingPillSlot(
+                    centerY: geometry.collapsedCenterY - geometry.topPadding,
+                  ),
+                ],
               ),
             ),
           ),

@@ -65,6 +65,14 @@ class ClipboardHistoryService {
   Future<int> delete(int itemId) async =>
       _sendAck(ClipboardHistoryProtocol.deleteRequest(itemId));
 
+  /// Replaces image item [itemId] with the PNG at the absolute [path] and
+  /// drops the old item from the history; returns the new item's ID. When
+  /// the old item is what a paste gives, the new one takes its place.
+  Future<int> replaceImage(int itemId, String path) async =>
+      ClipboardHistoryProtocol.decodeReplaced(
+        await _send(ClipboardHistoryProtocol.replaceImageRequest(itemId, path)),
+      ).itemId;
+
   Future<int> clear() => _sendAck(ClipboardHistoryProtocol.clearRequest());
 
   Future<int> setPaused({required bool paused}) =>
