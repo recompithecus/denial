@@ -608,6 +608,11 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       authentication.fingerprintRejected &&
                       !(authentication.fingerprintExhausted && credentialShown),
                   exhausted: authentication.fingerprintExhausted,
+                  pad: switch (revealed) {
+                    _LockCredential.pin ||
+                    _LockCredential.sim => _revealedDock?.size ?? size,
+                    _ => null,
+                  },
                 ),
             ],
           ),
