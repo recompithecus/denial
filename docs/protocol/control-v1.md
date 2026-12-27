@@ -283,6 +283,29 @@ publication path, so subscribed clients receive it and any pending client
 revision becomes stale. Invalid external documents remain on disk for
 correction while the last known-good runtime state remains authoritative.
 
+The tones are in the document's `sound` section. Programs that ring read them
+from the effective document at `$XDG_RUNTIME_DIR/denial/settings.json`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `sound.ringtone` | `""` | Tone of incoming calls; Phonewave's calls-manager plays it |
+| `sound.ringVolume` | `0.8` | Ring volume, 0 to 1 |
+| `sound.vibrateForCalls` | `true` | Whether an incoming call vibrates |
+| `sound.messageTone` | `""` | Tone of new messages, which the Messages notifier hands to deniald with each message |
+| `sound.notificationTone` | `""` | Tone of other notifications; deniald plays it |
+| `sound.notificationVolume` | `0.6` | Volume of messages and notifications, 0 to 1 |
+| `sound.alarmVolume` | `0.8` | Volume of alarms and timers, 0.15 to 1: it is never silent |
+| `sound.alarmTone` | `""` | Tone a new alarm starts with in Clock |
+
+A tone is `""` for the default one, `"none"` for silence, `"denial:NAME"` for
+one of Denial's own, such as `"denial:Tide"`, or a sound file's absolute path;
+a file that is gone means the default. Denial's own are code, not files, in
+Phonewave's denial-sounds: `denial-sounds list ringtones|notifications|alarms`
+names them. The person's files are in those three folders under
+`$XDG_DATA_HOME/sounds/denial`. deniald keeps
+the keys it does not read itself as they are.
+[Notification hints](NOTIFICATION_HINTS.md) says which notifications sound.
+
 The Settings client does not embed shell-owned transient surfaces. To open the
 desktop wallpaper workflow it requests the compositor to route the action to
 the embedded shell:
