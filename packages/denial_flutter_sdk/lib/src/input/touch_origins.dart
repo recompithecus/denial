@@ -31,12 +31,16 @@ abstract final class TouchOrigins {
   }
 
   /// Where the finger of [event] went down, as [PointerEvent.localPosition]
-  /// is: in the coordinates of whoever is handed it. Without its packet, where
-  /// the event says.
-  static Offset localOf(PointerDownEvent event) {
+  /// is: in the coordinates of whoever is handed it. Null when that is not
+  /// known: only a touch that is not changed is where its event says.
+  static Offset? localOf(PointerDownEvent event) {
     final down = _downs[event.pointer];
-    return down == null
-        ? event.localPosition
-        : PointerEvent.transformPosition(event.transform, down);
+    if (down != null) {
+      return PointerEvent.transformPosition(event.transform, down);
+    }
+    final changed =
+        event.kind == PointerDeviceKind.touch &&
+        GestureBinding.instance.resamplingEnabled;
+    return changed ? null : event.localPosition;
   }
 }
