@@ -58,6 +58,9 @@ rustPlatform.buildRustPackage {
     "-p"
     "denial-plugins"
   ];
+  # The fork's Settings tests find controls by their debug selectors, which
+  # gpui records only with debug assertions: the release profile has none.
+  checkType = "debug";
   # The workspace's own Cargo configuration builds into the denial-apps
   # checkout's shared target, outside the part of the source made writable.
   CARGO_TARGET_DIR = "target";
