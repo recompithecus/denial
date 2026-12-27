@@ -239,6 +239,7 @@ class _NotificationReplyFieldState
   ) {
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
+    final fill = theme.surface(ShellSurfaceTier.tier2);
     final label = widget.notification.actions
         .firstWhere((action) => action.isReply)
         .label;
@@ -266,9 +267,13 @@ class _NotificationReplyFieldState
         onEditingComplete: () {},
         onSubmitted: (_) => _send(),
         style: style,
-        cursorColor: theme.accent,
+        cursorColor: theme.caret,
         backgroundCursorColor: colors.textSecondary,
-        selectionColor: theme.accentPalette.container,
+        selectionColor: theme.selectionOn(
+          theme.accentPalette.container,
+          ink: colors.textPrimary,
+          field: fill,
+        ),
       ),
     );
     return Semantics(
@@ -287,11 +292,10 @@ class _NotificationReplyFieldState
           vertical: tokens.copySpacing * scale,
         ),
         decoration: BoxDecoration(
-          color: theme.surface(ShellSurfaceTier.tier2),
+          color: fill,
           borderRadius: theme.borderRadius(tokens.actionRadius * scale),
-          border: context.shellTokens.states.inFlowOutlines
-              ? Border.all(color: theme.accent)
-              : null,
+          // It has the keyboard for as long as it shows.
+          border: theme.flowBorder(focused: true),
         ),
         child: Shortcuts(
           // The card under the field opens its app on these keys.
