@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import 'system_tray_laid_out.dart' show laidOutTrayGround;
+
 /// Material clips a menu to its shape, and with it the theme's shadow that
 /// [_MenuShape] paints round it. A menu's rows stay inside it anyway.
 Clip desktopMenuClip(BuildContext context) =>
@@ -25,7 +27,9 @@ MenuStyle desktopMenuStyle(
   final space = theme.space(density);
   return MenuStyle(
     backgroundColor: WidgetStatePropertyAll<Color>(
-      theme.veiled(context.shellColors.panelBackgroundBottom),
+      laidOut
+          ? laidOutTrayGround(theme)
+          : theme.veiled(context.shellColors.panelBackgroundBottom),
     ),
     shadowColor: WidgetStatePropertyAll<Color>(context.shellColors.shadow),
     surfaceTintColor: WidgetStatePropertyAll<Color>(

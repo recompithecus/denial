@@ -14,18 +14,6 @@ enum ShellKeyboardShape {
   flat,
 }
 
-/// How the desktop's top bar is drawn.
-enum ShellTopBarShape {
-  /// Each part a glass card of its own over the bare wallpaper, springing in
-  /// one after another, the load as sparklines.
-  cards,
-
-  /// One strip across the edge in the theme's ground: every part the bar's
-  /// full height to hit, a unit apart, its values plain numbers. Parts that do
-  /// not fit move into a menu.
-  strip,
-}
-
 /// How a glyph beside words is drawn.
 enum ShellGlyphShape {
   /// On a plate of its own.
@@ -49,7 +37,6 @@ enum ShellGlyphShape {
 class ShellComponentTokens {
   const ShellComponentTokens({
     this.keyboard = ShellKeyboardShape.outlined,
-    this.topBar = ShellTopBarShape.cards,
     this.glyphs = ShellGlyphShape.plate,
   });
 
@@ -59,9 +46,6 @@ class ShellComponentTokens {
   /// The on-screen keyboard's sheet. The input deck's keyboard is always
   /// Denial's.
   final ShellKeyboardShape keyboard;
-
-  /// The desktop's top bar.
-  final ShellTopBarShape topBar;
 
   /// The glyph that leads a row or a header.
   final ShellGlyphShape glyphs;
