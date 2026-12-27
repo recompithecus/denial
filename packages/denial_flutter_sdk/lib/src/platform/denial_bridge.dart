@@ -906,6 +906,9 @@ class DenialBridge with _DenialBridgeSoundAndLight {
   bool invokeDefaultNotificationAction(int notificationId) =>
       _events.invokeDefaultNotificationAction(notificationId);
 
+  bool replyToNotification(int notificationId, String text) =>
+      _events.replyToNotification(notificationId, text);
+
   bool invokeXEmbedTrayAction(
     int windowId,
     SystemTrayAction action,

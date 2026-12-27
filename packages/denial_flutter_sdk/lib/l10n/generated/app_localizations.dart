@@ -2033,6 +2033,12 @@ abstract class AppLocalizations {
   /// **'Progress: {percent}%'**
   String notificationProgress(int percent);
 
+  /// Button that sends the words typed in the reply field of a notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get notificationReplySend;
+
   /// English UI text for notificationSemantics.
   ///
   /// In en, this message translates to:
