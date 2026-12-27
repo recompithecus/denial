@@ -74,6 +74,8 @@ class HomeGridState {
     List<HomeGridItem> offHome = const [],
     this.newAppsOnHome = true,
     this.sharedBottomRow = false,
+    this.keyboardOnOpen = false,
+    this.showLabels = true,
     this.layoutAuthoritative = true,
   }) : slots = List.unmodifiable(slots),
        offHome = List.unmodifiable(offHome);
@@ -86,6 +88,8 @@ class HomeGridState {
     required this.offHome,
     required this.newAppsOnHome,
     required this.sharedBottomRow,
+    required this.keyboardOnOpen,
+    required this.showLabels,
     required this.layoutAuthoritative,
   });
 
@@ -110,6 +114,12 @@ class HomeGridState {
   /// The first page's bottom row shows on every page.
   final bool sharedBottomRow;
 
+  /// Opening the drawer brings up the keyboard in its search field.
+  final bool keyboardOnOpen;
+
+  /// The drawer shows each app's name under its icon.
+  final bool showLabels;
+
   /// False when `layout.json` failed to read or parse on startup so widget
   /// syncs stay non-authoritative and do not orphan provider bindings.
   final bool layoutAuthoritative;
@@ -132,6 +142,8 @@ class HomeGridState {
     List<HomeGridItem>? offHome,
     bool? newAppsOnHome,
     bool? sharedBottomRow,
+    bool? keyboardOnOpen,
+    bool? showLabels,
     bool? layoutAuthoritative,
   }) {
     return HomeGridState._(
@@ -142,6 +154,8 @@ class HomeGridState {
       offHome: offHome == null ? this.offHome : List.unmodifiable(offHome),
       newAppsOnHome: newAppsOnHome ?? this.newAppsOnHome,
       sharedBottomRow: sharedBottomRow ?? this.sharedBottomRow,
+      keyboardOnOpen: keyboardOnOpen ?? this.keyboardOnOpen,
+      showLabels: showLabels ?? this.showLabels,
       layoutAuthoritative: layoutAuthoritative ?? this.layoutAuthoritative,
     );
   }
@@ -249,6 +263,8 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
         offHome: offHomeApps,
         newAppsOnHome: saved.newAppsOnHome,
         sharedBottomRow: saved.sharedBottomRow,
+        keyboardOnOpen: saved.keyboardOnOpen,
+        showLabels: saved.showLabels,
         layoutAuthoritative: saved.isAuthoritative,
       );
       if (!_isBuildActive(generation)) {
@@ -693,6 +709,22 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
     _save(current.slots);
   }
 
+  /// Whether opening the drawer brings up the keyboard.
+  void setKeyboardOnOpen(bool onOpen) {
+    final current = state.asData?.value;
+    if (current == null || current.keyboardOnOpen == onOpen) return;
+    state = AsyncData(current.copyWith(keyboardOnOpen: onOpen));
+    _save(current.slots);
+  }
+
+  /// Whether the drawer shows names under its icons.
+  void setShowLabels(bool show) {
+    final current = state.asData?.value;
+    if (current == null || current.showLabels == show) return;
+    state = AsyncData(current.copyWith(showLabels: show));
+    _save(current.slots);
+  }
+
   /// Shares the first page's bottom row; items in the other pages' bottom
   /// rows move up to free cells.
   void setSharedBottomRow(bool shared) {
@@ -1043,6 +1075,8 @@ class HomeGridController extends AsyncNotifier<HomeGridState> {
               offHome: _offHome,
               newAppsOnHome: shown?.newAppsOnHome ?? true,
               sharedBottomRow: shown?.sharedBottomRow ?? false,
+              keyboardOnOpen: shown?.keyboardOnOpen ?? false,
+              showLabels: shown?.showLabels ?? true,
             ),
           ),
     );
