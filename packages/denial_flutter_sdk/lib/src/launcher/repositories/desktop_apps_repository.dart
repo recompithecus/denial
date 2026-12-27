@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../runtime_paths.dart';
 import '../models/desktop_app.dart';
+import '../services/desktop_app_visibility.dart';
 
 class DesktopAppsRepository {
   const DesktopAppsRepository({required this._paths});
@@ -88,7 +89,18 @@ class DesktopAppsRepository {
     return watcher;
   }
 
-  Future<List<DesktopApp>> loadApplications() async {
+  Future<List<DesktopApp>> loadApplications() => _loadApplications();
+
+  /// The apps Denial hid ([DesktopAppVisibility]: `NoDisplay=true` with
+  /// `X-Denial-Hidden=true` in the user's entry), which every launcher
+  /// leaves out and the phone's drawer finds only by search. An entry that
+  /// was hidden from the start is not among them.
+  Future<List<DesktopApp>> loadHiddenApplications() =>
+      _loadApplications(hiddenByDenial: true);
+
+  Future<List<DesktopApp>> _loadApplications({
+    bool hiddenByDenial = false,
+  }) async {
     final filesById = <String, File>{};
     for (final dir in _paths.desktopApplicationDirs()) {
       try {
@@ -132,6 +144,7 @@ class DesktopAppsRepository {
           entry.value,
           iconCache,
           iconSearchPlan,
+          hiddenByDenial: hiddenByDenial,
         );
         if (app != null) {
           apps.add(app);
@@ -189,15 +202,23 @@ class DesktopAppsRepository {
     String id,
     File file,
     Map<String, String?> iconCache,
-    _IconSearchPlan iconSearchPlan,
-  ) async {
+    _IconSearchPlan iconSearchPlan, {
+    bool hiddenByDenial = false,
+  }) async {
     final lines = await file.readAsLines();
     final fields = _parseDesktopEntryLines(lines);
 
     if ((fields['Type'] ?? 'Application') != 'Application') {
       return null;
     }
-    if (_desktopBool(fields['Hidden']) || _desktopBool(fields['NoDisplay'])) {
+    if (hiddenByDenial) {
+      // Only what Denial hid; its NoDisplay is the hiding itself.
+      if (!_desktopBool(fields[DesktopAppVisibility.hiddenKey]) ||
+          _desktopBool(fields['Hidden'])) {
+        return null;
+      }
+    } else if (_desktopBool(fields['Hidden']) ||
+        _desktopBool(fields['NoDisplay'])) {
       return null;
     }
     if (_desktopBool(fields['Terminal'])) {

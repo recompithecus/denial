@@ -20,6 +20,8 @@ class HomeSavedLayouts {
     this.offHome = const [],
     this.newAppsOnHome = true,
     this.sharedBottomRow = false,
+    this.keyboardOnOpen = false,
+    this.showLabels = true,
     this.loadStatus = HomeLayoutLoadStatus.loaded,
   });
 
@@ -43,6 +45,13 @@ class HomeSavedLayouts {
   /// The bottom row of the first page shows on every page; the other pages
   /// leave their bottom row free.
   final bool sharedBottomRow;
+
+  /// Opening the drawer brings up the keyboard in its search field. Off,
+  /// the keyboard comes with a tap on the field.
+  final bool keyboardOnOpen;
+
+  /// The drawer shows each app's name under its icon. Off, icons only.
+  final bool showLabels;
 
   /// A layout not yet shown in any orientation, as in files from before
   /// orientations: it belongs to whichever orientation home shows first.
@@ -103,6 +112,8 @@ class HomeLayoutRepository {
         newAppsOnHome:
             decoded['newAppsOnHome'] != false && decoded['addNewApps'] != false,
         sharedBottomRow: decoded['sharedBottomRow'] == true,
+        keyboardOnOpen: decoded['keyboardOnOpen'] == true,
+        showLabels: decoded['showLabels'] != false,
         loadStatus: HomeLayoutLoadStatus.loaded,
       );
     } on Object {
@@ -188,6 +199,8 @@ class HomeLayoutRepository {
       if (saved.offHome.isNotEmpty) 'offHome': saved.offHome,
       if (!saved.newAppsOnHome) 'newAppsOnHome': false,
       'sharedBottomRow': saved.sharedBottomRow,
+      if (saved.keyboardOnOpen) 'keyboardOnOpen': true,
+      if (!saved.showLabels) 'showLabels': false,
     });
     return '$payload\n';
   }
