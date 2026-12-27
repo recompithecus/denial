@@ -6,6 +6,7 @@ import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
+import 'package:denial_flutter_sdk/settings_pages.dart';
 import 'package:denial_flutter_sdk/theme_engine.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:denial_flutter_sdk/themes.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desktop/desktop_shell.dart';
 import '../../desktop/desktop_workspace.dart';
+import '../../desktop/settings_application.dart';
 import '../../diagnostics/glass_benchmark.dart';
 import '../../state/desktop_window_switcher.dart';
 
@@ -87,6 +89,7 @@ class DenialShellApp extends StatelessWidget {
         launcherSourcesProvider.overrideWithValue(launcherSources),
         dashboardCardsProvider.overrideWithValue(dashboardCards),
         quickTilesProvider.overrideWithValue(quickTiles),
+        settingsPageOpenerProvider.overrideWithValue(openDenialSettingsPage),
         statusMarksProvider.overrideWithValue(statusMarks),
         lockWidgetsProvider.overrideWithValue(lockWidgets),
         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
