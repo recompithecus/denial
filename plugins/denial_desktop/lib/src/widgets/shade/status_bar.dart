@@ -34,15 +34,20 @@ class _StatusGeometry {
     : this._(
         topPadding: MediaQuery.paddingOf(context).top,
         size: MediaQuery.sizeOf(context),
+        shade: context.shellTokens.shade,
       );
 
-  _StatusGeometry._({required this.topPadding, required Size size})
-    : referenceScale = colorOsShadeScaleForViewport(size),
-      headerRoom = ShadeHeaderClock.roomFor(
-        size.width,
-        scale: colorOsShadeScaleForViewport(size),
-        columns: shadeHasColumns(size),
-      );
+  _StatusGeometry._({
+    required this.topPadding,
+    required Size size,
+    required ShellShadeTokens shade,
+  }) : referenceScale = colorOsShadeScaleForViewport(size),
+       headerRoom = ShadeHeaderClock.roomFor(
+         size.width,
+         scale: colorOsShadeScaleForViewport(size),
+         columns: shadeHasColumns(size),
+         actionsWidth: shade.roundButtonSize * 3 + shade.actionGap * 2,
+       );
 
   final double topPadding;
   final double referenceScale;
