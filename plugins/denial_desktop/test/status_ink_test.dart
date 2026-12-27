@@ -111,7 +111,7 @@ void main() {
     tester,
   ) async {
     final tokens = _dark({
-      'panelBackgroundBottom': '#343a45',
+      'panelBackground': '#343a45',
       'performanceBad': '#848484',
     });
     late ButtonStyle style;
@@ -140,7 +140,7 @@ void main() {
     ]) {
       final row = Color.alphaBlend(
         style.backgroundColor!.resolve(state)!,
-        colors.panelBackgroundBottom,
+        colors.panelBackground,
       );
       expect(
         shellDrawnContrast(style.foregroundColor!.resolve(state)!, row),
@@ -179,7 +179,7 @@ void main() {
       for (final state in [WidgetState.hovered, WidgetState.pressed]) {
         final row = Color.alphaBlend(
           style.backgroundColor!.resolve({state})!,
-          colors.panelBackgroundBottom,
+          colors.panelBackground,
         );
         for (final ink in [style.foregroundColor!, style.iconColor!]) {
           expect(
