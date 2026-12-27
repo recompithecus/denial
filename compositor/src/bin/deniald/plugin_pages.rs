@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
+use smithay::reexports::calloop::channel;
 use tracing::warn;
 
 use super::flutter_runtime::FlutterRuntime;
@@ -166,7 +167,7 @@ fn answer_json(answer: &PluginPageAnswer) -> Value {
 
 /// Answers `settings.plugins.act` on the control socket's worker: waits until
 /// the plugin has answered the press in `params`.
-pub(super) fn act(id: u64, params: Value, events: &SyncSender<ControlEvent>) -> Value {
+pub(super) fn act(id: u64, params: Value, events: &channel::SyncSender<ControlEvent>) -> Value {
     match parse_settings_params::<PluginPagePress>(id, params) {
         Ok(press) if press.valid() => queue_settings_within(
             id,
