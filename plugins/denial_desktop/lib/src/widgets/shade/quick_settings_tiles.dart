@@ -61,8 +61,7 @@ class QuickTile extends StatefulWidget {
   final bool enabled;
   final bool busy;
 
-  /// The glyph's colour for something that waits for the user. A tile that is
-  /// on keeps its ink: the accent fills it, and hides either colour.
+  /// The glyph's colour for something that waits for the user, on or off.
   final QuickTileTint tint;
   final VoidCallback? onDetails;
   final bool? detailsExpanded;
@@ -192,7 +191,7 @@ class _QuickTileState extends State<QuickTile>
       theme.panelColor(theme.colors.panelBackground),
       _offFill(context),
     ];
-    final off = _TileInk(
+    var off = _TileInk(
       foreground: theme.inkOn(theme.colors.panelText, under),
       secondary: theme.inkOn(theme.colors.textTertiary, under),
     );
@@ -232,6 +231,8 @@ class _QuickTileState extends State<QuickTile>
         secondary: theme.inkOn(mark.ink, [_onFill]),
       );
     }
+    off = off.tinted(_tintOn(theme, under));
+    on = on.tinted(_tintOn(theme, [ground, _onFill]));
     final radius = theme.scaledRadius(theme.tokens.shade.tileRadius);
 
     return Semantics(
@@ -292,6 +293,21 @@ class _QuickTileState extends State<QuickTile>
         ),
       ),
     );
+  }
+
+  /// The glyph's own colour over [fills]; null leaves it the tile's ink, as
+  /// where the colour cannot be told from what is under it: the accent on a
+  /// tile that is on and filled with it.
+  Color? _tintOn(ShellThemeData theme, List<Color> fills) {
+    final own = switch (widget.tint) {
+      QuickTileTint.none => null,
+      // An accent fill has an ink of its own, and no other is read on it.
+      QuickTileTint.plain =>
+        theme.tokens.states.accentFills ? null : theme.colors.panelText,
+      QuickTileTint.accent => theme.accentInk,
+      QuickTileTint.warning => theme.colors.performanceWarning,
+    };
+    return own != null && shellInkOn(own, fills) == own ? own : null;
   }
 
   /// The fill of the tile while it is on.
@@ -523,6 +539,10 @@ class _TileInk {
 
   /// The tile's glyph; its foreground unless the theme marks it.
   final Color glyph;
+
+  _TileInk tinted(Color? tint) => tint == null
+      ? this
+      : _TileInk(foreground: foreground, secondary: secondary, glyph: tint);
 }
 
 @immutable
