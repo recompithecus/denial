@@ -145,7 +145,9 @@ class HomeGridLayout {
         ..addAll(item.apps.map((app) => app.id));
     }
 
-    if (!used.contains(clock.id)) {
+    // Home holds what the user placed: a saved layout without the clock
+    // stays without it. Only a home with no layout yet starts with one.
+    if (savedLayout == null && !used.contains(clock.id)) {
       slots = placeItemInFirstFreeSlot(slots, clock);
     }
     for (final item in appsById.values) {
