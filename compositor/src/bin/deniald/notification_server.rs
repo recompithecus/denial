@@ -38,6 +38,13 @@ const MAX_NOTIFICATIONS: usize = 256;
 const COMMAND_QUEUE_CAPACITY: usize = 128;
 const LOW_DEFAULT_TIMEOUT: Duration = Duration::from_secs(4);
 const NORMAL_DEFAULT_TIMEOUT: Duration = Duration::from_secs(7);
+/// KDE's extension for messengers: the capability's name, and the key of the
+/// action a notification shows as a text field. What the user sends comes
+/// back as `NotificationReplied`.
+const INLINE_REPLY: &str = "inline-reply";
+/// How long an app may take to close or update a notification whose reply it
+/// got, before Denial closes it as after an action.
+const REPLY_GRACE: Duration = Duration::from_secs(3);
 
 type EventCallback = Arc<dyn Fn(NotificationEvent, &AtomicBool) + Send + Sync>;
 
@@ -114,6 +121,15 @@ pub(super) struct Notification {
     pub(super) messages: Vec<NotificationMessage>,
     /// `x-denial-clearable`: false keeps it until the app closes it.
     pub(super) clearable: bool,
+    /// Set by the store: how many replies its app has taken.
+    pub(super) answered: u32,
+}
+
+impl Notification {
+    /// An action closes the notification unless it stays by design.
+    fn stays(&self) -> bool {
+        self.resident || !self.clearable
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -240,6 +256,17 @@ impl NotificationServer {
     ) -> bool {
         self.invoke_action(notification_id, "default".into(), activation_token)
     }
+
+    pub(super) fn reply(&self, notification_id: u32, text: String) -> bool {
+        notification_id != 0
+            && self
+                .commands
+                .try_send(Command::Reply {
+                    notification_id,
+                    text,
+                })
+                .is_ok()
+    }
 }
 
 impl Drop for NotificationServer {
@@ -291,10 +318,16 @@ impl NotificationsInterface {
 impl NotificationsInterface {
     #[zbus(name = "GetCapabilities", out_args("capabilities"))]
     fn get_capabilities(&self) -> Vec<String> {
-        ["actions", "body", "icon-static", "persistence"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect()
+        [
+            "actions",
+            "body",
+            "icon-static",
+            INLINE_REPLY,
+            "persistence",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
     }
 
     #[zbus(
@@ -371,6 +404,13 @@ impl NotificationsInterface {
         id: u32,
         action_key: &str,
     ) -> zbus::Result<()>;
+
+    #[zbus(signal, name = "NotificationReplied")]
+    async fn notification_replied(
+        signal_emitter: &SignalEmitter<'_>,
+        id: u32,
+        text: &str,
+    ) -> zbus::Result<()>;
 }
 
 fn queue_method_error<T>(error: TrySendError<T>) -> NotificationMethodError {
@@ -400,6 +440,10 @@ enum Command {
         notification_id: u32,
         action_key: String,
         activation_token: Option<String>,
+    },
+    Reply {
+        notification_id: u32,
+        text: String,
     },
     Replay,
     Stop,
@@ -508,6 +552,12 @@ async fn run_worker(
                 )
                 .await;
             }
+            Some(Ok(Command::Reply {
+                notification_id,
+                text,
+            })) => {
+                reply(&connection, &mut store, notification_id, &text).await;
+            }
             Some(Ok(Command::Replay)) => {
                 publish_events(&connection, &publish, &stopping, store.replay()).await;
             }
@@ -517,6 +567,8 @@ async fn run_worker(
 
         let expired = store.expire_due(Instant::now());
         publish_events(&connection, &publish, &stopping, expired).await;
+        let answered = settle_replies(&connection, &mut store).await;
+        publish_events(&connection, &publish, &stopping, answered).await;
     }
 }
 
@@ -582,6 +634,74 @@ async fn invoke_action(
     }
 }
 
+/// Hands the user's words to the app, when it is there to hear them. The
+/// shell keeps them as a draft until the notification closes or `answered`
+/// rises, so nothing here says more than is true: the app closes or updates it
+/// once it has the words, or [`settle_replies`] does for an app that leaves
+/// that to us.
+async fn reply(
+    connection: &Connection,
+    store: &mut NotificationStore,
+    notification_id: u32,
+    text: &str,
+) {
+    let Some(sender) = store.reply_sender(notification_id) else {
+        warn!(
+            notification_id,
+            "ignored reply to a notification that takes none"
+        );
+        return;
+    };
+    if !is_on_bus(connection, &sender).await {
+        info!(notification_id, "kept a reply whose app is not running");
+        return;
+    }
+    if let Err(error) = connection
+        .emit_signal(
+            None::<&str>,
+            OBJECT_PATH,
+            INTERFACE_NAME,
+            "NotificationReplied",
+            &(notification_id, text),
+        )
+        .await
+    {
+        warn!(notification_id, %error, "failed to emit notification reply signal");
+        return;
+    }
+    store.replied(notification_id, Instant::now());
+}
+
+/// Closes what was answered and left open, as after an action. One that stays
+/// shows once more instead, which ends the draft. An app that died with the
+/// words in hand cannot say so: its notification stays as it is, and so do the
+/// words.
+async fn settle_replies(
+    connection: &Connection,
+    store: &mut NotificationStore,
+) -> Vec<NotificationEvent> {
+    let mut events = Vec::new();
+    for notification_id in store.take_answered(Instant::now()) {
+        let Some(sender) = store.reply_sender(notification_id) else {
+            continue;
+        };
+        if is_on_bus(connection, &sender).await {
+            events.extend(store.settle_reply(notification_id));
+        }
+    }
+    events
+}
+
+async fn is_on_bus(connection: &Connection, sender: &str) -> bool {
+    let Ok(name) = zbus::names::BusName::try_from(sender) else {
+        return false;
+    };
+    match zbus::fdo::DBusProxy::new(connection).await {
+        Ok(bus) => bus.name_has_owner(name).await.unwrap_or(false),
+        Err(_) => false,
+    }
+}
+
 async fn publish_events(
     connection: &Connection,
     publish: &EventCallback,
@@ -630,6 +750,14 @@ struct StoredNotification {
     notification: Notification,
     expires_at: Option<Instant>,
     invoked_actions: HashSet<String>,
+    /// When its app was handed a reply that it has not acted on yet.
+    replied_at: Option<Instant>,
+}
+
+impl StoredNotification {
+    fn reply_deadline(&self) -> Option<Instant> {
+        self.replied_at.map(|at| at + REPLY_GRACE)
+    }
 }
 
 impl NotificationStore {
@@ -648,6 +776,13 @@ impl NotificationStore {
         // action changes update the card quietly.
         notification.alert = alert.unwrap_or_else(|| {
             previous.is_none_or(|previous| changes_content(&previous.notification, &notification))
+        });
+        // An app that updates it after a reply has the words. One that took over
+        // from another, which died with them, does not.
+        notification.answered = previous.map_or(0, |previous| {
+            let same = previous.notification.sender == notification.sender;
+            let took = same && previous.replied_at.is_some();
+            previous.notification.answered + u32::from(took)
         });
         let mut events = Vec::with_capacity(2);
         if !replacing
@@ -672,6 +807,7 @@ impl NotificationStore {
                 notification: notification.clone(),
                 expires_at,
                 invoked_actions: HashSet::new(),
+                replied_at: None,
             },
         );
         if !replacing {
@@ -732,7 +868,8 @@ impl NotificationStore {
     fn next_deadline(&self) -> Option<Instant> {
         self.notifications
             .values()
-            .filter_map(|stored| stored.expires_at)
+            .flat_map(|stored| [stored.expires_at, stored.reply_deadline()])
+            .flatten()
             .min()
     }
 
@@ -753,8 +890,54 @@ impl NotificationStore {
         }
         // An action closes the notification unless it stays by design.
         ActionDecision::Invoke {
-            resident: stored.notification.resident || !stored.notification.clearable,
+            resident: stored.notification.stays(),
         }
+    }
+
+    /// The app that hears a reply to this notification, if it takes one.
+    fn reply_sender(&self, notification_id: u32) -> Option<String> {
+        let notification = &self.notifications.get(&notification_id)?.notification;
+        let mut actions = notification.actions.iter();
+        actions
+            .any(|action| action.key == INLINE_REPLY)
+            .then(|| notification.sender.clone())
+    }
+
+    fn replied(&mut self, notification_id: u32, now: Instant) {
+        if let Some(stored) = self.notifications.get_mut(&notification_id) {
+            stored.replied_at = Some(now);
+        }
+    }
+
+    /// The notifications whose app had its time to act on a reply. Each is due
+    /// once.
+    fn take_answered(&mut self, now: Instant) -> Vec<u32> {
+        let due = |stored: &StoredNotification| stored.reply_deadline().is_some_and(|at| at <= now);
+        self.notifications
+            .iter_mut()
+            .filter(|(_, stored)| due(stored))
+            .map(|(id, stored)| {
+                stored.replied_at = None;
+                *id
+            })
+            .collect()
+    }
+
+    /// One that stays can be answered again: each reply is new words, and never
+    /// a second press.
+    fn settle_reply(&mut self, notification_id: u32) -> Option<NotificationEvent> {
+        let notification = &mut self.notifications.get_mut(&notification_id)?.notification;
+        if !notification.stays() {
+            return self.close(notification_id, 2);
+        }
+        notification.answered += 1;
+        Some(NotificationEvent::published(
+            NotificationEventKind::Replaced,
+            Notification {
+                alert: false,
+                ..notification.clone()
+            },
+        ))
     }
 
     fn rollback_action(&mut self, notification_id: u32, action_key: &str) {
@@ -897,6 +1080,7 @@ fn normalize_notification(
             .get("x-denial-clearable")
             .and_then(|value| bool::try_from(value).ok())
             .unwrap_or(true),
+        answered: 0,
     }
 }
 
