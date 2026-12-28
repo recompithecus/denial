@@ -169,7 +169,7 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
             dimension: metrics.visual(
               MobileNotificationMetrics.of(context).detailsExtent,
             ),
-            child: Icon(
+            child: ShellIcon(
               expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
               color: context.shellColors.textSecondary,
               size: metrics.visual(

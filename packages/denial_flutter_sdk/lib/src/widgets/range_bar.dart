@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -177,7 +178,7 @@ class _RangeBarState extends State<RangeBar> {
                     borderRadius: context.shellTheme.borderRadius(
                       widget.height / 2,
                     ),
-                    border: Border.all(color: context.shellColors.hairlineSoft),
+                    border: context.shellTheme.flowBorder(),
                   ),
                   child: ClipRRect(
                     borderRadius: context.shellTheme.borderRadius(
@@ -214,11 +215,17 @@ class _RangeBarState extends State<RangeBar> {
                             right: 15,
                             top: 0,
                             bottom: 0,
-                            child: Icon(
+                            child: ShellIcon(
                               widget.icon,
                               color: clamped > 0.72
-                                  ? context.shellTheme.accentPalette.onPrimary
-                                  : context.shellColors.panelText,
+                                  ? context.shellTheme.onLevel
+                                  : context.shellTheme.inkOn(
+                                      context.shellColors.panelText,
+                                      [
+                                        context.shellColors.panelBackground,
+                                        widget.inactiveColor,
+                                      ],
+                                    ),
                               size: 25,
                             ),
                           ),
@@ -340,7 +347,7 @@ class _VerticalRangeBarState extends State<VerticalRangeBar> {
                 decoration: BoxDecoration(
                   color: context.shellTheme.cardColor(widget.inactiveColor),
                   borderRadius: radius,
-                  border: Border.all(color: context.shellColors.hairlineSoft),
+                  border: context.shellTheme.flowBorder(),
                 ),
                 child: ClipRRect(
                   borderRadius: radius,
@@ -356,12 +363,18 @@ class _VerticalRangeBarState extends State<VerticalRangeBar> {
                         left: 0,
                         right: 0,
                         bottom: 10,
-                        child: Icon(
+                        child: ShellIcon(
                           widget.icon,
                           size: 24 * widget.iconScale,
                           color: value >= 0.18
-                              ? context.shellTheme.accentPalette.onPrimary
-                              : context.shellColors.panelText,
+                              ? context.shellTheme.onLevel
+                              : context.shellTheme.inkOn(
+                                  context.shellColors.panelText,
+                                  [
+                                    context.shellColors.panelBackground,
+                                    widget.inactiveColor,
+                                  ],
+                                ),
                         ),
                       ),
                     ],

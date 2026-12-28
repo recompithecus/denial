@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -286,10 +288,10 @@ class _UseAsDisplayButtonState extends State<_UseAsDisplayButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  ShellIcon(
                     Icons.desktop_windows_rounded,
                     size: 17,
-                    color: theme.accent,
+                    color: context.shellTheme.tint,
                   ),
                   const SizedBox(width: 9),
                   Text(
@@ -298,7 +300,7 @@ class _UseAsDisplayButtonState extends State<_UseAsDisplayButton> {
                     style: theme.text.base.copyWith(
                       color: colors.panelText,
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: context.nameWeight(FontWeight.w600),
                       height: 1,
                     ),
                   ),
@@ -363,7 +365,7 @@ class _Chart extends StatelessWidget {
                 style: theme.text.base.copyWith(
                   color: colors.textTertiary,
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: context.textWeight(FontWeight.w700),
                   letterSpacing: 0.6,
                   height: 1,
                 ),
@@ -374,7 +376,10 @@ class _Chart extends StatelessWidget {
                 height: 20,
                 child: RepaintBoundary(
                   child: CustomPaint(
-                    painter: _LoadPainter(series.history, theme.accent),
+                    painter: _LoadPainter(
+                      series.history,
+                      context.shellTheme.meter,
+                    ),
                   ),
                 ),
               ),

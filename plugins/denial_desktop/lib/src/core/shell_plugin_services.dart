@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
 import 'dart:collection' show UnmodifiableListView;
@@ -504,7 +505,7 @@ class _ApplicationIcon extends ConsumerWidget {
       return AppIconSlot(
         path: null,
         symbol: local.icon,
-        original: Icon(local.icon, size: 28),
+        original: ShellIcon(local.icon, size: 28),
       );
     }
     final normalizedId = _normalizeDesktopAppId(appId);
@@ -536,7 +537,7 @@ class _DesktopSystemTray extends ConsumerWidget {
     return SystemTrayModule(
       wrap: wrap,
       horizontal: horizontal,
-      accent: foregroundColor ?? context.shellTheme.accent,
+      accent: foregroundColor ?? context.shellTheme.tint,
       items: itemIds == null
           ? items
           : [for (final id in itemIds!.toSet()) ?byId[id]],
