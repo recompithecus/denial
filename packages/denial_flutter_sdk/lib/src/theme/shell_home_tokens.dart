@@ -50,7 +50,29 @@ class ShellDrawerTokens {
     this.fieldText = const TextStyle(fontSize: 21),
     this.placeholderWeight = FontWeight.w400,
     this.emptyText = const TextStyle(fontSize: 20),
+    this.recentText = const TextStyle(fontSize: 16, height: 1.3),
+    this.icon,
+    this.tileMaxWidth,
+    this.minColumns = 4,
+    this.columnGap = 22,
+    this.label,
   });
+
+  /// The drawer's icon size; null draws home's tiles (icon and name as home
+  /// shows them, columns as home's grid has them), as Denial does.
+  final double? icon;
+
+  /// With [icon]: columns are as many as fit tiles at most this wide.
+  final double? tileMaxWidth;
+
+  /// With [icon]: never fewer columns than this.
+  final int minColumns;
+
+  /// With [icon]: the space between two columns.
+  final double columnGap;
+
+  /// With [icon]: an app's name under it; its colour is the drawer's.
+  final TextStyle? label;
 
   /// The search field's height; its clear button is as wide.
   final double fieldHeight;
@@ -73,6 +95,9 @@ class ShellDrawerTokens {
 
   /// The line said when a search finds nothing, over the shell's base text.
   final TextStyle emptyText;
+
+  /// The word over the Recent row, over the shell's base text.
+  final TextStyle recentText;
 }
 
 /// What an open folder's panel is made of.
