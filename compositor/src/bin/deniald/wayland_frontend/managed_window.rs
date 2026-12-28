@@ -21,7 +21,7 @@ use smithay::wayland::shell::xdg::{
     XdgToplevelSurfaceData, XdgToplevelSurfaceRoleAttributes,
 };
 #[cfg(feature = "xwayland")]
-use smithay::xwayland::xwm::{MwmDecorationsHint, WmWindowType, X11Surface};
+use smithay::xwayland::xwm::{MwmDecorationsHint, WmInputModel, WmWindowType, X11Surface};
 #[cfg(feature = "xwayland")]
 use tracing::warn;
 
@@ -287,7 +287,19 @@ fn x11_is_widget(window_type: Option<WmWindowType>, asks_above: bool, skips_task
 /// Whether an X11 window's type alone says it has no frame.
 #[cfg(feature = "xwayland")]
 fn x11_type_is_frameless(window_type: Option<WmWindowType>) -> bool {
-    matches!(window_type, Some(WmWindowType::Dock | WmWindowType::Splash))
+    matches!(
+        window_type,
+        Some(WmWindowType::Desktop | WmWindowType::Dock | WmWindowType::Splash)
+    )
+}
+
+/// Whether an X11 window takes keyboard focus (ICCCM 4.1.7). A window that
+/// sets `WM_HINTS.input` to false and does not offer `WM_TAKE_FOCUS` (the
+/// No Input model) is never focused or activated, as an on-screen keyboard
+/// or a click-through overlay asks.
+#[cfg(feature = "xwayland")]
+pub(super) fn x11_input_model_takes_focus(model: WmInputModel) -> bool {
+    model != WmInputModel::None
 }
 
 /// Notes the client's own request to stay above or not. True when it changed.
@@ -520,8 +532,8 @@ impl<'a> ManagedWindow<'a> {
                     },
                     // Motif hints take only Denial's title bar away
                     // (`client_title_bar`), except from a bar or widget that
-                    // draws its own shape. Docks and splash screens have no
-                    // frame at all. Protocol-level popups and override-redirect surfaces are
+                    // draws its own shape. The desktop, docks and splash screens
+                    // have no frame at all. Protocol-level popups and override-redirect surfaces are
                     // excluded from the managed toplevel frame, and so is a
                     // window that lets clicks through part of its rectangle:
                     // a frame around a desktop pet's transparent area would
@@ -555,7 +567,11 @@ impl<'a> ManagedWindow<'a> {
                 // Override-redirect windows are client-owned popups, not XWM
                 // activation targets. Focusing one dismisses clients such as
                 // Steam when their managed owner receives FocusOut.
-                if surface.is_override_redirect() {
+                // Nor does a window in the ICCCM No Input model take the
+                // keyboard.
+                if surface.is_override_redirect()
+                    || !x11_input_model_takes_focus(surface.input_model())
+                {
                     return None;
                 }
                 // Preserve X11Surface so Smithay performs the ICCCM focus
@@ -1127,13 +1143,25 @@ mod tests {
 
     #[cfg(feature = "xwayland")]
     #[test]
-    fn only_docks_and_splash_screens_are_frameless_by_type() {
+    fn only_the_desktop_docks_and_splash_screens_are_frameless_by_type() {
+        assert!(x11_type_is_frameless(Some(WmWindowType::Desktop)));
         assert!(x11_type_is_frameless(Some(WmWindowType::Dock)));
         assert!(x11_type_is_frameless(Some(WmWindowType::Splash)));
         assert!(!x11_type_is_frameless(Some(WmWindowType::Normal)));
         assert!(!x11_type_is_frameless(Some(WmWindowType::Dialog)));
         assert!(!x11_type_is_frameless(Some(WmWindowType::Utility)));
         assert!(!x11_type_is_frameless(None));
+    }
+
+    #[cfg(feature = "xwayland")]
+    #[test]
+    fn only_the_no_input_model_refuses_keyboard_focus() {
+        assert!(!x11_input_model_takes_focus(WmInputModel::None));
+        assert!(x11_input_model_takes_focus(WmInputModel::Passive));
+        assert!(x11_input_model_takes_focus(WmInputModel::LocallyActive));
+        // Globally Active: input false, but WM_TAKE_FOCUS lets the client
+        // decide; Smithay sends it the message.
+        assert!(x11_input_model_takes_focus(WmInputModel::GloballyActive));
     }
 
     #[test]
