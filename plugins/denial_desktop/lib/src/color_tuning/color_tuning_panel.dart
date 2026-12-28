@@ -17,6 +17,8 @@ import 'color_tuning_controller.dart';
 import 'liquid_color_wheel.dart';
 import 'liquid_grade_slider.dart';
 
+import 'package:denial_desktop/src/widgets/shell_closing.dart';
+
 /// The color tuning editor: a glass panel over the live desktop. It is born
 /// as a bead from the bottom edge and stretches into its shape.
 class ColorTuningLayer extends ConsumerStatefulWidget {
@@ -415,10 +417,14 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
         ],
       ),
     );
-    final close = _IconChip(
-      icon: Icons.close,
+    final close = ShellCloseControl(
       label: l10n.colorTuningClose,
-      onTap: controller.close,
+      onPressed: controller.close,
+      mark: _IconChip(
+        icon: Icons.close,
+        label: l10n.colorTuningClose,
+        onTap: controller.close,
+      ),
     );
     final header = layout.headerRows == 1
         ? SizedBox(

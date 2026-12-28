@@ -22,6 +22,8 @@ import '../shade/quick_settings_tiles.dart';
 import 'connection_prompt.dart';
 import 'mobile_connection_dialog.dart';
 
+import 'package:denial_desktop/src/widgets/shell_closing.dart';
+
 part 'bluetooth_detail_controls.dart';
 part 'bluetooth_device_list.dart';
 
@@ -288,10 +290,14 @@ class _BluetoothDetailSurfaceState
                                 : controller.scan,
                           ),
                           const SizedBox(width: 7),
-                          _BluetoothIconButton(
+                          ShellCloseControl(
                             label: l10n.bluetoothCloseDetails,
-                            icon: Icons.close_rounded,
                             onPressed: _close,
+                            mark: _BluetoothIconButton(
+                              label: l10n.bluetoothCloseDetails,
+                              icon: Icons.close_rounded,
+                              onPressed: _close,
+                            ),
                           ),
                         ],
                       ),
