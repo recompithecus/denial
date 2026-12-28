@@ -465,9 +465,23 @@ class _SheetShortcutsFace extends StatelessWidget {
   final bool shown;
 
   @override
+  Widget build(BuildContext context) =>
+      _SheetSlotFace(OskGlyphShape.terminal, shown: shown);
+}
+
+/// A strip slot's face: an outline glyph, lit by a light veil, not the
+/// accent, while what it toggles is on (the terminal row, the mic).
+class _SheetSlotFace extends StatelessWidget {
+  const _SheetSlotFace(this.shape, {required this.shown});
+
+  final OskGlyphShape shape;
+  final bool shown;
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.shellColors;
-    return Container(
+    return AnimatedContainer(
+      duration: context.shellTheme.tokens.motion.microIn,
       width: 40,
       height: 36,
       alignment: Alignment.center,
@@ -478,7 +492,7 @@ class _SheetShortcutsFace extends StatelessWidget {
         borderRadius: context.shellTheme.borderRadius(8),
       ),
       child: OskGlyph(
-        OskGlyphShape.terminal,
+        shape,
         size: OskLook.iconSize,
         color: shown ? colors.panelText : colors.textSecondary,
       ),
