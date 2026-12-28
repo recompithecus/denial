@@ -11,6 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// asama in portrait at its output scale of 2.5.
+/// The shape the letters' size was measured on; the test font's wide letters
+/// do not fit the outlined caps at every size.
+const _flat = ShellDesignTokens(
+  id: 'flat',
+  components: ShellComponentTokens(keyboard: ShellKeyboardShape.flat),
+);
+
 const _ratio = 2.5;
 const _view = Size(1216 / _ratio, 2688 / _ratio);
 
@@ -32,7 +39,7 @@ Future<void> _show(WidgetTester tester, double appScale) async {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: ShellTheme(
-        data: const ShellThemeData(),
+        data: const ShellThemeData(tokens: _flat),
         child: Align(
           alignment: Alignment.bottomCenter,
           child: RepaintBoundary(
@@ -142,7 +149,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ShellTheme(
-          data: const ShellThemeData(),
+          data: const ShellThemeData(tokens: _flat),
           child: Align(
             alignment: Alignment.bottomCenter,
             child: RepaintBoundary(
@@ -196,7 +203,7 @@ void main() {
   });
 
   test('the default theme\'s keyboard type, for the record', () {
-    final type = const ShellThemeData().type(ShellDensity.touch);
+    final type = const ShellThemeData(tokens: _flat).type(ShellDensity.touch);
     // ignore: avoid_print
     print(
       'default theme: letters ${type.heading.size}, '
@@ -214,7 +221,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ShellTheme(
-          data: const ShellThemeData(),
+          data: const ShellThemeData(tokens: _flat),
           child: Align(
             alignment: Alignment.bottomCenter,
             child: SizedBox(
