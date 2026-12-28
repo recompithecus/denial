@@ -876,6 +876,8 @@ fn create_window_snapshot<'a, 'b>(
                 client_title_bar: description.client_title_bar,
                 wants_attention: description.wants_attention,
                 split_group_id: description.split_group_id,
+                status_color_argb: description.status_color.unwrap_or(0),
+                has_status_color: description.status_color.is_some(),
                 ..Default::default()
             },
         ));

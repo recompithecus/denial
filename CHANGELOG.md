@@ -94,6 +94,9 @@ boundaries may change before 1.0.
   minimum frequency raised for good, at about twice its idle clock. Denial
   now clears the minimum after an interaction and when it starts, which
   also clears a minimum an earlier Denial left raised.
+- On a phone where Denial renders with GLES, the status bar takes its ink from
+  the app below it. It took the theme's text colour, which a dark app under
+  the light theme made unreadable.
 
 ## [0.6.12] - 2026-11-30
 
