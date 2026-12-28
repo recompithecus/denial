@@ -1,6 +1,5 @@
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/input.dart';
-import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart' show ShellCheckedControls;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +9,7 @@ import 'desktop_app_menu.dart';
 import 'desktop_app_menu_extras.dart';
 import 'desktop_application_launcher.dart';
 import 'desktop_dashboard.dart';
+import 'desktop_dashboard_place.dart';
 import 'desktop_panel_edges.dart';
 import 'desktop_panel_transition.dart';
 import 'desktop_workspace.dart';
@@ -161,9 +161,12 @@ class _DesktopPanelOverlayState extends ConsumerState<DesktopPanelOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final overlaySettings = ref.watch(
-      shellSettingsProvider.select((settings) => settings.overlays),
+    final place = DesktopDashboardPlace.watch(
+      context,
+      ref,
+      outputRect: widget.shellOutputRect,
     );
+    final overlaySettings = place.overlays;
     final quietEdges = !overlaySettings.openOverFullscreen;
     final shellMonitorId = widget.shellMonitorId;
     final panelState = ref.watch(
@@ -188,18 +191,9 @@ class _DesktopPanelOverlayState extends ConsumerState<DesktopPanelOverlay> {
       outputRect: widget.shellOutputRect,
       placement: overlaySettings.launcher,
     );
-    final dashboardRect = DesktopMetrics.dashboardRect(
-      widget.viewSize,
-      outputRect: widget.shellOutputRect,
-      placement: overlaySettings.dashboard,
-    );
+    final dashboardRect = place.panel(widget.viewSize);
     final hasLauncher = ref.watch(desktopLauncherProvider) != null;
-    final swipes = DesktopMetrics.panelSwipes(
-      widget.viewSize,
-      outputRect: widget.shellOutputRect,
-      overlays: overlaySettings,
-      hasLauncher: hasLauncher,
-    );
+    final swipes = place.swipes(widget.viewSize, hasLauncher: hasLauncher);
     final launcherOpen =
         hasLauncher && panelState.panel == DesktopPanel.launcher;
     if (launcherOpen) {

@@ -39,6 +39,8 @@ const _on = <String, String>{
       'the glyph or word of a flat key that is on: Shift, Ctrl, Alt, Super',
   'denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart':
       'the glyph of a tile',
+  'denial_top_bar/lib/src/desktop_system_bar_line_look.dart':
+      'Do Not Disturb, a plugin\'s mark, music that plays, an app that asks',
 };
 
 /// Files that still read the accent by its colour, and why.
