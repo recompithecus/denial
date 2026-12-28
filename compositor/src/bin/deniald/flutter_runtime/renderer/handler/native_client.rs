@@ -1585,6 +1585,22 @@ impl FlutterGlHandler {
             })
             .collect()
     }
+    /// The surface textures behind the native window `texture_id`.
+    pub(super) fn native_layer_textures(&self, texture_id: i64) -> Option<Vec<i64>> {
+        let plan = lock(&self.native_clients).registry.get(texture_id)?;
+        Some(plan.plan.layers.iter().map(|layer| layer.texture_id).collect())
+    }
+
+    /// What the native window `texture_id` was last drawn from: its one drawn
+    /// buffer or its merged image. `None` when a newer buffer waits for its draw.
+    pub(super) fn drawn_native_image(&self, texture_id: i64) -> Option<PreparedExternalTexture> {
+        let snapshot = self.native_snapshot(texture_id, false)?;
+        match snapshot.direct() {
+            Some((input, _)) => self.drawn_source_image(texture_id, input),
+            None => self.cached_native(texture_id, &snapshot),
+        }
+    }
+
     pub(super) fn prepare_native_without_gl(
         &self,
         texture_id: i64,

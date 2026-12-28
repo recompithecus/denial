@@ -1666,7 +1666,7 @@ fn malformed_truncated_and_mutated_corpus_never_panics() {
     }
 }
 
-fn scene_window(id: u64) -> WindowDescription {
+pub(crate) fn scene_window(id: u64) -> WindowDescription {
     WindowDescription {
         object_id: id,
         surface_id: id,
@@ -1714,6 +1714,7 @@ fn scene_window(id: u64) -> WindowDescription {
         client_title_bar: false,
         wants_attention: false,
         split_group_id: 0,
+        status_color: None,
     }
 }
 
@@ -1736,6 +1737,58 @@ fn metadata_updates_suppress_identical_snapshots_even_at_new_revisions() {
             .is_none()
     );
     assert_eq!(bridge.windows_revision, Some(2));
+}
+
+/// A plain root surface with texture `texture_id`.
+pub(crate) fn scene_surface(texture_id: u64) -> SurfaceLayerDescription {
+    SurfaceLayerDescription {
+        surface_id: texture_id,
+        parent_surface_id: 0,
+        popup_root_surface_id: 0,
+        role: SurfaceRoleDescription::Root,
+        texture_id,
+        width: 100,
+        height: 80,
+        surface_x: 0.0,
+        surface_y: 0.0,
+        surface_width: 100.0,
+        surface_height: 80.0,
+        texture_source_x: 0.0,
+        texture_source_y: 0.0,
+        texture_source_width: 100.0,
+        texture_source_height: 80.0,
+        transform: 0,
+        scale_120: 120,
+        composition_order: 0,
+        opacity: 1.0,
+        opaque: true,
+        window_geometry: None,
+    }
+}
+
+#[test]
+fn a_status_colour_travels_with_its_window_and_none_is_absent() {
+    let mut bridge = bridge();
+    let mut windows = vec![scene_window(1), scene_window(2)];
+    windows[0].status_color = Some(0xff1a_1917);
+    let mut colors = |revision, windows: &[WindowDescription]| {
+        let (bytes, _) = bridge
+            .update_windows(revision, windows.to_vec(), &BTreeSet::new())
+            .unwrap();
+        fb::root_as_envelope(bytes.expect("a changed colour is an update"))
+            .unwrap()
+            .payload_as_window_snapshot()
+            .unwrap()
+            .windows()
+            .unwrap()
+            .iter()
+            .map(|window| (window.has_status_color(), window.status_color_argb()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(colors(1, &windows), [(true, 0xff1a_1917), (false, 0)]);
+    // Black is a colour, not the absence of one.
+    windows[1].status_color = Some(0);
+    assert_eq!(colors(2, &windows), [(true, 0xff1a_1917), (true, 0)]);
 }
 
 #[test]

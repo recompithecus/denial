@@ -304,6 +304,7 @@ impl FlutterRuntime {
             render_completion = host.engine().supports_render_completion(),
             "started Rust Flutter embedder with native physical-output raster targets"
         );
+        let status_ink = status_ink::StatusInk::new(handler.reads_status_texel());
         Ok(Self {
             host: Some(host),
             handler,
@@ -340,6 +341,7 @@ impl FlutterRuntime {
             pending_ambient_display_redraw: false,
             backdrop_sampling: false,
             pending_backdrop_redraw: false,
+            status_ink,
             pending_user_verification: VecDeque::new(),
             pending_vm_service_uri: None,
             generation,
@@ -679,6 +681,7 @@ impl FlutterRuntime {
             .chain(self.cursor_scene.deadline)
             .chain(self.retiring_native_textures.values().copied())
             .chain(self.backdrop_sample_catch_up_at())
+            .chain(self.status_ink.deadline())
             .min()
             .map(|deadline| deadline.saturating_duration_since(now));
         task.into_iter()

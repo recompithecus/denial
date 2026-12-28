@@ -67,6 +67,8 @@ mod lock_frame;
 mod mouse_cursor;
 #[path = "flutter_runtime/platform.rs"]
 mod platform;
+#[path = "flutter_runtime/status_ink.rs"]
+mod status_ink;
 #[path = "flutter_runtime/system_command.rs"]
 pub(super) mod system_command;
 #[path = "flutter_runtime/text_input.rs"]
@@ -595,6 +597,8 @@ pub struct FlutterRuntime {
     backdrop_sampling: bool,
     /// Its requests changed: a still screen needs a frame to sample them.
     pending_backdrop_redraw: bool,
+    /// The colour under the phone's status bar without backdrop samples.
+    status_ink: status_ink::StatusInk,
     pending_user_verification: VecDeque<Vec<u8>>,
     pending_vm_service_uri: Option<String>,
     generation: u64,

@@ -21,7 +21,12 @@ impl FlutterRuntime {
     }
 
     pub fn take_input_layout_update(&mut self) -> Option<wire::InputLayoutSnapshot> {
-        self.wire.take_input_layout_update()
+        let layout = self.wire.take_input_layout_update();
+        if let Some(mobile) = layout.as_ref().and_then(wire::InputLayoutSnapshot::mobile_presentation) {
+            self.status_ink
+                .set_mobile(mobile, self.wire.window_descriptions());
+        }
+        layout
     }
 
     pub fn recycle_input_layout(&mut self, layout: wire::InputLayoutSnapshot) {

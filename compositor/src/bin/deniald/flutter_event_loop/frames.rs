@@ -453,9 +453,14 @@ impl Session<'_, '_> {
     /// A still screen draws no frames: new backdrop sample requests ask for
     /// one, and so does a sample the last frames of a motion went past.
     /// Samples Stagecraft took go to the shell.
+    /// On GLES a window whose colour under the status bar changed is
+    /// published again.
     pub(super) fn synchronize_backdrop_samples(&mut self) -> Result<(), Box<dyn Error>> {
         if self.flutter.take_backdrop_sample_redraw(Instant::now()) {
             self.frame_scheduler.mark_all_dirty();
+        }
+        if let Some(window_id) = self.flutter.service_status_ink(Instant::now()) {
+            self.events.scene_sync.mark_window_dirty(window_id);
         }
         self.flutter.forward_backdrop_samples()
     }
