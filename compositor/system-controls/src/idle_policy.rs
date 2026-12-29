@@ -464,45 +464,70 @@ fn decode_timeout(
 
 /// Physical power keys are consumed before ordinary input-to-wake handling.
 /// Releases and duplicate presses must never reverse the requested transition.
-/// With `chords` (the mobile shell), Power and Volume Down together, in
-/// either order, take a screenshot instead.
+/// With `chords` (the mobile shell), Power and a volume key together, in
+/// either order, act instead: Volume Down takes a screenshot, Volume Up
+/// starts or stops a screen recording.
 #[derive(Default)]
 pub struct PowerButton {
     held_devices: BTreeSet<String>,
     toggle_pending: bool,
-    volume_down_held: bool,
-    /// Volume Down's press waits for Power, which may follow at once.
-    volume_down_held_back: bool,
-    /// Volume Down's press went to a screenshot, so its release does too.
-    volume_down_taken: bool,
+    /// Volume Down and Volume Up, by `VolumeKey as usize`.
+    volume: [ChordKey; 2],
     screenshot_requested: bool,
+    recording_requested: bool,
     /// When the press still held becomes a long press. It counts only while
     /// its toggle still waits for the release.
     long_press_at: Option<Instant>,
 }
 
-/// Where a Volume Down transition goes.
+/// A volume key that makes a chord with Power.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum VolumeDownRoute {
+pub enum VolumeKey {
+    /// With Power: a screenshot.
+    Down,
+    /// With Power: starts or stops a screen recording.
+    Up,
+}
+
+#[derive(Default)]
+struct ChordKey {
+    held: bool,
+    /// Its press waits for Power, which may follow at once.
+    held_back: bool,
+    /// Its press went to a chord, so its release does too.
+    taken: bool,
+}
+
+/// Where a volume key transition goes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VolumeRoute {
     /// To the seat, as usual.
     Deliver,
-    /// Nowhere: it is part of a screenshot.
+    /// Nowhere: it is part of a chord.
     Take,
     /// Nowhere yet: Power may follow. Deliver the press once
-    /// `take_held_volume_down` says it still waits.
+    /// `take_held_volume` says it still waits.
     HoldBack,
     /// A release while the press waited: deliver the press, then this.
     DeliverHeldPress,
 }
 
+/// Volume Down's route, by the name it had before Volume Up made a chord.
+pub type VolumeDownRoute = VolumeRoute;
+
 impl PowerButton {
     pub fn note_key(&mut self, device: &str, pressed: bool, chords: bool, now: Instant) {
         if pressed {
             if self.held_devices.insert(device.to_owned()) {
-                if chords && self.volume_down_held {
-                    self.screenshot_requested = true;
+                let chord = [VolumeKey::Down, VolumeKey::Up]
+                    .into_iter()
+                    .find(|key| self.volume[*key as usize].held)
+                    .filter(|_| chords);
+                if let Some(key) = chord {
+                    self.request(key);
                     // A press that still waits never reaches the seat.
-                    self.volume_down_taken = std::mem::take(&mut self.volume_down_held_back);
+                    let state = &mut self.volume[key as usize];
+                    state.taken = std::mem::take(&mut state.held_back);
                     self.long_press_at = None;
                 } else {
                     self.toggle_pending = !self.toggle_pending;
@@ -517,37 +542,53 @@ impl PowerButton {
         }
     }
 
-    pub fn note_volume_down(&mut self, pressed: bool, chords: bool) -> VolumeDownRoute {
-        if !pressed {
-            self.volume_down_held = false;
-            if std::mem::take(&mut self.volume_down_taken) {
-                return VolumeDownRoute::Take;
-            }
-            if std::mem::take(&mut self.volume_down_held_back) {
-                return VolumeDownRoute::DeliverHeldPress;
-            }
-            return VolumeDownRoute::Deliver;
+    fn request(&mut self, key: VolumeKey) {
+        match key {
+            VolumeKey::Down => self.screenshot_requested = true,
+            VolumeKey::Up => self.recording_requested = true,
         }
-        self.volume_down_held = true;
+    }
+
+    pub fn note_volume_down(&mut self, pressed: bool, chords: bool) -> VolumeRoute {
+        self.note_volume(VolumeKey::Down, pressed, chords)
+    }
+
+    pub fn note_volume(&mut self, key: VolumeKey, pressed: bool, chords: bool) -> VolumeRoute {
+        let state = &mut self.volume[key as usize];
+        if !pressed {
+            state.held = false;
+            if std::mem::take(&mut state.taken) {
+                return VolumeRoute::Take;
+            }
+            if std::mem::take(&mut state.held_back) {
+                return VolumeRoute::DeliverHeldPress;
+            }
+            return VolumeRoute::Deliver;
+        }
+        state.held = true;
         if !chords {
-            return VolumeDownRoute::Deliver;
+            return VolumeRoute::Deliver;
         }
         if !self.held_devices.is_empty() {
+            state.taken = true;
             // Power's toggle waits for its release; the chord cancels it.
             self.toggle_pending = false;
             self.long_press_at = None;
-            self.screenshot_requested = true;
-            self.volume_down_taken = true;
-            return VolumeDownRoute::Take;
+            self.request(key);
+            return VolumeRoute::Take;
         }
-        self.volume_down_held_back = true;
-        VolumeDownRoute::HoldBack
+        state.held_back = true;
+        VolumeRoute::HoldBack
     }
 
     /// Power did not follow: whether the held press still waits, now to be
     /// delivered.
     pub fn take_held_volume_down(&mut self) -> bool {
-        std::mem::take(&mut self.volume_down_held_back)
+        self.take_held_volume(VolumeKey::Down)
+    }
+
+    pub fn take_held_volume(&mut self, key: VolumeKey) -> bool {
+        std::mem::take(&mut self.volume[key as usize].held_back)
     }
 
     pub fn remove_device(&mut self, device: &str) {
@@ -596,6 +637,11 @@ impl PowerButton {
 
     pub fn take_screenshot(&mut self) -> bool {
         std::mem::take(&mut self.screenshot_requested)
+    }
+
+    /// Power plus Volume Up asked to start or stop a screen recording.
+    pub fn take_recording_toggle(&mut self) -> bool {
+        std::mem::take(&mut self.recording_requested)
     }
 }
 
