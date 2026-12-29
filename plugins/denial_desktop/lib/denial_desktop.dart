@@ -18,6 +18,7 @@ import 'package:denial_flutter_sdk/plugin_settings.dart';
 import 'package:denial_flutter_sdk/status_bar.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
+import 'package:denial_flutter_sdk/themes.dart';
 import 'package:denial_sdk/composition.dart';
 import 'package:flutter/widgets.dart';
 
@@ -40,6 +41,7 @@ class ReferenceDesktop implements ShellApplication {
     this.petShadows,
     this.windowFrame,
     this.themeEngine,
+    this.themes = const [],
   });
   final List<ShellSurface> surfaces;
   final List<ShellWorkArea> workAreas;
@@ -67,6 +69,9 @@ class ReferenceDesktop implements ShellApplication {
   /// What draws parts of the shell in place of Denial's own drawings. Without
   /// one, the shell looks as Denial made it.
   final ShellThemeEngine? themeEngine;
+
+  /// Looks the user can pick in `appearance.theme`, beside Denial's own.
+  final List<ShellThemeContribution> themes;
 
   @override
   Widget createShell() {
@@ -97,6 +102,7 @@ class ReferenceDesktop implements ShellApplication {
       desktopPetShadows: petShadows,
       desktopWindowFrame: windowFrame,
       themeEngine: themeEngine,
+      themes: themes,
     );
   }
 }
