@@ -3,6 +3,7 @@ import 'dart:io' show File;
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell.dart' show EncryptedHome;
+import 'package:denial_flutter_sdk/shell_theme.dart' show ShellTrustedControls;
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
@@ -128,90 +129,94 @@ class _EncryptedHomeUnlockState extends ConsumerState<EncryptedHomeUnlock> {
         ? authentication.pinLength
         : _defaultLength;
     return DenialLocalizationScope(
-      child: Builder(
-        builder: (context) {
-          final l10n = context.l10n;
-          final cooldown = authentication.cooldown.inSeconds;
-          final failed =
-              authentication.resultIsError &&
-              authentication.resultMessage != null;
-          final (message, color) = authentication.rateLimited
-              ? (
-                  l10n.lockRetryInSeconds(cooldown < 1 ? 1 : cooldown),
-                  ShellTelemetryColors.danger,
-                )
-              : failed && _digits.isEmpty
-              ? (l10n.lockWrongPin, ShellTelemetryColors.danger)
-              : (l10n.lockPinAfterRestart, ShellMediaColors.lightForeground);
-          return ColoredBox(
-            color: const Color(0xff000000),
-            child: Padding(
-              padding:
-                  (MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero) +
-                  const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  const Spacer(flex: 2),
-                  Text(
-                    localizedTime(context, _now),
-                    style: ShellText.base.copyWith(
-                      fontSize: 64,
-                      fontWeight: FontWeight.w300,
-                      color: ShellMediaColors.lightForeground,
+      child: ShellTrustedControls(
+        child: Builder(
+          builder: (context) {
+            final l10n = context.l10n;
+            final cooldown = authentication.cooldown.inSeconds;
+            final failed =
+                authentication.resultIsError &&
+                authentication.resultMessage != null;
+            final (message, color) = authentication.rateLimited
+                ? (
+                    l10n.lockRetryInSeconds(cooldown < 1 ? 1 : cooldown),
+                    ShellTelemetryColors.danger,
+                  )
+                : failed && _digits.isEmpty
+                ? (l10n.lockWrongPin, ShellTelemetryColors.danger)
+                : (l10n.lockPinAfterRestart, ShellMediaColors.lightForeground);
+            return ColoredBox(
+              color: const Color(0xff000000),
+              child: Padding(
+                padding:
+                    (MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero) +
+                    const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  children: [
+                    const Spacer(flex: 2),
+                    Text(
+                      localizedTime(context, _now),
+                      style: ShellText.base.copyWith(
+                        fontSize: 64,
+                        fontWeight: FontWeight.w300,
+                        color: ShellMediaColors.lightForeground,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    localizedLongDate(context, _now),
-                    style: ShellText.base.copyWith(
-                      fontSize: 16,
-                      color: ShellMediaColors.lightForegroundSecondary,
+                    const SizedBox(height: 4),
+                    Text(
+                      localizedLongDate(context, _now),
+                      style: ShellText.base.copyWith(
+                        fontSize: 16,
+                        color: ShellMediaColors.lightForegroundSecondary,
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: ShellText.base.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: color,
+                    const Spacer(),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: ShellText.base.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Flexible(
-                    flex: 8,
-                    child: PinKeypad(
-                      length: length,
-                      filled: _digits.length,
-                      ink: ShellMediaColors.lightForeground,
-                      deleteLabel: l10n.lockPinDelete,
-                      error: failed && _digits.isEmpty,
-                      enabled: _pending == null && !authentication.rateLimited,
-                      onDigit: (digit) => _digit(digit, length),
-                      onDelete: () {
-                        if (_pending == null && _digits.isNotEmpty) {
-                          setState(
-                            () => _digits = _digits.substring(
-                              0,
-                              _digits.length - 1,
-                            ),
-                          );
-                        }
-                      },
-                      onClear: () {
-                        if (_pending == null) {
-                          setState(() => _digits = '');
-                        }
-                      },
+                    const SizedBox(height: 24),
+                    Flexible(
+                      flex: 8,
+                      child: PinKeypad(
+                        length: length,
+                        filled: _digits.length,
+                        ink: ShellMediaColors.lightForeground,
+                        surface: ShellMediaColors.darkness,
+                        deleteLabel: l10n.lockPinDelete,
+                        error: failed && _digits.isEmpty,
+                        enabled:
+                            _pending == null && !authentication.rateLimited,
+                        onDigit: (digit) => _digit(digit, length),
+                        onDelete: () {
+                          if (_pending == null && _digits.isNotEmpty) {
+                            setState(
+                              () => _digits = _digits.substring(
+                                0,
+                                _digits.length - 1,
+                              ),
+                            );
+                          }
+                        },
+                        onClear: () {
+                          if (_pending == null) {
+                            setState(() => _digits = '');
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                ],
+                    const Spacer(),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

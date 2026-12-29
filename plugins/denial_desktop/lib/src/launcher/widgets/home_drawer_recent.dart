@@ -1,12 +1,12 @@
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../widgets/mobile_ui_metrics.dart';
+import 'home_app_tile.dart' show HomeTileGround;
 import 'home_drawer_metrics.dart';
 
 /// The recent-history id the SDK records for [app]'s launch
@@ -50,7 +50,7 @@ class HomeDrawerRecentLabel extends StatelessWidget {
         context.l10n.homeDrawerRecent,
         style: ShellText.base
             .merge(metrics.recentText)
-            .copyWith(color: ShellColorScheme.dark.textTertiary),
+            .copyWith(color: HomeDrawerMetrics.colorsOf(context).textTertiary),
       ),
     );
   }
@@ -72,9 +72,9 @@ class HomeDrawerFoundPill extends StatelessWidget {
     final outset = metrics.foundOutset;
     final fill = Color.lerp(
       MobileUiMetrics.sheetBacking(theme),
-      theme.accent,
+      theme.onMark,
       HomeDrawerMetrics.foundAccentShare,
-    )!;
+    )!.withValues(alpha: 1);
     final radius = theme.tokens.radii.nested(
       theme.baseRadius(ShellDensity.touch),
     );
@@ -89,12 +89,12 @@ class HomeDrawerFoundPill extends StatelessWidget {
           bottom: -outset,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: fill.withValues(alpha: 1),
+              color: fill,
               borderRadius: BorderRadius.circular(radius),
             ),
           ),
         ),
-        child,
+        HomeTileGround(color: fill, child: child),
       ],
     );
   }

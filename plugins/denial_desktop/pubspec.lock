@@ -142,6 +142,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  denial_top_bar:
+    dependency: "direct dev"
+    description:
+      path: "../denial_top_bar"
+      relative: true
+    source: path
+    version: "0.0.0"
   denial_wire_protocol:
     dependency: transitive
     description:

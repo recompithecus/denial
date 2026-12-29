@@ -116,7 +116,7 @@ class _DeckKeyButtonState extends State<DeckKeyButton>
     void fade() => _pressed.animateTo(
       0,
       duration: _reduceMotion ? Duration.zero : _fadeOut,
-      curve: Curves.easeOutCubic,
+      curve: Motion.standard,
     );
     if (remaining <= Duration.zero) {
       fade();

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/app_deck.dart';
 import 'package:denial_desktop/src/state/mobile_split_state.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
@@ -1394,8 +1395,8 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.shellTheme.accent;
     final colors = context.shellColors;
+    final accent = context.shellTheme.focusLine;
     final listenable = Listenable.merge([
       _joinRect,
       _joinFade,
@@ -1444,7 +1445,7 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                               width: 1.5,
                             ),
                           ),
-                          child: Icon(
+                          child: ShellIcon(
                             _joinDirection == DenialSplitDirection.left ||
                                     _joinDirection == DenialSplitDirection.right
                                 ? Icons.vertical_split_rounded
@@ -1602,7 +1603,7 @@ class _RecentsDraggedPreviewState extends State<_RecentsDraggedPreview>
                             decoration: BoxDecoration(
                               borderRadius: borderRadius,
                               border: Border.all(
-                                color: theme.accent.withValues(
+                                color: theme.focusLine.withValues(
                                   alpha: 0.72 * clampedT,
                                 ),
                                 width: 2.0,
@@ -1762,7 +1763,7 @@ class _RecentsDropFlightOverlayState extends State<_RecentsDropFlightOverlay>
                               decoration: BoxDecoration(
                                 borderRadius: borderRadius,
                                 border: Border.all(
-                                  color: theme.accent.withValues(
+                                  color: theme.focusLine.withValues(
                                     alpha: 0.72 * chromeFade,
                                   ),
                                   width: 2.0,
@@ -2111,7 +2112,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
       child: AnimatedScale(
         scale: widget.pressing ? 0.965 : 1.0,
         duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
         child: _buildCardContent(),
       ),
     );
@@ -2348,9 +2349,15 @@ class _MoveToDeskButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = ShellTheme.of(context).brightness == Brightness.dark;
-    final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
-    final fill = dark ? const Color(0x73000000) : const Color(0x8CFFFFFF);
+    final theme = ShellTheme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final own = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+    final fill = theme.opaque
+        ? theme.surface(ShellSurfaceTier.ground)
+        : dark
+        ? const Color(0x73000000)
+        : const Color(0x8CFFFFFF);
+    final ink = theme.opaque ? theme.inkOn(own, [fill]) : own;
     final border = dark ? const Color(0x24FFFFFF) : const Color(0x1F000000);
     final label = context.l10n.moveToMonitor;
     return AnimatedBuilder(
@@ -2376,7 +2383,7 @@ class _MoveToDeskButton extends StatelessWidget {
                   color: border.withValues(alpha: border.a * alpha),
                 ),
               ),
-              child: Icon(
+              child: ShellIcon(
                 Icons.desktop_windows_rounded,
                 size: 20,
                 color: ink.withValues(alpha: ink.a * alpha),

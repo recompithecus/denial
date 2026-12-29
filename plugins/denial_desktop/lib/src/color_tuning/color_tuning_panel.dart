@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -402,7 +404,7 @@ class _ColorTuningContentsState extends ConsumerState<_ColorTuningContents> {
       onPanUpdate: (details) => widget.onMove(details.delta),
       child: Row(
         children: [
-          Icon(Icons.tune, size: 18, color: theme.accent),
+          ShellIcon(Icons.tune, size: 18, color: theme.accent),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -885,7 +887,7 @@ class _Chip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 15, color: foreground),
+                ShellIcon(icon, size: 15, color: foreground),
                 const SizedBox(width: 6),
               ],
               ConstrainedBox(
@@ -964,7 +966,7 @@ class _IconChip extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: colors.hairline),
           ),
-          child: Icon(icon, size: 16, color: colors.panelText),
+          child: ShellIcon(icon, size: 16, color: colors.panelText),
         ),
       ),
     );
