@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:denial_desktop/src/widgets/shade/plugin_quick_tile_detail.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,10 +36,23 @@ class _Tile implements ShellQuickTile {
 
 const _accent = Color(0xffd0bcff);
 
-const _theme = ShellThemeData(panelOpacity: 1, accent: _accent);
+ShellThemeData _theme({bool accentFills = true}) => ShellThemeData(
+  panelOpacity: 1,
+  accent: _accent,
+  tokens: accentFills
+      ? ShellDesignTokens.denial
+      : const ShellDesignTokens(
+          id: 'quiet',
+          states: ShellStateStyle(accentFills: false, opaqueTiers: true),
+        ),
+);
 
 /// The colour the tile's glyph is drawn in, in the state it shows.
-Future<Color?> _glyph(WidgetTester tester, _Tile tile) async {
+Future<Color?> _glyph(
+  WidgetTester tester,
+  _Tile tile,
+  ShellThemeData theme,
+) async {
   await tester.pumpWidget(
     ProviderScope(
       child: DenialLocalizationScope(
@@ -46,7 +60,7 @@ Future<Color?> _glyph(WidgetTester tester, _Tile tile) async {
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: ShellTheme(
-            data: _theme,
+            data: theme,
             child: Center(
               child: SizedBox.square(
                 dimension: 96,
@@ -63,7 +77,7 @@ Future<Color?> _glyph(WidgetTester tester, _Tile tile) async {
   );
   // Both states are in the tree: the off layer lies under the lit one.
   final colour = tester
-      .widgetList<Icon>(find.byType(Icon))
+      .widgetList<ShellIcon>(find.byType(ShellIcon))
       .elementAt(tile.active ? 1 : 0)
       .color;
   await tester.pumpWidget(const SizedBox.shrink());
@@ -71,29 +85,70 @@ Future<Color?> _glyph(WidgetTester tester, _Tile tile) async {
 }
 
 void main() {
-  testWidgets('an off tile takes the theme colour', (tester) async {
+  for (final accentFills in [true, false]) {
+    final theme = _theme(accentFills: accentFills);
+    final named = accentFills ? 'accent fills' : 'quiet fills';
+
+    testWidgets('an off tile takes the theme colour, $named', (tester) async {
+      final plain = await _glyph(
+        tester,
+        const _Tile(QuickTileTint.none),
+        theme,
+      );
+      expect(
+        plain,
+        theme.inkOn(theme.colors.panelText, [
+          theme.panelColor(theme.colors.panelBackground),
+        ]),
+      );
+      expect(
+        await _glyph(tester, const _Tile(QuickTileTint.accent), theme),
+        theme.accentInk,
+      );
+      expect(
+        await _glyph(tester, const _Tile(QuickTileTint.warning), theme),
+        theme.colors.performanceWarning,
+      );
+    });
+  }
+
+  testWidgets('a lit tile keeps the colour where its fill lets it', (
+    tester,
+  ) async {
+    final quiet = _theme(accentFills: false);
     expect(
-      await _glyph(tester, const _Tile(QuickTileTint.none)),
-      _theme.colors.panelText,
+      await _glyph(
+        tester,
+        const _Tile(QuickTileTint.warning, active: true),
+        quiet,
+      ),
+      quiet.colors.performanceWarning,
     );
+    // The accent on an accent fill would hide the glyph.
+    final filled = _theme();
     expect(
-      await _glyph(tester, const _Tile(QuickTileTint.plain)),
-      _theme.colors.panelText,
-    );
-    expect(await _glyph(tester, const _Tile(QuickTileTint.accent)), _accent);
-    expect(
-      await _glyph(tester, const _Tile(QuickTileTint.warning)),
-      _theme.colors.performanceWarning,
+      await _glyph(
+        tester,
+        const _Tile(QuickTileTint.accent, active: true),
+        filled,
+      ),
+      filled.onAction,
     );
   });
 
-  testWidgets('a lit tile keeps its ink on the accent', (tester) async {
-    for (final tint in QuickTileTint.values) {
-      expect(
-        await _glyph(tester, _Tile(tint, active: true)),
-        _theme.accentPalette.onPrimary,
-      );
-    }
+  testWidgets('a plain glyph stays plain when the tile is lit', (tester) async {
+    final quiet = _theme(accentFills: false);
+    Future<Color?> lit(QuickTileTint tint, ShellThemeData theme) =>
+        _glyph(tester, _Tile(tint, active: true), theme);
+    expect(await lit(QuickTileTint.plain, quiet), quiet.colors.panelText);
+    // Without it the theme marks what is on, as before.
+    expect(await lit(QuickTileTint.none, quiet), quiet.accentInk);
+    final filled = _theme();
+    expect(await lit(QuickTileTint.plain, filled), filled.onAction);
+    expect(
+      await _glyph(tester, const _Tile(QuickTileTint.plain), quiet),
+      await _glyph(tester, const _Tile(QuickTileTint.none), quiet),
+    );
   });
 
   testWidgets('a tint does not say that the tile is on', (tester) async {
@@ -105,7 +160,7 @@ void main() {
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: ShellTheme(
-              data: _theme,
+              data: _theme(),
               child: Center(
                 child: SizedBox.square(
                   dimension: 96,
