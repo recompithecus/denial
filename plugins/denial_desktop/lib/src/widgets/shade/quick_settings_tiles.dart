@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/dashboard.dart' show QuickTileTint;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
@@ -40,6 +41,7 @@ class QuickTile extends StatefulWidget {
     this.wide = false,
     this.enabled = true,
     this.busy = false,
+    this.tint = QuickTileTint.none,
     this.onDetails,
     this.detailsExpanded,
     this.isAction = false,
@@ -56,6 +58,10 @@ class QuickTile extends StatefulWidget {
   final bool wide;
   final bool enabled;
   final bool busy;
+
+  /// The glyph's colour for something that waits for the user. A tile that is
+  /// on keeps its ink: the accent fills it, and hides either colour.
+  final QuickTileTint tint;
   final VoidCallback? onDetails;
   final bool? detailsExpanded;
   final bool isAction;
@@ -147,6 +153,11 @@ class _QuickTileState extends State<QuickTile>
     final off = _TileInk(
       foreground: context.shellColors.panelText,
       secondary: context.shellColors.textTertiary,
+      glyph: switch (widget.tint) {
+        QuickTileTint.none || QuickTileTint.plain => null,
+        QuickTileTint.accent => theme.accent,
+        QuickTileTint.warning => theme.colors.performanceWarning,
+      },
     );
     // Without accent fills a tile that is on keeps the ink of one that is
     // off; only its glyph takes the accent.
