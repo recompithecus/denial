@@ -1619,8 +1619,14 @@ class DenialWireCodec {
     generated.DesktopNotificationCommandKind kind,
     int notificationId, {
     String? actionKey,
+    String? replyText,
   }) {
     if (notificationId <= 0 || notificationId > 0xffffffff) {
+      return null;
+    }
+    final replies = kind == generated.DesktopNotificationCommandKind.Reply;
+    if (replies != (replyText != null) ||
+        (replyText != null && !validNotificationReply(replyText))) {
       return null;
     }
     final invokesNamedAction =
@@ -1641,9 +1647,17 @@ class DenialWireCodec {
         kind: kind,
         notificationId: notificationId,
         actionKey: invokesNamedAction ? actionKey : null,
+        replyText: replyText,
       ),
     );
   }
+
+  /// Words that reach the app whole: not blank, within the wire's limit, and
+  /// nothing D-Bus cannot carry.
+  static bool validNotificationReply(String text) =>
+      text.trim().isNotEmpty &&
+      !text.contains('\u0000') &&
+      fitsUtf8ByteLimit(text, denialWireMaxStringLength);
 
   Uint8List? encodeXEmbedTrayCommand(
     generated.XembedTrayCommandKind kind,
@@ -2186,6 +2200,7 @@ class DenialWireCodec {
         timeMs: source.timeMs,
         messages: List<model.DesktopNotificationMessage>.unmodifiable(messages),
         clearable: source.clearable,
+        answered: source.answered,
       ),
     );
   }

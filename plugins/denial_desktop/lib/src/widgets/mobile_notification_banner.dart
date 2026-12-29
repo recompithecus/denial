@@ -11,8 +11,16 @@ _watchMobileBanner(WidgetRef ref) {
   final shadeVisible = ref.watch(
     referenceShellProvider.select((state) => state.quickSettingsEngaged),
   );
+  // The one the user types on stays, whatever else arrives. The shade and the
+  // lock screen close its field.
+  final typing = ref.watch(notificationRepliesProvider);
+  final held = typing != null && ref.read(_bannerTimeoutProvider).shows(typing)
+      ? ref.watch(
+          desktopNotificationsProvider.select((state) => state.active[typing]),
+        )
+      : null;
   return (
-    notification: shadeVisible ? null : notifications.firstOrNull,
+    notification: shadeVisible ? null : held ?? notifications.firstOrNull,
     previewMode: previewMode,
     locked: locked,
   );
@@ -34,11 +42,15 @@ class _MobileBanner extends ConsumerWidget {
   }
 }
 
-/// Hides a phone's banner when its time is up, whatever draws it.
+/// Hides a phone's banner when its time is up, whatever draws it. It has no end
+/// while the user types on it.
 class _BannerTimeout {
-  _BannerTimeout(this._hide);
+  _BannerTimeout(this._hide, this._typing);
 
   final ValueChanged<int> _hide;
+
+  /// The notification the user types on, if any.
+  final int? Function() _typing;
   DesktopNotification? _notification;
   Timer? _timer;
 
@@ -55,6 +67,9 @@ class _BannerTimeout {
     }
   }
 
+  /// Whether the banner now is [notificationId]'s.
+  bool shows(int notificationId) => _notification?.id == notificationId;
+
   /// Stops the time while a finger has the banner.
   void hold() => _timer?.cancel();
 
@@ -65,6 +80,7 @@ class _BannerTimeout {
     // A critical banner, such as a call ringing, stays until it is closed.
     if (notification == null ||
         notification.historyOnly ||
+        notification.id == _typing() ||
         notification.bannerDuration == null) {
       return;
     }
@@ -75,7 +91,10 @@ class _BannerTimeout {
 final _bannerTimeoutProvider = Provider<_BannerTimeout>((ref) {
   final timeout = _BannerTimeout(
     (id) => ref.read(desktopNotificationsProvider.notifier).hideBanner(id),
+    () => ref.read(notificationRepliesProvider),
   );
+  // Once the field closes, the banner has its full time again.
+  ref.listen(notificationRepliesProvider, (_, _) => timeout.start());
   ref.onDispose(timeout.hold);
   return timeout;
 });
@@ -245,11 +264,14 @@ class _MobileBannerCardState extends ConsumerState<_MobileBannerCard> {
     final interactive = widget.interactive;
     final timeout = widget.timeout;
     final controller = ref.read(desktopNotificationsProvider.notifier);
+    void hide() {
+      ref.read(notificationRepliesProvider.notifier).close(notification.id);
+      controller.hideBanner(notification.id);
+    }
+
     return RepaintBoundary(
       child: Semantics(
-        onDismiss: interactive
-            ? () => controller.hideBanner(notification.id)
-            : null,
+        onDismiss: interactive ? hide : null,
         child: GestureDetector(
           onVerticalDragStart: interactive
               ? (_) {
@@ -264,7 +286,7 @@ class _MobileBannerCardState extends ConsumerState<_MobileBannerCard> {
               ? (event) {
                   if (_verticalDrag < -24 ||
                       (event.primaryVelocity ?? 0) < -300) {
-                    controller.hideBanner(notification.id);
+                    hide();
                   } else {
                     timeout.start();
                   }
@@ -284,7 +306,13 @@ class _MobileBannerCardState extends ConsumerState<_MobileBannerCard> {
               ? (event) {
                   if (_horizontalDrag.abs() > 64 ||
                       (event.primaryVelocity ?? 0).abs() > 500) {
-                    controller.dismiss(notification.id);
+                    // With words on it, it goes to the list and keeps them.
+                    if (ref.read(notificationRepliesProvider) ==
+                        notification.id) {
+                      hide();
+                    } else {
+                      controller.dismiss(notification.id);
+                    }
                   }
                   timeout.start();
                 }
@@ -296,9 +324,7 @@ class _MobileBannerCardState extends ConsumerState<_MobileBannerCard> {
             announce: true,
             floating: true,
             // "Hide" hides it and leaves it in the list; a swipe aside clears.
-            onHide: interactive
-                ? () => controller.hideBanner(notification.id)
-                : null,
+            onHide: interactive ? hide : null,
             previewMode: widget.previewMode,
             onDismiss: interactive
                 ? () => controller.dismiss(notification.id)
