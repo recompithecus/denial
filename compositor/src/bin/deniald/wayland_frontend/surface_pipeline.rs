@@ -2307,6 +2307,7 @@ impl WaylandFrontend {
                 client_title_bar: presentation.client_title_bar,
                 wants_attention: self.wants_attention(window),
                 split_group_id: self.mobile_split_group_id_for_surface(&surface.id()),
+                status_color: None,
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;
@@ -2424,6 +2425,7 @@ impl WaylandFrontend {
                 client_title_bar: false,
                 wants_attention: false,
                 split_group_id: 0,
+                status_color: None,
             };
             if let Some(previous) = windows.get_mut(window_count) {
                 *previous = description;
@@ -2594,6 +2596,7 @@ impl WaylandFrontend {
                     monitor_id: i64::try_from(output.id.0).unwrap_or(-1),
                     workspace_id: -1,
                     split_group_id: 0,
+                    status_color: None,
                     transient_parent_id: 0,
                     minimized: false,
                     fullscreen: false,
@@ -2754,6 +2757,7 @@ impl WaylandFrontend {
                     monitor_id,
                     workspace_id: 1,
                     split_group_id: 0,
+                    status_color: None,
                     transient_parent_id: 0,
                     minimized: false,
                     fullscreen: false,

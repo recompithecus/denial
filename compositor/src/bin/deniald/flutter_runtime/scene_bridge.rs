@@ -180,6 +180,7 @@ impl FlutterRuntime {
             self.device_pixel_ratio,
             &mut self.changed_texture_scratch,
         );
+        self.status_ink.publish(&mut windows);
         self.rebuild_texture_output_membership(&windows);
         self.reinstall_cursor_texture_membership();
         let mut desired = mem::take(&mut self.scene_texture_ids);

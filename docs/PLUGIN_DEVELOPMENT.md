@@ -492,7 +492,9 @@ clearly better, so text over a video does not flicker.
 
 The sample is null until the first one arrives and has no covered cell where
 nothing lies under the sampler, or where Denial renders with GLES: then build
-from the theme. A sample costs two redraws of the sampler's rectangle and one
+from the theme. (The phone's status bar then takes the colour of the window
+below it, `DenialWindow.statusColorArgb`, which deniald reads from one texel of
+the window's image.) A sample costs two redraws of the sampler's rectangle and one
 small GPU dispatch on a frame Denial draws anyway. Surfaces that do not ask
 pay nothing. Keep the
 interval at the default 250 ms unless the ink must follow faster; 100 ms is

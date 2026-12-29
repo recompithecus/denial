@@ -57,6 +57,8 @@ pub struct GlApi {
     pub viewport: unsafe extern "system" fn(i32, i32, i32, i32),
     pub scissor: unsafe extern "system" fn(i32, i32, i32, i32),
     pub get_error: unsafe extern "system" fn() -> u32,
+    pub bind_buffer: unsafe extern "system" fn(u32, u32),
+    pub read_pixels: unsafe extern "system" fn(i32, i32, i32, i32, u32, u32, *mut c_void),
     pub flush: unsafe extern "system" fn(),
     pub finish: unsafe extern "system" fn(),
 }
@@ -198,6 +200,11 @@ impl GlApi {
             viewport: symbol!("glViewport", unsafe extern "system" fn(i32, i32, i32, i32)),
             scissor: symbol!("glScissor", unsafe extern "system" fn(i32, i32, i32, i32)),
             get_error: symbol!("glGetError", unsafe extern "system" fn() -> u32),
+            bind_buffer: symbol!("glBindBuffer", unsafe extern "system" fn(u32, u32)),
+            read_pixels: symbol!(
+                "glReadPixels",
+                unsafe extern "system" fn(i32, i32, i32, i32, u32, u32, *mut c_void)
+            ),
             flush: symbol!("glFlush", unsafe extern "system" fn()),
             finish: symbol!("glFinish", unsafe extern "system" fn()),
         })
