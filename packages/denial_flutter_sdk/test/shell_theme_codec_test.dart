@@ -116,6 +116,7 @@ Iterable<Object?> _others(String path, Object? value) => [
     '#80123456',
     'Some Face',
     'strip',
+    'line',
     'flat',
     'bare',
     'panel',
@@ -329,6 +330,9 @@ void main() {
     range('radii.base', [0, 10000], [-0.1, 10000.1]);
     range('type.touch.body.size', [1, 200], [0.99, 200.1]);
     range('closing.fontSize', [1, 200], [0.99, 200.1]);
+    range('topBar.item', [12, 64], [11.9, 64.1]);
+    range('topBar.groupGap', [0, 48], [-1, 48.1]);
+    range('topBar.menuWidth', [160, 800], [159, 801]);
     range('lock.title.fontSize', [1, 200], [0.99, 200.1]);
     range('states.veil', [0, 1], [-0.01, 1.01]);
     range('accent.contrast', [0, 1, 21], [0.5, 0.99, -1, 21.1]);
@@ -628,14 +632,114 @@ void main() {
 
   test('components left out are Denial\'s, and an unknown one only named', () {
     final none = _read({'components': <String, Object?>{}}).components;
-    expect(none.topBar, ShellTopBarShape.cards);
+    expect(none.glyphs, ShellGlyphShape.plate);
     // A newer theme's part leaves an older shell its own shape.
     final unknown = <String>[];
     final read = _read({
-      'components': {'topBar': 'strip', 'notYetHere': 'round'},
+      'components': {'glyphs': 'bare', 'notYetHere': 'round'},
     }, unknown);
-    expect(read.components.topBar, ShellTopBarShape.strip);
+    expect(read.components.glyphs, ShellGlyphShape.bare);
     expect(unknown, ['shell.components.notYetHere']);
+  });
+
+  test('each of the bar\'s 14 keys has a default and refuses nonsense', () {
+    const sizes = <String, (num, num, num)>{
+      'item': (24, 12, 64),
+      'itemInset': (9, 0, 48),
+      'itemGap': (6, 0, 48),
+      'edgeInset': (6, 0, 48),
+      'groupGap': (18, 0, 48),
+      'glyph': (16, 12, 64),
+      'trayIcon': (16, 12, 64),
+      'songWidth': (240, 0, 10000),
+      'menuWidth': (240, 160, 800),
+      'menuRow': (36, 12, 64),
+      'menuInset': (6, 0, 48),
+      'menuGap': (6, 0, 48),
+    };
+    Map<String, Object?> bar(Map<String, Object?> section) =>
+        ShellThemeFile.sectionOf(
+              _read({'topBar': section}),
+              complete: true,
+            )['topBar']!
+            as Map<String, Object?>;
+    final whole = bar({});
+    expect(whole.keys, {...sizes.keys, 'style', 'dashboardAtTime'});
+    expect(whole['style'], 'pills');
+    expect(whole['dashboardAtTime'], isFalse);
+    for (final MapEntry(:key, value: (own, least, most)) in sizes.entries) {
+      expect(whole[key], own, reason: key);
+      for (final value in [least, most]) {
+        expect(bar({key: value})[key], value, reason: '$key = $value');
+      }
+      for (final value in [least - 0.1, most + 0.1, '24', null, true]) {
+        expect(
+          () => bar({key: value}),
+          throwsFormatException,
+          reason: '$key = $value',
+        );
+      }
+    }
+    for (final (key, value) in [
+      ('style', 'strip'),
+      ('style', null),
+      ('dashboardAtTime', 'yes'),
+      ('dashboardAtTime', 1),
+    ]) {
+      expect(
+        () => bar({key: value}),
+        throwsFormatException,
+        reason: '$key = $value',
+      );
+    }
+  });
+
+  test('the bar\'s shape is read by its old name too', () {
+    final unknown = <String>[];
+    ShellTopBarTokens bar(Map<String, Object?> section) =>
+        _read(section, unknown).topBar;
+    expect(
+      bar({
+        'components': {'topBar': 'strip'},
+      }).style,
+      ShellTopBarStyle.line,
+    );
+    expect(
+      bar({
+        'components': {
+          'topBar': {'kind': 'strip'},
+        },
+        'topBar': {'item': 30},
+      }),
+      isA<ShellTopBarTokens>()
+          .having((bar) => bar.style, 'style', ShellTopBarStyle.line)
+          .having((bar) => bar.item, 'item', 30),
+    );
+    expect(
+      bar({
+        'components': {'topBar': 'cards'},
+      }).style,
+      ShellTopBarStyle.pills,
+    );
+    // The new name wins, and is what a theme is written with.
+    expect(
+      bar({
+        'components': {'topBar': 'strip'},
+        'topBar': {'style': 'pills'},
+      }).style,
+      ShellTopBarStyle.pills,
+    );
+    expect(unknown, isEmpty);
+    expect(
+      ShellThemeFile.sectionOf(
+        _read({
+          'components': {'topBar': 'strip'},
+        }),
+      ),
+      {
+        'topBar': {'style': 'line'},
+      },
+    );
   });
 
   test('a part\'s kind is one the shell knows', () {
