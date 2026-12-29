@@ -35,15 +35,21 @@ class _StatusGeometry {
         topPadding: MediaQuery.paddingOf(context).top,
         size: MediaQuery.sizeOf(context),
         shade: context.shellTokens.shade,
+        endInset: Directionality.of(context) == TextDirection.ltr
+            ? MediaQuery.paddingOf(context).right
+            : MediaQuery.paddingOf(context).left,
       );
 
   _StatusGeometry._({
     required this.topPadding,
     required Size size,
     required ShellShadeTokens shade,
+    required double endInset,
   }) : referenceScale = colorOsShadeScaleForViewport(size),
        headerRoom = ShadeHeaderClock.roomFor(
-         size.width,
+         // The buttons stand clear of a cutout on their side. In columns they
+         // are not in the clock's one.
+         size.width - (shadeHasColumns(size) ? 0 : endInset),
          scale: colorOsShadeScaleForViewport(size),
          columns: shadeHasColumns(size),
          actionsWidth: shade.roundButtonSize * 3 + shade.actionGap * 2,
