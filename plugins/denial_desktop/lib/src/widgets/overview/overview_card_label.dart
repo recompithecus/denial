@@ -37,6 +37,14 @@ final _cardApplication = Provider.autoDispose.family<_CardApplication, String>((
   return (name: null, iconPath: null, icon: null);
 });
 
+/// The theme's name above a card ([ShellRecentsTokens.cardLabel]), or its
+/// touch title step.
+TextStyle _nameStyle(BuildContext context) {
+  final theme = ShellTheme.of(context);
+  return theme.tokens.recents.cardLabel ??
+      theme.type(ShellDensity.touch).title.style;
+}
+
 /// The app icon and name above a card, aligned to its start edge.
 /// Supports composite multi-app labels for mobile split cards.
 class OverviewCardLabel extends ConsumerWidget {
@@ -72,6 +80,7 @@ class OverviewCardLabel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final baseColor = context.shellColors.textPrimary;
+    final nameStyle = _nameStyle(context);
     final split = splitWindows.length >= 2;
     // Resolve all Riverpod subscriptions in ConsumerWidget.build rather than
     // inside AnimatedBuilder.builder so animation ticks never re-subscribe.
@@ -132,13 +141,7 @@ class OverviewCardLabel extends ConsumerWidget {
                 item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w400,
-                  height: 1,
-                  decoration: TextDecoration.none,
-                ),
+                style: nameStyle.copyWith(color: textColor),
               ),
             ),
             if (trailingSpace > 0) SizedBox(width: trailingSpace),
