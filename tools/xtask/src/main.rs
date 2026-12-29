@@ -1334,6 +1334,7 @@ fn build_ui_workspace_template(
         "plugins/denial_clock",
         "plugins/denial_pets",
         "plugins/denial_mix",
+        "plugins/denial_quota",
         "docs/UI_DEVELOPMENT.md",
         "protocol/generated/dart",
     ]);
