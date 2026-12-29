@@ -106,6 +106,8 @@ lib/src/widgets/screenshot_preview/private_details_card.dart colour 4
 lib/src/widgets/screenshot_preview/screenshot_preview_card.dart curve 3
 lib/src/widgets/screenshot_preview/screenshot_preview_parts.dart colour 1
 lib/src/widgets/screenshot_preview/screenshot_preview_parts.dart fixed 1
+lib/src/widgets/screenshot_preview/screenshot_preview_parts.dart line 1
+lib/src/widgets/screenshot_preview/screenshot_preview_surface.dart line 2
 lib/src/widgets/screenshot_selection_layer.dart fixed 1
 lib/src/widgets/session/mobile_power_menu.dart colour 1
 lib/src/widgets/session/session_ending_screen.dart colour 1
