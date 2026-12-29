@@ -189,7 +189,7 @@ lib/src/widgets/shade/quick_settings_media_tile.dart size 3
 lib/src/widgets/shade/quick_settings_media_tile.dart duration 2
 lib/src/widgets/shade/quick_settings_panel.dart size 1
 lib/src/widgets/shade/quick_settings_tiles.dart duration 1
-lib/src/widgets/shade/recording_pill.dart duration 3
+lib/src/widgets/shade/recording_pill.dart duration 4
 lib/src/widgets/shade/shade_buttons.dart duration 1
 lib/src/widgets/shade/shade_dialog_motion.dart duration 2
 lib/src/widgets/shade/shade_expansion_motion.dart duration 2
