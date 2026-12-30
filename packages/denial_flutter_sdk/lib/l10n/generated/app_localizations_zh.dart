@@ -4245,16 +4245,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mobileDataOffAtLimit(String amount) {
-    return '已达 $amount 上限，已关闭';
+    return '已关闭，达 $amount';
   }
 
   @override
-  String get mobileDataLimitStillOn => '已达上限，仍开启';
+  String get mobileDataLimitStillOn => '仍开启，已超上限';
 
   @override
   String mobileDataNoLimitUntil(String month, int day) {
     return '$month$day日前不限量';
   }
+
+  @override
+  String get mobileDataOffAtLimitShort => '达上限已关';
+
+  @override
+  String get mobileDataLimitStillOnShort => '仍开启';
+
+  @override
+  String get mobileDataNoLimitShort => '不限量';
 
   @override
   String get simPinTitle => '解锁 SIM 卡';

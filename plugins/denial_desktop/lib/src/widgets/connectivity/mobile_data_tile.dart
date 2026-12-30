@@ -67,6 +67,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
           : Icons.network_cell_rounded,
       title: l10n.mobileData,
       subtitle: subtitle,
+      shortSubtitle: line?.short,
       meter: line?.meter,
       active: state.enabled && state.radioPowered,
       enabled: state.canToggle && !_busy,

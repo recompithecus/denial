@@ -4440,16 +4440,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mobileDataOffAtLimit(String amount) {
-    return 'Off at $amount limit';
+    return 'Off at $amount';
   }
 
   @override
-  String get mobileDataLimitStillOn => 'Limit reached, still on';
+  String get mobileDataLimitStillOn => 'Still on, over limit';
 
   @override
   String mobileDataNoLimitUntil(String month, int day) {
-    return 'No limit until $month $day';
+    return 'No limit to $month $day';
   }
+
+  @override
+  String get mobileDataOffAtLimitShort => 'Off at limit';
+
+  @override
+  String get mobileDataLimitStillOnShort => 'Still on';
+
+  @override
+  String get mobileDataNoLimitShort => 'No limit';
 
   @override
   String get simPinTitle => 'Unlock SIM';

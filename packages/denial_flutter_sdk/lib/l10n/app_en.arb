@@ -5937,7 +5937,7 @@
       }
     }
   },
-  "mobileDataOffAtLimit": "Off at {amount} limit",
+  "mobileDataOffAtLimit": "Off at {amount}",
   "@mobileDataOffAtLimit": {
     "description": "Mobile data tile: the data limit turned mobile data off.",
     "placeholders": {
@@ -5946,11 +5946,11 @@
       }
     }
   },
-  "mobileDataLimitStillOn": "Limit reached, still on",
+  "mobileDataLimitStillOn": "Still on, over limit",
   "@mobileDataLimitStillOn": {
     "description": "Mobile data tile: the data limit was reached but mobile data could not be turned off."
   },
-  "mobileDataNoLimitUntil": "No limit until {month} {day}",
+  "mobileDataNoLimitUntil": "No limit to {month} {day}",
   "@mobileDataNoLimitUntil": {
     "description": "Mobile data tile: turned on after the limit; no limit until the cycle starts over on this day.",
     "placeholders": {
@@ -5961,6 +5961,18 @@
         "type": "int"
       }
     }
+  },
+  "mobileDataOffAtLimitShort": "Off at limit",
+  "@mobileDataOffAtLimitShort": {
+    "description": "Mobile data tile, on a narrow tile: the data limit turned mobile data off."
+  },
+  "mobileDataLimitStillOnShort": "Still on",
+  "@mobileDataLimitStillOnShort": {
+    "description": "Mobile data tile, on a narrow tile: the data limit was reached but mobile data is still on."
+  },
+  "mobileDataNoLimitShort": "No limit",
+  "@mobileDataNoLimitShort": {
+    "description": "Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle."
   },
   "simPinTitle": "Unlock SIM",
   "simPinTitleSlot": "Unlock SIM {slot}",

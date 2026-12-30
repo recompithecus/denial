@@ -1306,7 +1306,7 @@
       }
     }
   },
-  "mobileDataOffAtLimit": "已达 {amount} 上限，已关闭",
+  "mobileDataOffAtLimit": "已关闭，达 {amount}",
   "@mobileDataOffAtLimit": {
     "description": "Mobile data tile: the data limit turned mobile data off.",
     "placeholders": {
@@ -1315,7 +1315,7 @@
       }
     }
   },
-  "mobileDataLimitStillOn": "已达上限，仍开启",
+  "mobileDataLimitStillOn": "仍开启，已超上限",
   "@mobileDataLimitStillOn": {
     "description": "Mobile data tile: the data limit was reached but mobile data could not be turned off."
   },
@@ -1330,6 +1330,18 @@
         "type": "int"
       }
     }
+  },
+  "mobileDataOffAtLimitShort": "达上限已关",
+  "@mobileDataOffAtLimitShort": {
+    "description": "Mobile data tile, on a narrow tile: the data limit turned mobile data off."
+  },
+  "mobileDataLimitStillOnShort": "仍开启",
+  "@mobileDataLimitStillOnShort": {
+    "description": "Mobile data tile, on a narrow tile: the data limit was reached but mobile data is still on."
+  },
+  "mobileDataNoLimitShort": "不限量",
+  "@mobileDataNoLimitShort": {
+    "description": "Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle."
   },
   "simPinTitle": "解锁 SIM 卡",
   "simPinTitleSlot": "解锁 SIM 卡 {slot}",

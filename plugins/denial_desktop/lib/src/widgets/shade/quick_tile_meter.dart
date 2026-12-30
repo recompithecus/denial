@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 
 /// What a wide tile's bar shows: the share used, 0 to 1, and whether it
-/// is at a limit, which only then turns it the shell's bad color.
+/// is at a limit, which only then turns it red.
 @immutable
 class QuickTileMeter {
   const QuickTileMeter({required this.fraction, this.atLimit = false});
@@ -35,10 +35,17 @@ class QuickTileMeterBar extends StatelessWidget {
   final QuickTileMeter meter;
   final Color ink;
 
+  /// The shell's bad color for the surface [ink] is drawn on. A lit tile's
+  /// accent can be light in the dark appearance, so its ink decides which
+  /// scheme's red reads on it, not the appearance.
+  static Color limitColor(Color ink) => ink.computeLuminance() < 0.5
+      ? ShellColorScheme.light.performanceBad
+      : ShellColorScheme.dark.performanceBad;
+
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(_height / 2);
-    final fill = meter.atLimit ? context.shellColors.performanceBad : ink;
+    final fill = meter.atLimit ? limitColor(ink) : ink;
     return ExcludeSemantics(
       child: SizedBox(
         height: _height,

@@ -7943,20 +7943,38 @@ abstract class AppLocalizations {
   /// Mobile data tile: the data limit turned mobile data off.
   ///
   /// In en, this message translates to:
-  /// **'Off at {amount} limit'**
+  /// **'Off at {amount}'**
   String mobileDataOffAtLimit(String amount);
 
   /// Mobile data tile: the data limit was reached but mobile data could not be turned off.
   ///
   /// In en, this message translates to:
-  /// **'Limit reached, still on'**
+  /// **'Still on, over limit'**
   String get mobileDataLimitStillOn;
 
   /// Mobile data tile: turned on after the limit; no limit until the cycle starts over on this day.
   ///
   /// In en, this message translates to:
-  /// **'No limit until {month} {day}'**
+  /// **'No limit to {month} {day}'**
   String mobileDataNoLimitUntil(String month, int day);
+
+  /// Mobile data tile, on a narrow tile: the data limit turned mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off at limit'**
+  String get mobileDataOffAtLimitShort;
+
+  /// Mobile data tile, on a narrow tile: the data limit was reached but mobile data is still on.
+  ///
+  /// In en, this message translates to:
+  /// **'Still on'**
+  String get mobileDataLimitStillOnShort;
+
+  /// Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get mobileDataNoLimitShort;
 
   /// Mobile connectivity and SIM authentication UI.
   ///

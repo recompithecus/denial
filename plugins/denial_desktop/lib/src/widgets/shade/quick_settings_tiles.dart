@@ -20,6 +20,7 @@ import '../../state/mobile_quick_tile_layout.dart';
 import '../liquid/liquid.dart';
 import '../liquid/water_reveal.dart';
 import 'quick_tile_meter.dart';
+import 'quick_tile_subtitle.dart';
 import 'shade_reference_geometry.dart';
 
 /// Tiles inside a dialog share its glass and the grid of its header.
@@ -551,6 +552,7 @@ class QuickTile extends StatefulWidget {
     this.detailsExpanded,
     this.isAction = false,
     this.semanticLabel,
+    this.shortSubtitle,
     this.meter,
   });
 
@@ -567,6 +569,9 @@ class QuickTile extends StatefulWidget {
   final bool? detailsExpanded;
   final bool isAction;
   final String? semanticLabel;
+
+  /// What a wide tile says instead where [subtitle] would be cut off.
+  final String? shortSubtitle;
 
   /// A wide tile's bar under its line: how much of something is used.
   final QuickTileMeter? meter;
@@ -746,10 +751,9 @@ class _QuickTileState extends State<QuickTile>
                   ),
                   if (widget.subtitle != null) ...[
                     const SizedBox(height: 3),
-                    Text(
+                    QuickTileSubtitle(
                       widget.subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      short: widget.shortSubtitle,
                       style: TextStyle(
                         color: ink.secondary,
                         fontSize: 14,
