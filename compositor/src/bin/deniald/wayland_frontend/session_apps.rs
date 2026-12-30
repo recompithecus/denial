@@ -83,11 +83,12 @@ impl WaylandFrontend {
         self.charge_hold_dirty
     }
 
+    pub(crate) fn app_overlay(&self) -> bool {
+        self.shell_keyboard_focus.is_some() || self.text_input.shell_captures_keyboard()
+    }
+
     pub(crate) fn app_scene(&self, active: bool) -> crate::netgate::Scene {
         use crate::netgate::{Scene, Window};
-        let focus = self
-            .replay_window_focus_event()
-            .map(|event| event.window_id());
         let windows = self
             .space
             .elements()
@@ -107,10 +108,6 @@ impl WaylandFrontend {
                 })
             })
             .collect();
-        Scene {
-            active,
-            focus,
-            windows,
-        }
+        Scene { active, windows }
     }
 }

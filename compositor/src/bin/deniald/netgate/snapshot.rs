@@ -5,7 +5,6 @@ pub(super) type Apps = BTreeMap<String, String>;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Scene {
     pub active: bool,
-    pub focus: Option<u64>,
     pub windows: Vec<Window>,
 }
 
@@ -20,7 +19,7 @@ pub(crate) struct Window {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Report {
     pub apps: Apps,
-    pub focused: String,
+    pub visible: BTreeSet<String>,
 }
 
 pub(super) fn desktop(id: &str) -> Option<String> {
@@ -64,18 +63,25 @@ pub(super) fn flatpak(unit: &str) -> Option<String> {
     desktop(&id.replace("\\x2d", "-"))
 }
 
-/// A visible focused window is in front. If the keyboard or shade takes
-/// focus, keep the previous app while visible, or the sole visible app.
-/// Policy1 allows one name: leave other visible apps out of the block list
-/// in split view. Lock, seat loss and display off put all apps behind.
+/// Keep all scopes registered for counting and limits. Visibility follows
+/// every sampled window, not keyboard focus. Lock, dark and seat loss clear it.
+impl Scene {
+    pub(crate) fn overlay(&mut self, previous: &Scene) {
+        for window in &mut self.windows {
+            window.visible |= previous
+                .windows
+                .iter()
+                .any(|w| w.id == window.id && w.visible);
+        }
+    }
+}
+
 pub(super) fn build(
     scene: &Scene,
-    previous: &str,
     mut apps: Apps,
     mut resolve: impl FnMut(i32) -> (Option<String>, bool),
 ) -> Report {
     let mut visible = BTreeSet::new();
-    let mut focused = String::new();
     for window in &scene.windows {
         let (path, android) = resolve(window.pid);
         let id = if android {
@@ -91,21 +97,10 @@ pub(super) fn build(
             apps.insert(path, id.clone());
         }
         if scene.active && window.visible {
-            if Some(window.id) == scene.focus {
-                focused.clone_from(&id);
-            }
             visible.insert(id);
         }
     }
-    if focused.is_empty() {
-        if visible.contains(previous) {
-            focused = previous.to_owned();
-        } else if visible.len() == 1 {
-            focused = visible.pop_first().unwrap_or_default();
-        }
-    }
-    apps.retain(|_, app| *app == focused || !visible.contains(app));
-    Report { apps, focused }
+    Report { apps, visible }
 }
 
 #[cfg(test)]
@@ -115,7 +110,6 @@ mod tests {
     fn scene() -> Scene {
         Scene {
             active: true,
-            focus: Some(1),
             windows: vec![
                 Window {
                     id: 1,
@@ -133,10 +127,9 @@ mod tests {
         }
     }
 
-    fn snapshot(s: &Scene, previous: &str) -> Report {
+    fn snapshot(s: &Scene) -> Report {
         build(
             s,
-            previous,
             Apps::from([
                 ("denial-web-10.scope".into(), "my-web.desktop".into()),
                 ("denial-web-10-2.scope".into(), "my-web.desktop".into()),
@@ -159,9 +152,9 @@ mod tests {
 
     #[test]
     fn exact_launch_id_covers_children_and_external_pid() {
-        let report = snapshot(&scene(), "");
-        assert_eq!(report.focused, "my-web.desktop");
-        assert_eq!(report.apps["denial-web-10-2.scope"], report.focused);
+        let report = snapshot(&scene());
+        assert_eq!(report.visible, BTreeSet::from(["my-web.desktop".into()]));
+        assert_eq!(report.apps["denial-web-10-2.scope"], "my-web.desktop");
         assert_eq!(report.apps["external.scope"], "mail.desktop");
     }
 
@@ -169,20 +162,22 @@ mod tests {
     fn overlay_split_and_screen_off() {
         let mut s = scene();
         s.windows[1].visible = true;
-        s.focus = None;
-        let overlay = snapshot(&s, "mail.desktop");
-        assert_eq!(overlay.focused, "mail.desktop");
-        assert_eq!(overlay.apps.len(), 1);
-        s.focus = Some(1);
-        assert!(
-            !snapshot(&s, "mail.desktop")
-                .apps
-                .contains_key("external.scope")
+        let split = snapshot(&s);
+        assert_eq!(
+            split.visible,
+            BTreeSet::from(["my-web.desktop".into(), "mail.desktop".into()])
         );
+        assert_eq!(split.apps.len(), 3);
+        let previous = s.clone();
+        for window in &mut s.windows {
+            window.visible = false;
+        }
+        s.overlay(&previous);
+        assert_eq!(snapshot(&s), split);
         s.active = false;
-        let dark = snapshot(&s, "mail.desktop");
-        assert!(dark.focused.is_empty());
-        assert_eq!(dark.apps.len(), 3);
+        let dark = snapshot(&s);
+        assert!(dark.visible.is_empty());
+        assert_eq!(dark.apps, split.apps);
     }
 
     #[test]
@@ -195,10 +190,10 @@ mod tests {
             Some(format!("nested.slice/{unit}"))
         );
         assert_eq!(relative("other/app.scope", "apps/"), None);
-        let report = build(&scene(), "", Apps::new(), |_| {
+        let report = build(&scene(), Apps::new(), |_| {
             (Some("droidloom.service".into()), true)
         });
-        assert_eq!(report.focused, "droidloom.desktop");
+        assert_eq!(report.visible, BTreeSet::from(["droidloom.desktop".into()]));
         assert_eq!(report.apps.len(), 1);
     }
 }
