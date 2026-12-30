@@ -1,8 +1,10 @@
 import 'package:denial_desktop/src/widgets/connectivity/mobile_data_usage.dart';
 import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart'
-    show QuickTileMeter;
+    show QuickTileMeter, QuickTileMeterBar;
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:test/test.dart';
 
 const _gb = 1000 * 1000 * 1000;
@@ -74,14 +76,15 @@ void main() {
     expect(shown.meter, const QuickTileMeter(fraction: 0.8));
   });
 
-  test('cut: "Off at 10 GB limit" and a red bar while data is off', () {
+  test('cut: "Off at 10 GB" and a red bar while data is off', () {
     expect(
       line(
         usage(total: 10 * _gb, state: DataUsageState.cut),
         network: dataOff,
       ),
       const MobileDataUsageLine(
-        'Off at 10 GB limit',
+        'Off at 10 GB',
+        short: 'Off at limit',
         meter: QuickTileMeter(fraction: 1, atLimit: true),
         cutOff: true,
       ),
@@ -90,7 +93,7 @@ void main() {
 
   test('"Off" only when the link went down: cut but up reads still on', () {
     final shown = line(usage(total: 10 * _gb, state: DataUsageState.cut))!;
-    expect(shown.subtitle, 'Limit reached, still on');
+    expect(shown.subtitle, 'Still on, over limit');
     expect(shown.cutOff, isFalse);
   });
 
@@ -99,7 +102,7 @@ void main() {
       usage(total: 10 * _gb, state: DataUsageState.reached),
       network: dataOff,
     )!;
-    expect(shown.subtitle, 'Off at 10 GB limit');
+    expect(shown.subtitle, 'Off at 10 GB');
     expect(shown.cutOff, isTrue);
   });
 
@@ -112,14 +115,15 @@ void main() {
       usage(total: 10 * _gb, state: DataUsageState.cut),
       network: goingDown,
     )!;
-    expect(shown.subtitle, 'Limit reached, still on');
+    expect(shown.subtitle, 'Still on, over limit');
   });
 
   test('reached: the limit could not turn data off', () {
     expect(
       line(usage(total: 10 * _gb, state: DataUsageState.reached)),
       const MobileDataUsageLine(
-        'Limit reached, still on',
+        'Still on, over limit',
+        short: 'Still on',
         meter: QuickTileMeter(fraction: 1, atLimit: true),
       ),
     );
@@ -129,7 +133,8 @@ void main() {
     expect(
       line(usage(total: 10200000000, state: DataUsageState.overridden)),
       const MobileDataUsageLine(
-        'No limit until Jan 1',
+        'No limit to Jan 1',
+        short: 'No limit',
         meter: QuickTileMeter(fraction: 1),
       ),
     );
@@ -144,5 +149,20 @@ void main() {
 
   test('no limit: what is used, no bar', () {
     expect(line(usage(limit: 0)), const MobileDataUsageLine('3.2 GB used'));
+  });
+
+  test('the limit red follows the ink, not the appearance', () {
+    expect(
+      QuickTileMeterBar.limitColor(const Color(0xff000000)),
+      ShellColorScheme.light.performanceBad,
+    );
+    expect(
+      QuickTileMeterBar.limitColor(ShellColorScheme.light.textTertiary),
+      ShellColorScheme.light.performanceBad,
+    );
+    expect(
+      QuickTileMeterBar.limitColor(ShellColorScheme.dark.textTertiary),
+      ShellColorScheme.dark.performanceBad,
+    );
   });
 }

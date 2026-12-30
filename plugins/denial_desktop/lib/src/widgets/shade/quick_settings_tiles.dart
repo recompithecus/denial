@@ -16,12 +16,14 @@ import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/effects.dart';
 
 import '../../state/mobile_quick_tile_layout.dart';
 import '../liquid/liquid.dart';
 import '../liquid/water_reveal.dart';
+import 'quick_tile_subtitle.dart';
 import 'shade_reference_geometry.dart';
 
 part 'quick_settings_grid.dart';
@@ -48,6 +50,7 @@ class QuickTile extends StatefulWidget {
     this.detailsExpanded,
     this.isAction = false,
     this.semanticLabel,
+    this.shortSubtitle,
     this.meter,
   });
 
@@ -67,6 +70,9 @@ class QuickTile extends StatefulWidget {
   final bool? detailsExpanded;
   final bool isAction;
   final String? semanticLabel;
+
+  /// What a wide tile says instead where [subtitle] would be cut off.
+  final String? shortSubtitle;
 
   /// A wide tile's bar under its line: how much of something is used.
   final QuickTileMeter? meter;
@@ -381,16 +387,15 @@ class _QuickTileState extends State<QuickTile>
                   ),
                   if (_shownSubtitle(context) case final subtitle?) ...[
                     SizedBox(height: shade.lineGap),
-                    Text(
+                    QuickTileSubtitle(
                       subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      short: widget.shortSubtitle,
                       style: shade.subtitle.copyWith(color: ink.secondary),
                     ),
                   ],
                   if (widget.meter case final meter?) ...[
                     SizedBox(height: shade.meterGap),
-                    _TileMeter(meter: meter, ink: ink.secondary),
+                    QuickTileMeterBar(meter: meter, ink: ink.secondary),
                   ],
                 ],
               ),
