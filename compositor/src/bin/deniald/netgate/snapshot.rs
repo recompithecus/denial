@@ -11,7 +11,7 @@ pub(crate) struct Scene {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Window {
     pub id: u64,
-    pub pid: i32,
+    pub pid: Option<i32>,
     pub app: String,
     pub visible: bool,
 }
@@ -83,7 +83,7 @@ pub(super) fn build(
 ) -> Report {
     let mut visible = BTreeSet::new();
     for window in &scene.windows {
-        let (path, android) = resolve(window.pid);
+        let (path, android) = window.pid.map(&mut resolve).unwrap_or_default();
         let id = if android {
             Some("droidloom.desktop".to_owned())
         } else {
@@ -113,13 +113,13 @@ mod tests {
             windows: vec![
                 Window {
                     id: 1,
-                    pid: 10,
+                    pid: Some(10),
                     app: "alias".into(),
                     visible: true,
                 },
                 Window {
                     id: 2,
-                    pid: 20,
+                    pid: Some(20),
                     app: "mail".into(),
                     visible: false,
                 },
@@ -156,6 +156,19 @@ mod tests {
         assert_eq!(report.visible, BTreeSet::from(["my-web.desktop".into()]));
         assert_eq!(report.apps["denial-web-10-2.scope"], "my-web.desktop");
         assert_eq!(report.apps["external.scope"], "mail.desktop");
+    }
+
+    #[test]
+    fn registered_id_wins_over_alias_and_missing_pid_keeps_window_id() {
+        let mut s = scene();
+        s.windows[1].pid = None;
+        s.windows[1].visible = true;
+        let report = snapshot(&s);
+        assert_eq!(
+            report.visible,
+            BTreeSet::from(["my-web.desktop".into(), "mail.desktop".into()])
+        );
+        assert!(!report.apps.contains_key("external.scope"));
     }
 
     #[test]

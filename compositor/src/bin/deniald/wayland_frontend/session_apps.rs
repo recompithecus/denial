@@ -97,7 +97,7 @@ impl WaylandFrontend {
                 let id = self.surface_id(&root)?;
                 Some(Window {
                     id,
-                    pid: self.window_pid(window)?,
+                    pid: self.window_pid(window),
                     app: ManagedWindow::new(window)?
                         .identity()
                         .map(|identity| identity.app_id().to_owned())
