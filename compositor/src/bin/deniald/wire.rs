@@ -59,6 +59,10 @@ use generated::denial::wire as fb;
 mod decode;
 #[path = "wire/encode.rs"]
 mod encode;
+#[path = "wire/screenshot_notices.rs"]
+mod screenshot_notices;
+
+pub use screenshot_notices::SavedScreenshot;
 
 #[path = "wire/plugin_pages.rs"]
 mod plugin_pages;
