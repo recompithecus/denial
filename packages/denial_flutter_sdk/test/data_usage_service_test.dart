@@ -26,6 +26,20 @@ class _FakeDivergence extends DBusObject {
     'State': const DBusString('ok'),
   };
 
+  final List<DBusMethodCall> calls = [];
+  bool allowed = true;
+
+  @override
+  Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
+    if (call.interface != divergenceUsageInterface) {
+      return DBusMethodErrorResponse.unknownInterface();
+    }
+    calls.add(call);
+    return allowed
+        ? DBusMethodSuccessResponse()
+        : DBusMethodErrorResponse('org.divergence.Error.NotAuthorized');
+  }
+
   @override
   Future<DBusMethodResponse> getAllProperties(String interface) async =>
       interface == divergenceUsageInterface
@@ -149,6 +163,25 @@ void main() {
     expect(warning.used, 8000000000);
     expect(limit, isA<DataUsageLimitReached>());
     expect((limit as DataUsageLimitReached).cut, isTrue);
+  });
+
+  test('raises the limit and lifts it for the cycle', () async {
+    final divergence = await startDivergence();
+    await service.addToLimit(1000000000);
+    await service.overrideCycle();
+    final [add, lift] = divergence.calls;
+    expect(add.name, 'AddToLimit');
+    expect(add.values, [const DBusUint64(1000000000)]);
+    expect(lift.name, 'OverrideCycle');
+    expect(lift.values, isEmpty);
+  });
+
+  test('says when divergence refuses', () async {
+    (await startDivergence()).allowed = false;
+    await expectLater(
+      service.overrideCycle(),
+      throwsA(isA<DBusMethodResponseException>()),
+    );
   });
 
   group('formatDataAmount', () {
