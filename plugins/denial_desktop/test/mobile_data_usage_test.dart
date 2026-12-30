@@ -157,7 +157,11 @@ void main() {
       ShellColorScheme.light.performanceBad,
     );
     expect(
-      QuickTileMeterBar.limitColor(const Color(0xffffffff)),
+      QuickTileMeterBar.limitColor(ShellColorScheme.light.textTertiary),
+      ShellColorScheme.light.performanceBad,
+    );
+    expect(
+      QuickTileMeterBar.limitColor(ShellColorScheme.dark.textTertiary),
       ShellColorScheme.dark.performanceBad,
     );
   });
