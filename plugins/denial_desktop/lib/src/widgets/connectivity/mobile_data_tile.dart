@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
@@ -45,6 +46,11 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
             usage: usage,
             l10n: l10n,
             locale: Localizations.localeOf(context).languageCode,
+            shows: ref.watch(
+              shellSettingsProvider.select(
+                (settings) => settings.mobileData.tileShows,
+              ),
+            ),
           );
     final subtitle = _failed
         ? l10n.mobileChangeFailed
@@ -95,11 +101,11 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
     final modem = ref.read(mobileNetworkServiceProvider);
     // divergence turns on only data it has seen go down. While it still says
     // `reached` it has not, so the tile turns data on after the answer.
-    Future<void> answer(Future<void> Function() change) async {
+    Future<void> turnOn() async {
       final unseen =
           mounted &&
           ref.read(dataUsageProvider).value?.state == DataUsageState.reached;
-      await change();
+      await divergence.overrideCycle();
       if (unseen) await modem.setEnabled(true);
     }
 
@@ -109,10 +115,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       keyName: 'mobile-data-limit',
       debugLabel: 'Mobile data limit',
       builder: (_, handle) => MobileDataLimitDialog(
-        onAdd: () => _run(
-          () => answer(() => divergence.addToLimit(mobileDataLimitStep)),
-        ),
-        onLift: () => _run(() => answer(divergence.overrideCycle)),
+        onTurnOn: () => _run(turnOn),
         onClose: handle.close,
       ),
     );

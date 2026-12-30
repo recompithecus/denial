@@ -10,6 +10,7 @@ abstract final class MobileQuickTileIds {
   static const String brightness = 'builtin:brightness';
   static const String volume = 'builtin:volume';
   static const String mobileData = 'builtin:mobile_data';
+  static const String dataSaver = 'builtin:data_saver';
   static const String powerProfile = 'builtin:power_profile';
   static const String dnd = 'builtin:dnd';
   static const String autoRotate = 'builtin:auto_rotate';
@@ -28,6 +29,7 @@ abstract final class MobileQuickTileIds {
     brightness,
     volume,
     mobileData,
+    dataSaver,
     powerProfile,
     dnd,
     autoRotate,

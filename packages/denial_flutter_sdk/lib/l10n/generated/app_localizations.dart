@@ -8138,6 +8138,30 @@ abstract class AppLocalizations {
   /// **'{amount} left'**
   String mobileDataLeft(String amount);
 
+  /// Mobile data tile set to the day: what is left of the day's share of the data limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left today'**
+  String mobileDataLeftToday(String amount);
+
+  /// mobileDataLeftToday on a narrow tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {amount}'**
+  String mobileDataLeftTodayShort(String amount);
+
+  /// Mobile data tile set to the day: how far past the day's share the use is. Data stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over today'**
+  String mobileDataOverToday(String amount);
+
+  /// mobileDataOverToday on a narrow tile, where no amount fits.
+  ///
+  /// In en, this message translates to:
+  /// **'Over today'**
+  String get mobileDataOverTodayShort;
+
   /// Mobile data tile: data used this billing cycle, with no limit set.
   ///
   /// In en, this message translates to:
@@ -8192,35 +8216,23 @@ abstract class AppLocalizations {
   /// **'You reached your {amount} limit. Wi‑Fi and texts still work.'**
   String mobileDataCutBody(String amount);
 
-  /// Answer after the data limit: raises the limit by this amount and turns mobile data on.
+  /// Answer after the data limit: turns mobile data on, with no limit until the cycle starts over.
   ///
   /// In en, this message translates to:
-  /// **'Add {amount}'**
-  String mobileDataAddToLimit(String amount);
+  /// **'Turn it on'**
+  String get mobileDataTurnOn;
 
-  /// Answer after the data limit: turns mobile data on with no limit until the cycle starts over on this day.
+  /// Under mobileDataTurnOn: no limit until the cycle starts over on this day.
   ///
   /// In en, this message translates to:
   /// **'No limit until {month} {day}'**
-  String mobileDataLiftLimit(String month, int day);
+  String mobileDataTurnOnDetail(String month, int day);
 
   /// Answer after the data limit: mobile data stays off.
   ///
   /// In en, this message translates to:
   /// **'Leave it off'**
   String get mobileDataLeaveOff;
-
-  /// Under mobileDataAddToLimit: the new data limit.
-  ///
-  /// In en, this message translates to:
-  /// **'Turns off again at {amount}'**
-  String mobileDataAddToLimitDetail(String amount);
-
-  /// Under mobileDataLiftLimit.
-  ///
-  /// In en, this message translates to:
-  /// **'Data stays on'**
-  String get mobileDataLiftLimitDetail;
 
   /// Under mobileDataLeaveOff: the day the cycle starts over and mobile data comes back on.
   ///

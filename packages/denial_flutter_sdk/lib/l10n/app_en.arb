@@ -6112,6 +6112,37 @@
       }
     }
   },
+  "mobileDataLeftToday": "{amount} left today",
+  "@mobileDataLeftToday": {
+    "description": "Mobile data tile set to the day: what is left of the day's share of the data limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLeftTodayShort": "Day {amount}",
+  "@mobileDataLeftTodayShort": {
+    "description": "mobileDataLeftToday on a narrow tile.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverToday": "{amount} over today",
+  "@mobileDataOverToday": {
+    "description": "Mobile data tile set to the day: how far past the day's share the use is. Data stays on.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverTodayShort": "Over today",
+  "@mobileDataOverTodayShort": {
+    "description": "mobileDataOverToday on a narrow tile, where no amount fits."
+  },
   "mobileDataUsed": "{amount} used",
   "@mobileDataUsed": {
     "description": "Mobile data tile: data used this billing cycle, with no limit set.",
@@ -6171,18 +6202,13 @@
       }
     }
   },
-  "mobileDataAddToLimit": "Add {amount}",
-  "@mobileDataAddToLimit": {
-    "description": "Answer after the data limit: raises the limit by this amount and turns mobile data on.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
+  "mobileDataTurnOn": "Turn it on",
+  "@mobileDataTurnOn": {
+    "description": "Answer after the data limit: turns mobile data on, with no limit until the cycle starts over."
   },
-  "mobileDataLiftLimit": "No limit until {month} {day}",
-  "@mobileDataLiftLimit": {
-    "description": "Answer after the data limit: turns mobile data on with no limit until the cycle starts over on this day.",
+  "mobileDataTurnOnDetail": "No limit until {month} {day}",
+  "@mobileDataTurnOnDetail": {
+    "description": "Under mobileDataTurnOn: no limit until the cycle starts over on this day.",
     "placeholders": {
       "month": {
         "type": "String"
@@ -6195,19 +6221,6 @@
   "mobileDataLeaveOff": "Leave it off",
   "@mobileDataLeaveOff": {
     "description": "Answer after the data limit: mobile data stays off."
-  },
-  "mobileDataAddToLimitDetail": "Turns off again at {amount}",
-  "@mobileDataAddToLimitDetail": {
-    "description": "Under mobileDataAddToLimit: the new data limit.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "mobileDataLiftLimitDetail": "Data stays on",
-  "@mobileDataLiftLimitDetail": {
-    "description": "Under mobileDataLiftLimit."
   },
   "mobileDataLeaveOffDetail": "Until {month} {day}",
   "@mobileDataLeaveOffDetail": {

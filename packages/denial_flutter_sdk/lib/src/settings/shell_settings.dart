@@ -84,6 +84,41 @@ enum ShellTemperatureUnit { celsius, fahrenheit }
 
 enum ShellWeatherMode { off, auto, manual }
 
+/// What the Mobile data tile's line and bar are about.
+enum MobileDataTileShows {
+  /// What is left of the limit until the billing cycle starts over.
+  cycle,
+
+  /// What is left of the day's share of it.
+  today,
+}
+
+/// Mobile data in the shell (`mobileData`).
+@immutable
+class ShellMobileDataSettings {
+  const ShellMobileDataSettings({this.tileShows = MobileDataTileShows.cycle});
+
+  final MobileDataTileShows tileShows;
+
+  Map<String, Object> toJson() => <String, Object>{'tileShows': tileShows.name};
+
+  factory ShellMobileDataSettings.fromJson(Object? raw) =>
+      ShellMobileDataSettings(
+        tileShows: _enumValue(
+          MobileDataTileShows.values,
+          _map(raw)['tileShows'],
+          const ShellMobileDataSettings().tileShows,
+        ),
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShellMobileDataSettings && other.tileShows == tileShows;
+
+  @override
+  int get hashCode => tileShows.hashCode;
+}
+
 @immutable
 class ShellWeatherSettings {
   const ShellWeatherSettings({
@@ -1970,6 +2005,7 @@ class ShellSettings {
     this.phoneTriggers = const ShellPhoneTriggerSettings(),
     this.weather = const ShellWeatherSettings(),
     this.display = const ShellDisplaySettings(),
+    this.mobileData = const ShellMobileDataSettings(),
     this.plugins = const ShellPluginSettings(),
     this.appsScale = 1.0,
   });
@@ -1993,6 +2029,7 @@ class ShellSettings {
   final ShellPhoneTriggerSettings phoneTriggers;
   final ShellWeatherSettings weather;
   final ShellDisplaySettings display;
+  final ShellMobileDataSettings mobileData;
   final ShellPluginSettings plugins;
 
   /// App size (`apps.scale`): how many times larger than the shell deniald
@@ -2020,6 +2057,7 @@ class ShellSettings {
     ShellPhoneTriggerSettings? phoneTriggers,
     ShellWeatherSettings? weather,
     ShellDisplaySettings? display,
+    ShellMobileDataSettings? mobileData,
     ShellPluginSettings? plugins,
     double? appsScale,
   }) {
@@ -2040,6 +2078,7 @@ class ShellSettings {
       phoneTriggers: phoneTriggers ?? this.phoneTriggers,
       weather: weather ?? this.weather,
       display: display ?? this.display,
+      mobileData: mobileData ?? this.mobileData,
       plugins: plugins ?? this.plugins,
       appsScale: appsScale ?? this.appsScale,
     );
@@ -2148,6 +2187,10 @@ class ShellSettings {
       patch['display'] = display.toJson();
     }
 
+    if (mobileData != previous.mobileData) {
+      patch['mobileData'] = mobileData.toJson();
+    }
+
     if (plugins != previous.plugins) {
       patch['plugins'] = <String, Object>{
         for (final MapEntry(:key, :value) in plugins.values.entries)
@@ -2176,6 +2219,7 @@ class ShellSettings {
       'phoneTriggers': phoneTriggers.toJson(),
       'weather': weather.toJson(),
       'display': display.toJson(),
+      'mobileData': mobileData.toJson(),
       'plugins': plugins.toJson(),
     };
   }
@@ -2594,6 +2638,7 @@ class ShellSettings {
       phoneTriggers: ShellPhoneTriggerSettings.fromJson(json['phoneTriggers']),
       weather: ShellWeatherSettings.fromJson(json['weather']),
       display: ShellDisplaySettings.fromJson(json['display']),
+      mobileData: ShellMobileDataSettings.fromJson(json['mobileData']),
       plugins: ShellPluginSettings.fromJson(json['plugins']),
       appsScale: _appsScale(_map(json['apps'])['scale']),
     );
@@ -2623,6 +2668,7 @@ class ShellSettings {
         other.phoneTriggers == phoneTriggers &&
         other.weather == weather &&
         other.display == display &&
+        other.mobileData == mobileData &&
         other.plugins == plugins &&
         other.appsScale == appsScale;
   }
@@ -2644,6 +2690,7 @@ class ShellSettings {
     phoneTriggers,
     weather,
     display,
+    mobileData,
     plugins,
     appsScale,
   );

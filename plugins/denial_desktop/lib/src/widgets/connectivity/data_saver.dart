@@ -1,10 +1,6 @@
-/// Data Saver: a square tile beside Mobile data and a status-bar mark
-/// while it is on. Built and tested, but shown nowhere yet (Simon,
-/// 2026-12-22): it keeps apps off mobile data in the background, and that
-/// block (per-app, step 5 of the data saver design) does not exist. A
-/// switch that blocks nothing would mislead. To show it, add
-/// [DataSaverTile] to the quick-settings grid and [DataSaverStatusMark] to
-/// the status marks, and back [dataSaverProvider] with the setting.
+/// Data Saver: a square tile beside Mobile data, and a status-bar mark while
+/// it is on. It keeps apps that are not on screen off mobile data, through
+/// netgate; on a device without netgate neither shows.
 library;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -13,37 +9,50 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/status_bar.dart';
+import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
 import '../shade/quick_settings_tiles.dart';
 
-/// Whether Data Saver is on. Held in memory until the per-app block brings
-/// its setting.
-final dataSaverProvider = NotifierProvider<DataSaverSwitch, bool>(
-  DataSaverSwitch.new,
+/// Whether this device has Data Saver: without netgate the grid has no tile.
+final dataSaverAvailableProvider = Provider<bool>(
+  (ref) => ref.watch(dataSaverProvider).value != null,
 );
 
-class DataSaverSwitch extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void toggle() => state = !state;
-}
-
-/// Tap turns Data Saver on or off; a long press opens Data usage.
-class DataSaverTile extends ConsumerWidget {
+/// Tap turns Data Saver on or off; a long press opens the apps it is about.
+class DataSaverTile extends ConsumerStatefulWidget {
   const DataSaverTile({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final on = ref.watch(dataSaverProvider);
+  ConsumerState<DataSaverTile> createState() => _DataSaverTileState();
+}
+
+class _DataSaverTileState extends ConsumerState<DataSaverTile> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(dataSaverProvider).value;
     return QuickTile(
       icon: Icons.data_saver_on_rounded,
       title: context.l10n.dataSaver,
-      active: on,
-      onTap: () => ref.read(dataSaverProvider.notifier).toggle(),
-      onLongPress: () => openDenialSettingsPage(ref, dataUsageSettingsPage),
+      active: on ?? false,
+      enabled: on != null && !_busy,
+      busy: _busy,
+      onTap: () => _set(!on!),
+      onLongPress: () => openDenialSettingsPage(ref, dataAppsSettingsPage),
     );
+  }
+
+  Future<void> _set(bool enabled) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(dataSaverServiceProvider).setEnabled(enabled);
+    } on Object {
+      // Refused or gone: the tile keeps showing what netgate last said.
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }
 
@@ -57,7 +66,7 @@ class DataSaverStatusMark implements ShellStatusMark {
 
   @override
   StatusMarkState? watch(BuildContext context, WidgetRef ref) =>
-      ref.watch(dataSaverProvider)
+      ref.watch(dataSaverProvider).value ?? false
       ? StatusMarkState(
           icon: Icons.data_saver_on_rounded,
           label: context.l10n.dataSaver,

@@ -4365,6 +4365,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String mobileDataLeftToday(String amount) {
+    return '今日剩余 $amount';
+  }
+
+  @override
+  String mobileDataLeftTodayShort(String amount) {
+    return '今日 $amount';
+  }
+
+  @override
+  String mobileDataOverToday(String amount) {
+    return '今日超出 $amount';
+  }
+
+  @override
+  String get mobileDataOverTodayShort => '今日已超出';
+
+  @override
   String mobileDataUsed(String amount) {
     return '已用 $amount';
   }
@@ -4400,25 +4418,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String mobileDataAddToLimit(String amount) {
-    return '增加 $amount';
-  }
+  String get mobileDataTurnOn => '开启';
 
   @override
-  String mobileDataLiftLimit(String month, int day) {
+  String mobileDataTurnOnDetail(String month, int day) {
     return '$month$day日前不限量';
   }
 
   @override
   String get mobileDataLeaveOff => '保持关闭';
-
-  @override
-  String mobileDataAddToLimitDetail(String amount) {
-    return '达到 $amount 时再次关闭';
-  }
-
-  @override
-  String get mobileDataLiftLimitDetail => '数据保持开启';
 
   @override
   String mobileDataLeaveOffDetail(String month, int day) {

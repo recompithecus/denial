@@ -4563,6 +4563,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String mobileDataLeftToday(String amount) {
+    return '$amount left today';
+  }
+
+  @override
+  String mobileDataLeftTodayShort(String amount) {
+    return 'Day $amount';
+  }
+
+  @override
+  String mobileDataOverToday(String amount) {
+    return '$amount over today';
+  }
+
+  @override
+  String get mobileDataOverTodayShort => 'Over today';
+
+  @override
   String mobileDataUsed(String amount) {
     return '$amount used';
   }
@@ -4598,25 +4616,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String mobileDataAddToLimit(String amount) {
-    return 'Add $amount';
-  }
+  String get mobileDataTurnOn => 'Turn it on';
 
   @override
-  String mobileDataLiftLimit(String month, int day) {
+  String mobileDataTurnOnDetail(String month, int day) {
     return 'No limit until $month $day';
   }
 
   @override
   String get mobileDataLeaveOff => 'Leave it off';
-
-  @override
-  String mobileDataAddToLimitDetail(String amount) {
-    return 'Turns off again at $amount';
-  }
-
-  @override
-  String get mobileDataLiftLimitDetail => 'Data stays on';
 
   @override
   String mobileDataLeaveOffDetail(String month, int day) {

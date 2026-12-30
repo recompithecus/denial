@@ -2,6 +2,7 @@ import 'package:denial_desktop/src/widgets/connectivity/mobile_data_usage.dart';
 import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart'
     show QuickTileMeter, QuickTileMeterBar;
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/painting.dart' show Color;
@@ -24,6 +25,8 @@ void main() {
     int total = 3200000000,
     int limit = 10 * _gb,
     DataUsageState state = DataUsageState.ok,
+    int dayUsed = 45000000,
+    bool hasDay = true,
   }) => DataUsageSnapshot(
     available: true,
     total: total,
@@ -31,16 +34,21 @@ void main() {
     warningBytes: 8 * _gb,
     state: state,
     cycleEnd: DateTime(2027, 1, 1),
+    dayUsed: dayUsed,
+    dayAllowance: hasDay ? 755000000 : 0,
+    hasDayAllowance: hasDay,
   );
 
   MobileDataUsageLine? line(
     DataUsageSnapshot usage, {
     MobileNetworkSnapshot network = dataOn,
+    MobileDataTileShows shows = MobileDataTileShows.cycle,
   }) => mobileDataUsageLine(
     network: network,
     usage: usage,
     l10n: l10n,
     locale: 'en',
+    shows: shows,
   );
 
   test('without divergence the tile keeps its usual line', () {
@@ -149,6 +157,52 @@ void main() {
 
   test('no limit: what is used, no bar', () {
     expect(line(usage(limit: 0)), const MobileDataUsageLine('3.2 GB used'));
+  });
+
+  group('set to today', () {
+    const today = MobileDataTileShows.today;
+
+    test('what is left of the day, and its bar', () {
+      expect(
+        line(usage(), shows: today),
+        const MobileDataUsageLine(
+          '710 MB left today',
+          short: 'Day 710 MB',
+          meter: QuickTileMeter(fraction: 45 / 755),
+        ),
+      );
+    });
+
+    test('past the day: how far, a full bar, not red', () {
+      expect(
+        line(usage(dayUsed: 900000000), shows: today),
+        const MobileDataUsageLine(
+          '145 MB over today',
+          short: 'Over today',
+          meter: QuickTileMeter(fraction: 1),
+        ),
+      );
+    });
+
+    test('without an allowance it shows the cycle', () {
+      final none = usage(hasDay: false);
+      expect(line(none, shows: today), line(none));
+      expect(line(none, shows: today)!.subtitle, '6.8 GB left');
+    });
+
+    test('off, still on and lifted look the same in both', () {
+      for (final (state, network) in [
+        (DataUsageState.cut, dataOff),
+        (DataUsageState.reached, dataOn),
+        (DataUsageState.overridden, dataOn),
+      ]) {
+        final at = usage(total: 10 * _gb, state: state);
+        expect(
+          line(at, network: network, shows: today),
+          line(at, network: network),
+        );
+      }
+    });
   });
 
   test('the limit red follows the ink, not the appearance', () {
