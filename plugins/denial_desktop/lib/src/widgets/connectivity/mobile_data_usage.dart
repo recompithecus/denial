@@ -117,3 +117,8 @@ String shortMonth(AppLocalizations l10n, int month) {
   final name = localizedMonth(l10n, month);
   return name.length <= 3 ? name : name.substring(0, 3);
 }
+
+/// Whether the limit was reached and not lifted. With data off, the limit
+/// turned it off: `reached` too, until divergence next counts.
+bool atDataLimit(DataUsageSnapshot usage) =>
+    usage.state == DataUsageState.cut || usage.state == DataUsageState.reached;

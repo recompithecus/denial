@@ -136,6 +136,25 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  // divergence has not seen the link go down yet, so it would not turn data
+  // on again by itself.
+  for (final (label, call) in [
+    ('Add 1 GB', 'AddToLimit 1000000000'),
+    ('No limit until Jan 1', 'OverrideCycle'),
+  ]) {
+    testWidgets('reached with data off asks too: $label', (tester) async {
+      final calls = await _tapTile(
+        tester,
+        DataUsageState.reached,
+        dataOn: false,
+      );
+      expect(find.text('Mobile data is off'), findsOneWidget);
+      expect(calls, isEmpty);
+      await _choose(tester, label);
+      expect(calls, [call, 'SetEnabled true']);
+    });
+  }
+
   testWidgets('Add 1 GB raises the limit', (tester) async {
     final calls = await _tapTile(tester, DataUsageState.cut, dataOn: false);
     await _choose(tester, 'Add 1 GB');
@@ -152,6 +171,7 @@ void main() {
     (DataUsageState.ok, true),
     (DataUsageState.ok, false),
     (DataUsageState.warning, true),
+    (DataUsageState.cut, true),
     (DataUsageState.reached, true),
     (DataUsageState.overridden, true),
     (DataUsageState.overridden, false),

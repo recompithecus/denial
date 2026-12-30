@@ -35,7 +35,7 @@ class MobileDataLimitDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(dataUsageProvider, (_, next) {
-      if (next.value case final usage? when usage.state != DataUsageState.cut) {
+      if (next.value case final usage? when !atDataLimit(usage)) {
         onClose();
       }
     });
