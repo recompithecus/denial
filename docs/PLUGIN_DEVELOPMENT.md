@@ -782,6 +782,19 @@ final seconds = showSeconds.watch(ref);
 `SliderOption`, `ChoiceOption` and `TextOption` work the same way. All of them
 are in `plugin_settings.dart`.
 
+`SettingsSubpage` is a row that opens a page of its own, for options that belong
+together. Give it an `on` when they are about something that can be turned off:
+that switch comes first on the page, and the others show while it is on.
+
+```dart
+SettingsSubpage(
+  'example_plugin.seconds',
+  label: 'Seconds',
+  on: showSeconds,
+  rows: [SettingsRow(smallSeconds, label: 'Small')],
+)
+```
+
 A page whose rows show live state also implements `ShellLiveSettingsPage`
 (`live_settings_page.dart`). The shell calls its `watchRows` with a `ref`
 instead of `rows`, and gives Settings the page again whenever what it watches
@@ -797,18 +810,35 @@ List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref) => [
 ];
 ```
 
-`SettingsSubpage` is a row that opens a page of its own, for options that belong
-together. Give it an `on` when they are about something that can be turned off:
-that switch comes first on the page, and the others show while it is on.
+Such a page can show more than options. These rows keep no value:
+
+| Row | What it shows |
+|---|---|
+| `SettingsHeading` | The start of a group: a name, and how it stands |
+| `SettingsMeters` | A card with levels: a name, a note and a bar for each |
+| `SettingsButtons` | Buttons on the card: one, or a choice and one more |
+| `SettingsAction` | A row that is a button, which may ask first |
+| `SettingsNotice` | A line that says how the page itself is |
+
+`SettingsButtons` and `SettingsAction` rows after a `SettingsMeters` belong to
+its card. What the user presses comes to the page's
+`ShellSettingsPageActions`, with the ids of the row and the button:
 
 ```dart
-SettingsSubpage(
-  'example_plugin.seconds',
-  label: 'Seconds',
-  on: showSeconds,
-  rows: [SettingsRow(smallSeconds, label: 'Small')],
-)
+@override
+Future<SettingsPressAnswer> act(WidgetRef ref, SettingsPress press) async =>
+    await ref.read(serversProvider.notifier).use(press.row)
+        ? const SettingsPressAnswer.done()
+        : const SettingsPressAnswer.refused('That server is full.');
 ```
+
+Answer `uncertain` when you cannot tell what happened. Settings then lets the
+user try again with the same `press.requestId`; use it so that one confirmation
+never counts twice. Settings waits a minute.
+
+A page that fetches its state does that while `settingsPagesShownProvider` is
+true, which is while Settings shows a plugin's page. `watchRows` runs all the
+time, also when nobody looks.
 
 ## Choose where new windows open
 

@@ -114,6 +114,7 @@ impl WireBridge {
                     Some(crate::plugin_actions::settings_pages(json).ok_or(WireError::Payload)?);
                 Ok(None)
             }
+            fb::Payload::PluginPageResponse => self.receive_plugin_page_answer(&envelope),
             fb::Payload::PluginWindowRules => {
                 let json = envelope
                     .payload_as_plugin_window_rules()

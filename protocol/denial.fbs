@@ -1147,6 +1147,40 @@ table PluginActionInvocation {
   monitor_id:long = -1;
 }
 
+enum PluginPageRequestKind : ubyte {
+  // Settings reads the plugins' pages: a page whose state must be fetched
+  // keeps it fresh for a while. Repeated, but not for every read.
+  Read = 0,
+  // The user pressed a button on a page. The shell answers with a
+  // PluginPageResponse under the envelope's request_id.
+  Act = 1
+}
+
+table PluginPageRequest {
+  kind:PluginPageRequestKind = Read;
+  // Act only: the ids of the page, its row and the button in the row.
+  page:string;
+  row:string;
+  action:string;
+  // Settings makes it once for each press or confirmation and repeats it on a
+  // retry, so that one press never counts twice.
+  press_id:string;
+}
+
+enum PluginPageOutcome : ubyte {
+  Done = 0,
+  // Nothing changed.
+  Refused = 1,
+  // Nobody can say. The same press_id asks again.
+  Uncertain = 2
+}
+
+table PluginPageResponse {
+  outcome:PluginPageOutcome = Uncertain;
+  // One short sentence in the shell's language. May be empty when done.
+  message:string;
+}
+
 // The shell's decisions about desktop pets (denial-pet-v1). Native checks
 // each against the pet and the window, and tells the pet only what the
 // protocol allows.
@@ -1343,7 +1377,9 @@ union Payload {
   PluginSettingsPages,
   PluginWindowRules,
   WidgetRequest,
-  WidgetEvent
+  WidgetEvent,
+  PluginPageRequest,
+  PluginPageResponse
 }
 
 table Envelope {

@@ -5,7 +5,7 @@ use denial_core::topology::{
     LogicalPoint, OutputSpec, OutputTransform, PixelSize, TopologyManager,
 };
 
-fn bridge() -> WireBridge {
+pub(super) fn bridge() -> WireBridge {
     let topology = TopologyManager::new([
         OutputSpec {
             id: OutputId(7),
