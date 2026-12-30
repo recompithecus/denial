@@ -1,5 +1,7 @@
 //! The compositor only submits changed window state. The worker owns the
 //! reporter connection and follows the user manager even for windowless apps.
+#[path = "netgate/media.rs"]
+mod media;
 #[path = "netgate/snapshot.rs"]
 mod snapshot;
 
@@ -131,6 +133,10 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
     } else {
         None
     };
+    let mut media = match &manager {
+        Some(m) => media::Media::new(m.connection()).await.ok(),
+        None => None,
+    };
     let mut sent: Option<Report> = None;
     let mut warned = false;
     loop {
@@ -139,12 +145,15 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
         }
         let apps = scopes(manager.as_ref(), &prefix).await;
         let own = control_group("self");
-        let next = snapshot::build(scene, apps, |pid| {
-            let path = control_group(pid)
+        let path = |pid: i32| {
+            control_group(pid)
                 .filter(|g| Some(g) != own.as_ref())
-                .and_then(|g| snapshot::relative(&g, &prefix));
-            (path, is_droidloom(pid))
-        });
+                .and_then(|g| snapshot::relative(&g, &prefix))
+        };
+        let mut next = snapshot::build(scene, apps, |pid| (path(pid), is_droidloom(pid)));
+        if let (Some(media), Some(manager)) = (&mut media, &manager) {
+            media.apply(manager.connection(), &mut next, path).await;
+        }
         if sent.as_ref() != Some(&next) {
             match bus
                 .call_method(
@@ -174,6 +183,13 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
             std::future::pending().await
         };
         if !scope
+            .or(async {
+                if let Some(media) = &mut media {
+                    media.changed().await
+                } else {
+                    std::future::pending().await
+                }
+            })
             .or(async {
                 match rx.recv().await {
                     Ok(latest) => {
