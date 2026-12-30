@@ -42,7 +42,12 @@ pub(super) fn synchronize(state: &mut RuntimeState, lit: bool) {
     {
         return;
     }
-    let scene = frontend.app_scene(active);
+    let mut scene = frontend.app_scene(active);
+    if frontend.app_overlay()
+        && let Some(previous) = &reporter.last
+    {
+        scene.overlay(previous);
+    }
     if reporter.last.as_ref() == Some(&scene) {
         return;
     }
@@ -133,9 +138,8 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
             *scene = latest;
         }
         let apps = scopes(manager.as_ref(), &prefix).await;
-        let previous = sent.as_ref().map_or("", |r| r.focused.as_str());
         let own = control_group("self");
-        let next = snapshot::build(scene, previous, apps, |pid| {
+        let next = snapshot::build(scene, apps, |pid| {
             let path = control_group(pid)
                 .filter(|g| Some(g) != own.as_ref())
                 .and_then(|g| snapshot::relative(&g, &prefix));
@@ -148,7 +152,7 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
                     PATH,
                     Some(POLICY),
                     "Report",
-                    &(uid, &next.apps, &next.focused),
+                    &(uid, &next.apps, &next.visible.iter().collect::<Vec<_>>()),
                 )
                 .await
             {
