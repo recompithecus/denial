@@ -1343,6 +1343,69 @@
   "@mobileDataNoLimitShort": {
     "description": "Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle."
   },
+  "mobileDataCutTitle": "移动数据已关闭",
+  "@mobileDataCutTitle": {
+    "description": "Title of the question after a tap on the Mobile data tile once the data limit turned mobile data off."
+  },
+  "mobileDataCutBody": "你已达到 {amount} 的上限。WLAN 和短信仍可使用。",
+  "@mobileDataCutBody": {
+    "description": "Under mobileDataCutTitle.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataAddToLimit": "增加 {amount}",
+  "@mobileDataAddToLimit": {
+    "description": "Answer after the data limit: raises the limit by this amount and turns mobile data on.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLiftLimit": "{month}{day}日前不限量",
+  "@mobileDataLiftLimit": {
+    "description": "Answer after the data limit: turns mobile data on with no limit until the cycle starts over on this day.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDataLeaveOff": "保持关闭",
+  "@mobileDataLeaveOff": {
+    "description": "Answer after the data limit: mobile data stays off."
+  },
+  "mobileDataAddToLimitDetail": "达到 {amount} 时再次关闭",
+  "@mobileDataAddToLimitDetail": {
+    "description": "Under mobileDataAddToLimit: the new data limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLiftLimitDetail": "数据保持开启",
+  "@mobileDataLiftLimitDetail": {
+    "description": "Under mobileDataLiftLimit."
+  },
+  "mobileDataLeaveOffDetail": "直到{month}{day}日",
+  "@mobileDataLeaveOffDetail": {
+    "description": "Under mobileDataLeaveOff: the day the cycle starts over and mobile data comes back on.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
   "simPinTitle": "解锁 SIM 卡",
   "simPinTitleSlot": "解锁 SIM 卡 {slot}",
   "@simPinTitleSlot": {

@@ -90,13 +90,8 @@ MobileDataUsageLine? mobileDataUsageLine({
     case DataUsageState.overridden:
       final end = usage.cycleEnd;
       if (end == null) break;
-      // The shell's short month, as its dates write it: "Jan".
-      final month = localizedMonth(l10n, end.month);
       return MobileDataUsageLine(
-        l10n.mobileDataNoLimitUntil(
-          month.length <= 3 ? month : month.substring(0, 3),
-          end.day,
-        ),
+        l10n.mobileDataNoLimitUntil(shortMonth(l10n, end.month), end.day),
         short: l10n.mobileDataNoLimitShort,
         meter: const QuickTileMeter(fraction: 1),
       );
@@ -107,4 +102,10 @@ MobileDataUsageLine? mobileDataUsageLine({
     linkDown ? l10n.commonOff : l10n.mobileDataLeft(amount(usage.leftBytes)),
     meter: used,
   );
+}
+
+/// The shell's short month, as its dates write it: "Jan".
+String shortMonth(AppLocalizations l10n, int month) {
+  final name = localizedMonth(l10n, month);
+  return name.length <= 3 ? name : name.substring(0, 3);
 }

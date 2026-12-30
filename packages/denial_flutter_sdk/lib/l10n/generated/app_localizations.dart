@@ -7976,6 +7976,54 @@ abstract class AppLocalizations {
   /// **'No limit'**
   String get mobileDataNoLimitShort;
 
+  /// Title of the question after a tap on the Mobile data tile once the data limit turned mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data is off'**
+  String get mobileDataCutTitle;
+
+  /// Under mobileDataCutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You reached your {amount} limit. Wi‑Fi and texts still work.'**
+  String mobileDataCutBody(String amount);
+
+  /// Answer after the data limit: raises the limit by this amount and turns mobile data on.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {amount}'**
+  String mobileDataAddToLimit(String amount);
+
+  /// Answer after the data limit: turns mobile data on with no limit until the cycle starts over on this day.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit until {month} {day}'**
+  String mobileDataLiftLimit(String month, int day);
+
+  /// Answer after the data limit: mobile data stays off.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it off'**
+  String get mobileDataLeaveOff;
+
+  /// Under mobileDataAddToLimit: the new data limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns off again at {amount}'**
+  String mobileDataAddToLimitDetail(String amount);
+
+  /// Under mobileDataLiftLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Data stays on'**
+  String get mobileDataLiftLimitDetail;
+
+  /// Under mobileDataLeaveOff: the day the cycle starts over and mobile data comes back on.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {month} {day}'**
+  String mobileDataLeaveOffDetail(String month, int day);
+
   /// Mobile connectivity and SIM authentication UI.
   ///
   /// In en, this message translates to:

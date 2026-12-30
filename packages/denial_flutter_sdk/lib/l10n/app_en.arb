@@ -5974,6 +5974,69 @@
   "@mobileDataNoLimitShort": {
     "description": "Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle."
   },
+  "mobileDataCutTitle": "Mobile data is off",
+  "@mobileDataCutTitle": {
+    "description": "Title of the question after a tap on the Mobile data tile once the data limit turned mobile data off."
+  },
+  "mobileDataCutBody": "You reached your {amount} limit. Wi‑Fi and texts still work.",
+  "@mobileDataCutBody": {
+    "description": "Under mobileDataCutTitle.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataAddToLimit": "Add {amount}",
+  "@mobileDataAddToLimit": {
+    "description": "Answer after the data limit: raises the limit by this amount and turns mobile data on.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLiftLimit": "No limit until {month} {day}",
+  "@mobileDataLiftLimit": {
+    "description": "Answer after the data limit: turns mobile data on with no limit until the cycle starts over on this day.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDataLeaveOff": "Leave it off",
+  "@mobileDataLeaveOff": {
+    "description": "Answer after the data limit: mobile data stays off."
+  },
+  "mobileDataAddToLimitDetail": "Turns off again at {amount}",
+  "@mobileDataAddToLimitDetail": {
+    "description": "Under mobileDataAddToLimit: the new data limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLiftLimitDetail": "Data stays on",
+  "@mobileDataLiftLimitDetail": {
+    "description": "Under mobileDataLiftLimit."
+  },
+  "mobileDataLeaveOffDetail": "Until {month} {day}",
+  "@mobileDataLeaveOffDetail": {
+    "description": "Under mobileDataLeaveOff: the day the cycle starts over and mobile data comes back on.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
   "simPinTitle": "Unlock SIM",
   "simPinTitleSlot": "Unlock SIM {slot}",
   "@simPinTitleSlot": {
