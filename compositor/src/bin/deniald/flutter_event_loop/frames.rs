@@ -1142,6 +1142,7 @@ impl Session<'_, '_> {
                 && !events.fingerprint.exclusive_for(scanout.output.id)
         });
         events.wifi_power_save.sync(lit);
+        crate::netgate::synchronize(events, lit);
         crate::charge_hold::synchronize(events);
         let revision = events.frontend().settings.revision();
         if events.lights.stale(revision, lit) {

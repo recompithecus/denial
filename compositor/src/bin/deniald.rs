@@ -20,6 +20,8 @@ use denial_color::color_space;
 use denial_platform::cpu_scheduling;
 #[path = "deniald/memory_protection.rs"]
 mod memory_protection;
+#[path = "deniald/netgate.rs"]
+mod netgate;
 #[path = "deniald/open_file_limit.rs"]
 mod open_file_limit;
 #[path = "deniald/dpms.rs"]
