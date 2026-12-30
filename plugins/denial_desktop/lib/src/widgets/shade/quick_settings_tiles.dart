@@ -19,6 +19,7 @@ import 'package:denial_flutter_sdk/effects.dart';
 import '../../state/mobile_quick_tile_layout.dart';
 import '../liquid/liquid.dart';
 import '../liquid/water_reveal.dart';
+import 'quick_tile_meter.dart';
 import 'shade_reference_geometry.dart';
 
 /// Tiles inside a dialog share its glass and the grid of its header.
@@ -550,6 +551,7 @@ class QuickTile extends StatefulWidget {
     this.detailsExpanded,
     this.isAction = false,
     this.semanticLabel,
+    this.meter,
   });
 
   final IconData icon;
@@ -565,6 +567,9 @@ class QuickTile extends StatefulWidget {
   final bool? detailsExpanded;
   final bool isAction;
   final String? semanticLabel;
+
+  /// A wide tile's bar under its line: how much of something is used.
+  final QuickTileMeter? meter;
 
   @override
   State<QuickTile> createState() => _QuickTileState();
@@ -752,6 +757,10 @@ class _QuickTileState extends State<QuickTile>
                         decoration: TextDecoration.none,
                       ),
                     ),
+                  ],
+                  if (widget.meter case final meter?) ...[
+                    const SizedBox(height: 5),
+                    QuickTileMeterBar(meter: meter, ink: ink.secondary),
                   ],
                 ],
               ),
