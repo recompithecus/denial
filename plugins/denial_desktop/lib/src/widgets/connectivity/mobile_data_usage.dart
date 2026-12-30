@@ -8,9 +8,17 @@ import '../shade/quick_settings_tiles.dart' show QuickTileMeter;
 /// The Mobile data tile's line and bar from divergence's count.
 @immutable
 class MobileDataUsageLine {
-  const MobileDataUsageLine(this.subtitle, {this.meter, this.cutOff = false});
+  const MobileDataUsageLine(
+    this.subtitle, {
+    this.short,
+    this.meter,
+    this.cutOff = false,
+  });
 
   final String subtitle;
+
+  /// The same on a tile too narrow for [subtitle].
+  final String? short;
   final QuickTileMeter? meter;
 
   /// The limit took mobile data down: the tile shows the crossed-out
@@ -21,14 +29,16 @@ class MobileDataUsageLine {
   bool operator ==(Object other) =>
       other is MobileDataUsageLine &&
       other.subtitle == subtitle &&
+      other.short == short &&
       other.meter == meter &&
       other.cutOff == cutOff;
 
   @override
-  int get hashCode => Object.hash(subtitle, meter, cutOff);
+  int get hashCode => Object.hash(subtitle, short, meter, cutOff);
 
   @override
-  String toString() => 'MobileDataUsageLine($subtitle, $meter, cut: $cutOff)';
+  String toString() =>
+      'MobileDataUsageLine($subtitle, $short, $meter, cut: $cutOff)';
 }
 
 /// What the tile says about the cycle's use, or null to keep its usual line
@@ -36,10 +46,10 @@ class MobileDataUsageLine {
 /// missing modem keep their line, and so does a device without divergence.
 ///
 /// - With a limit: what is left, and a bar of what is used.
-/// - At the limit: the bar turns red. "Off at 10 GB limit" only while
+/// - At the limit: the bar turns red. "Off at 10 GB" only while
 ///   the link really is down (switched off, no session); while it is up,
-///   "Limit reached, still on".
-/// - Turned on after the limit: "No limit until Jan 1", the bar full in
+///   "Still on, over limit".
+/// - Turned on after the limit: "No limit to Jan 1", the bar full in
 ///   ink.
 /// - No limit: what is used, with no bar.
 /// - Mobile data off by hand, before the limit: "Off", with the bar.
@@ -67,21 +77,22 @@ MobileDataUsageLine? mobileDataUsageLine({
     case DataUsageState.cut || DataUsageState.reached when linkDown:
       return MobileDataUsageLine(
         l10n.mobileDataOffAtLimit(amount(usage.limitBytes)),
+        short: l10n.mobileDataOffAtLimitShort,
         meter: full,
         cutOff: true,
       );
     case DataUsageState.cut || DataUsageState.reached:
-      return MobileDataUsageLine(l10n.mobileDataLimitStillOn, meter: full);
+      return MobileDataUsageLine(
+        l10n.mobileDataLimitStillOn,
+        short: l10n.mobileDataLimitStillOnShort,
+        meter: full,
+      );
     case DataUsageState.overridden:
       final end = usage.cycleEnd;
       if (end == null) break;
-      // The shell's short month, as its dates write it: "Jan".
-      final month = localizedMonth(l10n, end.month);
       return MobileDataUsageLine(
-        l10n.mobileDataNoLimitUntil(
-          month.length <= 3 ? month : month.substring(0, 3),
-          end.day,
-        ),
+        l10n.mobileDataNoLimitUntil(shortMonth(l10n, end.month), end.day),
+        short: l10n.mobileDataNoLimitShort,
         meter: const QuickTileMeter(fraction: 1),
       );
     case DataUsageState.ok || DataUsageState.warning:
@@ -99,4 +110,10 @@ MobileDataUsageLine? mobileDataUsageLine({
     l10n.mobileDataLeft(amount(usage.leftBytes)),
     meter: used,
   );
+}
+
+/// The shell's short month, as its dates write it: "Jan".
+String shortMonth(AppLocalizations l10n, int month) {
+  final name = localizedMonth(l10n, month);
+  return name.length <= 3 ? name : name.substring(0, 3);
 }

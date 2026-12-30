@@ -7,7 +7,9 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
 import '../shade/quick_settings_tiles.dart';
+import '../shade/shade_dialog_motion.dart';
 import '../shade/shade_live_scope.dart';
+import 'mobile_data_limit_dialog.dart';
 import 'mobile_data_usage.dart';
 
 class MobileDataTile extends ConsumerStatefulWidget {
@@ -67,6 +69,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
           : Icons.network_cell_rounded,
       title: l10n.mobileData,
       subtitle: subtitle,
+      shortSubtitle: line?.short,
       meter: line?.meter,
       active: state.enabled && state.radioPowered,
       enabled: state.canToggle && !_busy,
@@ -76,23 +79,45 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       onLongPress: usage.available
           ? () => openDenialSettingsPage(ref, dataUsageSettingsPage)
           : () => ConnectionSettingsPage.mobile.open(ref),
-      // After a cut-off a tap turns data on with no question, as before:
-      // divergence then lifts the limit until the cycle ends.
-      onTap: () async {
-        setState(() {
-          _busy = true;
-          _failed = false;
-        });
-        try {
-          await ref
-              .read(mobileNetworkServiceProvider)
-              .setEnabled(!state.enabled);
-        } on Object {
-          if (mounted) setState(() => _failed = true);
-        } finally {
-          if (mounted) setState(() => _busy = false);
-        }
-      },
+      // Data the limit turned off goes on again only after a question.
+      onTap: usage.state == DataUsageState.cut && !state.enabled
+          ? _askAfterCutOff
+          : () => _run(
+              () => ref
+                  .read(mobileNetworkServiceProvider)
+                  .setEnabled(!state.enabled),
+            ),
     );
+  }
+
+  void _askAfterCutOff() {
+    final divergence = ref.read(dataUsageServiceProvider);
+    showShadeDialog(
+      ref,
+      context,
+      keyName: 'mobile-data-limit',
+      debugLabel: 'Mobile data limit',
+      builder: (_, handle) => MobileDataLimitDialog(
+        onAdd: () => _run(() => divergence.addToLimit(mobileDataLimitStep)),
+        onLift: () => _run(divergence.overrideCycle),
+        onClose: handle.close,
+      ),
+    );
+  }
+
+  Future<void> _run(Future<void> Function() change) async {
+    if (mounted) {
+      setState(() {
+        _busy = true;
+        _failed = false;
+      });
+    }
+    try {
+      await change();
+    } on Object {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }

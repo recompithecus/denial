@@ -31,8 +31,9 @@ final dataUsageProvider = StreamProvider<DataUsageSnapshot>((ref) {
 /// [events], and the bus name coming or going reads it again. Without
 /// divergence on the bus the snapshot is [DataUsageSnapshot.available]
 /// false and nothing is started: divergence is a system service, never
-/// activated from here. The shell only reads; Settings changes the
-/// limits.
+/// activated from here. After a cut-off [addToLimit] and [overrideCycle]
+/// turn data on again; the warning and the limit themselves are set
+/// elsewhere.
 class DataUsageService {
   DataUsageService({DBusClient? client})
     : _client = client ?? DBusClient.system(),
@@ -124,6 +125,28 @@ class DataUsageService {
     };
     if (event != null && !_disposed) _events.add(event);
   }
+
+  /// Raises the limit [bytes] above what is used, or above the old limit when
+  /// that is higher. divergence then turns data it had cut on again and cuts
+  /// it at the new limit. Throws when divergence refuses.
+  Future<void> addToLimit(int bytes) =>
+      _call('AddToLimit', [DBusUint64(bytes)]);
+
+  /// No limit until the cycle ends: divergence turns data it had cut on
+  /// again and keeps the limit for the next cycle. Throws when divergence
+  /// refuses.
+  Future<void> overrideCycle() => _call('OverrideCycle');
+
+  /// divergence asks polkit whether the caller may (the active user may).
+  Future<void> _call(String method, [List<DBusValue> values = const []]) =>
+      _object
+          .callMethod(
+            divergenceUsageInterface,
+            method,
+            values,
+            replySignature: DBusSignature(''),
+          )
+          .timeout(_timeout);
 
   /// Reads every property again; one read at a time, a request during a
   /// read runs once after it.
