@@ -77,7 +77,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       wide: true,
       onLongPress: () => ConnectionSettingsPage.mobile.open(ref),
       // Data the limit turned off goes on again only after a question.
-      onTap: usage.state == DataUsageState.cut && !state.enabled
+      onTap: !state.enabled && atDataLimit(usage)
           ? _askAfterCutOff
           : () => _run(
               () => ref
@@ -89,14 +89,27 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
 
   void _askAfterCutOff() {
     final divergence = ref.read(dataUsageServiceProvider);
+    final modem = ref.read(mobileNetworkServiceProvider);
+    // divergence turns on only data it has seen go down. While it still says
+    // `reached` it has not, so the tile turns data on after the answer.
+    Future<void> answer(Future<void> Function() change) async {
+      final unseen =
+          mounted &&
+          ref.read(dataUsageProvider).value?.state == DataUsageState.reached;
+      await change();
+      if (unseen) await modem.setEnabled(true);
+    }
+
     showShadeDialog(
       ref,
       context,
       keyName: 'mobile-data-limit',
       debugLabel: 'Mobile data limit',
       builder: (_, handle) => MobileDataLimitDialog(
-        onAdd: () => _run(() => divergence.addToLimit(mobileDataLimitStep)),
-        onLift: () => _run(divergence.overrideCycle),
+        onAdd: () => _run(
+          () => answer(() => divergence.addToLimit(mobileDataLimitStep)),
+        ),
+        onLift: () => _run(() => answer(divergence.overrideCycle)),
         onClose: handle.close,
       ),
     );
