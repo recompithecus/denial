@@ -165,15 +165,12 @@ void main() {
     expect((limit as DataUsageLimitReached).cut, isTrue);
   });
 
-  test('raises the limit and lifts it for the cycle', () async {
+  test('lifts the limit for the cycle', () async {
     final divergence = await startDivergence();
-    await service.addToLimit(1000000000);
     await service.overrideCycle();
-    final [add, lift] = divergence.calls;
-    expect(add.name, 'AddToLimit');
-    expect(add.values, [const DBusUint64(1000000000)]);
-    expect(lift.name, 'OverrideCycle');
-    expect(lift.values, isEmpty);
+    final call = divergence.calls.single;
+    expect(call.name, 'OverrideCycle');
+    expect(call.values, isEmpty);
   });
 
   test('says when divergence refuses', () async {

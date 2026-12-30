@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -14,22 +12,17 @@ import '../shade/shade_reference_geometry.dart';
 import 'mobile_connection_dialog.dart';
 import 'mobile_data_usage.dart';
 
-/// What "Add 1 GB" adds, in the decimal units the tile shows.
-const mobileDataLimitStep = 1000 * 1000 * 1000;
-
-/// Asked before mobile data the limit turned off goes on again: raise the
-/// limit, lift it until the cycle ends, or leave data off. It closes by itself
-/// once the cut-off is over, by whatever hand.
+/// Asked before mobile data the limit turned off goes on again: with
+/// no limit until the cycle ends, or not at all. It closes by itself once
+/// the cut-off is over, by whatever hand.
 class MobileDataLimitDialog extends ConsumerWidget {
   const MobileDataLimitDialog({
-    required this.onAdd,
-    required this.onLift,
+    required this.onTurnOn,
     required this.onClose,
     super.key,
   });
 
-  final VoidCallback onAdd;
-  final VoidCallback onLift;
+  final VoidCallback onTurnOn;
   final VoidCallback onClose;
 
   @override
@@ -44,15 +37,8 @@ class MobileDataLimitDialog extends ConsumerWidget {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
     String amount(int bytes) => formatDataAmount(bytes, locale: locale);
-    // As divergence counts it: above what is used, or above a higher limit.
-    final raised =
-        math.max(usage.total, usage.limitBytes) + mobileDataLimitStep;
     final end = usage.cycleEnd;
     final month = end == null ? null : shortMonth(l10n, end.month);
-    void answer(VoidCallback act) {
-      onClose();
-      act();
-    }
 
     return ShadeDialogFrame(
       height: null,
@@ -79,20 +65,17 @@ class MobileDataLimitDialog extends ConsumerWidget {
             onTap: onTap,
           ),
         );
-        final add = choice(
-          Icons.add_rounded,
-          l10n.mobileDataAddToLimit(amount(mobileDataLimitStep)),
-          l10n.mobileDataAddToLimitDetail(amount(raised)),
-          () => answer(onAdd),
-          emphasized: true,
-        );
-        final lift = choice(
+        final turnOn = choice(
           Icons.signal_cellular_4_bar_rounded,
+          l10n.mobileDataTurnOn,
           end == null
               ? l10n.mobileDataNoLimitShort
-              : l10n.mobileDataLiftLimit(month!, end.day),
-          l10n.mobileDataLiftLimitDetail,
-          () => answer(onLift),
+              : l10n.mobileDataTurnOnDetail(month!, end.day),
+          () {
+            onClose();
+            onTurnOn();
+          },
+          emphasized: true,
         );
         final leave = choice(
           Icons.close_rounded,
@@ -113,15 +96,14 @@ class MobileDataLimitDialog extends ConsumerWidget {
                   Row(
                     spacing: grid.gutter,
                     children: [
-                      Expanded(child: add),
-                      Expanded(child: lift),
+                      Expanded(child: turnOn),
+                      Expanded(child: leave),
                     ],
                   )
                 else ...[
-                  add,
-                  lift,
+                  turnOn,
+                  leave,
                 ],
-                leave,
               ],
             ),
           ),
