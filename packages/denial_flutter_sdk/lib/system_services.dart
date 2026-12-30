@@ -51,6 +51,8 @@ export 'src/services/brightness_service.dart'
 export 'src/services/clipboard_history_service.dart'
     show ClipboardHistoryService, clipboardHistoryServiceProvider;
 export 'src/services/cpu_usage_service.dart' show cpuUsageServiceProvider;
+export 'src/services/data_saver_service.dart'
+    show DataSaverService, dataSaverProvider, dataSaverServiceProvider;
 export 'src/services/data_usage_service.dart'
     show
         DataUsageEvent,
