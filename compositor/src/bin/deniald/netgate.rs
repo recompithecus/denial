@@ -1,0 +1,257 @@
+//! The compositor only submits changed window state. The worker owns the
+//! reporter connection and follows the user manager even for windowless apps.
+#[path = "netgate/snapshot.rs"]
+mod snapshot;
+
+use super::{RuntimeState, memory_protection::control_group, wayland_frontend::is_droidloom};
+use async_channel::{Receiver, Sender};
+use futures_lite::{FutureExt, StreamExt};
+use snapshot::{Apps, Report};
+pub(crate) use snapshot::{Scene, Window};
+use std::path::Path;
+use std::time::Duration;
+use zbus::{Connection, Proxy, fdo::DBusProxy, zvariant::OwnedObjectPath};
+
+const SERVICE: &str = "org.netgate";
+const PATH: &str = "/org/netgate";
+const POLICY: &str = "org.netgate.Policy1";
+const SYSTEMD: &str = "org.freedesktop.systemd1";
+
+#[derive(Default)]
+pub(super) struct Reporter {
+    tx: Option<Sender<Scene>>,
+    last: Option<Scene>,
+    focus_dirty: bool,
+}
+
+impl Reporter {
+    pub(crate) fn focus_changed(&mut self) {
+        self.focus_dirty = true;
+    }
+}
+
+pub(super) fn synchronize(state: &mut RuntimeState, lit: bool) {
+    let Some(frontend) = state.wayland.as_ref() else {
+        return;
+    };
+    let active = lit && state.lifecycle.seat_active() && !state.secure_session_locked();
+    let reporter = &mut state.netgate;
+    if !std::mem::take(&mut reporter.focus_dirty)
+        && !frontend.apps_changed()
+        && reporter.last.as_ref().is_some_and(|s| s.active == active)
+    {
+        return;
+    }
+    let scene = frontend.app_scene(active);
+    if reporter.last.as_ref() == Some(&scene) {
+        return;
+    }
+    let tx = reporter.tx.get_or_insert_with(|| {
+        let (tx, rx) = async_channel::bounded(1);
+        let _ = std::thread::Builder::new()
+            .name("app-reports".into())
+            .spawn(move || {
+                if let Err(error) = async_io::block_on(watch(rx)) {
+                    tracing::debug!(%error,"app reporting stopped");
+                }
+            });
+        tx
+    });
+    let _ = tx.force_send(scene.clone());
+    reporter.last = Some(scene);
+}
+
+async fn watch(rx: Receiver<Scene>) -> zbus::Result<()> {
+    let bus = zbus::connection::Builder::system()?
+        .method_timeout(Duration::from_secs(3))
+        .build()
+        .await?;
+    let dbus = DBusProxy::new(&bus).await?;
+    let mut owners = dbus
+        .receive_name_owner_changed_with_args(&[(0, SERVICE)])
+        .await?;
+    let name = zbus::names::BusName::try_from(SERVICE)?;
+    let mut scene = rx.recv().await.unwrap_or_default();
+    loop {
+        // Query after subscription, also after a replacement with no gap.
+        let owner = dbus.get_name_owner(name.clone()).await.ok();
+        let changed = async { owners.next().await.is_some() };
+        let keep = if let Some(owner) = owner {
+            changed
+                .or(async {
+                    report(&bus, owner.as_str(), &rx, &mut scene).await;
+                    false
+                })
+                .await
+        } else {
+            changed
+                .or(async {
+                    while let Ok(latest) = rx.recv().await {
+                        scene = latest;
+                    }
+                    false
+                })
+                .await
+        };
+        if !keep {
+            return Ok(());
+        }
+        if let Ok(latest) = rx.try_recv() {
+            scene = latest;
+        }
+    }
+}
+
+async fn manager() -> zbus::Result<Proxy<'static>> {
+    let bus = zbus::connection::Builder::session()?
+        .method_timeout(Duration::from_secs(3))
+        .build()
+        .await?;
+    Proxy::new_owned(
+        bus,
+        SYSTEMD,
+        "/org/freedesktop/systemd1",
+        "org.freedesktop.systemd1.Manager",
+    )
+    .await
+}
+
+async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut Scene) {
+    // SAFETY: getuid has no preconditions.
+    let uid = unsafe { libc::getuid() };
+    let prefix = format!("/user.slice/user-{uid}.slice/user@{uid}.service/app.slice/");
+    let manager = manager().await.ok();
+    let mut units = if let Some(manager) = &manager {
+        subscribe(manager).await.ok()
+    } else {
+        None
+    };
+    let mut sent: Option<Report> = None;
+    let mut warned = false;
+    loop {
+        if let Ok(latest) = rx.try_recv() {
+            *scene = latest;
+        }
+        let apps = scopes(manager.as_ref(), &prefix).await;
+        let previous = sent.as_ref().map_or("", |r| r.focused.as_str());
+        let own = control_group("self");
+        let next = snapshot::build(scene, previous, apps, |pid| {
+            let path = control_group(pid)
+                .filter(|g| Some(g) != own.as_ref())
+                .and_then(|g| snapshot::relative(&g, &prefix));
+            (path, is_droidloom(pid))
+        });
+        if sent.as_ref() != Some(&next) {
+            match bus
+                .call_method(
+                    Some(owner),
+                    PATH,
+                    Some(POLICY),
+                    "Report",
+                    &(uid, &next.apps, &next.focused),
+                )
+                .await
+            {
+                Ok(_) => sent = Some(next),
+                Err(error) if !warned => {
+                    tracing::warn!(%error,"could not report apps");
+                    warned = true;
+                }
+                Err(_) => {}
+            }
+        }
+        let scope = async {
+            if let Some((created, removed)) = &mut units {
+                let msg = created.next().or(removed.next()).await;
+                if msg.is_some() {
+                    return true;
+                }
+            }
+            std::future::pending().await
+        };
+        if !scope
+            .or(async {
+                match rx.recv().await {
+                    Ok(latest) => {
+                        *scene = latest;
+                        true
+                    }
+                    Err(_) => false,
+                }
+            })
+            .await
+        {
+            return;
+        }
+        // One monotonic, non-waking timer per burst, never a polling loop.
+        async_io::Timer::after(Duration::from_millis(60)).await;
+    }
+}
+
+use zbus::proxy::SignalStream;
+async fn subscribe(
+    manager: &Proxy<'_>,
+) -> zbus::Result<(SignalStream<'static>, SignalStream<'static>)> {
+    let created = manager.receive_signal("UnitNew").await?;
+    let removed = manager.receive_signal("UnitRemoved").await?;
+    let _: () = manager.call("Subscribe", &()).await?;
+    Ok((created, removed))
+}
+
+type Unit = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    OwnedObjectPath,
+    u32,
+    String,
+    OwnedObjectPath,
+);
+
+async fn scopes(manager: Option<&Proxy<'_>>, prefix: &str) -> Apps {
+    let mut apps = Apps::new();
+    let Some(manager) = manager else { return apps };
+    let patterns = ["denial-*.scope", "app-flatpak-*.scope"];
+    let states: &[&str] = &[];
+    let Ok(units): zbus::Result<Vec<Unit>> = manager
+        .call("ListUnitsByPatterns", &(states, &patterns[..]))
+        .await
+    else {
+        return apps;
+    };
+    let root = format!("/sys/fs/cgroup{prefix}");
+    for (unit, description, ..) in units {
+        if unit.starts_with("denial-") {
+            // Description retains the exact desktop ID, unlike the escaped
+            // unit name. This includes all early-descendant retry scopes.
+            if description.ends_with(".desktop") && Path::new(&root).join(&unit).is_dir() {
+                apps.insert(unit, description);
+            }
+        } else if let Some(app) = snapshot::flatpak(&unit) {
+            // Flatpak can delegate a sub-slice. Ask for its actual path.
+            if let Ok(path) = control_path(manager, &unit).await
+                && let Some(path) = snapshot::relative(&path, prefix)
+                && Path::new(&root).join(&path).is_dir()
+            {
+                apps.insert(path, app);
+            }
+        }
+    }
+    apps
+}
+
+async fn control_path(manager: &Proxy<'_>, unit: &str) -> zbus::Result<String> {
+    let path: OwnedObjectPath = manager.call("GetUnit", &(unit,)).await?;
+    Proxy::new(
+        manager.connection(),
+        SYSTEMD,
+        path,
+        "org.freedesktop.systemd1.Scope",
+    )
+    .await?
+    .get_property("ControlGroup")
+    .await
+}

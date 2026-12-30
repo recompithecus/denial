@@ -433,6 +433,7 @@ pub(super) fn run(options: Options) -> Result<(), Box<dyn Error>> {
                     }
                     wayland_frontend::reset_all_input_devices(state);
                     state.lifecycle.pause_session();
+                    crate::netgate::synchronize(state, false);
                     // Another session has the seat: bypass charging may hold
                     // for it.
                     crate::charge_hold::follow(state);

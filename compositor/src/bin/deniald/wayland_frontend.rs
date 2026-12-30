@@ -135,6 +135,7 @@ use super::wire::{
 
 #[path = "wayland_frontend/app_scale.rs"]
 mod app_scale;
+pub(crate) use app_scale::is_droidloom;
 #[path = "wayland_frontend/app_specific.rs"]
 mod app_specific;
 #[path = "wayland_frontend/attention.rs"]
