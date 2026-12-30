@@ -92,11 +92,11 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
     final modem = ref.read(mobileNetworkServiceProvider);
     // divergence turns on only data it has seen go down. While it still says
     // `reached` it has not, so the tile turns data on after the answer.
-    Future<void> answer(Future<void> Function() change) async {
+    Future<void> turnOn() async {
       final unseen =
           mounted &&
           ref.read(dataUsageProvider).value?.state == DataUsageState.reached;
-      await change();
+      await divergence.overrideCycle();
       if (unseen) await modem.setEnabled(true);
     }
 
@@ -106,10 +106,7 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
       keyName: 'mobile-data-limit',
       debugLabel: 'Mobile data limit',
       builder: (_, handle) => MobileDataLimitDialog(
-        onAdd: () => _run(
-          () => answer(() => divergence.addToLimit(mobileDataLimitStep)),
-        ),
-        onLift: () => _run(() => answer(divergence.overrideCycle)),
+        onTurnOn: () => _run(turnOn),
         onClose: handle.close,
       ),
     );

@@ -1356,18 +1356,13 @@
       }
     }
   },
-  "mobileDataAddToLimit": "增加 {amount}",
-  "@mobileDataAddToLimit": {
-    "description": "Answer after the data limit: raises the limit by this amount and turns mobile data on.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
+  "mobileDataTurnOn": "开启",
+  "@mobileDataTurnOn": {
+    "description": "Answer after the data limit: turns mobile data on, with no limit until the cycle starts over."
   },
-  "mobileDataLiftLimit": "{month}{day}日前不限量",
-  "@mobileDataLiftLimit": {
-    "description": "Answer after the data limit: turns mobile data on with no limit until the cycle starts over on this day.",
+  "mobileDataTurnOnDetail": "{month}{day}日前不限量",
+  "@mobileDataTurnOnDetail": {
+    "description": "Under mobileDataTurnOn: no limit until the cycle starts over on this day.",
     "placeholders": {
       "month": {
         "type": "String"
@@ -1380,19 +1375,6 @@
   "mobileDataLeaveOff": "保持关闭",
   "@mobileDataLeaveOff": {
     "description": "Answer after the data limit: mobile data stays off."
-  },
-  "mobileDataAddToLimitDetail": "达到 {amount} 时再次关闭",
-  "@mobileDataAddToLimitDetail": {
-    "description": "Under mobileDataAddToLimit: the new data limit.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "mobileDataLiftLimitDetail": "数据保持开启",
-  "@mobileDataLiftLimitDetail": {
-    "description": "Under mobileDataLiftLimit."
   },
   "mobileDataLeaveOffDetail": "直到{month}{day}日",
   "@mobileDataLeaveOffDetail": {

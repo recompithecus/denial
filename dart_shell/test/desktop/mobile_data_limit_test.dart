@@ -27,9 +27,6 @@ class _Divergence implements DataUsageService {
   final List<String> calls;
 
   @override
-  Future<void> addToLimit(int bytes) async => calls.add('AddToLimit $bytes');
-
-  @override
   Future<void> overrideCycle() async => calls.add('OverrideCycle');
 
   @override
@@ -136,35 +133,21 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  // divergence has not seen the link go down yet, so it would not turn data
-  // on again by itself.
-  for (final (label, call) in [
-    ('Add 1 GB', 'AddToLimit 1000000000'),
-    ('No limit until Jan 1', 'OverrideCycle'),
-  ]) {
-    testWidgets('reached with data off asks too: $label', (tester) async {
-      final calls = await _tapTile(
-        tester,
-        DataUsageState.reached,
-        dataOn: false,
-      );
-      expect(find.text('Mobile data is off'), findsOneWidget);
-      expect(calls, isEmpty);
-      await _choose(tester, label);
-      expect(calls, [call, 'SetEnabled true']);
-    });
-  }
-
-  testWidgets('Add 1 GB raises the limit', (tester) async {
+  testWidgets('Turn it on lifts the limit', (tester) async {
     final calls = await _tapTile(tester, DataUsageState.cut, dataOn: false);
-    await _choose(tester, 'Add 1 GB');
-    expect(calls, ['AddToLimit 1000000000']);
+    expect(find.text('No limit until Jan 1'), findsWidgets);
+    await _choose(tester, 'Turn it on');
+    expect(calls, ['OverrideCycle']);
   });
 
-  testWidgets('No limit until Jan 1 lifts the limit', (tester) async {
-    final calls = await _tapTile(tester, DataUsageState.cut, dataOn: false);
-    await _choose(tester, 'No limit until Jan 1');
-    expect(calls, ['OverrideCycle']);
+  // divergence has not seen the link go down yet, so it would not turn data
+  // on again by itself.
+  testWidgets('reached with data off asks too', (tester) async {
+    final calls = await _tapTile(tester, DataUsageState.reached, dataOn: false);
+    expect(find.text('Mobile data is off'), findsOneWidget);
+    expect(calls, isEmpty);
+    await _choose(tester, 'Turn it on');
+    expect(calls, ['OverrideCycle', 'SetEnabled true']);
   });
 
   for (final (state, dataOn) in [
