@@ -4238,6 +4238,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String mobileDataLeftToday(String amount) {
+    return '今日剩余 $amount';
+  }
+
+  @override
+  String mobileDataLeftTodayShort(String amount) {
+    return '今日 $amount';
+  }
+
+  @override
+  String mobileDataOverToday(String amount) {
+    return '今日超出 $amount';
+  }
+
+  @override
+  String get mobileDataOverTodayShort => '今日已超出';
+
+  @override
   String mobileDataUsed(String amount) {
     return '已用 $amount';
   }

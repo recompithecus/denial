@@ -47,6 +47,9 @@ class DataUsageSnapshot {
     this.warningBytes = 0,
     this.limitBytes = 0,
     this.state = DataUsageState.ok,
+    this.dayUsed = 0,
+    this.dayAllowance = 0,
+    this.hasDayAllowance = false,
   });
 
   /// From `GetAll` on `org.divergence.Usage1`; missing properties keep
@@ -78,6 +81,12 @@ class DataUsageSnapshot {
         final value? => DataUsageState.parse(value),
         null => previous.state,
       },
+      dayUsed: _bytesOr(properties['DayUsed'], previous.dayUsed),
+      dayAllowance: _bytesOr(properties['DayAllowance'], previous.dayAllowance),
+      hasDayAllowance: switch (properties['HasDayAllowance']) {
+        DBusBoolean(:final value) => value,
+        _ => previous.hasDayAllowance,
+      },
     );
   }
 
@@ -108,6 +117,21 @@ class DataUsageSnapshot {
   final int limitBytes;
   final DataUsageState state;
 
+  /// Since local midnight, without the carrier's correction.
+  final int dayUsed;
+
+  /// The day's share of what the limit left at midnight. Passing it turns
+  /// nothing off.
+  final int dayAllowance;
+
+  /// False without a limit, and while it is lifted.
+  final bool hasDayAllowance;
+
+  /// The share of the day's allowance used, 0 to 1.
+  double get dayUsedFraction => dayAllowance > 0
+      ? (dayUsed / dayAllowance).clamp(0.0, 1.0).toDouble()
+      : 1;
+
   bool get hasLimit => limitBytes > 0;
 
   /// What is left before the limit, never below 0.
@@ -131,7 +155,10 @@ class DataUsageSnapshot {
       other.total == total &&
       other.warningBytes == warningBytes &&
       other.limitBytes == limitBytes &&
-      other.state == state;
+      other.state == state &&
+      other.dayUsed == dayUsed &&
+      other.dayAllowance == dayAllowance &&
+      other.hasDayAllowance == hasDayAllowance;
 
   @override
   int get hashCode => Object.hash(
@@ -147,6 +174,9 @@ class DataUsageSnapshot {
     warningBytes,
     limitBytes,
     state,
+    dayUsed,
+    dayAllowance,
+    hasDayAllowance,
   );
 
   @override

@@ -1,6 +1,7 @@
 import 'package:denial_desktop/src/widgets/connectivity/mobile_data_tile.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/popups.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/widgets.dart';
@@ -19,6 +20,11 @@ class _Modem implements MobileNetworkService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Settings extends ShellSettingsController {
+  @override
+  ShellSettings build() => const ShellSettings();
 }
 
 class _Divergence implements DataUsageService {
@@ -46,6 +52,7 @@ Future<List<String>> _tapTile(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        shellSettingsProvider.overrideWith(_Settings.new),
         mobileNetworkServiceProvider.overrideWithValue(_Modem(calls)),
         dataUsageServiceProvider.overrideWithValue(_Divergence(calls)),
         mobileNetworkProvider.overrideWith(

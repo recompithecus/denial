@@ -7928,6 +7928,30 @@ abstract class AppLocalizations {
   /// **'{amount} left'**
   String mobileDataLeft(String amount);
 
+  /// Mobile data tile set to the day: what is left of the day's share of the data limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left today'**
+  String mobileDataLeftToday(String amount);
+
+  /// mobileDataLeftToday on a narrow tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {amount}'**
+  String mobileDataLeftTodayShort(String amount);
+
+  /// Mobile data tile set to the day: how far past the day's share the use is. Data stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over today'**
+  String mobileDataOverToday(String amount);
+
+  /// mobileDataOverToday on a narrow tile, where no amount fits.
+  ///
+  /// In en, this message translates to:
+  /// **'Over today'**
+  String get mobileDataOverTodayShort;
+
   /// Mobile data tile: data used this billing cycle, with no limit set.
   ///
   /// In en, this message translates to:

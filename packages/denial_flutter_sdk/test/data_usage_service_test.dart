@@ -131,6 +131,37 @@ void main() {
     expect(usage.limitBytes, 10000000000);
   });
 
+  test('reads the day, with no allowance when divergence has none', () async {
+    final divergence = await startDivergence();
+    await service.start();
+    expect(service.current.hasDayAllowance, isFalse);
+    final given = next((s) => s.hasDayAllowance);
+    await divergence.change({
+      'DayUsed': const DBusUint64(45000000),
+      'DayAllowance': const DBusUint64(755000000),
+      'HasDayAllowance': const DBusBoolean(true),
+    });
+    final day = await given;
+    expect((day.dayUsed, day.dayAllowance), (45000000, 755000000));
+    expect(day.dayUsedFraction, closeTo(0.06, 0.001));
+    final none = next((s) => !s.hasDayAllowance);
+    await divergence.change({
+      'DayAllowance': const DBusUint64(0),
+      'HasDayAllowance': const DBusBoolean(false),
+    });
+    expect((await none).dayUsed, 45000000);
+  });
+
+  // divergence sends each property in a signal of its own.
+  test('the allowance is right when its two properties come apart', () async {
+    final divergence = await startDivergence();
+    await service.start();
+    final given = next((s) => s.hasDayAllowance);
+    await divergence.change({'DayAllowance': const DBusUint64(755000000)});
+    await divergence.change({'HasDayAllowance': const DBusBoolean(true)});
+    expect((await given).dayAllowance, 755000000);
+  });
+
   test('comes up when divergence starts after the shell', () async {
     await service.start();
     expect(service.current.available, isFalse);

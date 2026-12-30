@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
@@ -45,6 +46,11 @@ class _MobileDataTileState extends ConsumerState<MobileDataTile> {
             usage: usage,
             l10n: l10n,
             locale: Localizations.localeOf(context).languageCode,
+            shows: ref.watch(
+              shellSettingsProvider.select(
+                (settings) => settings.mobileData.tileShows,
+              ),
+            ),
           );
     final subtitle = _failed
         ? l10n.mobileChangeFailed

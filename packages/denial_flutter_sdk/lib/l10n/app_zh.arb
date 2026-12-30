@@ -1304,6 +1304,37 @@
       }
     }
   },
+  "mobileDataLeftToday": "今日剩余 {amount}",
+  "@mobileDataLeftToday": {
+    "description": "Mobile data tile set to the day: what is left of the day's share of the data limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLeftTodayShort": "今日 {amount}",
+  "@mobileDataLeftTodayShort": {
+    "description": "mobileDataLeftToday on a narrow tile.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverToday": "今日超出 {amount}",
+  "@mobileDataOverToday": {
+    "description": "Mobile data tile set to the day: how far past the day's share the use is. Data stays on.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverTodayShort": "今日已超出",
+  "@mobileDataOverTodayShort": {
+    "description": "mobileDataOverToday on a narrow tile, where no amount fits."
+  },
   "mobileDataUsed": "已用 {amount}",
   "@mobileDataUsed": {
     "description": "Mobile data tile: data used this billing cycle, with no limit set.",

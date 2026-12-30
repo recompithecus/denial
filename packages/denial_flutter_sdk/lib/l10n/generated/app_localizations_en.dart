@@ -4433,6 +4433,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String mobileDataLeftToday(String amount) {
+    return '$amount left today';
+  }
+
+  @override
+  String mobileDataLeftTodayShort(String amount) {
+    return 'Day $amount';
+  }
+
+  @override
+  String mobileDataOverToday(String amount) {
+    return '$amount over today';
+  }
+
+  @override
+  String get mobileDataOverTodayShort => 'Over today';
+
+  @override
   String mobileDataUsed(String amount) {
     return '$amount used';
   }

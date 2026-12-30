@@ -5929,6 +5929,37 @@
       }
     }
   },
+  "mobileDataLeftToday": "{amount} left today",
+  "@mobileDataLeftToday": {
+    "description": "Mobile data tile set to the day: what is left of the day's share of the data limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLeftTodayShort": "Day {amount}",
+  "@mobileDataLeftTodayShort": {
+    "description": "mobileDataLeftToday on a narrow tile.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverToday": "{amount} over today",
+  "@mobileDataOverToday": {
+    "description": "Mobile data tile set to the day: how far past the day's share the use is. Data stays on.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverTodayShort": "Over today",
+  "@mobileDataOverTodayShort": {
+    "description": "mobileDataOverToday on a narrow tile, where no amount fits."
+  },
   "mobileDataUsed": "{amount} used",
   "@mobileDataUsed": {
     "description": "Mobile data tile: data used this billing cycle, with no limit set.",

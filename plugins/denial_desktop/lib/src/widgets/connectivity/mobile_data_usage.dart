@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../shade/quick_settings_tiles.dart' show QuickTileMeter;
@@ -51,6 +52,9 @@ class MobileDataUsageLine {
 ///   "Still on, over limit".
 /// - Turned on after the limit: "No limit to Jan 1", the bar full in
 ///   ink.
+/// - With [shows] on today: what is left of the day's share, or how far past
+///   it, and the bar follows; the cycle while divergence gives no share. The
+///   lines at the limit are the same.
 /// - No limit: what is used, with no bar.
 /// - Mobile data off by hand, before the limit: "Off", with the bar.
 MobileDataUsageLine? mobileDataUsageLine({
@@ -58,6 +62,7 @@ MobileDataUsageLine? mobileDataUsageLine({
   required DataUsageSnapshot usage,
   required AppLocalizations l10n,
   String? locale,
+  MobileDataTileShows shows = MobileDataTileShows.cycle,
 }) {
   if (!usage.available ||
       network.modemPath == null ||
@@ -69,7 +74,13 @@ MobileDataUsageLine? mobileDataUsageLine({
   final dataOn = network.enabled;
   // As divergence judges it: switched off and no session up.
   final linkDown = !network.enabled && !network.connected;
-  final used = QuickTileMeter(fraction: usage.usedFraction);
+  final today =
+      shows == MobileDataTileShows.today &&
+      usage.hasLimit &&
+      usage.hasDayAllowance;
+  final used = QuickTileMeter(
+    fraction: today ? usage.dayUsedFraction : usage.usedFraction,
+  );
   const full = QuickTileMeter(fraction: 1, atLimit: true);
   switch (usage.state) {
     // Also `reached` once the link is down: dmail is quicker to say so
@@ -105,6 +116,20 @@ MobileDataUsageLine? mobileDataUsageLine({
   }
   if (!usage.hasLimit) {
     return MobileDataUsageLine(l10n.mobileDataUsed(amount(usage.total)));
+  }
+  if (today) {
+    final left = usage.dayAllowance - usage.dayUsed;
+    return left >= 0
+        ? MobileDataUsageLine(
+            l10n.mobileDataLeftToday(amount(left)),
+            short: l10n.mobileDataLeftTodayShort(amount(left)),
+            meter: used,
+          )
+        : MobileDataUsageLine(
+            l10n.mobileDataOverToday(amount(-left)),
+            short: l10n.mobileDataOverTodayShort,
+            meter: used,
+          );
   }
   return MobileDataUsageLine(
     l10n.mobileDataLeft(amount(usage.leftBytes)),
