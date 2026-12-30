@@ -28,6 +28,7 @@ import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import '../../wallpaper/widgets/mobile_wallpaper_selector_layer.dart';
 import '../../widgets/connectivity/bluetooth_detail_surface.dart';
+import '../../widgets/connectivity/data_saver.dart';
 import '../../widgets/lock/lock_screen_layer.dart' show LockScreenEditorLayer;
 import '../../widgets/notification_banner.dart';
 import '../../widgets/phone_trigger_points_layer.dart';
@@ -86,7 +87,11 @@ class DenialShellApp extends StatelessWidget {
         launcherSourcesProvider.overrideWithValue(launcherSources),
         dashboardCardsProvider.overrideWithValue(dashboardCards),
         quickTilesProvider.overrideWithValue(quickTiles),
-        statusMarksProvider.overrideWithValue(statusMarks),
+        // Denial's own mark stands next to Wi-Fi, after the plugins'.
+        statusMarksProvider.overrideWithValue([
+          ...statusMarks,
+          const DataSaverStatusMark(),
+        ]),
         lockWidgetsProvider.overrideWithValue(lockWidgets),
         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
