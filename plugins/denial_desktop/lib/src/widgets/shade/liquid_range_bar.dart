@@ -217,13 +217,18 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     widget.onChangeEnd(value);
   }
 
-  void _adjust(double delta) {
+  double _adjusted(double delta) {
     var next = (_motion.target + delta).clamp(widget.least, 1.0).toDouble();
     final at = widget.detent?.at;
     // The stop: one step down lands on it, the next goes past.
     if (at != null && delta < 0 && _motion.target > at + 1e-4 && next < at) {
       next = at;
     }
+    return next;
+  }
+
+  void _adjust(double delta) {
+    final next = _adjusted(delta);
     if (next == _motion.target) return;
     widget.onChangeStart?.call();
     _crossed(_motion.target, next);
@@ -345,8 +350,8 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     return Semantics(
       slider: true,
       value: read(level),
-      increasedValue: read((level + _step).clamp(0.0, 1.0)),
-      decreasedValue: read((level - _step).clamp(0.0, 1.0)),
+      increasedValue: read(_adjusted(_step)),
+      decreasedValue: read(_adjusted(-_step)),
       onIncrease: () => _adjust(_step),
       onDecrease: () => _adjust(-_step),
       child: bar,

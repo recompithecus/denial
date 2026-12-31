@@ -1,6 +1,7 @@
 import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
+import 'package:denial_flutter_sdk/brightness.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
@@ -16,6 +17,10 @@ final desktopSurfacesProvider = Provider<List<ShellSurface>>((ref) => const []);
 
 /// Optional launcher selected by the compiled application.
 final desktopLauncherProvider = Provider<ShellLauncher?>((ref) => null);
+
+final brightnessMappingProvider = Provider<ShellBrightnessMapping?>(
+  (ref) => null,
+);
 
 final desktopActionsProvider = Provider<List<ShellAction>>((ref) => const []);
 
