@@ -1,5 +1,42 @@
 part of 'lock_screen_layer.dart';
 
+// Listen across the face: by the first frame a finger can be past the
+// card it started on. Keep the list itself in its original bounds.
+Widget _lockCardDragArea(
+  BuildContext context, {
+  required ScrollController scroll,
+  required Rect place,
+  required double margin,
+  required Widget child,
+}) => Positioned.fill(
+  child: RawGestureDetector(
+    behavior: HitTestBehavior.translucent,
+    gestures: {
+      _LockCardsDragRecognizer:
+          GestureRecognizerFactoryWithHandlers<_LockCardsDragRecognizer>(
+            () => _LockCardsDragRecognizer(scroll),
+            (recognizer) => recognizer
+              ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+              ..cards = Rect.fromLTRB(
+                place.left + margin,
+                place.top,
+                place.right - margin,
+                // The swipe pill's own strip is the face's.
+                math.min(
+                  place.bottom,
+                  MediaQuery.sizeOf(context).height -
+                      ReferenceShellMetrics.gestureHitHeight -
+                      ReferenceShellMetrics.gestureBottomInset,
+                ),
+              ),
+          ),
+    },
+    child: Stack(
+      children: [Positioned.fromRect(rect: place, child: child)],
+    ),
+  ),
+);
+
 /// Scrolls the lock screen's cards. It takes a drag only while there is more to
 /// show that way: any other drag is the face's, and opens the PIN. One it took
 /// stays a scroll to its end.
@@ -20,16 +57,20 @@ class _LockCardsDragRecognizer extends VerticalDragGestureRecognizer {
   ScrollHoldController? _hold;
   Drag? _drag;
 
-  /// The cards' sides: a drag that starts beside them is the face's.
-  double left = 0.0;
-  double right = 0.0;
+  /// Where a finger has to go down for the cards to scroll: from anywhere
+  /// else, or from nobody knows where, the drag is the face's.
+  Rect cards = Rect.zero;
 
   @override
-  bool isPointerAllowed(PointerEvent event) =>
-      _scroll.position.maxScrollExtent > 0.0 &&
-      event.localPosition.dx >= left &&
-      event.localPosition.dx <= right &&
-      super.isPointerAllowed(event);
+  bool isPointerAllowed(PointerEvent event) {
+    if (event is! PointerDownEvent || _scroll.position.maxScrollExtent <= 0.0) {
+      return false;
+    }
+    final down = TouchOrigins.localOf(event);
+    return down != null &&
+        cards.contains(down) &&
+        super.isPointerAllowed(event);
+  }
 
   @override
   bool hasSufficientGlobalDistanceToAccept(
