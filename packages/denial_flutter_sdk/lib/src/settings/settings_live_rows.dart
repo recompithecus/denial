@@ -141,6 +141,52 @@ final class SettingsAction extends SettingsLiveRow {
   final SettingsConfirmation? confirmation;
 }
 
+/// A switch whose value the plugin keeps, not Denial's settings document.
+///
+/// [on] is how it is now. A press comes to the page's
+/// `ShellSettingsPageActions` with [turnOn] or [turnOff] as its action; the
+/// switch moves once the page has the new value. [SettingsRow] with a
+/// [SwitchOption] is for a value that Denial's settings keep.
+final class SettingsSwitch extends SettingsLiveRow {
+  const SettingsSwitch(
+    super.id, {
+    required super.label,
+    super.description,
+    required this.on,
+    this.enabled = true,
+  });
+
+  /// The `SettingsPress.action` of a press.
+  static const turnOn = 'on';
+  static const turnOff = 'off';
+
+  final bool on;
+  final bool enabled;
+}
+
+/// A choice whose value the plugin keeps, not Denial's settings document.
+///
+/// A press comes to the page's `ShellSettingsPageActions` with the picked
+/// key of [choices] as its action. [SettingsRow] with a [ChoiceOption] is for
+/// a value that Denial's settings keep.
+final class SettingsChoice extends SettingsLiveRow {
+  const SettingsChoice(
+    super.id, {
+    required super.label,
+    super.description,
+    required this.picked,
+    required this.choices,
+    this.enabled = true,
+  });
+
+  /// The key of [choices] in use.
+  final String picked;
+
+  /// The values, in order, each with what Settings calls it.
+  final Map<String, String> choices;
+  final bool enabled;
+}
+
 /// A sheet that shows what an action would do.
 @immutable
 final class SettingsConfirmation {
