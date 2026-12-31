@@ -537,6 +537,9 @@ impl Session<'_, '_> {
         timeout = events.power_button.limit_dispatch_timeout(now, timeout);
         timeout = events.dpms_topology.limit_dispatch_timeout(now, timeout);
         timeout = events.ambient_display.limit_dispatch_timeout(now, timeout);
+        if let Some(until) = events.extra_dim.deadline() {
+            timeout = timeout.min(until.saturating_duration_since(now));
+        }
         timeout = events.wake_orientation.limit_dispatch_timeout(now, timeout);
         timeout = self.turn_frame.limit_dispatch_timeout(now, timeout);
         timeout = self.heap_trim.limit_dispatch_timeout(now, timeout);
@@ -571,6 +574,7 @@ impl Session<'_, '_> {
         if events.flutter_input.has_pending()
             || !events.flutter_events.is_empty()
             || !events.volition_events.is_empty()
+            || events.extra_dim.pending()
             || (!events.completed_page_flips.is_empty() && self.volition_events.has_pending())
         {
             timeout = Duration::ZERO;

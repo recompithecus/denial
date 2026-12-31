@@ -110,6 +110,12 @@ pub(super) trait Reading: Copy + Debug + PartialEq + Send + 'static {
 
     fn read(value: Self::Value) -> Self;
 
+    /// Steinerd can return the previous claim's last value before the
+    /// first update. A consumer may need to distinguish that snapshot.
+    fn cached(self) -> Self {
+        self
+    }
+
     /// Whether the reading is far enough from the last one to act on.
     fn differs(self, _last: Self) -> bool {
         true
@@ -241,7 +247,11 @@ trait SensorSlot: Send {
     fn mark_closed(&mut self);
     fn reset_published(&mut self);
 
-    fn publish_value(&mut self, value: OwnedValue) -> Result<Result<(), zbus::Error>, ()>;
+    fn publish_value(
+        &mut self,
+        value: OwnedValue,
+        cached: bool,
+    ) -> Result<Result<(), zbus::Error>, ()>;
     fn publish_none(&mut self) -> Result<(), ()>;
 }
 
@@ -298,10 +308,15 @@ impl<R: Reading> SensorSlot for TypedSensor<R> {
         self.published = None;
     }
 
-    fn publish_value(&mut self, value: OwnedValue) -> Result<Result<(), zbus::Error>, ()> {
+    fn publish_value(
+        &mut self,
+        value: OwnedValue,
+        cached: bool,
+    ) -> Result<Result<(), zbus::Error>, ()> {
         match R::Value::try_from(value) {
             Ok(typed) => {
                 let reading = R::read(typed);
+                let reading = if cached { reading.cached() } else { reading };
                 publish(&self.events, &mut self.published, reading).map(Ok)
             }
             Err(error) => Ok(Err(error.into())),
@@ -670,11 +685,13 @@ async fn reconcile_claims(
             if calls.starts_with_last || !present {
                 let published = if present {
                     match proxy.get_property::<OwnedValue>(calls.property).await {
-                        Ok(value) => match slot.publish_value(value) {
-                            Ok(Ok(())) => Ok(()),
-                            Ok(Err(_)) => slot.publish_none(),
-                            Err(()) => Err(()),
-                        },
+                        Ok(value) => {
+                            match slot.publish_value(value, proxies.service == Service::Steinerd) {
+                                Ok(Ok(())) => Ok(()),
+                                Ok(Err(_)) => slot.publish_none(),
+                                Err(()) => Err(()),
+                            }
+                        }
                         Err(_) => slot.publish_none(),
                     }
                 } else {
@@ -746,7 +763,7 @@ async fn handle_property_signal(
             None
         };
         if let Some(owned) = owned {
-            match slot.publish_value(owned) {
+            match slot.publish_value(owned, false) {
                 Ok(Ok(())) => {}
                 Ok(Err(error)) => {
                     warn!(%error, sensor = slot.sensor_name(), "could not read a sensor update");

@@ -355,8 +355,17 @@ impl Session<'_, '_> {
                 controller.flip_presented(drm, output, blob);
             }
         }
-        let requests = flutter
-            .drain_software_dimming_requests()
+        // Apply a wake reset through the same path as any software dimming
+        // request. A concurrent user request takes precedence.
+        let reset = events.extra_dim.take_reset().filter(|output| {
+            automatic_brightness::lit_panel(scanouts, events)
+                .is_some_and(|panel| panel.output.id == *output)
+                && events.frontend().settings.extra_dim()
+        });
+        let requests = reset
+            .map(|output| gamma_control::SoftwareDimmingRequest::Set { output, level: 1.0 })
+            .into_iter()
+            .chain(flutter.drain_software_dimming_requests())
             .collect::<Vec<_>>();
         let powered = scanouts.iter().any(|scanout| scanout.powered);
         let night_changed = events
