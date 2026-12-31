@@ -50,6 +50,7 @@ import '../mobile_ui_metrics.dart';
 import 'display_detail_surface.dart';
 import 'flashlight_detail_surface.dart';
 import 'liquid_range_bar.dart';
+import 'plugin_quick_tile.dart';
 import 'plugin_tile_panel_surface.dart';
 import 'quick_settings_media_tile.dart';
 import 'quick_settings_tiles.dart';
@@ -1357,13 +1358,8 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
             // The panel comes out of the tile this context belongs to.
             child: Builder(
               key: ValueKey(tile.id),
-              builder: (context) => QuickTile(
-                icon: state.icon,
-                title: state.title,
-                subtitle: state.subtitle,
-                active: state.active,
-                enabled: state.enabled,
-                busy: state.busy,
+              builder: (context) => PluginQuickTile(
+                state: state,
                 onTap: () => tile.activate(ref),
                 onLongPress: switch (tile) {
                   final ShellQuickTilePanel panel => () {
