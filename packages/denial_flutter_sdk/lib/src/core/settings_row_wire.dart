@@ -30,12 +30,45 @@ Map<String, Object?> describeLiveRow(SettingsLiveRow row) => switch (row) {
       final confirmation => _confirmation(confirmation),
     },
   },
+  // Both are an `action` with more to it: a Settings that does not know
+  // switches and choices draws a button that does the same.
+  SettingsSwitch(:final on) => {
+    ..._shown(row, 'action'),
+    'button': {
+      'id': on ? SettingsSwitch.turnOff : SettingsSwitch.turnOn,
+      'label': on ? 'Turn off' : 'Turn on',
+      'enabled': row.enabled,
+    },
+    'note': on ? 'On' : 'Off',
+    'noteTone': SettingsTone.none.name,
+    'on': on,
+  },
+  SettingsChoice(:final choices, :final picked) => {
+    ..._shown(row, 'action'),
+    'button': {
+      'id': _after(choices.keys.toList(), picked),
+      'label': 'Change',
+      'enabled': row.enabled && choices.length > 1,
+    },
+    'note': choices[picked] ?? picked,
+    'noteTone': SettingsTone.none.name,
+    'choices': [
+      for (final MapEntry(:key, :value) in choices.entries)
+        {'value': key, 'label': value},
+    ],
+    'picked': picked,
+  },
   SettingsNotice() => {
     ..._shown(row, 'notice'),
     'text': row.text,
     'tone': row.tone.name,
   },
 };
+
+/// The value after [picked], and the first one after the last.
+String _after(List<String> values, String picked) => values.isEmpty
+    ? picked
+    : values[(values.indexOf(picked) + 1) % values.length];
 
 /// What every row has. Settings keeps no value for these.
 Map<String, Object?> _shown(SettingsLiveRow row, String kind) => {

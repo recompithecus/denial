@@ -706,7 +706,7 @@ be left out.
 | `heading` | `trailing`, `icon?` |
 | `meters` | `bars`: an array of bars |
 | `actions` | `buttons`: an array of `{id,label,selected,enabled}` |
-| `action` | `button`: `{id,label,enabled}`, `note`, `noteTone`, `icon?`, `confirm?` |
+| `action` | `button`: `{id,label,enabled}`, `note`, `noteTone`, `icon?`, `confirm?`, `on?`, `choices?`, `picked?` |
 | `notice` | `text`, `tone` |
 
 - A bar is `{label,remaining,value,reset,tone,pace?,added?}`. `remaining` is
@@ -721,6 +721,13 @@ be left out.
 - `confirm` is `{title,line,before,after,confirmLabel,held?}`: what to ask
   before the press, with the bars now and after it. `held` says why it cannot
   be done now; the button is then off.
+
+- `on` makes an `action` a switch at that position, and `button.id` is what a
+  press asks for. `choices`, an array of `{value,label}` with the `picked`
+  value in use, makes it a choice: the action of a press is the picked
+  `value`. The plugin keeps the value, and the settings document has none. A
+  client that ignores these fields draws the row as a button: it turns the
+  switch, or goes to the next choice.
 
 A `heading` starts a group: `label` at the left, `trailing` at the right. A
 `meters` row starts a card with its `label` and, at the right, its
