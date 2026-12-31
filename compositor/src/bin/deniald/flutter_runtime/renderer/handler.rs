@@ -12,6 +12,8 @@ mod open_gl;
 mod rotation;
 #[path = "handler/scene_composer.rs"]
 mod scene_composer;
+#[path = "handler/status_image.rs"]
+mod status_image;
 use denial_stagecraft as stagecraft;
 use native_client::NativeClientState;
 pub(crate) use stagecraft::client_formats;
@@ -159,6 +161,8 @@ pub(in crate::flutter_runtime) struct FlutterGlHandler {
     /// Persistent scratch FBO reused by `draw_graded` instead of allocating
     /// and deleting one per conversion or graded window copy.
     convert_fbo: Mutex<u32>,
+    /// The texel under the status bar (`status_image.rs`).
+    status_image: Mutex<status_image::StatusImage>,
     /// App ids by external texture, for app looks.
     texture_apps: Mutex<HashMap<i64, Arc<str>>>,
     window_grades: Mutex<WindowGrades>,
@@ -904,6 +908,7 @@ impl FlutterGlHandler {
             shader_blit: Mutex::new(shader_blit),
             external_shader_blit: Mutex::new(None),
             convert_fbo: Mutex::new(0),
+            status_image: Mutex::default(),
             texture_apps: Mutex::new(HashMap::default()),
             window_grades: Mutex::new(WindowGrades::default()),
             depth_stencils: Mutex::new(depth_stencils),
@@ -2427,6 +2432,7 @@ impl FlutterGlHandler {
             *convert_fbo = 0;
         }
         self.destroy_rotation_gl(gl);
+        self.destroy_status_image(gl);
         destroy_shader_blit(gl, &mut shader_blit);
         destroy_shader_blit(gl, &mut external_shader_blit);
         destroy_targets(gl, &self.display, &mut targets);
