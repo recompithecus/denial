@@ -152,6 +152,51 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
         .await;
 }
 
+// netgate resolves paths to inode numbers only when Report is called.
+// The wire payload can stay identical across a cgroup replacement.
+#[derive(Debug, PartialEq, Eq)]
+struct Registration {
+    report: Report,
+    inodes: std::collections::BTreeMap<String, u64>,
+}
+
+fn inode(root: &Path, path: &str) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = root.join(path).metadata().ok()?;
+    meta.is_dir().then(|| meta.ino())
+}
+
+impl Registration {
+    fn new(root: &Path, mut report: Report) -> Self {
+        let mut inodes = std::collections::BTreeMap::new();
+        report.apps.retain(|path, _| {
+            let Some(id) = inode(root, path) else {
+                return false;
+            };
+            inodes.insert(path.clone(), id);
+            true
+        });
+        Self { report, inodes }
+    }
+
+    fn live(&self, root: &Path) -> Apps {
+        self.report
+            .apps
+            .iter()
+            .filter(|(path, _)| inode(root, path).as_ref() == self.inodes.get(*path))
+            .map(|(path, app)| (path.clone(), app.clone()))
+            .collect()
+    }
+}
+
+async fn discover(queries: &mut Option<Proxy<'static>>, prefix: &str) -> zbus::Result<Apps> {
+    let proxy = match queries {
+        Some(proxy) => proxy,
+        None => queries.insert(manager().await?),
+    };
+    scopes(proxy, prefix).await
+}
+
 async fn publish(
     bus: &Connection,
     owner: &str,
@@ -161,45 +206,54 @@ async fn publish(
     prefix: &str,
     changes: &Receiver<()>,
 ) {
-    let queries = manager().await.ok();
-    let manager = manager().await.ok();
-    let mut media = match &manager {
+    let mut queries = None;
+    let players = manager().await.ok();
+    let mut media = match &players {
         Some(m) => media::Media::new(m.connection()).await.ok(),
         None => None,
     };
-    let mut sent: Option<Report> = None;
+    let mut sent: Option<Registration> = None;
     let mut warned = false;
     let mut lookup_warned = false;
     let root = format!("/sys/fs/cgroup{prefix}");
-    let mut known = Apps::new();
+    let mut delay = Duration::from_millis(200);
+    let root = Path::new(&root);
     loop {
         if let Ok(latest) = rx.try_recv() {
             *scene = latest;
         }
-        // A closing window does not end a scope. Retain its identity until
-        // the cgroup goes away, including on a transient manager failure.
-        known.retain(|path, _| Path::new(&root).join(path).is_dir());
-        if let Some(manager) = &queries {
-            match scopes(manager, prefix).await {
-                Ok(apps) => known.extend(apps),
-                Err(error) if !lookup_warned => {
-                    tracing::warn!(%error, "could not list application scopes");
+        // A failed lookup is not an empty snapshot. Leave the previous
+        // registration in force while reconnecting, without a busy loop.
+        let discovered = match discover(&mut queries, prefix).await {
+            Ok(apps) => apps,
+            Err(error) => {
+                if !lookup_warned {
+                    tracing::warn!(%error,"could not list application scopes; retrying");
                     lookup_warned = true;
                 }
-                Err(_) => {}
+                queries = None;
+                async_io::Timer::after(delay).await;
+                delay = (delay * 2).min(Duration::from_secs(3));
+                continue;
             }
-        }
+        };
+        delay = Duration::from_millis(200);
+        let mut known = sent
+            .as_ref()
+            .map(|last| last.live(root))
+            .unwrap_or_default();
+        known.extend(discovered);
         let own = control_group("self");
         let path = |pid: i32| {
             control_group(pid)
                 .filter(|g| Some(g) != own.as_ref())
                 .and_then(|g| snapshot::relative(&g, prefix))
         };
-        let mut next = snapshot::build(scene, known.clone(), |pid| (path(pid), is_droidloom(pid)));
-        if let (Some(media), Some(manager)) = (&mut media, &manager) {
+        let mut next = snapshot::build(scene, known, |pid| (path(pid), is_droidloom(pid)));
+        if let (Some(media), Some(manager)) = (&mut media, &players) {
             media.apply(manager.connection(), &mut next, path).await;
         }
-        known = next.apps.clone();
+        let next = Registration::new(root, next);
         if sent.as_ref() != Some(&next) {
             match bus
                 .call_method(
@@ -207,7 +261,11 @@ async fn publish(
                     PATH,
                     Some(POLICY),
                     "Report",
-                    &(uid, &next.apps, &next.visible.iter().collect::<Vec<_>>()),
+                    &(
+                        uid,
+                        &next.report.apps,
+                        &next.report.visible.iter().collect::<Vec<_>>(),
+                    ),
                 )
                 .await
             {
@@ -283,8 +341,8 @@ async fn scopes(manager: &Proxy<'_>, prefix: &str) -> zbus::Result<Apps> {
             register(&mut apps, Path::new(&root), unit, description);
         } else if let Some(app) = snapshot::flatpak(&unit) {
             // Flatpak can delegate a sub-slice. Ask for its actual path.
-            if let Ok(path) = control_path(manager, &unit).await
-                && let Some(path) = snapshot::relative(&path, prefix)
+            let path = control_path(manager, &unit).await?;
+            if let Some(path) = snapshot::relative(&path, prefix)
                 && Path::new(&root).join(&path).is_dir()
             {
                 apps.insert(path, app);
@@ -316,6 +374,35 @@ async fn control_path(manager: &Proxy<'_>, unit: &str) -> zbus::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn replaced_directory_drops_the_cached_id_and_forces_a_new_report() {
+        let root = std::env::temp_dir().join(format!("denial-reuse-{}", std::process::id()));
+        let unit = "denial-reused.scope";
+        let path = root.join(unit);
+        std::fs::create_dir_all(&path).unwrap();
+        let scan = || {
+            Registration::new(
+                &root,
+                Report {
+                    apps: Apps::from([(unit.into(), "Mail.desktop".into())]),
+                    ..Report::default()
+                },
+            )
+        };
+        let old = scan();
+        assert_eq!(old.live(&root), old.report.apps);
+        // Keep the original directory allocated so its inode cannot be recycled.
+        std::fs::rename(&path, root.join("retired")).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(old.live(&root).is_empty());
+        let new = scan();
+        assert_eq!(old.report, new.report);
+        assert_ne!(old, new);
+        std::fs::remove_dir(path).unwrap();
+        std::fs::remove_dir(root.join("retired")).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
     #[test]
     fn running_scope_without_any_window_is_registered_in_background() {
         let root = std::env::temp_dir().join(format!("denial-netgate-{}", std::process::id()));
