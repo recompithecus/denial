@@ -7,6 +7,7 @@ import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 
+import 'recents_stats_action.dart';
 import 'recents_system_stats.dart';
 
 /// Minimal floating hardware telemetry bars shown in the mobile recents view
@@ -199,6 +200,7 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
     );
 
     return IgnorePointer(
+      ignoring: !widget.active,
       child: RepaintBoundary(
         child: AnimatedBuilder(
           animation: _paintAnimation,
@@ -210,21 +212,23 @@ class _RecentsStatsPanelState extends State<RecentsStatsPanel>
             return Transform.translate(
               offset: Offset(0, dy),
               child: Center(
-                child: SizedBox(
-                  width: contentWidth,
-                  child: compactRow
-                      ? _CompactStatsRow(
-                          previous: _previousStats,
-                          current: _currentStats,
-                          blend: blend,
-                          opacity: t,
-                        )
-                      : _MinimalStatsGrid(
-                          previous: _previousStats,
-                          current: _currentStats,
-                          blend: blend,
-                          opacity: t,
-                        ),
+                child: RecentsStatsAction(
+                  child: SizedBox(
+                    width: contentWidth,
+                    child: compactRow
+                        ? _CompactStatsRow(
+                            previous: _previousStats,
+                            current: _currentStats,
+                            blend: blend,
+                            opacity: t,
+                          )
+                        : _MinimalStatsGrid(
+                            previous: _previousStats,
+                            current: _currentStats,
+                            blend: blend,
+                            opacity: t,
+                          ),
+                  ),
                 ),
               ),
             );
