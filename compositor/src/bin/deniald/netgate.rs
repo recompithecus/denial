@@ -127,33 +127,79 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
     // SAFETY: getuid has no preconditions.
     let uid = unsafe { libc::getuid() };
     let prefix = format!("/user.slice/user-{uid}.slice/user@{uid}.service/app.slice/");
-    let manager = manager().await.ok();
-    let mut units = if let Some(manager) = &manager {
-        subscribe(manager).await.ok()
-    } else {
-        None
+    // A full zbus signal queue stalls all replies on that connection. Keep
+    // requests on a connection with no subscriptions and drain both unit
+    // streams even while ListUnitsByPatterns or Report is outstanding.
+    let (tx, changes) = async_channel::bounded(1);
+    let signals = async {
+        if let Ok(source) = manager().await {
+            if let Ok((mut created, mut removed)) = subscribe(&source).await {
+                // Close the gap between the first scan and subscription.
+                let _ = tx.try_send(());
+                while let Some(msg) = created.next().race(removed.next()).await {
+                    if let Ok((name, _)) = msg.body().deserialize::<(String, OwnedObjectPath)>()
+                        && (name.ends_with(".scope") || name.ends_with(".service"))
+                    {
+                        let _ = tx.try_send(());
+                    }
+                }
+            }
+        }
+        std::future::pending().await
     };
+    signals
+        .or(publish(bus, owner, rx, scene, uid, &prefix, &changes))
+        .await;
+}
+
+async fn publish(
+    bus: &Connection,
+    owner: &str,
+    rx: &Receiver<Scene>,
+    scene: &mut Scene,
+    uid: u32,
+    prefix: &str,
+    changes: &Receiver<()>,
+) {
+    let queries = manager().await.ok();
+    let manager = manager().await.ok();
     let mut media = match &manager {
         Some(m) => media::Media::new(m.connection()).await.ok(),
         None => None,
     };
     let mut sent: Option<Report> = None;
     let mut warned = false;
+    let mut lookup_warned = false;
+    let root = format!("/sys/fs/cgroup{prefix}");
+    let mut known = Apps::new();
     loop {
         if let Ok(latest) = rx.try_recv() {
             *scene = latest;
         }
-        let apps = scopes(manager.as_ref(), &prefix).await;
+        // A closing window does not end a scope. Retain its identity until
+        // the cgroup goes away, including on a transient manager failure.
+        known.retain(|path, _| Path::new(&root).join(path).is_dir());
+        if let Some(manager) = &queries {
+            match scopes(manager, prefix).await {
+                Ok(apps) => known.extend(apps),
+                Err(error) if !lookup_warned => {
+                    tracing::warn!(%error, "could not list application scopes");
+                    lookup_warned = true;
+                }
+                Err(_) => {}
+            }
+        }
         let own = control_group("self");
         let path = |pid: i32| {
             control_group(pid)
                 .filter(|g| Some(g) != own.as_ref())
-                .and_then(|g| snapshot::relative(&g, &prefix))
+                .and_then(|g| snapshot::relative(&g, prefix))
         };
-        let mut next = snapshot::build(scene, apps, |pid| (path(pid), is_droidloom(pid)));
+        let mut next = snapshot::build(scene, known.clone(), |pid| (path(pid), is_droidloom(pid)));
         if let (Some(media), Some(manager)) = (&mut media, &manager) {
             media.apply(manager.connection(), &mut next, path).await;
         }
+        known = next.apps.clone();
         if sent.as_ref() != Some(&next) {
             match bus
                 .call_method(
@@ -173,16 +219,7 @@ async fn report(bus: &Connection, owner: &str, rx: &Receiver<Scene>, scene: &mut
                 Err(_) => {}
             }
         }
-        let scope = async {
-            if let Some((created, removed)) = &mut units {
-                let msg = created.next().or(removed.next()).await;
-                if msg.is_some() {
-                    return true;
-                }
-            }
-            std::future::pending().await
-        };
-        if !scope
+        if !async { changes.recv().await.is_ok() }
             .or(async {
                 if let Some(media) = &mut media {
                     media.changed().await
@@ -231,25 +268,19 @@ type Unit = (
     OwnedObjectPath,
 );
 
-async fn scopes(manager: Option<&Proxy<'_>>, prefix: &str) -> Apps {
+async fn scopes(manager: &Proxy<'_>, prefix: &str) -> zbus::Result<Apps> {
     let mut apps = Apps::new();
-    let Some(manager) = manager else { return apps };
     let patterns = ["denial-*.scope", "app-flatpak-*.scope"];
     let states: &[&str] = &[];
-    let Ok(units): zbus::Result<Vec<Unit>> = manager
+    let units: Vec<Unit> = manager
         .call("ListUnitsByPatterns", &(states, &patterns[..]))
-        .await
-    else {
-        return apps;
-    };
+        .await?;
     let root = format!("/sys/fs/cgroup{prefix}");
     for (unit, description, ..) in units {
         if unit.starts_with("denial-") {
             // Description retains the exact desktop ID, unlike the escaped
             // unit name. This includes all early-descendant retry scopes.
-            if description.ends_with(".desktop") && Path::new(&root).join(&unit).is_dir() {
-                apps.insert(unit, description);
-            }
+            register(&mut apps, Path::new(&root), unit, description);
         } else if let Some(app) = snapshot::flatpak(&unit) {
             // Flatpak can delegate a sub-slice. Ask for its actual path.
             if let Ok(path) = control_path(manager, &unit).await
@@ -260,7 +291,13 @@ async fn scopes(manager: Option<&Proxy<'_>>, prefix: &str) -> Apps {
             }
         }
     }
-    apps
+    Ok(apps)
+}
+
+fn register(apps: &mut Apps, root: &Path, unit: String, description: String) {
+    if description.ends_with(".desktop") && root.join(&unit).is_dir() {
+        apps.insert(unit, description);
+    }
 }
 
 async fn control_path(manager: &Proxy<'_>, unit: &str) -> zbus::Result<String> {
@@ -274,4 +311,27 @@ async fn control_path(manager: &Proxy<'_>, unit: &str) -> zbus::Result<String> {
     .await?
     .get_property("ControlGroup")
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn running_scope_without_any_window_is_registered_in_background() {
+        let root = std::env::temp_dir().join(format!("denial-netgate-{}", std::process::id()));
+        let unit = "denial-datasaver-probe.scope";
+        std::fs::create_dir_all(root.join(unit)).unwrap();
+        let mut apps = Apps::new();
+        register(
+            &mut apps,
+            &root,
+            unit.into(),
+            "DataSaverProbe.desktop".into(),
+        );
+        let report = snapshot::build(&Scene::default(), apps, |_| unreachable!());
+        std::fs::remove_dir(root.join(unit)).unwrap();
+        std::fs::remove_dir(root).unwrap();
+        assert_eq!(report.apps[unit], "DataSaverProbe.desktop");
+        assert!(report.visible.is_empty());
+    }
 }
