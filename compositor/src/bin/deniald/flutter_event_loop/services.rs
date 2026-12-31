@@ -95,7 +95,6 @@ pub(super) fn start_sensors(
     )?;
     insert_sensor_source(event_loop, light_source, |state, light| {
         state.automatic_brightness.note(light);
-        state.extra_dim.note(light);
     })?;
     insert_sensor_source(event_loop, proximity_source, |state, near| {
         state.call_proximity.note(near);
