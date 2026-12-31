@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/mobile_quick_tile_layout.dart';
+import 'plugin_range_bar.dart';
 import 'plugin_tile_panel_surface.dart';
 import 'quick_settings_tiles.dart';
 import 'shade_dialog_motion.dart';
@@ -17,7 +18,9 @@ QuickSettingsGridItem? pluginQuickTile(
   if (state == null) return null;
   return QuickSettingsGridItem(
     id: tile.id,
-    span: QuickTileSpan.square,
+    span: tile is ShellQuickTileRange
+        ? QuickTileSpan.tall
+        : QuickTileSpan.square,
     // The panel comes out of the tile this context belongs to.
     child: Builder(
       key: ValueKey(tile.id),
@@ -30,14 +33,15 @@ QuickSettingsGridItem? pluginQuickTile(
               context,
               keyName: 'plugin-tile-panel:${tile.id}',
               debugLabel: 'Panel of ${tile.id}',
-              builder: (_, handle) => PluginTilePanelSurface(
-                panel: panel,
-                onClose: handle.close,
-              ),
+              builder: (_, handle) =>
+                  PluginTilePanelSurface(panel: panel, onClose: handle.close),
             );
           },
           _ => null,
         };
+        if (tile case final ShellQuickTileRange range) {
+          return pluginRangeBar(range, state, onLongPress);
+        }
         return QuickTile(
           icon: state.icon,
           title: state.title,

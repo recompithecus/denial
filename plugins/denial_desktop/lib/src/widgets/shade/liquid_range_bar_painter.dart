@@ -9,6 +9,7 @@ class _LiquidBarPainter extends CustomPainter {
     required this.iconSize,
     required this.textDirection,
     this.belowIcon,
+    this.steps,
     this.readout,
   }) : super(repaint: motion);
 
@@ -21,6 +22,7 @@ class _LiquidBarPainter extends CustomPainter {
 
   /// The icon below the bar's stop, in place of [icon].
   final IconData? belowIcon;
+  final LiquidBarSteps? steps;
   final String Function(double value)? readout;
 
   /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
@@ -38,7 +40,15 @@ class _LiquidBarPainter extends CustomPainter {
     final bulge = motion.surface;
     final calm = bulge.abs() < 1e-3;
     final fillY = size.height * (1 - level);
-    Path? fillPath = _paintTrack(canvas, shape, size, level, bulge, calm, fillY);
+    Path? fillPath = _paintTrack(
+      canvas,
+      shape,
+      size,
+      level,
+      bulge,
+      calm,
+      fillY,
+    );
 
     // The glyph, the stop's notches and, under the finger, the number: in
     // ink over the track and in the fill's ink where the liquid covers them.
@@ -139,6 +149,10 @@ class _LiquidBarPainter extends CustomPainter {
       );
     }
 
+    if (steps case final stops?) {
+      _ticks(canvas, shape, stops, paintSplit);
+    }
+
     if (grabbed > 0.02) {
       // Quantize fade alpha to keep the glyph cache bounded while avoiding
       // saveLayer-overlap direct-draw fallbacks.
@@ -147,7 +161,7 @@ class _LiquidBarPainter extends CustomPainter {
           : (grabbed * 16).round().clamp(1, 16) / 16.0;
       TextPainter label(Color ink) => _text(
         number,
-        14,
+        steps == null ? 14 : 18,
         alpha >= 1.0 ? ink : ink.withValues(alpha: ink.a * alpha),
       );
       final height = label(colors.ink).height;
@@ -246,6 +260,40 @@ class _LiquidBarPainter extends CustomPainter {
     canvas.restore();
   }
 
+  void _ticks(
+    Canvas canvas,
+    RRect shape,
+    LiquidBarSteps stops,
+    void Function(double, double, void Function(Color, {required bool onFill}))
+    split,
+  ) {
+    canvas.save();
+    canvas.clipRRect(shape);
+    final selected = motion.target == 0 ? null : stops.index(motion.target);
+    for (var i = 0; i < stops.count; i++) {
+      final end = i == stops.count - 1;
+      final y = end ? 4.0 : shape.height * (1 - stops.fill(i));
+      final hit = selected == i;
+      final length = hit ? 14.0 : (end ? 10.0 : 6.0);
+      split(y - 1, y + 1, (ink, {required onFill}) {
+        final paint = Paint()
+          ..color = hit ? ink : ink.withValues(alpha: ink.a * 0.35)
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round;
+        final left = end ? (shape.width - length) / 2 : 0.0;
+        canvas.drawLine(Offset(left, y), Offset(left + length, y), paint);
+        if (!end) {
+          canvas.drawLine(
+            Offset(shape.width - length, y),
+            Offset(shape.width, y),
+            paint,
+          );
+        }
+      });
+    }
+    canvas.restore();
+  }
+
   /// Short marks on both edges at the stop, [y] from the top. They lengthen
   /// and brighten as the finger pulls on the stop.
   void _notches(Canvas canvas, RRect shape, double y, Color ink, bool onFill) {
@@ -303,6 +351,7 @@ class _LiquidBarPainter extends CustomPainter {
       oldDelegate.radius != radius ||
       oldDelegate.icon != icon ||
       oldDelegate.belowIcon != belowIcon ||
+      oldDelegate.steps?.count != steps?.count ||
       oldDelegate.readout != readout ||
       oldDelegate.iconSize != iconSize ||
       oldDelegate.textDirection != textDirection;
