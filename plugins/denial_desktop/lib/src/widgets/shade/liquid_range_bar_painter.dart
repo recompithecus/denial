@@ -38,42 +38,7 @@ class _LiquidBarPainter extends CustomPainter {
     final bulge = motion.surface;
     final calm = bulge.abs() < 1e-3;
     final fillY = size.height * (1 - level);
-    Path? fillPath;
-
-    if (calm && level >= 1) {
-      canvas.drawRRect(shape, Paint()..color = colors.fill);
-    } else {
-      canvas.drawRRect(shape, Paint()..color = colors.track);
-      if (calm) {
-        if (level > 0) {
-          canvas.save();
-          canvas.clipRRect(shape);
-          canvas.drawRect(
-            Rect.fromLTRB(0, fillY, size.width, size.height),
-            Paint()..color = colors.fill,
-          );
-          canvas.restore();
-        }
-      } else if (level > 0 || bulge.abs() > 0.5) {
-        fillPath = liquidFillPath(
-          size,
-          level: level,
-          bulge: bulge,
-          time: motion.time,
-        );
-        canvas.save();
-        canvas.clipRRect(shape);
-        canvas.drawPath(fillPath, Paint()..color = colors.fill);
-        canvas.restore();
-      }
-    }
-    canvas.drawRRect(
-      shape.deflate(0.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = colors.rim,
-    );
+    Path? fillPath = _paintTrack(canvas, shape, size, level, bulge, calm, fillY);
 
     // The glyph, the stop's notches and, under the finger, the number: in
     // ink over the track and in the fill's ink where the liquid covers them.
@@ -197,6 +162,54 @@ class _LiquidBarPainter extends CustomPainter {
         );
       });
     }
+  }
+
+  Path? _paintTrack(
+    Canvas canvas,
+    RRect shape,
+    Size size,
+    double level,
+    double bulge,
+    bool calm,
+    double fillY,
+  ) {
+    Path? fillPath;
+
+    if (calm && level >= 1) {
+      canvas.drawRRect(shape, Paint()..color = colors.fill);
+    } else {
+      canvas.drawRRect(shape, Paint()..color = colors.track);
+      if (calm) {
+        if (level > 0) {
+          canvas.save();
+          canvas.clipRRect(shape);
+          canvas.drawRect(
+            Rect.fromLTRB(0, fillY, size.width, size.height),
+            Paint()..color = colors.fill,
+          );
+          canvas.restore();
+        }
+      } else if (level > 0 || bulge.abs() > 0.5) {
+        fillPath = liquidFillPath(
+          size,
+          level: level,
+          bulge: bulge,
+          time: motion.time,
+        );
+        canvas.save();
+        canvas.clipRRect(shape);
+        canvas.drawPath(fillPath, Paint()..color = colors.fill);
+        canvas.restore();
+      }
+    }
+    canvas.drawRRect(
+      shape.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = colors.rim,
+    );
+    return fillPath;
   }
 
   void _glyph(
