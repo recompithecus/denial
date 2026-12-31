@@ -6,6 +6,12 @@ library;
 export 'src/platform/bridge/input_deck_client.dart' show InputDeckSnapshot;
 export 'src/platform/bridge/input_method_panel_client.dart'
     show DenialInputMethod, DenialInputMethodPanel;
+export 'src/platform/bridge/plugin_pages_client.dart'
+    show
+        DenialPluginPageEvent,
+        DenialPluginPageOutcome,
+        DenialPluginPagePress,
+        DenialPluginPagesRead;
 
 export 'src/platform/authentication_protocol.dart'
     show AuthenticationPromptStyle;
