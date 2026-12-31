@@ -10,6 +10,8 @@ mod gpu_timing;
 mod output_projection;
 #[path = "renderer/rotation_layers.rs"]
 mod rotation_layers;
+#[path = "renderer/status_texel.rs"]
+mod status_texel;
 #[path = "renderer/texture.rs"]
 mod texture;
 
