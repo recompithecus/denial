@@ -5,7 +5,8 @@ import 'package:denial_desktop/src/state/status_bar_height.dart';
 
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, visibleForTesting;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -292,7 +293,7 @@ Color _statusForeground(BuildContext context, WidgetRef ref) {
   );
   return forceWhiteForeground
       ? ShellMediaColors.contrastLight
-      : _statusForegroundFor(context.shellColors, statusColorArgb);
+      : statusForegroundFor(context.shellColors, statusColorArgb);
 }
 
 /// The status color blends into the panel text as the shade opens.
@@ -1296,7 +1297,11 @@ class _StatusCluster extends LiveGatedConsumerWidget {
   }
 }
 
-Color _statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
+/// The ink over a window whose colour under the bar is [statusColorArgb]: the
+/// one with the higher contrast, as for a backdrop sample. The theme's text
+/// without a window or before its colour is known.
+@visibleForTesting
+Color statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
   if (statusColorArgb == null) {
     return colors.textPrimary;
   }
@@ -1305,7 +1310,10 @@ Color _statusForegroundFor(ShellColorScheme colors, int? statusColorArgb) {
     Color(statusColorArgb),
     colors.background,
   );
-  return background.computeLuminance() > 0.52
-      ? ShellMediaColors.darkness
-      : ShellMediaColors.contrastLight;
+  final luminance = background.computeLuminance();
+  double contrast(Color ink) =>
+      BackdropSample.contrastRatio(ink.computeLuminance(), luminance);
+  const light = ShellMediaColors.contrastLight;
+  const dark = ShellMediaColors.darkness;
+  return contrast(dark) > contrast(light) ? dark : light;
 }

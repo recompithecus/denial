@@ -940,6 +940,9 @@ pub struct WindowDescription {
     pub wants_attention: bool,
     /// Non-zero when this mobile window belongs to a compositor split group.
     pub split_group_id: u64,
+    /// Straight ARGB of the window under the phone's status bar, for the bar's
+    /// ink where Denial takes no backdrop samples (`status_ink.rs`).
+    pub status_color: Option<u32>,
 }
 
 /// One internal seam between two subtrees of a mobile split group.
@@ -1630,4 +1633,4 @@ fn resolve_system_bar(
 
 #[cfg(test)]
 #[path = "wire/tests.rs"]
-mod tests;
+pub(crate) mod tests;
