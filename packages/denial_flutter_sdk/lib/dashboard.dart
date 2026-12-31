@@ -29,6 +29,20 @@ abstract interface class ShellQuickTile {
   void activate(WidgetRef ref);
 }
 
+/// A [ShellQuickTile] can also implement this to show a tall stepped slider.
+/// Taps and drags select a step instead of calling [ShellQuickTile.activate].
+/// A long press still opens the [ShellQuickTilePanel], if supplied.
+abstract interface class ShellQuickTileRange {
+  /// The zero-based step, or null while loading.
+  int? watchStep(WidgetRef ref);
+
+  /// The positive number of steps. The first fills 1 / stepCount of the bar.
+  int get stepCount;
+
+  /// Select a zero-based step below [stepCount].
+  void setStep(WidgetRef ref, int step);
+}
+
 /// A panel of its own for a [ShellQuickTile], which a long press on the tile
 /// opens. The tile's class implements both; without this a long press does
 /// nothing.
