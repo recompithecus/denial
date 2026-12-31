@@ -166,6 +166,37 @@ impl FlutterRuntime {
         self.wire.take_settings_pages()
     }
 
+    pub fn take_plugin_page_answer(&mut self) -> Option<crate::plugin_pages::PluginPageAnswer> {
+        self.wire.take_plugin_page_answer()
+    }
+
+    /// Tells the shell that Settings reads the plugins' pages.
+    pub fn send_plugin_pages_read(&mut self) -> Result<(), Box<dyn Error>> {
+        let message = self.wire.encode_plugin_pages_read()?;
+        self.host
+            .as_ref()
+            .expect("active runtime")
+            .engine()
+            .send_platform_message(wire::TO_FLUTTER_CHANNEL, message)?;
+        Ok(())
+    }
+
+    /// Hands the shell a button pressed on a plugin's page; it answers under
+    /// `request_id`.
+    pub fn send_plugin_page_press(
+        &mut self,
+        request_id: u64,
+        press: &crate::plugin_pages::PluginPagePress,
+    ) -> Result<(), Box<dyn Error>> {
+        let message = self.wire.encode_plugin_page_press(request_id, press)?;
+        self.host
+            .as_ref()
+            .expect("active runtime")
+            .engine()
+            .send_platform_message(wire::TO_FLUTTER_CHANNEL, message)?;
+        Ok(())
+    }
+
     pub fn take_window_rules(&mut self) -> Option<Vec<crate::wayland_frontend::WindowRule>> {
         self.wire.take_window_rules()
     }
