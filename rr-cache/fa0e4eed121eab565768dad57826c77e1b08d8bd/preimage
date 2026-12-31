@@ -1,0 +1,145 @@
+.TH DENIAL-PORTAL 1 "August 2026" "Denial" "User Commands"
+.SH NAME
+denial-portal \- serve Denial's desktop portal backend
+.SH SYNOPSIS
+.B denial-portal
+.RB [ \-\-dialog
+.IR PROGRAM ]
+<<<<<<<
+.RB [ \-\-denial\-files ]
+=======
+.br
+.B denial-portal \-\-choose\-source
+>>>>>>>
+.SH DESCRIPTION
+.B denial-portal
+is the D-Bus-activated backend for
+.BR org.freedesktop.impl.portal.Settings ,
+.BR org.freedesktop.impl.portal.Access ,
+.BR org.freedesktop.impl.portal.AppChooser ,
+.BR org.freedesktop.impl.portal.FileChooser ,
+.BR org.freedesktop.impl.portal.RemoteDesktop ,
+.B org.freedesktop.impl.portal.ScreenCast
+and
+.BR org.freedesktop.impl.portal.Inhibit ,
+and the owner of
+.B org.freedesktop.ScreenSaver
+when no other program holds it. Inhibitors from either interface keep
+Denial's screen on, or hold automatic sleep off, until the app releases them
+or leaves the bus.
+For Settings, it publishes Denial's committed
+.B org.freedesktop.appearance/color-scheme
+preference and resolved
+.B org.freedesktop.appearance/accent-color
+to the XDG desktop portal frontend.
+.PP
+The process connects to
+.BR deniald (1)
+over a private same-user Unix seqpacket socket and receives a complete,
+revisioned appearance snapshot before claiming its D-Bus name. It does not
+read or write Denial's settings file. Stale snapshots are ignored and
+.B SettingChanged
+is emitted only when the public portal value changes.
+.PP
+For Access, it shows each permission question in Denial's dialog and returns
+the user's answer to the caller, which keeps it.
+.PP
+For AppChooser, it asks in the same dialog which app opens a link or file,
+once or always; always also makes the app the default in
+.IR mimeapps.list .
+.PP
+For FileChooser, the same dialog picks the files or the folder an app opens,
+the file it saves, or the folder it saves several files into, and returns
+them as
+.B file://
+URIs. The dialog never writes a file; the app does.
+.PP
+For RemoteDesktop, it offers input only. Start asks the user in the same
+dialog, unless they let the app back in earlier; ConnectToEIS then asks
+.BR deniald (1)
+for an EIS (libei) connection limited to the keyboard and pointer the user
+allowed, and closing the session ends it.
+.PP
+For ScreenCast, it asks which screens and windows an app may record, or finds
+again what the user let the app record earlier, and has
+.B xdg-desktop-portal-wlr
+make a stream of each.
+.PP
+This program is an internal session component. It is normally started by user
+D-Bus activation or
+.BR denial-portal.service ;
+interactive invocation is not required.
+.SH OPTIONS
+.TP
+.BI \-\-dialog " PROGRAM"
+The program the dialogs start as: Access and RemoteDesktop with
+.BR \-\-access ,
+AppChooser with
+.BR \-\-app\-chooser ,
+FileChooser with
+.B \-\-file\-chooser
+and ScreenCast with
+.BR \-\-screen\-share :
+Denial's Polkit agent. The default is
+.IR /usr/lib/denial-apps/polkit .
+.TP
+<<<<<<<
+.B \-\-choose\-source
+Ask the running portal which of the sources on standard input to share, and
+write it to standard output.
+.B xdg-desktop-portal-wlr
+starts this as its
+.IR chooser_cmd .
+=======
+.B \-\-denial\-files
+Serve the second backend,
+.BR org.freedesktop.impl.portal.desktop.denial-files ,
+instead: FileChooser alone, without
+.BR deniald (1),
+starting the dialog with
+.B \-\-denial\-files
+for the Denial Files picker. xdg-desktop-portal uses it when the
+.B FileChooser
+line of a
+.BR portals.conf (5)
+names
+.BR denial-files .
+It runs until its session stops it.
+>>>>>>>
+.SH FILES
+.TP
+.I /etc/xdg/xdg-desktop-portal-wlr/Denial
+Has
+.B xdg-desktop-portal-wlr
+ask this program for the source.
+.TP
+.I $XDG_RUNTIME_DIR/denial/portal.sock
+Mode-0600 private state channel owned by the compositor.
+.TP
+.I $XDG_STATE_HOME/denial/accent-color-v1
+Last resolved accent, atomically maintained by the portal IPC worker.
+.TP
+.I /usr/share/xdg-desktop-portal/portals/denial.portal
+Portal backend descriptor.
+.TP
+.I /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial.service
+User D-Bus activation metadata.
+.TP
+.I /usr/share/xdg-desktop-portal/portals/denial-files.portal
+The denial-files backend's descriptor: FileChooser only, no UseIn.
+.TP
+.I /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.denial-files.service
+Its user D-Bus activation metadata.
+.TP
+.I /usr/lib/systemd/user/denial-files-portal.service
+Its systemd user unit.
+.TP
+.I /usr/lib/systemd/user/denial-portal.service
+Optional systemd user unit, bound to Denial's graphical-session target.
+.SH EXIT STATUS
+Zero indicates that the compositor ended the private connection normally.
+Connection, protocol, or D-Bus failures return nonzero.
+.SH SEE ALSO
+.BR deniald (1),
+.BR denial-session (1),
+.BR xdg-desktop-portal (1)
