@@ -76,3 +76,38 @@ impl WaylandFrontend {
         &self.loop_handle
     }
 }
+
+impl WaylandFrontend {
+    pub(crate) fn apps_changed(&self) -> bool {
+        // Read before charge_hold consumes the same visibility changes.
+        self.charge_hold_dirty
+    }
+
+    pub(crate) fn app_overlay(&self) -> bool {
+        self.shell_keyboard_focus.is_some() || self.text_input.shell_captures_keyboard()
+    }
+
+    pub(crate) fn app_scene(&self, active: bool) -> crate::netgate::Scene {
+        use crate::netgate::{Scene, Window};
+        let windows = self
+            .space
+            .elements()
+            .filter_map(|window| {
+                let root = self.window_root_surface(window)?;
+                let id = self.surface_id(&root)?;
+                Some(Window {
+                    id,
+                    pid: self.window_pid(window),
+                    app: ManagedWindow::new(window)?
+                        .identity()
+                        .map(|identity| identity.app_id().to_owned())
+                        .unwrap_or_default(),
+                    visible: !self.window_covered(window)
+                        && !self.window_is_minimized(id)
+                        && self.window_expects_sample(id),
+                })
+            })
+            .collect();
+        Scene { active, windows }
+    }
+}
