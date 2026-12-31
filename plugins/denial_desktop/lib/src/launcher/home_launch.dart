@@ -68,6 +68,8 @@ Future<void> _launchDesktop(
         )
       : null;
   if (onDesk != null) {
+    // Moving a window skips the launch transition that closes recents.
+    shell.closeOverview();
     shell.sendToPhone(onDesk);
     return;
   }
