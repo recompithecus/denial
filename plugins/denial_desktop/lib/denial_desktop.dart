@@ -9,6 +9,7 @@ import 'package:denial_flutter_sdk/application.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:denial_flutter_sdk/theme_engine.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
+import 'package:denial_flutter_sdk/brightness.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
@@ -28,6 +29,7 @@ class ReferenceDesktop implements ShellApplication {
     this.surfaces = const [],
     this.workAreas = const [],
     this.launcher,
+    this.brightnessMapping,
     this.actions = const [],
     this.launcherSources = const [],
     this.dashboardCards = const [],
@@ -44,6 +46,7 @@ class ReferenceDesktop implements ShellApplication {
   final List<ShellSurface> surfaces;
   final List<ShellWorkArea> workAreas;
   final ShellLauncher? launcher;
+  final ShellBrightnessMapping? brightnessMapping;
   final List<ShellAction> actions;
   final List<ShellLauncherSource> launcherSources;
   final List<ShellDashboardCard> dashboardCards;
@@ -85,6 +88,7 @@ class ReferenceDesktop implements ShellApplication {
       desktopSurfaces: surfaces,
       desktopWorkAreas: workAreas,
       desktopLauncher: launcher,
+      brightnessMapping: brightnessMapping,
       actions: actions,
       launcherSources: launcherSources,
       dashboardCards: dashboardCards,

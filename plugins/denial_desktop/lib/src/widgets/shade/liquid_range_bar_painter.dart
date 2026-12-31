@@ -8,6 +8,8 @@ class _LiquidBarPainter extends CustomPainter {
     required this.icon,
     required this.iconSize,
     required this.textDirection,
+    this.belowIcon,
+    this.readout,
   }) : super(repaint: motion);
 
   final _LiquidBarMotion motion;
@@ -16,6 +18,10 @@ class _LiquidBarPainter extends CustomPainter {
   final IconData icon;
   final double iconSize;
   final TextDirection textDirection;
+
+  /// The icon below the bar's stop, in place of [icon].
+  final IconData? belowIcon;
+  final String Function(double value)? readout;
 
   /// Laid-out glyphs by text, size and base ink; fades modulate opacity at
   /// paint time so they do not thrash this cache.
@@ -69,15 +75,14 @@ class _LiquidBarPainter extends CustomPainter {
         ..color = colors.rim,
     );
 
-    // The glyph and, under the finger, the number: in ink over the track
-    // and in the fill's ink where the liquid covers them.
+    // The glyph, the stop's notches and, under the finger, the number: in
+    // ink over the track and in the fill's ink where the liquid covers them.
     final grabbed = motion.grabbed.clamp(0.0, 1.0);
-    final glyph = String.fromCharCode(icon.codePoint);
     final iconCentre = Offset(
       size.width / 2,
       size.height - math.max(22.0, 5 + iconSize / 2),
     );
-    final number = '${(level * 100).round()}';
+    final number = readout?.call(level) ?? '${(level * 100).round()}';
     final numberCentre = Offset(size.width / 2, 22);
 
     // Convex hull bound of the liquid surface curve: outside [waveMinY, waveMaxY]
@@ -87,30 +92,28 @@ class _LiquidBarPainter extends CustomPainter {
     final waveMaxY = fillY + wavePad;
 
     Path? dryPath;
+    // Draws what lies between [top] and [bottom] in each ink where it shows.
     void paintSplit(
-      TextPainter dryPainter,
-      TextPainter wetPainter,
-      Offset topLeft,
-      double height,
+      double top,
+      double bottom,
+      void Function(Color ink, {required bool onFill}) draw,
     ) {
-      final top = topLeft.dy;
-      final bottom = top + height;
       if (bottom <= waveMinY) {
-        dryPainter.paint(canvas, topLeft);
+        draw(colors.ink, onFill: false);
         return;
       }
       if (top >= waveMaxY) {
-        wetPainter.paint(canvas, topLeft);
+        draw(colors.inkOnFill, onFill: true);
         return;
       }
       if (calm) {
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(0, 0, size.width, fillY));
-        dryPainter.paint(canvas, topLeft);
+        draw(colors.ink, onFill: false);
         canvas.restore();
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(0, fillY, size.width, size.height));
-        wetPainter.paint(canvas, topLeft);
+        draw(colors.inkOnFill, onFill: true);
         canvas.restore();
         return;
       }
@@ -126,22 +129,50 @@ class _LiquidBarPainter extends CustomPainter {
         ..addPath(fill, Offset.zero);
       canvas.save();
       canvas.clipPath(dryPath!);
-      dryPainter.paint(canvas, topLeft);
+      draw(colors.ink, onFill: false);
       canvas.restore();
       canvas.save();
       canvas.clipPath(fill);
-      wetPainter.paint(canvas, topLeft);
+      draw(colors.inkOnFill, onFill: true);
       canvas.restore();
     }
 
-    final iconDry = _text(glyph, iconSize, colors.ink, icon: icon);
-    final iconWet = _text(glyph, iconSize, colors.inkOnFill, icon: icon);
-    paintSplit(
-      iconDry,
-      iconWet,
-      iconCentre - Offset(iconDry.width, iconDry.height) / 2,
-      iconDry.height,
-    );
+    final below = belowIcon == null ? 0.0 : motion.below;
+    final iconHeight = _text(
+      String.fromCharCode(icon.codePoint),
+      iconSize,
+      colors.ink,
+      icon: icon,
+    ).height;
+    paintSplit(iconCentre.dy - iconHeight / 2, iconCentre.dy + iconHeight / 2, (
+      ink, {
+      required onFill,
+    }) {
+      // Below the stop the icon turns: the sun shrinks away as the moon,
+      // drawn a little smaller to match its weight, grows in.
+      _glyph(canvas, icon, iconSize, ink, iconCentre, 1 - below, 1 - below / 4);
+      if (belowIcon case final moon? when below > 0) {
+        _glyph(
+          canvas,
+          moon,
+          iconSize * 0.95,
+          ink,
+          iconCentre,
+          below,
+          0.75 + below / 4,
+        );
+      }
+    });
+
+    if (motion.detent case final stop?) {
+      final y = size.height * (1 - stop);
+      // Half of the widest mark ([_notches]).
+      paintSplit(
+        y - 1.25,
+        y + 1.25,
+        (ink, {required onFill}) => _notches(canvas, shape, y, ink, onFill),
+      );
+    }
 
     if (grabbed > 0.02) {
       // Quantize fade alpha to keep the glyph cache bounded while avoiding
@@ -149,17 +180,78 @@ class _LiquidBarPainter extends CustomPainter {
       final alpha = grabbed >= 1
           ? 1.0
           : (grabbed * 16).round().clamp(1, 16) / 16.0;
-      Color fade(Color ink) =>
-          alpha >= 1.0 ? ink : ink.withValues(alpha: ink.a * alpha);
-      final labelDry = _text(number, 14, fade(colors.ink));
-      final labelWet = _text(number, 14, fade(colors.inkOnFill));
-      paintSplit(
-        labelDry,
-        labelWet,
-        numberCentre - Offset(labelDry.width, labelDry.height) / 2,
-        labelDry.height,
+      TextPainter label(Color ink) => _text(
+        number,
+        14,
+        alpha >= 1.0 ? ink : ink.withValues(alpha: ink.a * alpha),
       );
+      final height = label(colors.ink).height;
+      paintSplit(numberCentre.dy - height / 2, numberCentre.dy + height / 2, (
+        ink, {
+        required onFill,
+      }) {
+        final painter = label(ink);
+        painter.paint(
+          canvas,
+          numberCentre - Offset(painter.width, painter.height) / 2,
+        );
+      });
     }
+  }
+
+  void _glyph(
+    Canvas canvas,
+    IconData icon,
+    double size,
+    Color ink,
+    Offset centre,
+    double opacity,
+    double scale,
+  ) {
+    if (opacity <= 0.01) return;
+    final painter = _text(
+      String.fromCharCode(icon.codePoint),
+      size,
+      ink,
+      icon: icon,
+    );
+    final offset = centre - Offset(painter.width, painter.height) / 2;
+    if (opacity >= 1 && scale == 1) {
+      painter.paint(canvas, offset);
+      return;
+    }
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    canvas.scale(scale);
+    canvas.translate(-centre.dx, -centre.dy);
+    canvas.saveLayer(
+      (offset & painter.size).inflate(2),
+      Paint()..color = Color.fromRGBO(0, 0, 0, opacity),
+    );
+    painter.paint(canvas, offset);
+    canvas.restore();
+    canvas.restore();
+  }
+
+  /// Short marks on both edges at the stop, [y] from the top. They lengthen
+  /// and brighten as the finger pulls on the stop.
+  void _notches(Canvas canvas, RRect shape, double y, Color ink, bool onFill) {
+    final tension = motion.tension;
+    final alpha = (0.42 + 0.58 * tension) * (onFill ? 0.75 : 1);
+    final length = 6 + 3 * tension;
+    final paint = Paint()
+      ..color = ink.withValues(alpha: ink.a * alpha)
+      ..strokeWidth = 1.5 + tension
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.clipRRect(shape);
+    canvas.drawLine(Offset(0, y), Offset(length, y), paint);
+    canvas.drawLine(
+      Offset(shape.width - length, y),
+      Offset(shape.width, y),
+      paint,
+    );
+    canvas.restore();
   }
 
   TextPainter _text(String text, double size, Color color, {IconData? icon}) {
@@ -197,6 +289,8 @@ class _LiquidBarPainter extends CustomPainter {
       oldDelegate.colors != colors ||
       oldDelegate.radius != radius ||
       oldDelegate.icon != icon ||
+      oldDelegate.belowIcon != belowIcon ||
+      oldDelegate.readout != readout ||
       oldDelegate.iconSize != iconSize ||
       oldDelegate.textDirection != textDirection;
 }

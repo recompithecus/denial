@@ -2,6 +2,7 @@ import 'package:denial_flutter_sdk/actions.dart';
 import 'package:denial_flutter_sdk/surfaces.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/status_bar.dart';
+import 'package:denial_flutter_sdk/brightness.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/lock_screen.dart';
 import 'package:denial_flutter_sdk/pets.dart';
@@ -41,6 +42,7 @@ class DenialShellApp extends StatelessWidget {
     this.desktopSurfaces = const [],
     this.desktopWorkAreas = const [],
     this.desktopLauncher,
+    this.brightnessMapping,
     this.actions = const [],
     this.launcherSources = const [],
     this.dashboardCards = const [],
@@ -59,6 +61,7 @@ class DenialShellApp extends StatelessWidget {
   final List<ShellSurface> desktopSurfaces;
   final List<ShellWorkArea> desktopWorkAreas;
   final ShellLauncher? desktopLauncher;
+  final ShellBrightnessMapping? brightnessMapping;
   final List<ShellAction> actions;
   final List<ShellLauncherSource> launcherSources;
   final List<ShellDashboardCard> dashboardCards;
@@ -78,6 +81,7 @@ class DenialShellApp extends StatelessWidget {
       overrides: [
         desktopSurfacesProvider.overrideWithValue(desktopSurfaces),
         desktopLauncherProvider.overrideWithValue(desktopLauncher),
+        brightnessMappingProvider.overrideWithValue(brightnessMapping),
         desktopActionsProvider.overrideWithValue(actions),
         launcherSourcesProvider.overrideWithValue(launcherSources),
         dashboardCardsProvider.overrideWithValue(dashboardCards),
