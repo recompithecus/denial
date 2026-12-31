@@ -1487,15 +1487,6 @@ impl SettingsManager {
             .unwrap_or(true)
     }
 
-    /// Whether the built-in panel's brightness follows the light around it.
-    pub(super) fn automatic_brightness(&self) -> bool {
-        self.document
-            .get("display")
-            .and_then(|display| display.get("automaticBrightness"))
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-    }
-
     /// Night light (`display.nightLight`): off by default.
     pub(super) fn night_light(&self) -> super::night_light::NightLightSettings {
         super::night_light::NightLightSettings::from_document(
@@ -3423,6 +3414,9 @@ fn render_document(document: &Map<String, Value>) -> Result<Vec<u8>, SettingsErr
     }
     Ok(bytes)
 }
+
+#[path = "settings/brightness.rs"]
+mod brightness;
 
 #[path = "settings/system_defaults.rs"]
 mod system_defaults;
