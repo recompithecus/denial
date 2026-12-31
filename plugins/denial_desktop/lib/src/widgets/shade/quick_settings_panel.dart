@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/dashboard.dart' show ShellQuickTileRange;
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 
@@ -1255,7 +1256,9 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         addItem(
           QuickSettingsGridItem(
             id: tile.id,
-            span: QuickTileSpan.square,
+            span: tile is ShellQuickTileRange
+                ? QuickTileSpan.tall
+                : QuickTileSpan.square,
             child: pluginQuickTile(tile, state, ref),
           ),
         );

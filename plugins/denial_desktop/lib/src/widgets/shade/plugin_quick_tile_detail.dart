@@ -9,29 +9,57 @@ import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
 import '../connectivity/mobile_connection_dialog.dart';
+import 'plugin_range_bar.dart';
+import 'plugin_tile_panel_surface.dart';
 import 'quick_settings_tiles.dart';
+import 'shade_dialog_motion.dart';
 
-/// A plugin's tile in quick settings. A tap calls [ShellQuickTile.activate];
-/// a tile that is also a [ShellQuickTileDetail] opens its panel on a long
-/// press.
-QuickTile pluginQuickTile(
+/// A plugin can supply a custom panel or use the original row-based detail.
+Widget pluginQuickTile(
   ShellQuickTile tile,
   QuickTileState state,
   WidgetRef ref,
-) => QuickTile(
-  key: ValueKey(tile.id),
-  icon: state.icon,
-  title: state.title,
-  subtitle: state.subtitle,
-  active: state.active,
-  enabled: state.enabled,
-  busy: state.busy,
-  tint: state.tint,
-  onTap: () => tile.activate(ref),
-  onLongPress: tile is ShellQuickTileDetail
+) {
+  final bar = switch (tile) {
+    final ShellQuickTileRange range => range,
+    _ => null,
+  };
+  final detail = tile is ShellQuickTileDetail
       ? () => openPluginQuickTileDetail(ref, tile)
-      : null,
-);
+      : null;
+  Widget control(VoidCallback? hold) => bar != null
+      ? pluginRangeBar(bar, state, hold)
+      : QuickTile(
+          key: ValueKey(tile.id),
+          icon: state.icon,
+          title: state.title,
+          subtitle: state.subtitle,
+          active: state.active,
+          enabled: state.enabled,
+          busy: state.busy,
+          tint: state.tint,
+          onTap: () => tile.activate(ref),
+          onLongPress: hold,
+        );
+
+  if (tile case final ShellQuickTilePanel panel) {
+    return Builder(
+      key: ValueKey(tile.id),
+      builder: (context) => control(() {
+        ref.read(hapticsServiceProvider).heavyClick();
+        showShadeDialog(
+          ref,
+          context,
+          keyName: 'plugin-tile-panel:${tile.id}',
+          debugLabel: 'Panel of ${tile.id}',
+          builder: (_, handle) =>
+              PluginTilePanelSurface(panel: panel, onClose: handle.close),
+        );
+      }),
+    );
+  }
+  return control(detail);
+}
 
 /// Opens [tile]'s panel over the shade, once: a second long press while it
 /// is open keeps the one there.
