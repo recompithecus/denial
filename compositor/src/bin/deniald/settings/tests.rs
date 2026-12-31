@@ -2060,6 +2060,22 @@ fn an_old_spelling_in_the_user_file_wins_over_a_default() {
 }
 
 #[test]
+fn extra_dim_is_off_unless_the_document_turns_it_on() {
+    let temporary = TemporaryDirectory::new("settings-extra-dim");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    for (document, on) in [
+        (&br#"{"version":29}"#[..], false),
+        (br#"{"version":29,"appearance":{"extraDim":"on"}}"#, false),
+        (br#"{"version":29,"appearance":{"extraDim":true}}"#, true),
+    ] {
+        fs::write(&path, document).unwrap();
+        let manager = SettingsManager::load_path(path.clone()).unwrap();
+        assert_eq!(manager.extra_dim(), on);
+    }
+}
+
+#[test]
 fn tones_survive_shell_updates_native_saves_and_a_restart() {
     let temporary = TemporaryDirectory::new("settings-tones");
     let (mut manager, _) = defaults_manager(&temporary, serde_json::json!({}), None);
