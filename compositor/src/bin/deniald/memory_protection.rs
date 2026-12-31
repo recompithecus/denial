@@ -199,7 +199,7 @@ fn move_early_descendants(
     result
 }
 
-fn control_group(process: impl std::fmt::Display) -> Option<String> {
+pub(super) fn control_group(process: impl std::fmt::Display) -> Option<String> {
     let contents = fs::read_to_string(format!("/proc/{process}/cgroup")).ok()?;
     contents
         .lines()
