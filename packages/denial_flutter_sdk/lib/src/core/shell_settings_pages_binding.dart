@@ -123,6 +123,12 @@ class _ShellSettingsPagesBindingState
         _running.remove(press.pressId);
       }),
     );
+    // Settings reads the page as soon as it has the answer. What the press
+    // changed is published with the next frame, so that goes first.
+    if (WidgetsBinding.instance.hasScheduledFrame) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
     _bridge.answerPluginPagePress(press.requestId, switch (answer.outcome) {
       SettingsPressOutcome.done => DenialPluginPageOutcome.done,
       SettingsPressOutcome.refused => DenialPluginPageOutcome.refused,

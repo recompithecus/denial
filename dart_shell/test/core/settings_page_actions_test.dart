@@ -129,6 +129,44 @@ final class _QuietPage implements ShellSettingsPage {
   List<SettingsRow> rows(BuildContext context) => const [];
 }
 
+final class _On extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void turn() => state = !state;
+}
+
+final _on = NotifierProvider<_On, bool>(_On.new);
+
+/// A page whose one switch a press turns.
+final class _SwitchPage
+    implements
+        ShellSettingsPage,
+        ShellLiveSettingsPage,
+        ShellSettingsPageActions {
+  const _SwitchPage();
+
+  @override
+  String get id => 'test.switch';
+
+  @override
+  String title(BuildContext context) => 'Switch';
+
+  @override
+  List<SettingsEntry> rows(BuildContext context) => const [];
+
+  @override
+  List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref) => [
+    SettingsSwitch('on', label: 'On', on: ref.watch(_on)),
+  ];
+
+  @override
+  Future<SettingsPressAnswer> act(WidgetRef ref, SettingsPress press) async {
+    ref.read(_on.notifier).turn();
+    return const SettingsPressAnswer.done();
+  }
+}
+
 typedef _Answer = (int, DenialPluginPageOutcome, String);
 
 class _Bridge extends DenialBridge {
@@ -367,6 +405,29 @@ void main() {
     expect(pressed.first.row, 'claude/work/refill');
     expect(pressed.first.action, 'refill');
     expect(pressed.first.requestId, _requestId);
+  });
+
+  testWidgets('what a press changed is published before its answer', (
+    tester,
+  ) async {
+    final bridge = _Bridge();
+    addTearDown(bridge.events.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [denialBridgeProvider.overrideWithValue(bridge)],
+        child: const ShellSettingsPagesBinding(
+          pages: [_SwitchPage()],
+          child: SizedBox.shrink(),
+        ),
+      ),
+    );
+    expect(bridge.published, contains('"on":false'));
+    bridge.press(1, page: 'test.switch');
+    await tester.idle();
+    expect(bridge.answers, isEmpty);
+    await tester.pump();
+    expect(bridge.published, contains('"on":true'));
+    expect(bridge.answers.single.$2, DenialPluginPageOutcome.done);
   });
 
   testWidgets('a repeat joins the press that still runs', (tester) async {
