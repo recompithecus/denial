@@ -959,9 +959,10 @@ impl GammaController {
     }
 }
 
-/// What a gamma pass leaves the caller: the dimmer states the shell asked
-/// for, LUTs for the outputs' flips to carry, and the outputs whose LUT was
-/// set at once.
+#[path = "gamma_control/notifications.rs"]
+mod notifications;
+
+/// Shell dimmer updates, LUTs for flips and outputs whose LUT was set at once.
 pub(super) struct GammaSync {
     pub(super) states: Vec<SoftwareDimmingState>,
     pub(super) flips: Vec<(OutputId, property::Handle, u64)>,
@@ -982,12 +983,8 @@ pub(super) fn synchronize_gamma_control(
         .drain(..)
         .map(PendingSoftwareDimming::into_parts)
         .collect::<Vec<_>>();
-    let requests = internal_requests.to_vec();
-    let requests = {
-        let mut requests = requests;
-        requests.extend(pending_controls.iter().map(|(request, _)| *request));
-        requests
-    };
+    let mut requests = internal_requests.to_vec();
+    requests.extend(pending_controls.iter().map(|(request, _)| *request));
     let capabilities = {
         let mut controller = events
             .gamma_control
@@ -1073,7 +1070,7 @@ pub(super) fn synchronize_gamma_control(
             let _ = reply.send(result);
         }
     }
-    states.truncate(internal_requests.len());
+    notifications::retain_shell_updates(&mut states, &requests, internal_requests.len());
     GammaSync {
         states,
         flips: outcome.flips,
