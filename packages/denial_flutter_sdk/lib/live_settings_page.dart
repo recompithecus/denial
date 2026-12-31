@@ -22,8 +22,9 @@ abstract interface class ShellLiveSettingsPage {
   List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref);
 }
 
-/// A `ShellSettingsPage` whose rows have buttons ([SettingsButtons] and
-/// [SettingsAction]).
+/// A `ShellSettingsPage` whose rows have something to press
+/// ([SettingsButtons], [SettingsAction], [SettingsSwitch] and
+/// [SettingsChoice]).
 abstract interface class ShellSettingsPageActions {
   /// Does what the user pressed and says what came of it. Settings waits up
   /// to a minute.
@@ -47,7 +48,9 @@ final class SettingsPress {
   /// The row's [SettingsLiveRow.id].
   final String row;
 
-  /// The button's [SettingsButton.id].
+  /// The button's [SettingsButton.id], [SettingsSwitch.turnOn] or
+  /// [SettingsSwitch.turnOff], or the picked key of
+  /// [SettingsChoice.choices].
   final String action;
 
   /// A lowercase UUID v4 that Settings makes once for each press, and once

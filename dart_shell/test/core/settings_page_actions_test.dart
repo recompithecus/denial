@@ -75,6 +75,14 @@ const _rows = <SettingsEntry>[
     label: 'Again',
     button: SettingsButton('again', label: 'Again', enabled: false),
   ),
+  SettingsSwitch('charger', label: 'Charger', description: 'Why', on: true),
+  SettingsSwitch('wifi', label: 'Wi-Fi', on: false, enabled: false),
+  SettingsChoice(
+    'cores',
+    label: 'Cores',
+    picked: '2',
+    choices: {'1': 'One', '2': 'Two'},
+  ),
   SettingsNotice(
     'offline',
     text: "Can't reach quota · 3 min ago",
@@ -119,6 +127,44 @@ final class _QuietPage implements ShellSettingsPage {
 
   @override
   List<SettingsRow> rows(BuildContext context) => const [];
+}
+
+final class _On extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void turn() => state = !state;
+}
+
+final _on = NotifierProvider<_On, bool>(_On.new);
+
+/// A page whose one switch a press turns.
+final class _SwitchPage
+    implements
+        ShellSettingsPage,
+        ShellLiveSettingsPage,
+        ShellSettingsPageActions {
+  const _SwitchPage();
+
+  @override
+  String get id => 'test.switch';
+
+  @override
+  String title(BuildContext context) => 'Switch';
+
+  @override
+  List<SettingsEntry> rows(BuildContext context) => const [];
+
+  @override
+  List<SettingsEntry> watchRows(BuildContext context, WidgetRef ref) => [
+    SettingsSwitch('on', label: 'On', on: ref.watch(_on)),
+  ];
+
+  @override
+  Future<SettingsPressAnswer> act(WidgetRef ref, SettingsPress press) async {
+    ref.read(_on.notifier).turn();
+    return const SettingsPressAnswer.done();
+  }
 }
 
 typedef _Answer = (int, DenialPluginPageOutcome, String);
@@ -285,6 +331,44 @@ void main() {
         'noteTone': 'none',
       },
       {
+        'id': 'charger',
+        'label': 'Charger',
+        'description': 'Why',
+        'kind': 'action',
+        'initial': null,
+        'button': {'id': 'off', 'label': 'Turn off', 'enabled': true},
+        'note': 'On',
+        'noteTone': 'none',
+        'on': true,
+      },
+      {
+        'id': 'wifi',
+        'label': 'Wi-Fi',
+        'description': '',
+        'kind': 'action',
+        'initial': null,
+        'button': {'id': 'on', 'label': 'Turn on', 'enabled': false},
+        'note': 'Off',
+        'noteTone': 'none',
+        'on': false,
+      },
+      {
+        'id': 'cores',
+        'label': 'Cores',
+        'description': '',
+        'kind': 'action',
+        'initial': null,
+        // The next one, for a Settings that draws a button.
+        'button': {'id': '1', 'label': 'Change', 'enabled': true},
+        'note': 'Two',
+        'noteTone': 'none',
+        'choices': [
+          {'value': '1', 'label': 'One'},
+          {'value': '2', 'label': 'Two'},
+        ],
+        'picked': '2',
+      },
+      {
         'id': 'offline',
         'label': '',
         'description': '',
@@ -321,6 +405,29 @@ void main() {
     expect(pressed.first.row, 'claude/work/refill');
     expect(pressed.first.action, 'refill');
     expect(pressed.first.requestId, _requestId);
+  });
+
+  testWidgets('what a press changed is published before its answer', (
+    tester,
+  ) async {
+    final bridge = _Bridge();
+    addTearDown(bridge.events.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [denialBridgeProvider.overrideWithValue(bridge)],
+        child: const ShellSettingsPagesBinding(
+          pages: [_SwitchPage()],
+          child: SizedBox.shrink(),
+        ),
+      ),
+    );
+    expect(bridge.published, contains('"on":false'));
+    bridge.press(1, page: 'test.switch');
+    await tester.idle();
+    expect(bridge.answers, isEmpty);
+    await tester.pump();
+    expect(bridge.published, contains('"on":true'));
+    expect(bridge.answers.single.$2, DenialPluginPageOutcome.done);
   });
 
   testWidgets('a repeat joins the press that still runs', (tester) async {
