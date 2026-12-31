@@ -37,7 +37,7 @@ pub(super) fn connection_scale(pid: Option<i32>, apps_scale: f64) -> f64 {
     }
 }
 
-fn is_droidloom(pid: i32) -> bool {
+pub(crate) fn is_droidloom(pid: i32) -> bool {
     std::fs::read_link(format!("/proc/{pid}/exe"))
         .ok()
         .and_then(|program| {

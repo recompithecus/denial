@@ -1993,6 +1993,7 @@ impl SeatHandler for RuntimeState {
                 .map(|credentials| credentials.pid),
         };
         crate::cpu_scheduling::focus_changed(focused_process);
+        self.netgate.focus_changed();
         self.frontend_mut()
             .shortcut_recording_focus_changed(focused_process);
         self.frontend_mut()
