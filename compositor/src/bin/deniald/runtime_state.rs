@@ -98,6 +98,7 @@ pub(super) struct RuntimeState {
     pub(super) screen_off_touch: screen_off_touch::Filter,
     pub(super) wifi_power_save: wifi_power_save::WifiPowerSave,
     pub(super) charge_hold: charge_hold::ChargeHold,
+    pub(super) netgate: netgate::Reporter,
     pub(super) weather: weather::Weather,
     pub(super) fcitx_keyboard: fcitx_keyboard::FcitxKeyboard,
     pub(super) lights: lights::Lights,
