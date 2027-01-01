@@ -93,6 +93,7 @@ export 'src/services/mobile_network_service.dart'
     show
         MobileNetworkService,
         MobileNetworkSnapshot,
+        MobileSimLock,
         MobileSimPresence,
         mobileNetworkProvider,
         mobileNetworkServiceProvider;

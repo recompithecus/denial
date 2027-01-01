@@ -38,31 +38,6 @@ class HomeDrawerSpaces {
   );
 }
 
-/// The list's scrolling, held still while the finger pulls the sheet. A
-/// list shorter than the screen still takes the drag.
-class HomeSheetPullPhysics extends ClampingScrollPhysics {
-  const HomeSheetPullPhysics({required this.pulling, super.parent});
-
-  final bool Function() pulling;
-
-  @override
-  HomeSheetPullPhysics applyTo(ScrollPhysics? ancestor) =>
-      HomeSheetPullPhysics(pulling: pulling, parent: buildParent(ancestor));
-
-  @override
-  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
-      pulling() ? 0 : super.applyPhysicsToUserOffset(position, offset);
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) => pulling() ? null : super.createBallisticSimulation(position, velocity);
-}
-
 /// An app as the drawer draws it: home's tile, or the theme's own denser one.
 class HomeDrawerAppFace extends ConsumerWidget {
   const HomeDrawerAppFace({
