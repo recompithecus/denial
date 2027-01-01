@@ -8084,6 +8084,120 @@ abstract class AppLocalizations {
   /// **'Unable to change mobile data'**
   String get mobileChangeFailed;
 
+  /// Mobile data tile: what is left before the data limit, such as 6.8 GB.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left'**
+  String mobileDataLeft(String amount);
+
+  /// Mobile data tile set to the day: what is left of the day's share of the data limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left today'**
+  String mobileDataLeftToday(String amount);
+
+  /// mobileDataLeftToday on a narrow tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {amount}'**
+  String mobileDataLeftTodayShort(String amount);
+
+  /// Mobile data tile set to the day: how far past the day's share the use is. Data stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over today'**
+  String mobileDataOverToday(String amount);
+
+  /// mobileDataOverToday on a narrow tile, where no amount fits.
+  ///
+  /// In en, this message translates to:
+  /// **'Over today'**
+  String get mobileDataOverTodayShort;
+
+  /// Mobile data tile: data used this billing cycle, with no limit set.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} used'**
+  String mobileDataUsed(String amount);
+
+  /// Mobile data tile: the data limit turned mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off at {amount}'**
+  String mobileDataOffAtLimit(String amount);
+
+  /// Mobile data tile: the data limit was reached but mobile data could not be turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Still on, over limit'**
+  String get mobileDataLimitStillOn;
+
+  /// Mobile data tile: turned on after the limit; no limit until the cycle starts over on this day.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit to {month} {day}'**
+  String mobileDataNoLimitUntil(String month, int day);
+
+  /// Mobile data tile, on a narrow tile: the data limit turned mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off at limit'**
+  String get mobileDataOffAtLimitShort;
+
+  /// Mobile data tile, on a narrow tile: the data limit was reached but mobile data is still on.
+  ///
+  /// In en, this message translates to:
+  /// **'Still on'**
+  String get mobileDataLimitStillOnShort;
+
+  /// Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get mobileDataNoLimitShort;
+
+  /// Title of the question after a tap on the Mobile data tile once the data limit turned mobile data off.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data is off'**
+  String get mobileDataCutTitle;
+
+  /// Under mobileDataCutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You reached your {amount} limit. Wi‑Fi and texts still work.'**
+  String mobileDataCutBody(String amount);
+
+  /// Answer after the data limit: turns mobile data on, with no limit until the cycle starts over.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on'**
+  String get mobileDataTurnOn;
+
+  /// Under mobileDataTurnOn: no limit until the cycle starts over on this day.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit until {month} {day}'**
+  String mobileDataTurnOnDetail(String month, int day);
+
+  /// Answer after the data limit: mobile data stays off.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it off'**
+  String get mobileDataLeaveOff;
+
+  /// Under mobileDataLeaveOff: the day the cycle starts over and mobile data comes back on.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {month} {day}'**
+  String mobileDataLeaveOffDetail(String month, int day);
+
+  /// Data Saver: its quick tile and status-bar mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Saver'**
+  String get dataSaver;
+
   /// Mobile connectivity and SIM authentication UI.
   ///
   /// In en, this message translates to:

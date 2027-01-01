@@ -4,96 +4,20 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'backdrop_blur_level.dart';
+import 'shell_accent_rule.dart';
 import 'glass_configuration.dart';
 import 'shell_color_scheme.dart';
+import 'shell_density.dart';
+import 'shell_design_tokens.dart';
+import 'shell_space_scale.dart';
+import 'shell_state_style.dart';
 import 'shell_text_theme.dart';
+import 'shell_type_scale.dart';
 import 'tokens.dart';
 
-@immutable
-class ShellAccentPalette {
-  const ShellAccentPalette._({
-    required this.primary,
-    required this.onPrimary,
-    required this.container,
-    required this.onContainer,
-    required this.onContainerSecondary,
-    required this.mutedContainer,
-    required this.onMutedContainer,
-    required this.subtle,
-    required this.outline,
-    required this.selection,
-  });
-
-  factory ShellAccentPalette.from(
-    Color source, [
-    ShellColorScheme colors = ShellColorScheme.dark,
-  ]) {
-    return ShellAccentPalette._fromGenerated(
-      _accentColorScheme(source, colors),
-      colors,
-    );
-  }
-
-  factory ShellAccentPalette._fromGenerated(
-    ColorScheme generated,
-    ShellColorScheme colors,
-  ) {
-    final primary = generated.primary;
-    final container = generated.primaryContainer;
-    final mutedContainer = _tintedSurface(
-      primary,
-      colors,
-      colors.brightness == Brightness.dark ? 0.22 : 0.12,
-    );
-    final onContainer = _contrastForeground(container);
-    return ShellAccentPalette._(
-      primary: primary,
-      onPrimary: _contrastForeground(primary),
-      container: container,
-      onContainer: onContainer,
-      onContainerSecondary: onContainer.withValues(alpha: 0.78),
-      mutedContainer: mutedContainer,
-      onMutedContainer: _contrastForeground(mutedContainer),
-      subtle: primary.withValues(alpha: 0.10),
-      outline: primary.withValues(alpha: 0.34),
-      selection: primary.withValues(alpha: 0.38),
-    );
-  }
-
-  final Color primary;
-  final Color onPrimary;
-  final Color container;
-  final Color onContainer;
-  final Color onContainerSecondary;
-  final Color mutedContainer;
-  final Color onMutedContainer;
-  final Color subtle;
-  final Color outline;
-  final Color selection;
-
-  static ShellAccentPalette lerp(
-    ShellAccentPalette first,
-    ShellAccentPalette second,
-    double t,
-  ) {
-    Color blend(Color a, Color b) => Color.lerp(a, b, t)!;
-    return ShellAccentPalette._(
-      primary: blend(first.primary, second.primary),
-      onPrimary: blend(first.onPrimary, second.onPrimary),
-      container: blend(first.container, second.container),
-      onContainer: blend(first.onContainer, second.onContainer),
-      onContainerSecondary: blend(
-        first.onContainerSecondary,
-        second.onContainerSecondary,
-      ),
-      mutedContainer: blend(first.mutedContainer, second.mutedContainer),
-      onMutedContainer: blend(first.onMutedContainer, second.onMutedContainer),
-      subtle: blend(first.subtle, second.subtle),
-      outline: blend(first.outline, second.outline),
-      selection: blend(first.selection, second.selection),
-    );
-  }
-}
+part 'shell_accent_palette.dart';
+part 'shell_theme_resolution.dart';
+part 'window_glass_shading.dart';
 
 @immutable
 class ShellThemeData {
@@ -114,6 +38,7 @@ class ShellThemeData {
     this.focusedWindowOpacity = 1,
     this.unfocusedWindowOpacity = 1,
     this.liquidAnimations = true,
+    this.tokens = ShellDesignTokens.denial,
     this._resolvedTextTheme,
     this._resolvedAccentPalette,
     this._resolvedGeneratedColorScheme,
@@ -121,7 +46,12 @@ class ShellThemeData {
 
   final ShellColorScheme colors;
   final Color accentSeed;
+
+  /// The user's UI face; empty takes the theme's, [effectiveFontFamily].
   final String fontFamily;
+
+  /// The theme's design tokens: type, spacing, radii, states and motion.
+  final ShellDesignTokens tokens;
   final ShellTextTheme? _resolvedTextTheme;
   final ShellAccentPalette? _resolvedAccentPalette;
   final ColorScheme? _resolvedGeneratedColorScheme;
@@ -216,39 +146,72 @@ class ShellThemeData {
   BorderRadius outerBorderRadius(double baseRadius) =>
       _resolution.outerBorderRadius(baseRadius);
 
-  double get windowRadius => outerRadius(ShellRadii.window);
+  double get windowRadius => outerRadius(tokens.radii.panel);
 
-  double get notificationRadius => scaledRadius(ShellRadii.notification);
+  double get notificationRadius => scaledRadius(tokens.radii.notification);
 
-  double get tileRadius => scaledRadius(ShellRadii.tile);
+  double get tileRadius => scaledRadius(tokens.radii.tile);
 
-  double get tileWideRadius => scaledRadius(ShellRadii.tileWide);
+  double get tileWideRadius => scaledRadius(tokens.radii.tileWide);
 
   /// The outermost corners of a shell panel (dashboard, launcher, flyout,
   /// HUD, dialog): the window roundness, so panels and windows share one
   /// shape. Cards, buttons and fields inside the panel keep the interface
   /// roundness.
-  double get panelRadius => outerRadius(ShellRadii.panel);
+  double get panelRadius => outerRadius(tokens.radii.panel);
 
   /// A panel-sized surface inside a panel, such as a detail sheet that opens
   /// in the Dashboard: the interface roundness, like the rest of a panel's
   /// insides.
-  double get nestedPanelRadius => scaledRadius(ShellRadii.panel);
+  double get nestedPanelRadius => scaledRadius(tokens.radii.panel);
 
-  double get chipRadius => scaledRadius(ShellRadii.chip);
+  double get chipRadius => scaledRadius(tokens.radii.chip);
 
-  double get roundButtonRadius => scaledRadius(ShellRadii.roundButton);
+  double get roundButtonRadius => scaledRadius(tokens.radii.roundButton);
+
+  /// The theme's base radius for [density] at the interface roundness: a
+  /// floating panel's or a group's corners.
+  double baseRadius(ShellDensity density) =>
+      scaledRadius(tokens.radii.baseFor(density));
+
+  /// The UI face: the user's, or the theme's when the user chose none.
+  String get effectiveFontFamily =>
+      fontFamily.isEmpty ? tokens.fontFamily : fontFamily;
+
+  /// The theme's type steps for [density].
+  ShellTypeSteps type(ShellDensity density) => tokens.type.of(density);
+
+  /// The theme's spacing for [density].
+  ShellSpace space(ShellDensity density) => tokens.space.of(density);
+
+  /// How far a highlight stands in from its row for [density].
+  double highlightInset(ShellDensity density) =>
+      tokens.space.of(density).unit * tokens.states.highlightShare;
+
+  /// The fill of a surface [tier]: opaque when the theme separates tiers by
+  /// tone, otherwise with the card or panel opacity, as Denial's own.
+  Color surface(ShellSurfaceTier tier) => _resolution.surface(tier);
 
   /// The normalized backing opacity shared by panels, notifications, and HUDs.
+  /// With transparency off, a theme with opaque tiers draws panels and
+  /// cards opaque: without a blur, what shows through is only noise.
   double get effectivePanelOpacity =>
       transparencyMode == ShellTransparencyMode.glass
       ? glass.opacity.clamp(0.0, 1.0).toDouble()
+      : _opaqueWithoutBlur
+      ? 1.0
       : panelOpacity.clamp(ShellOpacity.minimumPanel, 1.0).toDouble();
 
   double get effectiveCardOpacity =>
       transparencyMode == ShellTransparencyMode.glass
       ? effectivePanelOpacity
+      : _opaqueWithoutBlur
+      ? 1.0
       : cardOpacity.clamp(ShellOpacity.minimumCard, 1.0).toDouble();
+
+  bool get _opaqueWithoutBlur =>
+      tokens.states.opaqueTiers &&
+      transparencyMode == ShellTransparencyMode.off;
 
   Color panelColor(Color color) => _resolution.panelColor(color);
 
@@ -287,8 +250,10 @@ class ShellThemeData {
     double? focusedWindowOpacity,
     double? unfocusedWindowOpacity,
     bool? liquidAnimations,
+    ShellDesignTokens? tokens,
   }) {
     return ShellThemeData(
+      tokens: tokens ?? this.tokens,
       colors: colors ?? this.colors,
       accent: accent ?? accentSeed,
       fontFamily: fontFamily ?? this.fontFamily,
@@ -326,10 +291,14 @@ class ShellThemeData {
     }
     final colorsMatch = first.colors == second.colors;
     final accentsMatch = first.accentSeed == second.accentSeed;
-    final fontsMatch = first.fontFamily == second.fontFamily;
-    final colorInputsMatch = colorsMatch && accentsMatch;
+    final tokensMatch = identical(first.tokens, second.tokens);
+    final fontsMatch =
+        first.fontFamily == second.fontFamily &&
+        first.effectiveFontFamily == second.effectiveFontFamily;
+    final colorInputsMatch = colorsMatch && accentsMatch && tokensMatch;
     double blend(double a, double b) => a + (b - a) * t;
     return ShellThemeData(
+      tokens: t < 0.5 ? first.tokens : second.tokens,
       colors: colorsMatch
           ? first.colors
           : ShellColorScheme.lerp(first.colors, second.colors, t),
@@ -337,7 +306,7 @@ class ShellThemeData {
           ? first.accentSeed
           : Color.lerp(first.accentSeed, second.accentSeed, t)!,
       fontFamily: t < 0.5 ? first.fontFamily : second.fontFamily,
-      resolvedTextTheme: colorsMatch && fontsMatch
+      resolvedTextTheme: colorsMatch && fontsMatch && tokensMatch
           ? first.text
           : ShellTextTheme.lerp(first.text, second.text, t),
       resolvedAccentPalette: colorInputsMatch
@@ -414,7 +383,8 @@ class ShellThemeData {
         other.focusedWindowBorderWidth == focusedWindowBorderWidth &&
         other.focusedWindowOpacity == focusedWindowOpacity &&
         other.unfocusedWindowOpacity == unfocusedWindowOpacity &&
-        other.liquidAnimations == liquidAnimations;
+        other.liquidAnimations == liquidAnimations &&
+        identical(other.tokens, tokens);
   }
 
   @override
@@ -435,289 +405,7 @@ class ShellThemeData {
     focusedWindowOpacity,
     unfocusedWindowOpacity,
     liquidAnimations,
-  );
-}
-
-/// Lazily memoizes derived objects by [ShellThemeData] identity.
-///
-/// Keeping the cache outside the immutable value preserves const construction.
-/// Interpolated animation values also benefit: every widget in one transition
-/// frame shares the same derived text and accent objects, while an accent-only
-/// shell frame never pays to construct a complete Material [ThemeData].
-class _ShellThemeResolution {
-  _ShellThemeResolution(this.theme);
-
-  final ShellThemeData theme;
-  final Map<double, Radius> _radii = <double, Radius>{};
-  final Map<double, BorderRadius> _borderRadii = <double, BorderRadius>{};
-  final Map<double, BorderRadius> _outerBorderRadii = <double, BorderRadius>{};
-  final Map<Color, Color> _panelColors = <Color, Color>{};
-  final Map<Color, Color> _cardColors = <Color, Color>{};
-  final Map<({Color top, Color bottom}), LinearGradient> _panelGradients =
-      <({Color top, Color bottom}), LinearGradient>{};
-  final Map<({Color top, Color bottom}), LinearGradient> _cardGradients =
-      <({Color top, Color bottom}), LinearGradient>{};
-
-  Radius radius(double baseRadius) => _radii.putIfAbsent(
-    baseRadius,
-    () => Radius.circular(theme.scaledRadius(baseRadius)),
-  );
-
-  BorderRadius borderRadius(double baseRadius) => _borderRadii.putIfAbsent(
-    baseRadius,
-    () => BorderRadius.circular(theme.scaledRadius(baseRadius)),
-  );
-
-  BorderRadius outerBorderRadius(double baseRadius) =>
-      _outerBorderRadii.putIfAbsent(
-        baseRadius,
-        () => BorderRadius.circular(theme.outerRadius(baseRadius)),
-      );
-
-  Color get _glassBacking => theme.glass.appearance == ShellGlassAppearance.dark
-      ? ShellMediaColors.darkness
-      : ShellMediaColors.contrastLight;
-
-  Color panelColor(Color color) => _panelColors.putIfAbsent(
-    color,
-    () =>
-        (theme.transparencyMode == ShellTransparencyMode.glass
-                ? _glassBacking
-                : color)
-            .withValues(alpha: theme.effectivePanelOpacity),
-  );
-
-  LinearGradient panelGradient(Color top, Color bottom) =>
-      _panelGradients.putIfAbsent(
-        (top: top, bottom: bottom),
-        () => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[panelColor(top), panelColor(bottom)],
-        ),
-      );
-
-  Color cardColor(Color color) => _cardColors.putIfAbsent(
-    color,
-    () =>
-        (theme.transparencyMode == ShellTransparencyMode.glass
-                ? _glassBacking
-                : color)
-            .withValues(alpha: theme.effectiveCardOpacity),
-  );
-
-  LinearGradient cardGradient(Color top, Color bottom) =>
-      _cardGradients.putIfAbsent(
-        (top: top, bottom: bottom),
-        () => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[cardColor(top), cardColor(bottom)],
-        ),
-      );
-
-  late final ShellTextTheme text =
-      theme._resolvedTextTheme ??
-      ShellTextTheme.from(theme.colors, fontFamily: theme.fontFamily);
-
-  late final ColorScheme generatedColorScheme =
-      theme._resolvedGeneratedColorScheme ??
-      _accentColorScheme(theme.accentSeed, theme.colors);
-
-  late final ShellAccentPalette accentPalette =
-      theme._resolvedAccentPalette ??
-      ShellAccentPalette._fromGenerated(generatedColorScheme, theme.colors);
-
-  static const int _materialStrengthSteps = 32;
-  final Map<
-    ({
-      int strength,
-      BorderRadius borderRadius,
-      bool windowThreshold,
-      bool singleWindowSurface,
-    }),
-    ImageFilterConfig
-  >
-  _backdropFilters = {};
-
-  ImageFilterConfig backdropFilterConfigAt(
-    double strength, {
-    required BorderRadius borderRadius,
-    required bool useWindowAlphaThreshold,
-    required bool singleWindowSurface,
-  }) {
-    final step = (strength.clamp(0.0, 1.0) * _materialStrengthSteps)
-        .round()
-        .clamp(1, _materialStrengthSteps)
-        .toInt();
-    final key = (
-      strength: step,
-      borderRadius: borderRadius,
-      windowThreshold: useWindowAlphaThreshold,
-      singleWindowSurface: singleWindowSurface,
-    );
-    return _backdropFilters.putIfAbsent(key, () {
-      final materialStrength = step / _materialStrengthSteps;
-      final threshold = useWindowAlphaThreshold
-          ? theme.backdropBlurOpacityThreshold.clamp(0.0, 1.0).toDouble()
-          : null;
-      if (theme.transparencyMode == ShellTransparencyMode.glass) {
-        return _glassConfig(
-          materialStrength,
-          sigma: theme.glass.blurSigma * materialStrength,
-          borderRadius: borderRadius,
-          threshold: threshold,
-          singleWindowSurface: singleWindowSurface,
-        );
-      }
-      return ImageFilterConfig.blur(
-        sigmaX: theme.backdropBlurSigma * materialStrength,
-        sigmaY: theme.backdropBlurSigma * materialStrength,
-        tileMode: ui.TileMode.clamp,
-        downsampleScale: theme.backdropBlurDownsampleScale,
-        backdropAlphaThreshold: threshold,
-        backdropAlphaThresholdIsSingleSurface: singleWindowSurface,
-      );
-    });
-  }
-
-  late final ImageFilterConfig windowFrostConfig =
-      theme.transparencyMode == ShellTransparencyMode.glass
-      ? ImageFilterConfig.blur(
-          sigmaX: theme.glass.blurSigma,
-          sigmaY: theme.glass.blurSigma,
-          tileMode: ui.TileMode.clamp,
-          downsampleScale: theme.glass.quality,
-        )
-      : ImageFilterConfig.blur(
-          sigmaX: theme.backdropBlurSigma,
-          sigmaY: theme.backdropBlurSigma,
-          tileMode: ui.TileMode.clamp,
-          downsampleScale: theme.backdropBlurDownsampleScale,
-        );
-
-  late final WindowGlassShading? windowGlassShading =
-      theme.transparencyMode == ShellTransparencyMode.glass
-      ? WindowGlassShading(
-          thickness: theme.glass.thickness,
-          refraction: theme.glass.refraction,
-          dispersion: theme.glass.dispersion,
-          saturation: theme.glass.saturation,
-          tint: accentPalette.primary,
-          tintStrength: theme.glass.tintStrength,
-          brightness: theme.glass.brightness,
-          lightAngle: theme.glass.lightAngle * math.pi / 180,
-          lightIntensity: theme.glass.lightIntensity,
-          edgeStrength: theme.glass.edgeStrength,
-          bevelWidthScale: theme.glass.bevelWidthScale,
-          refractionDepthScale: theme.glass.refractionDepthScale,
-          rimWidth: theme.glass.rimWidth,
-          rimFalloff: theme.glass.rimFalloff,
-          oppositeLightStrength: theme.glass.oppositeLightStrength,
-        )
-      : null;
-
-  ImageFilterConfig _glassConfig(
-    double materialStrength, {
-    required double sigma,
-    required BorderRadius borderRadius,
-    required double? threshold,
-    required bool singleWindowSurface,
-  }) {
-    final glass = theme.glass;
-    return ImageFilterConfig.glass(
-      sigmaX: sigma,
-      sigmaY: sigma,
-      topLeft: borderRadius.topLeft,
-      topRight: borderRadius.topRight,
-      bottomRight: borderRadius.bottomRight,
-      bottomLeft: borderRadius.bottomLeft,
-      downsampleScale: glass.quality,
-      thickness: glass.thickness,
-      refraction: glass.refraction * materialStrength,
-      dispersion: glass.dispersion,
-      saturation: 1 + (glass.saturation - 1) * materialStrength,
-      tint: accentPalette.primary,
-      tintStrength: glass.tintStrength * materialStrength,
-      brightness: glass.brightness * materialStrength,
-      lightAngle: glass.lightAngle * math.pi / 180,
-      lightIntensity: glass.lightIntensity * materialStrength,
-      edgeStrength: glass.edgeStrength * materialStrength,
-      bevelWidthScale: glass.bevelWidthScale,
-      refractionDepthScale: glass.refractionDepthScale,
-      rimWidth: glass.rimWidth,
-      rimFalloff: glass.rimFalloff,
-      oppositeLightStrength: glass.oppositeLightStrength,
-      backdropAlphaThreshold: threshold,
-      backdropAlphaThresholdIsSingleSurface: singleWindowSurface,
-    );
-  }
-
-  late final ThemeData materialTheme = ThemeData(
-    brightness: theme.brightness,
-    useMaterial3: true,
-    fontFamily: theme.fontFamily.isEmpty ? null : theme.fontFamily,
-    scaffoldBackgroundColor: ShellMediaColors.transparentDark,
-    colorScheme: generatedColorScheme.copyWith(
-      surface: theme.colors.background,
-      onSurface: theme.colors.textPrimary,
-      onSurfaceVariant: theme.colors.textSecondary,
-      outline: theme.colors.hairline,
-      outlineVariant: theme.colors.hairlineSoft,
-      surfaceContainerLow: theme.colors.surfaceContainerLow,
-      surfaceContainer: theme.colors.surfaceContainer,
-      surfaceContainerHigh: theme.colors.surfaceContainerHigh,
-      surfaceContainerHighest: theme.colors.surfaceContainerHighest,
-      shadow: theme.colors.shadow,
-    ),
-    cardTheme: CardThemeData(
-      color: cardColor(theme.colors.surfaceContainerLow),
-      shape: RoundedRectangleBorder(
-        borderRadius: theme.borderRadius(ShellRadii.tile),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      shape: RoundedRectangleBorder(
-        borderRadius: theme.outerBorderRadius(ShellRadii.panel),
-      ),
-    ),
-    popupMenuTheme: PopupMenuThemeData(
-      shape: RoundedRectangleBorder(
-        borderRadius: theme.borderRadius(ShellRadii.chip),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationThemeData(
-      border: OutlineInputBorder(
-        borderRadius: theme.borderRadius(ShellRadii.chip),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(
-        shape: WidgetStatePropertyAll<OutlinedBorder>(
-          RoundedRectangleBorder(
-            borderRadius: theme.borderRadius(ShellRadii.chip),
-          ),
-        ),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(
-        shape: WidgetStatePropertyAll<OutlinedBorder>(
-          RoundedRectangleBorder(
-            borderRadius: theme.borderRadius(ShellRadii.chip),
-          ),
-        ),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(
-        shape: WidgetStatePropertyAll<OutlinedBorder>(
-          RoundedRectangleBorder(
-            borderRadius: theme.borderRadius(ShellRadii.chip),
-          ),
-        ),
-      ),
-    ),
+    identityHashCode(tokens),
   );
 }
 
@@ -744,7 +432,8 @@ class ShellTheme extends InheritedWidget {
 /// motion. Every liquid control asks this, never [MediaQuery] alone.
 bool liquidMotionReducedOf(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ||
-    !ShellTheme.of(context).liquidAnimations;
+    !ShellTheme.of(context).liquidAnimations ||
+    !ShellTheme.of(context).tokens.motion.liquid;
 
 class AnimatedShellTheme extends ImplicitlyAnimatedWidget {
   const AnimatedShellTheme({
@@ -805,135 +494,7 @@ extension ShellThemeBuildContext on BuildContext {
   ShellThemeData get shellTheme => ShellTheme.of(this);
 
   ShellColorScheme get shellColors => ShellTheme.colorsOf(this);
-}
 
-Color _tintedSurface(Color accent, ShellColorScheme colors, double amount) {
-  return Color.alphaBlend(
-    accent.withValues(alpha: amount),
-    colors.surfaceContainerHigh.withValues(alpha: 1),
-  );
-}
-
-ColorScheme _accentColorScheme(Color source, ShellColorScheme colors) {
-  final primary = source.withValues(alpha: 1);
-  return ColorScheme.fromSeed(
-    seedColor: primary,
-    brightness: colors.brightness,
-    surface: colors.background,
-  ).copyWith(primary: primary, onPrimary: _contrastForeground(primary));
-}
-
-Color _contrastForeground(Color background) {
-  const dark = ShellMediaColors.darkness;
-  const light = ShellMediaColors.contrastLight;
-  final backgroundLuminance = background.computeLuminance();
-  const darkLuminance = 0.0;
-  const lightLuminance = 1.0;
-  final darkContrast = _contrastRatio(backgroundLuminance, darkLuminance);
-  final lightContrast = _contrastRatio(backgroundLuminance, lightLuminance);
-  return darkContrast >= lightContrast ? dark : light;
-}
-
-double _contrastRatio(double first, double second) {
-  final lighter = first > second ? first : second;
-  final darker = first > second ? second : first;
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-/// The parameters of a full-strength glass material, apart from its frost, in
-/// the units of [ImageFilterConfig.glass]. [lightAngle] is in radians.
-@immutable
-class WindowGlassShading {
-  const WindowGlassShading({
-    required this.thickness,
-    required this.refraction,
-    required this.dispersion,
-    required this.saturation,
-    required this.tint,
-    required this.tintStrength,
-    required this.brightness,
-    required this.lightAngle,
-    required this.lightIntensity,
-    required this.edgeStrength,
-    required this.bevelWidthScale,
-    required this.refractionDepthScale,
-    required this.rimWidth,
-    required this.rimFalloff,
-    required this.oppositeLightStrength,
-  });
-
-  final double thickness;
-  final double refraction;
-  final double dispersion;
-  final double saturation;
-  final Color tint;
-  final double tintStrength;
-  final double brightness;
-  final double lightAngle;
-  final double lightIntensity;
-  final double edgeStrength;
-  final double bevelWidthScale;
-  final double refractionDepthScale;
-  final double rimWidth;
-  final double rimFalloff;
-  final double oppositeLightStrength;
-
-  /// The same material at another depth, for a control much smaller than a
-  /// window: at a window's depth its bevel would span the whole control and
-  /// refract the backdrop from well beyond it.
-  WindowGlassShading withThickness(double thickness) => WindowGlassShading(
-    thickness: thickness,
-    refraction: refraction,
-    dispersion: dispersion,
-    saturation: saturation,
-    tint: tint,
-    tintStrength: tintStrength,
-    brightness: brightness,
-    lightAngle: lightAngle,
-    lightIntensity: lightIntensity,
-    edgeStrength: edgeStrength,
-    bevelWidthScale: bevelWidthScale,
-    refractionDepthScale: refractionDepthScale,
-    rimWidth: rimWidth,
-    rimFalloff: rimFalloff,
-    oppositeLightStrength: oppositeLightStrength,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      other is WindowGlassShading &&
-      other.thickness == thickness &&
-      other.refraction == refraction &&
-      other.dispersion == dispersion &&
-      other.saturation == saturation &&
-      other.tint == tint &&
-      other.tintStrength == tintStrength &&
-      other.brightness == brightness &&
-      other.lightAngle == lightAngle &&
-      other.lightIntensity == lightIntensity &&
-      other.edgeStrength == edgeStrength &&
-      other.bevelWidthScale == bevelWidthScale &&
-      other.refractionDepthScale == refractionDepthScale &&
-      other.rimWidth == rimWidth &&
-      other.rimFalloff == rimFalloff &&
-      other.oppositeLightStrength == oppositeLightStrength;
-
-  @override
-  int get hashCode => Object.hash(
-    thickness,
-    refraction,
-    dispersion,
-    saturation,
-    tint,
-    tintStrength,
-    brightness,
-    lightAngle,
-    lightIntensity,
-    edgeStrength,
-    bevelWidthScale,
-    refractionDepthScale,
-    rimWidth,
-    rimFalloff,
-    oppositeLightStrength,
-  );
+  /// The theme's design tokens.
+  ShellDesignTokens get shellTokens => ShellTheme.of(this).tokens;
 }

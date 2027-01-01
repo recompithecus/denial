@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'shell_color_scheme.dart';
-import 'tokens.dart';
+import 'shell_type_scale.dart';
 
 @immutable
 class ShellTextTheme {
@@ -22,6 +22,7 @@ class ShellTextTheme {
   factory ShellTextTheme.from(
     ShellColorScheme colors, {
     String fontFamily = '',
+    ShellTextRoles roles = ShellTextRoles.denial,
   }) {
     TextStyle resolve(TextStyle style, Color color) {
       return style.copyWith(
@@ -31,20 +32,17 @@ class ShellTextTheme {
     }
 
     return ShellTextTheme(
-      base: resolve(ShellText.base, colors.textPrimary),
-      statusClock: resolve(ShellText.statusClock, colors.textPrimary),
-      systemBarValue: resolve(ShellText.systemBarValue, colors.textPrimary),
-      systemBarCaption: resolve(
-        ShellText.systemBarCaption,
-        colors.textSecondary,
-      ),
-      shadeClock: resolve(ShellText.shadeClock, colors.panelText),
-      shadeDate: resolve(ShellText.shadeDate, colors.textSecondary),
-      lockClock: resolve(ShellText.lockClock, colors.textPrimary),
-      lockDate: resolve(ShellText.lockDate, colors.textSecondary),
-      lockStatus: resolve(ShellText.lockStatus, colors.textSecondary),
-      lockChip: resolve(ShellText.lockChip, colors.textPrimary),
-      cardTitle: resolve(ShellText.cardTitle, colors.textPrimary),
+      base: resolve(roles.base, colors.textPrimary),
+      statusClock: resolve(roles.statusClock, colors.textPrimary),
+      systemBarValue: resolve(roles.systemBarValue, colors.textPrimary),
+      systemBarCaption: resolve(roles.systemBarCaption, colors.textSecondary),
+      shadeClock: resolve(roles.shadeClock, colors.panelText),
+      shadeDate: resolve(roles.shadeDate, colors.textSecondary),
+      lockClock: resolve(roles.lockClock, colors.textPrimary),
+      lockDate: resolve(roles.lockDate, colors.textSecondary),
+      lockStatus: resolve(roles.lockStatus, colors.textSecondary),
+      lockChip: resolve(roles.lockChip, colors.textPrimary),
+      cardTitle: resolve(roles.cardTitle, colors.textPrimary),
     );
   }
 

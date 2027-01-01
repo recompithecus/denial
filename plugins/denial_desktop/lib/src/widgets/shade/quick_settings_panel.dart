@@ -38,6 +38,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 import '../../color_tuning/desktop_saturation.dart';
 import '../../desktop/settings_application.dart';
 import '../connectivity/bluetooth_detail_surface.dart';
+import '../connectivity/data_saver.dart';
 import '../connectivity/wifi_detail_surface.dart';
 import '../connectivity/mobile_data_tile.dart';
 import '../notification_open.dart';
@@ -1183,6 +1184,7 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
     final flashlightAvailable = ref.watch(
       flashlightProvider.select((state) => state.available),
     );
+    final dataSaverAvailable = ref.watch(dataSaverAvailableProvider);
     final singleOutput = ref.watch(
       sceneDisplayLayoutProvider(ShellPart.of(context))
           .select((layout) => (layout?.outputs.length ?? 0) <= 1),
@@ -1260,6 +1262,15 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         child: MobileDataTile(active: true),
       ),
     );
+    if (dataSaverAvailable) {
+      addItem(
+        const QuickSettingsGridItem(
+          id: MobileQuickTileIds.dataSaver,
+          span: QuickTileSpan.square,
+          child: DataSaverTile(),
+        ),
+      );
+    }
     if (hasPowerProfile) {
       addItem(
         const QuickSettingsGridItem(

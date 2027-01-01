@@ -39,6 +39,7 @@ class _StatusGeometry {
         barHeight: statusBarHeightOf(context, ref),
         size: MediaQuery.sizeOf(context),
         row: statusBarRow(context, ref),
+        shade: context.shellTokens.shade,
       );
 
   _StatusGeometry._({
@@ -46,11 +47,13 @@ class _StatusGeometry {
     required this.barHeight,
     required Size size,
     required this.row,
+    required ShellShadeTokens shade,
   }) : referenceScale = colorOsShadeScaleForViewport(size),
        headerRoom = ShadeHeaderClock.roomFor(
          size.width,
          scale: colorOsShadeScaleForViewport(size),
          columns: shadeHasColumns(size),
+         actionsWidth: shade.roundButtonSize * 3 + shade.actionGap * 2,
        );
 
   final double topPadding;

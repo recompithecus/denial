@@ -85,6 +85,13 @@ enum ConnectionSettingsPage {
   void open(WidgetRef ref) => openDenialSettingsPage(ref, name);
 }
 
+/// Mobile network › Data usage, divergence's count and limits. Its id in
+/// Settings' catalog.
+const dataUsageSettingsPage = 'data-usage';
+
+/// Mobile network › Apps and mobile data: what each app used and may use.
+const dataAppsSettingsPage = 'data-apps';
+
 /// Opens Settings on [page] from the shade: the shade closes and a running
 /// Settings window comes forward. Nothing opens under the lock screen.
 void openDenialSettingsPage(WidgetRef ref, String page) {
