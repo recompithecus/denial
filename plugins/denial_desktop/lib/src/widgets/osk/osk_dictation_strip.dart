@@ -49,7 +49,7 @@ extension _PanelDictation on _ShellOskPanelState {
     _dictationCommitting = true;
     _noteOskEdit();
     _dictationCommitting = false;
-    widget.onKey?.call(ShellOskKeyIntent.text(typed));
+    _type(ShellOskKeyIntent.text(typed));
     _update(() => _remember(typed));
   }
 
