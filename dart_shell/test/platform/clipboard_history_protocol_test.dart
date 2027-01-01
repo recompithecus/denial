@@ -34,6 +34,11 @@ void main() {
       (ClipboardHistoryProtocol.setPausedRequest(paused: true), 6, [1]),
       (ClipboardHistoryProtocol.setPausedRequest(paused: false), 6, [0]),
       (ClipboardHistoryProtocol.startDragRequest(id), 7, idBytes),
+      (
+        ClipboardHistoryProtocol.replaceImageRequest(id, '/s.png'),
+        8,
+        [...idBytes, 6, 0, ...ascii.encode('/s.png')],
+      ),
     ];
     for (final (packet, command, body) in cases) {
       expect(Uint8List.sublistView(packet), [
@@ -151,12 +156,49 @@ void main() {
     );
   });
 
+  test('replace answers with the revision and the new item', () {
+    final packet = _Writer(3)
+      ..u64(41)
+      ..u64(0x100000009);
+    expect(ClipboardHistoryProtocol.decodeReplaced(packet.finish()), (
+      revision: 41,
+      itemId: 0x100000009,
+    ));
+    final zero = _Writer(3)
+      ..u64(41)
+      ..u64(0);
+    expect(
+      () => ClipboardHistoryProtocol.decodeReplaced(zero.finish()),
+      _clipboardError,
+    );
+  });
+
+  test('replace takes only an absolute, bounded path', () {
+    for (final path in ['relative.png', '', '/a\u0000b', '/' * 2049]) {
+      expect(
+        () => ClipboardHistoryProtocol.replaceImageRequest(1, path),
+        _clipboardError,
+      );
+    }
+    expect(
+      () => ClipboardHistoryProtocol.replaceImageRequest(0, '/s.png'),
+      _clipboardError,
+    );
+  });
+
   test('all truncations and trailing bytes are rejected', () {
     final ack = (_Writer(0)..u64(99)).finish();
     final cases = <(ByteData, Object Function(ByteData))>[
       (ack, ClipboardHistoryProtocol.decodeAck),
       (_snapshot(), ClipboardHistoryProtocol.decodeSnapshot),
       (_data(), ClipboardHistoryProtocol.decodeData),
+      (
+        (_Writer(3)
+              ..u64(1)
+              ..u64(2))
+            .finish(),
+        ClipboardHistoryProtocol.decodeReplaced,
+      ),
     ];
     for (final (packet, decode) in cases) {
       for (var length = 0; length < packet.lengthInBytes; length++) {

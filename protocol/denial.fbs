@@ -158,7 +158,16 @@ enum ShellActionKind : ubyte {
   LockScreenEditor = 19,
   // Nothing when the overview is already open, or already closed.
   OpenOverview = 20,
-  CloseOverview = 21
+  CloseOverview = 21,
+  // A screenshot waits for the shell. The shell hides what must stay out of
+  // it, then answers with the system command ScreenshotPrepared and the
+  // envelope's request_id. Region selections ask with ScreenshotRegion.
+  ScreenshotPending = 22,
+  // A screenshot was written to disk; `screenshot` says where and what.
+  ScreenshotSaved = 23,
+  // Power plus Volume Up: the shell starts a screen recording, or stops the
+  // one running.
+  ScreenRecordingToggle = 24
 }
 
 enum KeyboardCommandKind : ubyte {
@@ -750,6 +759,22 @@ table WindowEvent {
   action:WindowActionKind = Minimize;
 }
 
+// A screenshot file, as ScreenshotSaved reports it.
+table SavedScreenshot {
+  // Absolute path of the PNG.
+  path:string;
+  // What it shows, in scene logical pixels.
+  rect:WireRect;
+  // Image pixels per logical pixel.
+  scale:double = 1.0;
+  pixel_width:uint;
+  pixel_height:uint;
+  // The clipboard history item that holds the image; 0 when none does.
+  clipboard_item_id:ulong;
+  // Taken from a region selection rather than the whole screen.
+  region:bool;
+}
+
 table ShellAction {
   action:ShellActionKind = Applications;
   monitor_id:long = -1;
@@ -757,6 +782,8 @@ table ShellAction {
   texture_id:long;
   // WorkspaceChanged only. One-based and scoped by monitor_id.
   workspace_id:uint = 1;
+  // ScreenshotSaved only. monitor_id is the selection's output for a region.
+  screenshot:SavedScreenshot;
 }
 
 // Rust-authoritative software cursor state. Flutter cursor intents and
