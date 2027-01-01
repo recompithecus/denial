@@ -1,5 +1,6 @@
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/osk_app_scale.dart';
 import 'package:denial_desktop/src/state/osk_strip_halves.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -17,6 +18,7 @@ import '../desktop/desk_keyboard_swipe.dart';
 import 'gesture_pill_tuck.dart';
 import 'liquid_pill.dart';
 import 'sampled_ink.dart';
+import 'osk/osk_app_scale.dart';
 import 'osk/shell_osk_host.dart';
 import '../state/input_deck.dart';
 import '../state/osk_shape.dart';
@@ -133,6 +135,7 @@ class _MobileKeyboardViewportState
     );
     final shape = ref.watch(oskShapeProvider);
     final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
+    final appScale = ref.watch(oskAppScaleProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
         _panelHeight = ReferenceShellMetrics.edgePanelHeight(
@@ -140,6 +143,7 @@ class _MobileKeyboardViewportState
           shortcuts: shortcuts,
           shape: shape,
           stripOverHalves: stripOverHalves,
+          appScale: appScale,
         );
         _syncTranslation();
         return CompositedTranslation(
@@ -278,6 +282,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       shortcuts: state.oskShortcuts,
       shape: ref.read(oskShapeProvider),
       stripOverHalves: ref.read(oskStripOverHalvesProvider),
+      appScale: ref.read(oskAppScaleProvider),
     );
     _updateTranslation();
     _reportMotion(state.edgePanelVisible);
@@ -371,6 +376,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
     );
     ref.listen(oskShapeProvider, (_, _) => _measure());
     ref.listen(oskStripOverHalvesProvider, (_, _) => _measure());
+    ref.listen(oskAppScaleProvider, (_, _) => _measure());
 
     return SizedBox.expand(
       child: Stack(
@@ -621,6 +627,7 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
       shortcuts: shortcuts,
       shape: ref.watch(oskShapeProvider),
       stripOverHalves: ref.watch(oskStripOverHalvesProvider),
+      appScale: ref.watch(oskAppScaleProvider),
     );
 
     return Positioned(
@@ -795,6 +802,7 @@ class _EdgePanelSheet extends ConsumerWidget {
       shortcuts: shortcuts,
       shape: shape,
       stripOverHalves: ref.watch(oskStripOverHalvesProvider),
+      appScale: ref.watch(oskAppScaleProvider),
     );
 
     return Align(
@@ -867,6 +875,12 @@ class _EdgePanelContent extends ConsumerWidget {
     );
     final controller = ref.read(referenceShellProvider.notifier);
     final theme = ShellTheme.of(context);
+    // The keyboard follows App size: its handle, strip and keys are drawn
+    // that many times larger, in a sheet that much taller. The strip's
+    // drag reaches the sheet in the screen's units.
+    final scale = ReferenceShellMetrics.oskScale(
+      ref.watch(oskAppScaleProvider),
+    );
     // The keys sit beside the clipped glass, not in it: key popups rise
     // above the panel's top edge.
     return Stack(
@@ -892,23 +906,28 @@ class _EdgePanelContent extends ConsumerWidget {
         // keyboard key must not look like an outside tap and retire the
         // editor before its command is delivered.
         TextFieldTapRegion(
-          child: Column(
-            children: [
-              const _EdgePanelHandle(),
-              Expanded(
-                child: RepaintBoundary(
-                  child: ShellOskHost(
-                    shortcuts: shortcuts,
-                    onShortcutsChanged: controller.setOskShortcuts,
-                    onStripDragStart: controller.startEdgePanelDrag,
-                    onStripDragUpdate: (dy) =>
-                        controller.updateEdgePanelDrag(Offset(0.0, dy)),
-                    onStripDragEnd: controller.endEdgePanelDrag,
-                    onStripDragCancel: () => controller.endEdgePanelDrag(0.0),
+          child: OskAppScale(
+            scale: scale,
+            child: Column(
+              children: [
+                const _EdgePanelHandle(),
+                Expanded(
+                  child: RepaintBoundary(
+                    child: ShellOskHost(
+                      shortcuts: shortcuts,
+                      onShortcutsChanged: controller.setOskShortcuts,
+                      onStripDragStart: controller.startEdgePanelDrag,
+                      onStripDragUpdate: (dy) => controller.updateEdgePanelDrag(
+                        Offset(0.0, dy * scale),
+                      ),
+                      onStripDragEnd: (velocity) =>
+                          controller.endEdgePanelDrag(velocity * scale),
+                      onStripDragCancel: () => controller.endEdgePanelDrag(0.0),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
