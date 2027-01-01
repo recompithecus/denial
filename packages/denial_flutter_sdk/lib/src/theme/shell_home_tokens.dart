@@ -193,11 +193,7 @@ class ShellHoldMenuTokens {
     this.open = const Duration(milliseconds: 320),
     this.handOff = const Duration(milliseconds: 120),
     this.fold = const Duration(milliseconds: 200),
-    this.shadow = const BoxShadow(
-      color: Color(0x38000000),
-      blurRadius: 28,
-      offset: Offset(0, 10),
-    ),
+    this.shadow = denialShadow,
     this.rowInset = 14,
     this.rowIcon = 26,
     this.glyph = 22,
@@ -210,6 +206,14 @@ class ShellHoldMenuTokens {
       fontWeight: FontWeight.w500,
     ),
   });
+
+  /// Denial's shadow; a menu with it takes the theme's elevation instead,
+  /// when the theme has one.
+  static const BoxShadow denialShadow = BoxShadow(
+    color: Color(0x38000000),
+    blurRadius: 28,
+    offset: Offset(0, 10),
+  );
 
   /// The menu's widest; a narrow screen takes less.
   final double width;

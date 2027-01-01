@@ -1,7 +1,6 @@
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/settings.dart';
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +27,7 @@ class HomeDrawerNothingFound extends StatelessWidget {
         textAlign: TextAlign.center,
         style: ShellText.base
             .merge(metrics.emptyText)
-            .copyWith(color: ShellColorScheme.dark.textSecondary),
+            .copyWith(color: HomeDrawerMetrics.colorsOf(context).textSecondary),
       ),
     );
   }

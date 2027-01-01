@@ -15,7 +15,6 @@ import 'package:denial_flutter_sdk/rendering.dart'
         WindowBackdropCache,
         WindowBackdropMotion,
         WindowBackdropSlice;
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
@@ -370,7 +369,7 @@ class _HomeSheetState extends ConsumerState<HomeSheet>
     if (theme.brightness == Brightness.dark) return theme;
     if (!identical(theme, _darkOf)) {
       _darkOf = theme;
-      _dark = theme.copyWith(colors: ShellColorScheme.dark);
+      _dark = theme.copyWith(colors: theme.tokens.colors.dark);
     }
     return _dark!;
   }
@@ -392,7 +391,9 @@ class _HomeSheetState extends ConsumerState<HomeSheet>
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onTap: widget.onClose,
-            child: CustomPaint(painter: _DimPainter(_open, context.shellTokens.home.editor.dim)),
+            child: CustomPaint(
+              painter: _DimPainter(_open, context.shellTokens.home.editor.dim),
+            ),
           ),
           if (_menuHeight > 0 &&
               (page == HomeSheetPage.menu || leaving == HomeSheetPage.menu))
@@ -462,7 +463,12 @@ class _HomeSheetState extends ConsumerState<HomeSheet>
           right: 0,
           top: 0,
           bottom: -_overhang,
-          child: _SheetGlass(borderRadius: BorderRadius.vertical(top: radius)),
+          child: ShellFloating(
+            borderRadius: BorderRadius.vertical(top: radius),
+            child: _SheetGlass(
+              borderRadius: BorderRadius.vertical(top: radius),
+            ),
+          ),
         ),
         // A tap on the sheet stays on it.
         GestureDetector(
@@ -568,11 +574,7 @@ class _SheetGlass extends ConsumerWidget {
     final cache = glass && ref.watch(homeWallpaperClientProvider) == null
         ? WindowBackdropCache.maybeOf(context)
         : null;
-    final color = glass
-        ? ShellMediaColors.darkness.withValues(
-            alpha: MobileUiMetrics.sheetDarkness,
-          )
-        : ShellColorScheme.dark.panelBackground.withValues(alpha: 1);
+    final color = MobileUiMetrics.sheetBacking(theme);
     if (cache == null) {
       return ShellBackdropBlur(
         separateChild: true,

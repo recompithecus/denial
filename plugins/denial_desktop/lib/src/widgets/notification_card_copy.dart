@@ -44,10 +44,12 @@ class _NotificationBody extends StatelessWidget {
     Widget titleOf(NotificationLook look) => TrimmedEllipsisText(
       summary,
       maxLines: look == NotificationLook.details ? null : (mobile ? 1 : 2),
-      style: ShellText.cardTitle.copyWith(
+      style: context.textRoles.cardTitle.copyWith(
         color: mobile ? context.shellColors.textPrimary : null,
         fontSize: mobile ? tokens.titleFontSize : (compact ? 13.5 : 14.5),
-        fontWeight: mobile ? tokens.titleWeight : FontWeight.w600,
+        fontWeight: mobile
+            ? tokens.titleWeight
+            : context.nameWeight(FontWeight.w600),
         height: mobile ? tokens.titleHeight : 1.2,
         letterSpacing: 0,
       ),
@@ -139,7 +141,7 @@ class _NotificationProgress extends StatelessWidget {
               FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: normalized / 100,
-                child: ColoredBox(color: ShellTheme.of(context).accent),
+                child: ColoredBox(color: context.shellTheme.meter),
               ),
             ],
           ),
@@ -201,7 +203,7 @@ class _NotificationGroupHeader extends StatelessWidget {
             : 11.5,
         fontWeight: mobile
             ? MobileNotificationMetrics.of(context).groupHeaderWeight
-            : FontWeight.w600,
+            : context.textWeight(FontWeight.w600),
         height: 1.2,
       ),
     );
@@ -253,7 +255,7 @@ class _NotificationGroupLine extends StatelessWidget {
             style: TextStyle(
               fontWeight: mobile
                   ? MobileNotificationMetrics.of(context).groupLineSummaryWeight
-                  : FontWeight.w600,
+                  : context.nameWeight(FontWeight.w600),
             ),
           ),
           if (detail.isNotEmpty)

@@ -150,8 +150,8 @@ class _MobileBannerViewState extends ConsumerState<_MobileBannerView> {
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
         duration: duration,
-        switchInCurve: Curves.fastOutSlowIn,
-        switchOutCurve: const FlippedCurve(Curves.fastOutSlowIn),
+        switchInCurve: Motion.bannerEnter,
+        switchOutCurve: const FlippedCurve(Motion.bannerLeave),
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.topCenter,
           clipBehavior: Clip.none,

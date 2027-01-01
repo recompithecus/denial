@@ -64,16 +64,37 @@ class _PinStageScrimPainter extends CustomPainter {
 /// The keys' and dots' ink: light over the lock screen's darkened backdrop
 /// unless a [PinKeypad] names its own.
 class _PinInk extends InheritedWidget {
-  const _PinInk({required this.color, required super.child});
+  const _PinInk({
+    required this.color,
+    required this.surface,
+    required super.child,
+  });
 
   final Color color;
+
+  /// What the pad lies on.
+  final Color surface;
 
   static Color of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PinInk>()?.color ??
       ShellMediaColors.lightForeground;
 
+  static Color surfaceOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PinInk>()?.surface ??
+      ShellMediaColors.darkness;
+
+  /// A key's fill, the keys' ink at [alpha], no stronger than its label can
+  /// be read on.
+  static Color fill(BuildContext context, double alpha) {
+    final ink = of(context);
+    return context.shellTheme.tintUnder(ink.withValues(alpha: alpha), [
+      ink,
+    ], surfaceOf(context));
+  }
+
   @override
-  bool updateShouldNotify(_PinInk oldWidget) => color != oldWidget.color;
+  bool updateShouldNotify(_PinInk oldWidget) =>
+      color != oldWidget.color || surface != oldWidget.surface;
 }
 
 /// The lock screen's PIN dots and keypad for another place that takes a
@@ -89,6 +110,7 @@ class PinKeypad extends StatelessWidget {
     required this.onDigit,
     required this.onDelete,
     required this.onClear,
+    this.surface,
     this.error = false,
     this.enabled = true,
   });
@@ -96,6 +118,10 @@ class PinKeypad extends StatelessWidget {
   final int length;
   final int filled;
   final Color ink;
+
+  /// What the pad lies on; when null the theme's background, or for an [ink]
+  /// that is not to be read there, what that ink is meant for.
+  final Color? surface;
   final String deleteLabel;
   final ValueChanged<int> onDigit;
   final VoidCallback onDelete;
@@ -103,57 +129,68 @@ class PinKeypad extends StatelessWidget {
   final bool error;
   final bool enabled;
 
+  Color _ground(BuildContext context) {
+    final background = context.checkedTheme.colors.background;
+    if (shellDrawnContrast(ink, background.withValues(alpha: 1)) >= 3) {
+      return background;
+    }
+    return shellInkOn(ink, [ink]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return _PinInk(
-      color: ink,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Four rows of keys and the dots fill the height at most.
-          final keySize = math
-              .min(constraints.maxWidth * 0.25, constraints.maxHeight * 0.19)
-              .clamp(48.0, 92.0)
-              .toDouble();
-          final look = context.shellTokens.lock;
-          // The keys first, then the gaps a theme sets, then the dots.
-          final spare = constraints.maxHeight - keySize * 4.3;
-          final rowGap = math.min(
-            keySize * look.rowGap,
-            math.max(0.0, spare - math.min(look.dot, keySize * 0.5)) / 3,
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PinShrink(
-                height: math.max(0, spare - 3 * rowGap),
-                child: _PinDots(length: length, filled: filled, error: error),
-              ),
-              SizedBox(height: keySize * 0.3),
-              _PinPad(
-                keySize: keySize,
-                columnGap: math.min(
-                  keySize * look.columnGap,
-                  math.max(0, constraints.maxWidth - 3 * keySize) / 2,
+    return ShellTrustedControls(
+      child: _PinInk(
+        color: ink,
+        surface: surface ?? _ground(context),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Four rows of keys and the dots fill the height at most.
+            final keySize = math
+                .min(constraints.maxWidth * 0.25, constraints.maxHeight * 0.19)
+                .clamp(48.0, 92.0)
+                .toDouble();
+            final look = context.shellTokens.lock;
+            // The keys first, then the gaps a theme sets, then the dots.
+            final spare = constraints.maxHeight - keySize * 4.3;
+            final rowGap = math.min(
+              keySize * look.rowGap,
+              math.max(0.0, spare - math.min(look.dot, keySize * 0.5)) / 3,
+            );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _PinShrink(
+                  height: math.max(0, spare - 3 * rowGap),
+                  child: _PinDots(length: length, filled: filled, error: error),
                 ),
-                rowGap: rowGap,
-                reveal: kAlwaysCompleteAnimation,
-                glass: false,
-                enabled: enabled,
-                onDigit: onDigit,
-                leading: SizedBox.square(dimension: keySize),
-                trailing: filled == 0
-                    ? SizedBox.square(dimension: keySize)
-                    : _PinIconKey(
-                        size: keySize,
-                        icon: Icons.backspace_outlined,
-                        label: deleteLabel,
-                        onPressed: onDelete,
-                        onLongPress: onClear,
-                      ),
-              ),
-            ],
-          );
-        },
+                SizedBox(height: keySize * 0.3),
+                _PinPad(
+                  keySize: keySize,
+                  columnGap: math.min(
+                    keySize * look.columnGap,
+                    math.max(0, constraints.maxWidth - 3 * keySize) / 2,
+                  ),
+                  rowGap: rowGap,
+                  reveal: kAlwaysCompleteAnimation,
+                  glass: false,
+                  enabled: enabled,
+                  onDigit: onDigit,
+                  leading: SizedBox.square(dimension: keySize),
+                  trailing: filled == 0
+                      ? SizedBox.square(dimension: keySize)
+                      : _PinIconKey(
+                          size: keySize,
+                          icon: Icons.backspace_outlined,
+                          label: deleteLabel,
+                          onPressed: onDelete,
+                          onLongPress: onClear,
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

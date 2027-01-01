@@ -345,6 +345,9 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                 beginRadius:
                     shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                 endRadius: context.shellTheme.scaledRadius(_radius),
+                shadows: _look.fill == ShellFolderFill.panel
+                    ? context.floatingShadow()
+                    : const [],
                 transformChild: false,
                 child: _fill(context, constraints.biggest),
               ),
@@ -388,7 +391,11 @@ class _HomeFolderPanelState extends ConsumerState<HomeFolderPanel>
                       shown.origin.width * HomeTileMetrics.iconRadiusFraction,
                   endRadius: context.shellTheme.scaledRadius(_radius),
                   cover: true,
-                  outline: _look.edge ? context.shellColors.hairline : null,
+                  outline: _look.edge
+                      ? context.shellTheme
+                            .floatingSide(ShellDensity.of(context))
+                            .color
+                      : null,
                   child: FadeSnapshot(
                     opacity: _apps,
                     child: label == null

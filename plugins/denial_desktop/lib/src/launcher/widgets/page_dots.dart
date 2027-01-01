@@ -22,7 +22,7 @@ class PageDots extends StatelessWidget {
         for (var index = 0; index < count; index += 1)
           AnimatedContainer(
             duration: Motion.scaled(const Duration(milliseconds: 180)),
-            curve: Curves.easeOutCubic,
+            curve: Motion.standard,
             width: index == active ? 20 : 7,
             height: 7,
             margin: const EdgeInsets.symmetric(horizontal: 4),

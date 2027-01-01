@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/rendering.dart';
@@ -27,7 +28,7 @@ class DashboardBluetoothDeviceList extends StatelessWidget {
           height: 24,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: ShellTheme.of(context).accent,
+            color: context.shellTheme.tint,
           ),
         ),
       );
@@ -82,7 +83,7 @@ class _DashboardEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 34, color: context.shellColors.textTertiary),
+          ShellIcon(icon, size: 34, color: context.shellColors.textTertiary),
           const SizedBox(height: 10),
           Text(
             label,
@@ -154,11 +155,11 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
             ),
             child: Row(
               children: [
-                Icon(
+                ShellIcon(
                   _bluetoothIcon(device.icon),
                   size: 22,
                   color: device.connected
-                      ? accent.onContainer
+                      ? context.shellTheme.onGlyph(accent.onContainer)
                       : context.shellColors.textPrimary,
                 ),
                 const SizedBox(width: 11),
@@ -171,7 +172,14 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                         device.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.shellTheme.text.cardTitle,
+                        style: context.shellTheme.text.cardTitle.copyWith(
+                          color: device.connected
+                              ? context.shellTheme.inkOn(
+                                  context.shellColors.textPrimary,
+                                  [accent.container],
+                                )
+                              : null,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -192,11 +200,11 @@ class _BluetoothDeviceRowState extends State<_BluetoothDeviceRow> {
                     height: 21,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: accent.primary,
+                      color: context.shellTheme.tint,
                     ),
                   )
                 else
-                  Icon(
+                  ShellIcon(
                     device.connected ? Icons.link_off_rounded : Icons.link,
                     size: 20,
                     color: device.connected

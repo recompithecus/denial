@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme_engine.dart';
+import '../theme/shell_trusted_controls.dart';
 
 /// The theme engine of the composition, supplied by the shell's assembly.
 final shellThemeEngineProvider = Provider<ShellThemeEngine?>(
@@ -77,7 +78,7 @@ class ShellPieceSlot<F extends Object> extends ConsumerWidget {
     final builder = _drawingOf(ref, piece);
     if (builder == null) return original;
     final failed = ref.read(_failedDrawingsProvider.notifier);
-    return _Drawing(
+    final drawing = _Drawing(
       onFailed: () {
         debugPrint("Theme engine: ${piece.id} failed, Denial's own shows.");
         failed.add(builder);
@@ -100,6 +101,9 @@ class ShellPieceSlot<F extends Object> extends ConsumerWidget {
         },
       ),
     );
+    return ShellProtectedSurface.of(context)
+        ? ShellTrustedControls(child: drawing)
+        : drawing;
   }
 }
 

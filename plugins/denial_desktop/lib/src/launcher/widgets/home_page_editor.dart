@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -74,7 +76,7 @@ class _HomePageEditorState extends State<HomePageEditor> {
           scroll.animateTo(
             _offsetOf(widget.pageCount - 1),
             duration: Motion.scaled(const Duration(milliseconds: 320)),
-            curve: Curves.easeOutCubic,
+            curve: Motion.standard,
           ),
         );
       });
@@ -160,7 +162,7 @@ class _AddPage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          ShellIcon(
             Icons.add_rounded,
             size: look.addGlyph,
             color: ShellMediaColors.lightForeground,
@@ -172,7 +174,7 @@ class _AddPage extends StatelessWidget {
             style: ShellText.base.copyWith(
               color: ShellMediaColors.lightForeground,
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: context.textWeight(FontWeight.w600),
             ),
           ),
         ],
@@ -255,13 +257,18 @@ class _HomePageCard extends StatelessWidget {
                 onTap: onTap,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: ShellMediaColors.lightForeground.withValues(
-                      alpha: look.cardFill,
+                    // Under the names of the page's apps, in light ink.
+                    color: theme.tintUnder(
+                      ShellMediaColors.lightForeground.withValues(
+                        alpha: look.cardFill,
+                      ),
+                      [ShellMediaColors.lightForeground],
+                      ShellMediaColors.darkness,
                     ),
                     borderRadius: theme.borderRadius(look.cardRadius),
                     border: current
                         ? Border.all(
-                            color: theme.accentPalette.primary,
+                            color: theme.focusLine,
                             width: look.currentBorderWidth,
                           )
                         : look.cardBorderWidth > 0
@@ -298,7 +305,7 @@ class _HomePageCard extends StatelessWidget {
                     ),
                     child: SizedBox.square(
                       dimension: removeSize,
-                      child: Icon(
+                      child: ShellBuiltInIcon(
                         Icons.remove_rounded,
                         size: look.removeGlyph,
                         color: ShellMediaColors.darkSurface,

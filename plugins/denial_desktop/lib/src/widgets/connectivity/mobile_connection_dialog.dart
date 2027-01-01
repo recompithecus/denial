@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoButton, CupertinoSwitch;
 import 'package:material_ui/material_ui.dart'
@@ -78,7 +79,7 @@ class MobileConnectionDialog extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: theme.accent,
+                  color: theme.tint,
                 ),
               ),
             ),
@@ -86,7 +87,7 @@ class MobileConnectionDialog extends StatelessWidget {
             label: title,
             child: CupertinoSwitch(
               value: powered,
-              activeTrackColor: theme.accentPalette.primary,
+              activeTrackColor: theme.accentInk,
               inactiveTrackColor: colors.panelText.withValues(alpha: 0.24),
               onChanged: onToggle == null ? null : (_) => onToggle!(),
             ),
@@ -245,7 +246,7 @@ class ShadeDialogMoreSettings extends StatelessWidget {
           context.l10n.quickSettingsMoreSettings,
           style: ShellText.base.copyWith(
             fontSize: 18,
-            fontWeight: FontWeight.w600,
+            fontWeight: context.nameWeight(FontWeight.w600),
             color: colors.panelText,
           ),
         ),
@@ -279,14 +280,14 @@ class ConnectionScan extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: context.shellTheme.accent,
+                color: context.shellTheme.tint,
               ),
             )
-          : Icon(
+          : ShellIcon(
               stop ? Icons.stop_rounded : Icons.refresh_rounded,
               size: 20,
               color: stop
-                  ? context.shellTheme.accent
+                  ? context.shellTheme.tint
                   : context.shellColors.textSecondary,
             ),
     ),
@@ -412,14 +413,14 @@ class ConnectionEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: context.shellColors.textTertiary),
+            ShellIcon(icon, size: 36, color: context.shellColors.textTertiary),
             const SizedBox(height: 10),
             Text(
               title,
               textAlign: TextAlign.center,
               style: mobile
-                  ? ShellText.cardTitle.copyWith(fontSize: 18)
-                  : ShellText.cardTitle,
+                  ? context.textRoles.cardTitle.copyWith(fontSize: 18)
+                  : context.textRoles.cardTitle,
             ),
             const SizedBox(height: 5),
             Text(
@@ -452,7 +453,7 @@ Widget connectionLoading(BuildContext context) {
       dimension: 25,
       child: CircularProgressIndicator(
         strokeWidth: 2,
-        color: context.shellTheme.accent,
+        color: context.shellTheme.tint,
       ),
     ),
   );
@@ -520,7 +521,12 @@ class _MobileConnectionTileState extends State<MobileConnectionTile> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: grid.capsule,
+          height: QuickTile.wideHeight(
+            context,
+            least: grid.capsule,
+            subtitle: widget.status != null,
+            details: canManage,
+          ),
           child: QuickTile(
             wide: true,
             icon: widget.icon,
@@ -543,7 +549,12 @@ class _MobileConnectionTileState extends State<MobileConnectionTile> {
                 top: grid.gutter / 2,
               ),
               child: SizedBox(
-                height: grid.capsule,
+                height: QuickTile.wideHeight(
+                  context,
+                  least: grid.capsule,
+                  subtitle: false,
+                  details: false,
+                ),
                 child: QuickTile(
                   wide: true,
                   isAction: true,

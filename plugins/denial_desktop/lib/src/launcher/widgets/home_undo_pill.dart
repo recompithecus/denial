@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -101,18 +102,24 @@ class _HomeUndoPillState extends State<HomeUndoPill>
             child: Container(
               height: _height,
               padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
+              decoration: ShellSurfaceDecoration(
                 color: colors.surfaceContainerHighest.withValues(alpha: 0.94),
                 borderRadius: theme.borderRadius(_height / 2),
-                border: Border.all(color: colors.hairline),
-                boxShadow: const [
-                  BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
-                ],
+                border: context.floatingBorder,
+                boxShadow: context.floatingShadow(
+                  own: const [
+                    BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
+                  ],
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.undo_rounded, size: 20, color: colors.panelText),
+                  ShellIcon(
+                    Icons.undo_rounded,
+                    size: 20,
+                    color: colors.panelText,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     label,
@@ -120,7 +127,7 @@ class _HomeUndoPillState extends State<HomeUndoPill>
                       color: colors.panelText,
                       fontSize: 15,
                       height: 1.2,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: context.textWeight(FontWeight.w600),
                     ),
                   ),
                 ],

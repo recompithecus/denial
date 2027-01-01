@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -456,14 +458,14 @@ class _WidgetPlaceholder extends StatelessWidget {
               width: 34,
               height: 34,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(
+              errorBuilder: (_, _, _) => ShellIcon(
                 Icons.widgets_rounded,
                 size: 28,
                 color: colors.panelText.withValues(alpha: 0.78),
               ),
             ),
           )
-        : Icon(
+        : ShellIcon(
             Icons.widgets_rounded,
             size: 28,
             color: colors.panelText.withValues(alpha: 0.78),
@@ -471,7 +473,7 @@ class _WidgetPlaceholder extends StatelessWidget {
 
     final card = DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.panelColor(colors.panelBackground).withValues(alpha: 0.72),
+        color: theme.veiled(theme.panelColor(colors.panelBackground), 0.72),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: colors.hairline),
       ),
@@ -489,7 +491,7 @@ class _WidgetPlaceholder extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: ShellText.cardTitle.copyWith(
+                  style: context.textRoles.cardTitle.copyWith(
                     color: colors.panelText,
                     fontSize: 13,
                   ),

@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -181,7 +182,7 @@ class OverviewCardLabel extends ConsumerWidget {
       path: item.iconPath,
       symbol: item.icon,
       original: item.icon != null
-          ? FittedBox(child: Icon(item.icon, color: symbolColor))
+          ? FittedBox(child: ShellIcon(item.icon, color: symbolColor))
           : AppIconImage(iconPath: item.iconPath),
     );
     if (effectiveOpacity >= 1.0) {

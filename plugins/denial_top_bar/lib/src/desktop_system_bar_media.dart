@@ -389,16 +389,16 @@ class _MediaStatusModuleState extends ConsumerState<_MediaStatusModule>
                 height: 24,
                 decoration: BoxDecoration(
                   color: _hovered
-                      ? context.shellTheme.accent.withValues(alpha: 0.18)
+                      ? context.shellTheme.wash(0.18)
                       : ShellMediaColors.transparentDark,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: ShellIcon(
                   widget.playing
                       ? Icons.graphic_eq_rounded
                       : Icons.music_note_rounded,
                   size: 17,
-                  color: context.shellTheme.accent,
+                  color: context.shellTheme.tint,
                 ),
               ),
             ),
@@ -460,7 +460,7 @@ class _MediaPlaybackPopup extends StatelessWidget {
               colors: [
                 theme.cardColor(
                   Color.alphaBlend(
-                    context.shellTheme.accent.withValues(alpha: 0.13),
+                    context.shellTheme.wash(0.13),
                     context.shellColors.panelBackground.withValues(alpha: 1),
                   ),
                 ),
@@ -469,7 +469,7 @@ class _MediaPlaybackPopup extends StatelessWidget {
             ),
             borderRadius: radius,
             border: Border.all(
-              color: context.shellTheme.accent.withValues(alpha: 0.3),
+              color: context.shellTheme.tint.withValues(alpha: 0.3),
             ),
           ),
           child: Row(
@@ -482,16 +482,16 @@ class _MediaPlaybackPopup extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
+                        ShellIcon(
                           Icons.graphic_eq_rounded,
                           size: 14,
-                          color: context.shellTheme.accent,
+                          color: context.shellTheme.tint,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           context.pluginStrings.mediaNowPlaying.toUpperCase(),
-                          style: ShellText.systemBarCaption.copyWith(
-                            color: context.shellTheme.accent,
+                          style: context.textRoles.systemBarCaption.copyWith(
+                            color: context.shellTheme.tint,
                             letterSpacing: 1.05,
                           ),
                         ),
@@ -504,7 +504,7 @@ class _MediaPlaybackPopup extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       // The popup's Material resets the inherited text
                       // style, so the title names its color itself.
-                      style: ShellText.statusClock.copyWith(
+                      style: context.textRoles.statusClock.copyWith(
                         fontSize: 16,
                         color: context.shellColors.textPrimary,
                       ),
@@ -522,13 +522,13 @@ class _MediaPlaybackPopup extends StatelessWidget {
                     const Spacer(),
                     Semantics(
                       value:
-                          '${_formatMediaTime(position)} / ${_formatMediaTime(length)}',
+                          '${formatMediaTime(position)} / ${formatMediaTime(length)}',
                       child: ClipRRect(
                         borderRadius: context.shellTheme.borderRadius(99),
                         child: LinearProgressIndicator(
                           minHeight: 4,
                           value: progress,
-                          color: context.shellTheme.accent,
+                          color: context.shellTheme.meter,
                           backgroundColor:
                               context.shellColors.surfaceContainerHighest,
                         ),
@@ -539,15 +539,15 @@ class _MediaPlaybackPopup extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            _formatMediaTime(position),
-                            style: ShellText.systemBarCaption.copyWith(
+                            formatMediaTime(position),
+                            style: context.textRoles.systemBarCaption.copyWith(
                               color: context.shellColors.textTertiary,
                             ),
                           ),
                         ),
                         Text(
-                          _formatMediaTime(length),
-                          style: ShellText.systemBarCaption.copyWith(
+                          formatMediaTime(length),
+                          style: context.textRoles.systemBarCaption.copyWith(
                             color: context.shellColors.textTertiary,
                           ),
                         ),
@@ -621,7 +621,6 @@ class _MediaControlButtonState extends State<_MediaControlButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     final size = widget.prominent ? 32.0 : 28.0;
     return Semantics(
       button: true,
@@ -642,20 +641,20 @@ class _MediaControlButtonState extends State<_MediaControlButton> {
             height: size,
             decoration: BoxDecoration(
               color: widget.prominent
-                  ? accent.primary
+                  ? context.shellTheme.action
                   : _hovered
                   ? context.shellColors.surfaceContainerHighest
                   : context.shellColors.surfaceContainerHigh,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: ShellIcon(
               widget.icon,
               size: widget.prominent ? 20 : 17,
               color: widget.enabled
                   ? widget.prominent
-                        ? accent.onPrimary
+                        ? context.shellTheme.onAction
                         : context.shellColors.textPrimary
-                  : context.shellColors.glyphInactive,
+                  : context.shellTheme.inactiveInk,
             ),
           ),
         ),
@@ -664,7 +663,7 @@ class _MediaControlButtonState extends State<_MediaControlButton> {
   }
 }
 
-class _MediaArtwork extends ConsumerWidget {
+class _MediaArtwork extends StatelessWidget {
   const _MediaArtwork({
     required this.playback,
     required this.accent,
@@ -676,49 +675,16 @@ class _MediaArtwork extends ConsumerWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final uri = Uri.tryParse(playback.artUrl);
-    Widget artwork = _MediaArtworkFallback(accent: accent);
-    if (uri?.scheme == 'file') {
-      String? path;
-      try {
-        path = uri!.toFilePath();
-      } on UnsupportedError {
-        path = null;
-      }
-      if (path != null) {
-        final bytes = ref
-            .watch(context.presentationServices.imageBytes(path))
-            .value;
-        if (bytes != null) {
-          artwork = Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-            cacheWidth: 320,
-            cacheHeight: 320,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => _MediaArtworkFallback(accent: accent),
-          );
-        }
-      }
-    } else if (uri?.scheme == 'http' || uri?.scheme == 'https') {
-      artwork = Image.network(
-        playback.artUrl,
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.medium,
-        cacheWidth: 320,
-        cacheHeight: 320,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) => _MediaArtworkFallback(accent: accent),
-      );
-    }
+  Widget build(BuildContext context) {
     return RepaintBoundary(
       child: SizedBox.square(
         dimension: size,
         child: ClipRRect(
           borderRadius: context.shellTheme.borderRadius(18),
-          child: artwork,
+          child: MediaArt(
+            playback: playback,
+            fallback: _MediaArtworkFallback(accent: accent),
+          ),
         ),
       ),
     );
@@ -738,13 +704,13 @@ class _MediaArtworkFallback extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            context.shellTheme.accent.withValues(alpha: 0.64),
+            context.shellTheme.tint.withValues(alpha: 0.64),
             context.shellColors.surfaceContainerHighest,
           ],
         ),
       ),
       child: Center(
-        child: Icon(
+        child: ShellIcon(
           Icons.music_note_rounded,
           size: 48,
           color: context.shellColors.textPrimary,
@@ -752,16 +718,4 @@ class _MediaArtworkFallback extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatMediaTime(Duration value) {
-  final seconds = value.inSeconds.clamp(0, 7 * 24 * 60 * 60);
-  final hours = seconds ~/ 3600;
-  final minutes = (seconds ~/ 60) % 60;
-  final remainder = seconds % 60;
-  if (hours > 0) {
-    return '$hours:${minutes.toString().padLeft(2, '0')}:'
-        '${remainder.toString().padLeft(2, '0')}';
-  }
-  return '$minutes:${remainder.toString().padLeft(2, '0')}';
 }

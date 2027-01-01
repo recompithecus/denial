@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
@@ -27,18 +29,28 @@ import 'package:denial_desktop/src/widgets/shell_closing.dart';
 part 'bluetooth_detail_controls.dart';
 part 'bluetooth_device_list.dart';
 
-class BluetoothDetailSurface extends ConsumerStatefulWidget {
+/// Whom the device lets in and what it joins: all of it is for
+/// [ShellTrustedControls], its errors and permission notices too.
+class BluetoothDetailSurface extends StatelessWidget {
   const BluetoothDetailSurface({required this.onClose, super.key});
 
   final VoidCallback onClose;
 
   @override
-  ConsumerState<BluetoothDetailSurface> createState() =>
-      _BluetoothDetailSurfaceState();
+  Widget build(BuildContext context) =>
+      ShellTrustedControls(child: _BluetoothDetail(onClose: onClose));
 }
 
-class _BluetoothDetailSurfaceState
-    extends ConsumerState<BluetoothDetailSurface> {
+class _BluetoothDetail extends ConsumerStatefulWidget {
+  const _BluetoothDetail({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<_BluetoothDetail> createState() => _BluetoothDetailState();
+}
+
+class _BluetoothDetailState extends ConsumerState<_BluetoothDetail> {
   final TextEditingController _pairingResponse = TextEditingController();
   final FocusNode _pairingFocus = FocusNode(debugLabel: 'bluetooth-pairing');
   late final BluetoothController _bluetoothController;
@@ -216,102 +228,106 @@ class _BluetoothDetailSurfaceState
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
-          child: ShellBackdropBlur(
-            separateChild: true,
-            blur: theme.effectivePanelOpacity < 1.0,
+          child: ShellFloating(
             borderRadius: BorderRadius.circular(theme.panelRadius),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.panelColor(context.shellColors.panelBackground),
-                borderRadius: BorderRadius.circular(theme.panelRadius),
-                border: Border.all(color: context.shellColors.hairline),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                child: FocusTraversalGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.bluetooth_rounded,
-                            size: 23,
-                            color: theme.accent,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.commonBluetooth,
-                                  style: ShellText.statusClock.copyWith(
-                                    fontSize: 20,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  bluetoothStatusLabel(state, l10n),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ShellText.base.copyWith(
-                                    color: context.shellColors.textTertiary,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+            child: ShellBackdropBlur(
+              separateChild: true,
+              blur: theme.effectivePanelOpacity < 1.0,
+              borderRadius: BorderRadius.circular(theme.panelRadius),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.panelColor(context.shellColors.panelBackground),
+                  borderRadius: BorderRadius.circular(theme.panelRadius),
+                  border: context.floatingBorder,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  child: FocusTraversalGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            ShellIcon(
+                              Icons.bluetooth_rounded,
+                              size: 23,
+                              color: context.shellTheme.tint,
                             ),
-                          ),
-                          _BluetoothIconButton(
-                            label: state.powered
-                                ? l10n.desktopTurnBluetoothOff
-                                : l10n.desktopTurnBluetoothOn,
-                            icon: Icons.power_settings_new_rounded,
-                            active: state.powered,
-                            busy: state.powerChanging,
-                            enabled: powerEnabled,
-                            onPressed: controller.togglePower,
-                          ),
-                          const SizedBox(width: 7),
-                          _BluetoothIconButton(
-                            label: state.scanning
-                                ? l10n.bluetoothStopScanning
-                                : l10n.desktopScanBluetooth,
-                            icon: state.scanning
-                                ? Icons.stop_rounded
-                                : Icons.bluetooth_searching_rounded,
-                            active: state.scanning || state.discovering,
-                            busy: state.scanning,
-                            enabled: state.scanning || scanEnabled,
-                            onPressed: state.scanning
-                                ? () => unawaited(controller.stopScan())
-                                : controller.scan,
-                          ),
-                          const SizedBox(width: 7),
-                          ShellCloseControl(
-                            label: l10n.bluetoothCloseDetails,
-                            onPressed: _close,
-                            mark: _BluetoothIconButton(
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.commonBluetooth,
+                                    style: context.textRoles.statusClock
+                                        .copyWith(fontSize: 20),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    bluetoothStatusLabel(state, l10n),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ShellText.base.copyWith(
+                                      color: context.shellColors.textTertiary,
+                                      fontSize: 11.5,
+                                      fontWeight: context.textWeight(
+                                        FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _BluetoothIconButton(
+                              label: state.powered
+                                  ? l10n.desktopTurnBluetoothOff
+                                  : l10n.desktopTurnBluetoothOn,
+                              icon: Icons.power_settings_new_rounded,
+                              active: state.powered,
+                              busy: state.powerChanging,
+                              enabled: powerEnabled,
+                              onPressed: controller.togglePower,
+                            ),
+                            const SizedBox(width: 7),
+                            _BluetoothIconButton(
+                              label: state.scanning
+                                  ? l10n.bluetoothStopScanning
+                                  : l10n.desktopScanBluetooth,
+                              icon: state.scanning
+                                  ? Icons.stop_rounded
+                                  : Icons.bluetooth_searching_rounded,
+                              active: state.scanning || state.discovering,
+                              busy: state.scanning,
+                              enabled: state.scanning || scanEnabled,
+                              onPressed: state.scanning
+                                  ? () => unawaited(controller.stopScan())
+                                  : controller.scan,
+                            ),
+                            const SizedBox(width: 7),
+                            ShellCloseControl(
                               label: l10n.bluetoothCloseDetails,
-                              icon: Icons.close_rounded,
                               onPressed: _close,
+                              mark: _BluetoothIconButton(
+                                label: l10n.bluetoothCloseDetails,
+                                icon: Icons.close_rounded,
+                                onPressed: _close,
+                              ),
                             ),
-                          ),
+                          ],
+                        ),
+                        for (final notice in notices) ...[
+                          const SizedBox(height: 10),
+                          notice,
                         ],
-                      ),
-                      for (final notice in notices) ...[
-                        const SizedBox(height: 10),
-                        notice,
-                      ],
-                      if (prompt != null) ...[
+                        if (prompt != null) ...[
+                          const SizedBox(height: 12),
+                          prompt,
+                        ],
                         const SizedBox(height: 12),
-                        prompt,
+                        Expanded(child: results),
                       ],
-                      const SizedBox(height: 12),
-                      Expanded(child: results),
-                    ],
+                    ),
                   ),
                 ),
               ),

@@ -51,11 +51,14 @@ class MainOutputCenteredSurface extends ConsumerWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {},
-                  child: ShellBackdropBlur(
-                    separateChild: true,
-                    blur: theme.effectivePanelOpacity < 1.0,
+                  child: ShellFloating(
                     borderRadius: BorderRadius.circular(theme.panelRadius),
-                    child: builder(context, constraints),
+                    child: ShellBackdropBlur(
+                      separateChild: true,
+                      blur: theme.effectivePanelOpacity < 1.0,
+                      borderRadius: BorderRadius.circular(theme.panelRadius),
+                      child: builder(context, constraints),
+                    ),
                   ),
                 ),
               ),

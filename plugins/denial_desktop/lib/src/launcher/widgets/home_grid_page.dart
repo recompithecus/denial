@@ -201,7 +201,7 @@ class _HomeSlidingTileState extends ConsumerState<HomeSlidingTile>
   }
 
   void _glide() {
-    final t = Curves.easeOutCubic.transform(_slide.value);
+    final t = Motion.standard.transform(_slide.value);
     _offset.value = Offset.lerp(_from, _to, t)!;
   }
 

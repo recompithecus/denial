@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -281,13 +282,27 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
     _motion.height = rest.height;
     final theme = ShellTheme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
     final colors = _VolumeColors(
-      smoke: dark ? const Color(0x73000000) : const Color(0x8CFFFFFF),
-      rim: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
-      fill: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
-      ink: dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
+      // Smoke lets the screen through; an opaque theme's panel does not.
+      smoke: theme.opaque
+          ? theme.surface(ShellSurfaceTier.ground)
+          : dark
+          ? const Color(0x73000000)
+          : const Color(0x8CFFFFFF),
+      rim: theme.opaque
+          ? context.shellColors.hairline
+          : dark
+          ? const Color(0x24FFFFFF)
+          : const Color(0x1F000000),
+      fill: ink,
+      ink: !theme.opaque
+          ? ink
+          : theme.inkOn(ink, [theme.surface(ShellSurfaceTier.ground)]),
       inkOnFill: dark ? const Color(0xFF111114) : const Color(0xFFF5F5F7),
       shadow: const Color(0x59000000),
+      weight: context.textWeight(FontWeight.w600),
+      family: theme.paintedFontFamily,
     );
     final percent = (_motion.levelTarget * 100).round();
     final increment = _callVolumeMax == null ? 0.05 : 1 / _callVolumeMax!;
@@ -305,7 +320,14 @@ class _MobileVolumeHudState extends ConsumerState<MobileVolumeHud>
       IgnorePointer(
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: _VolumeShadowPainter(_motion, rest, colors),
+            painter: _VolumeShadowPainter(
+              _motion,
+              rest,
+              colors,
+              theme.tokens.elevation.shadow == null
+                  ? null
+                  : context.floatingShadow(),
+            ),
           ),
         ),
       ),
@@ -454,6 +476,8 @@ class _VolumeColors {
     required this.ink,
     required this.inkOnFill,
     required this.shadow,
+    required this.weight,
+    required this.family,
   });
 
   final Color smoke;
@@ -462,6 +486,8 @@ class _VolumeColors {
   final Color ink;
   final Color inkOnFill;
   final Color shadow;
+  final FontWeight weight;
+  final String? family;
 
   @override
   bool operator ==(Object other) =>
@@ -471,10 +497,13 @@ class _VolumeColors {
       other.fill == fill &&
       other.ink == ink &&
       other.inkOnFill == inkOnFill &&
-      other.shadow == shadow;
+      other.shadow == shadow &&
+      other.weight == weight &&
+      other.family == family;
 
   @override
-  int get hashCode => Object.hash(smoke, rim, fill, ink, inkOnFill, shadow);
+  int get hashCode =>
+      Object.hash(smoke, rim, fill, ink, inkOnFill, shadow, weight, family);
 }
 
 /// Every moving part of the indicator, stepped together by one ticker and
@@ -755,12 +784,16 @@ class _VolumeMotion extends ChangeNotifier {
 }
 
 class _VolumeShadowPainter extends CustomPainter {
-  _VolumeShadowPainter(this.motion, this.rest, this.colors)
+  _VolumeShadowPainter(this.motion, this.rest, this.colors, this.shadows)
     : super(repaint: motion);
 
   final _VolumeMotion motion;
   final Rect rest;
   final _VolumeColors colors;
+
+  /// The theme's shadow, empty where it wants none; null for the capsule's
+  /// own.
+  final List<BoxShadow>? shadows;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -770,6 +803,10 @@ class _VolumeShadowPainter extends CustomPainter {
       capsule,
       Radius.circular(capsule.shortestSide / 2),
     );
+    if (shadows case final shadows?) {
+      paintSurfaceShadows(canvas, shape, shadows);
+      return;
+    }
     final elevation = 6 + 6 * motion.grabbed;
     // Analytical blurred RRect draws directly via Stagecraft Shape::rrect_blur
     // without triggering an Impeller fallback slice for canvas.drawShadow.
@@ -783,7 +820,9 @@ class _VolumeShadowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_VolumeShadowPainter oldDelegate) =>
-      oldDelegate.rest != rest || oldDelegate.colors != colors;
+      oldDelegate.rest != rest ||
+      oldDelegate.colors != colors ||
+      !listEquals(oldDelegate.shadows, shadows);
 }
 
 /// Closed filled outline of a circular arc with round end caps, matching a
@@ -894,7 +933,7 @@ class _VolumeCapsulePainter extends CustomPainter {
   final TextDirection textDirection;
 
   /// Laid-out numbers by value and quantized ink color.
-  static final Map<(int, int), TextPainter> _labels = {};
+  static final Map<(int, int, FontWeight, String?), TextPainter> _labels = {};
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -989,7 +1028,7 @@ class _VolumeCapsulePainter extends CustomPainter {
   }
 
   TextPainter _label(int percent, Color ink) {
-    final key = (percent, ink.toARGB32());
+    final key = (percent, ink.toARGB32(), colors.weight, colors.family);
     final cached = _labels[key];
     if (cached != null) return cached;
     if (_labels.length >= 128) {
@@ -1003,7 +1042,8 @@ class _VolumeCapsulePainter extends CustomPainter {
         text: '$percent',
         style: TextStyle(
           fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontFamily: colors.family,
+          fontWeight: colors.weight,
           color: ink,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),

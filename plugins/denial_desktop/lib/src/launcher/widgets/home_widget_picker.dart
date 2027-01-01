@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -113,7 +115,7 @@ class _HomeWidgetPickerState extends ConsumerState<HomeWidgetPicker> {
         scroll.animateTo(
           target,
           duration: Motion.scaled(const Duration(milliseconds: 360)),
-          curve: Curves.easeOutCubic,
+          curve: Motion.standard,
         ),
       );
     }
@@ -567,7 +569,7 @@ class _Header extends StatelessWidget {
                 color: context.shellColors.panelText,
                 fontSize: 30,
                 height: 1.2,
-                fontWeight: FontWeight.w600,
+                fontWeight: context.textWeight(FontWeight.w600),
               ),
             ),
           ),
@@ -581,7 +583,7 @@ class _Header extends StatelessWidget {
             radius: 24,
             child: SizedBox.square(
               dimension: 48,
-              child: Icon(
+              child: ShellIcon(
                 Icons.refresh_rounded,
                 size: 26,
                 color: context.shellColors.panelText,
@@ -638,7 +640,7 @@ class _Heading extends StatelessWidget {
             color: context.shellColors.panelText,
             fontSize: fontSize,
             height: _PickerLayout._lineHeight,
-            fontWeight: FontWeight.w600,
+            fontWeight: context.textWeight(FontWeight.w600),
           ),
         ),
       ),
@@ -705,7 +707,7 @@ class _SectionPickerState extends State<_SectionPicker> {
       _scroll.animateTo(
         target,
         duration: Motion.scaled(const Duration(milliseconds: 260)),
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
       ),
     );
   }
@@ -767,7 +769,9 @@ class _SectionKey extends StatelessWidget {
         color: current ? colors.panelText : colors.textSecondary,
         fontSize: above ? fontSize : 16,
         height: 1.25,
-        fontWeight: current ? FontWeight.w600 : FontWeight.w500,
+        fontWeight: current
+            ? context.textWeight(FontWeight.w600)
+            : FontWeight.w500,
       ),
     );
     final icon = _SectionIcon(section, size: above ? 52 : 40);
@@ -834,16 +838,16 @@ class _SectionIcon extends StatelessWidget {
   }
 
   Widget _glyph(BuildContext context, BorderRadius radius) {
-    final accent = context.shellTheme.accentPalette;
+    final theme = context.shellTheme;
     final clocks = section.choices.isNotEmpty && section.iconPath == null;
     return DecoratedBox(
-      decoration: BoxDecoration(color: accent.primary, borderRadius: radius),
+      decoration: BoxDecoration(color: theme.action, borderRadius: radius),
       child: SizedBox.square(
         dimension: size,
-        child: Icon(
+        child: ShellIcon(
           clocks ? Icons.schedule_rounded : Icons.widgets_rounded,
           size: size * 0.6,
-          color: accent.onPrimary,
+          color: theme.onAction,
         ),
       ),
     );
@@ -908,7 +912,7 @@ class _ChoiceCell extends StatelessWidget {
                   color: colors.panelText,
                   fontSize: _PickerLayout._nameSize,
                   height: _PickerLayout._lineHeight,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: context.textWeight(FontWeight.w600),
                 ),
               ),
               Text(
@@ -1112,7 +1116,7 @@ class _Awaited extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const size = 56.0;
-    final glyph = Icon(
+    final glyph = ShellIcon(
       Icons.widgets_rounded,
       size: 40,
       color: context.shellColors.textSecondary,
@@ -1185,7 +1189,11 @@ class _StoppedProviderState extends ConsumerState<_StoppedProvider> {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Row(
               children: [
-                Icon(Icons.widgets_rounded, size: 28, color: colors.panelText),
+                ShellIcon(
+                  Icons.widgets_rounded,
+                  size: 28,
+                  color: colors.panelText,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -1199,7 +1207,7 @@ class _StoppedProviderState extends ConsumerState<_StoppedProvider> {
                         style: ShellText.base.copyWith(
                           color: colors.panelText,
                           fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: context.textWeight(FontWeight.w600),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1216,7 +1224,7 @@ class _StoppedProviderState extends ConsumerState<_StoppedProvider> {
                     ],
                   ),
                 ),
-                Icon(
+                ShellIcon(
                   Icons.play_arrow_rounded,
                   size: 28,
                   color: colors.panelText,

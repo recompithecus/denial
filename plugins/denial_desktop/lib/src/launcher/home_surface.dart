@@ -319,7 +319,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
       _pages.animateToPage(
         page,
         duration: Motion.scaled(const Duration(milliseconds: 320)),
-        curve: Curves.easeOutCubic,
+        curve: Motion.standard,
       ),
     );
   }

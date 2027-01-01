@@ -160,6 +160,65 @@ class ShellColorScheme {
   final Color performanceBad;
   final Color glyphInactive;
 
+  /// Every surface that text and icons are drawn on, by name: a theme file's
+  /// inks are held to these.
+  Map<String, Color> get textSurfaces => {
+    'background': background,
+    'surfaceContainerLow': surfaceContainerLow,
+    'surfaceContainer': surfaceContainer,
+    'surfaceContainerHigh': surfaceContainerHigh,
+    'surfaceContainerHighest': surfaceContainerHighest,
+    'panelBackground': panelBackground,
+    'panelBackgroundBottom': panelBackgroundBottom,
+    'tileOff': tileOff,
+    'tileIcon': tileIcon,
+    'chip': chip,
+    'launchSurface': launchSurface,
+  };
+
+  /// This scheme with each ink that text and glyphs are drawn in as [check]
+  /// gives it, and its panels down to [panelBottom].
+  ShellColorScheme withInks(
+    Color Function(Color ink) check, {
+    Color? panelBottom,
+  }) => ShellColorScheme(
+    brightness: brightness,
+    background: background,
+    surfaceContainerLow: surfaceContainerLow,
+    surfaceContainer: surfaceContainer,
+    surfaceContainerHigh: surfaceContainerHigh,
+    surfaceContainerHighest: surfaceContainerHighest,
+    textPrimary: check(textPrimary),
+    panelText: check(panelText),
+    textSecondary: check(textSecondary),
+    textTertiary: check(textTertiary),
+    panelBackground: panelBackground,
+    panelBackgroundBottom: panelBottom ?? panelBackgroundBottom,
+    panelHighlight: panelHighlight,
+    tileOff: tileOff,
+    tileIcon: tileIcon,
+    chip: chip,
+    overviewScrim: overviewScrim,
+    hairline: hairline,
+    hairlineSoft: hairlineSoft,
+    hairlineWindow: hairlineWindow,
+    windowFrameSurface: windowFrameSurface,
+    shadow: shadow,
+    shadowSoft: shadowSoft,
+    sliderThumb: sliderThumb,
+    brightnessTrack: brightnessTrack,
+    volumeTrack: volumeTrack,
+    wallpaperEffectTrack: wallpaperEffectTrack,
+    gestureArmed: gestureArmed,
+    gesturePill: gesturePill,
+    launchSurface: launchSurface,
+    fallbackAppIcon: fallbackAppIcon,
+    performanceGood: check(performanceGood),
+    performanceWarning: check(performanceWarning),
+    performanceBad: check(performanceBad),
+    glyphInactive: glyphInactive,
+  );
+
   static ShellColorScheme lerp(
     ShellColorScheme first,
     ShellColorScheme second,

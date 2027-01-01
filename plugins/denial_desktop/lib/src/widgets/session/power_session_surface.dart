@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -29,7 +31,9 @@ void showPowerSessionSurface(WidgetRef ref) {
         pointerPolicy: ShellPointerPolicy.fullScene,
         keyboardPolicy: ShellKeyboardPolicy.capture,
         dismissPolicy: ShellDismissPolicy.outsideTapAndEscape,
-        builder: (_, handle) => PowerSessionSurface(onClose: handle.close),
+        builder: (_, handle) => ShellTrustedControls(
+          child: PowerSessionSurface(onClose: handle.close),
+        ),
       );
 }
 
@@ -50,7 +54,7 @@ class PowerSessionSurface extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.panelColor(context.shellColors.panelBackground),
             borderRadius: BorderRadius.circular(theme.panelRadius),
-            border: Border.all(color: context.shellColors.hairline),
+            border: context.floatingBorder,
           ),
           child: PowerSessionContent(onClose: onClose),
         ),
@@ -184,19 +188,12 @@ class _PowerHeader extends StatelessWidget {
     return Row(
       children: <Widget>[
         if (!compact)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: accent.container,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(
-              dimension: 42,
-              child: Icon(
-                Icons.power_settings_new_rounded,
-                size: 22,
-                color: accent.onContainer,
-              ),
-            ),
+          ShellGlyphPlate(
+            size: 42,
+            glyph: 22,
+            icon: Icons.power_settings_new_rounded,
+            fill: accent.container,
+            ink: accent.onContainer,
           ),
         if (!compact) const SizedBox(width: 12),
         Expanded(
@@ -205,7 +202,7 @@ class _PowerHeader extends StatelessWidget {
             children: <Widget>[
               Text(
                 l10n.powerSessionTitle,
-                style: ShellText.statusClock.copyWith(
+                style: context.textRoles.statusClock.copyWith(
                   fontSize: compact ? 17 : 21,
                 ),
               ),
@@ -216,7 +213,7 @@ class _PowerHeader extends StatelessWidget {
                   style: ShellText.base.copyWith(
                     color: context.shellColors.textSecondary,
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: context.textWeight(FontWeight.w600),
                   ),
                 ),
             ],
@@ -400,41 +397,47 @@ class _SessionActionTileState extends State<_SessionActionTile> {
               borderRadius: context.shellTheme.borderRadius(
                 ShellRadii.tileWide,
               ),
-              border: Border.all(
-                color: _focused
-                    ? accent.primary
-                    : context.shellColors.hairlineSoft,
+              border: context.shellTheme.flowBorder(
+                focused: _focused,
                 width: _focused ? 1.5 : 1,
               ),
             ),
             child: Row(
               children: <Widget>[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: widget.enabled
+                if (widget.busy)
+                  SizedBox.square(
+                    dimension: widget.compact ? 30 : 42,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.shellTheme.bareGlyphs
+                            ? null
+                            : widget.enabled
+                            ? accent.container
+                            : context.shellColors.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(widget.compact ? 7 : 12),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: context.shellTheme.tint,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  ShellGlyphPlate(
+                    size: widget.compact ? 30 : 42,
+                    glyph: 21,
+                    icon: _actionIcon(action),
+                    fill: widget.enabled
                         ? accent.container
                         : context.shellColors.surfaceContainerHighest,
-                    shape: BoxShape.circle,
+                    ink: widget.enabled
+                        ? accent.onContainer
+                        : context.shellColors.textTertiary,
+                    enabled: widget.enabled,
                   ),
-                  child: SizedBox.square(
-                    dimension: widget.compact ? 30 : 42,
-                    child: widget.busy
-                        ? Padding(
-                            padding: EdgeInsets.all(widget.compact ? 7 : 12),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: accent.primary,
-                            ),
-                          )
-                        : Icon(
-                            _actionIcon(action),
-                            size: 21,
-                            color: widget.enabled
-                                ? accent.onContainer
-                                : context.shellColors.textTertiary,
-                          ),
-                  ),
-                ),
                 SizedBox(width: widget.compact ? 9 : 13),
                 Expanded(
                   child: Column(
@@ -443,7 +446,7 @@ class _SessionActionTileState extends State<_SessionActionTile> {
                     children: <Widget>[
                       Text(
                         _actionLabel(action, l10n),
-                        style: ShellText.cardTitle.copyWith(
+                        style: context.textRoles.cardTitle.copyWith(
                           color: widget.enabled
                               ? context.shellColors.panelText
                               : context.shellColors.textTertiary,
@@ -460,7 +463,7 @@ class _SessionActionTileState extends State<_SessionActionTile> {
                                 ? context.shellColors.textSecondary
                                 : context.shellColors.textTertiary,
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: context.textWeight(FontWeight.w600),
                           ),
                         ),
                     ],
@@ -469,7 +472,7 @@ class _SessionActionTileState extends State<_SessionActionTile> {
                 if (action.requiresConfirmation && !widget.compact)
                   Padding(
                     padding: EdgeInsets.only(left: 8),
-                    child: Icon(
+                    child: ShellIcon(
                       Icons.chevron_right_rounded,
                       size: 20,
                       color: context.shellColors.textTertiary,
@@ -507,32 +510,25 @@ class _ConfirmationPane extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.shellColors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(theme.nestedPanelRadius),
-          border: Border.all(color: context.shellColors.hairlineSoft),
+          border: context.shellTheme.flowBorder(),
         ),
         child: Padding(
           padding: const EdgeInsets.all(22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: accent.container,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(
-                  dimension: 58,
-                  child: Icon(
-                    _actionIcon(action),
-                    size: 28,
-                    color: accent.onContainer,
-                  ),
-                ),
+              ShellGlyphPlate(
+                size: 58,
+                glyph: 28,
+                icon: _actionIcon(action),
+                fill: accent.container,
+                ink: accent.onContainer,
               ),
               const SizedBox(height: 18),
               Text(
                 _confirmationTitle(action, l10n),
                 textAlign: TextAlign.center,
-                style: ShellText.statusClock.copyWith(fontSize: 21),
+                style: context.textRoles.statusClock.copyWith(fontSize: 21),
               ),
               const SizedBox(height: 9),
               Text(
@@ -592,12 +588,11 @@ class _PowerNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.shellColors.surfaceContainerHigh,
         borderRadius: context.shellTheme.borderRadius(13),
-        border: Border.all(color: context.shellColors.hairlineSoft),
+        border: context.shellTheme.flowBorder(),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -608,11 +603,11 @@ class _PowerNotice extends StatelessWidget {
                 dimension: 17,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: accent.primary,
+                  color: context.shellTheme.tint,
                 ),
               )
             else
-              Icon(icon, size: 17, color: color),
+              ShellIcon(icon, size: 17, color: color),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
@@ -620,7 +615,7 @@ class _PowerNotice extends StatelessWidget {
                 style: ShellText.base.copyWith(
                   color: color,
                   fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: context.textWeight(FontWeight.w600),
                 ),
               ),
             ),
@@ -661,7 +656,6 @@ class _PowerIconButtonState extends State<_PowerIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       button: true,
       enabled: widget.enabled,
@@ -693,15 +687,11 @@ class _PowerIconButtonState extends State<_PowerIconButton> {
             decoration: BoxDecoration(
               color: context.shellColors.surfaceContainerHigh,
               borderRadius: context.shellTheme.borderRadius(12),
-              border: Border.all(
-                color: _focused
-                    ? accent.primary
-                    : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: SizedBox.square(
               dimension: 38,
-              child: Icon(
+              child: ShellIcon(
                 widget.icon,
                 size: 19,
                 color: widget.enabled
@@ -740,7 +730,6 @@ class _PowerTextButtonState extends State<_PowerTextButton> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ShellTheme.of(context).accentPalette;
     return Semantics(
       button: true,
       label: widget.label,
@@ -769,11 +758,7 @@ class _PowerTextButtonState extends State<_PowerTextButton> {
                   ? context.shellColors.performanceBad.withValues(alpha: .15)
                   : context.shellColors.surfaceContainerHighest,
               borderRadius: context.shellTheme.borderRadius(12),
-              border: Border.all(
-                color: _focused
-                    ? accent.primary
-                    : context.shellColors.hairlineSoft,
-              ),
+              border: context.shellTheme.flowBorder(focused: _focused),
             ),
             child: SizedBox(
               height: widget.compact ? 32 : 44,
@@ -788,10 +773,13 @@ class _PowerTextButtonState extends State<_PowerTextButton> {
                     overflow: TextOverflow.ellipsis,
                     style: ShellText.base.copyWith(
                       color: widget.emphasized
-                          ? context.shellColors.performanceBad
+                          ? context.shellTheme.badOnTint(
+                              .15,
+                              context.shellColors.surfaceContainerHigh,
+                            )
                           : context.shellColors.panelText,
                       fontSize: widget.compact ? 10 : 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: context.nameWeight(FontWeight.w700),
                     ),
                   ),
                 ),
@@ -845,7 +833,7 @@ String _actionSubtitle(SessionPowerAction action, AppLocalizations l10n) =>
 IconData _actionIcon(SessionPowerAction action) => switch (action) {
   SessionPowerAction.lock => Icons.lock_rounded,
   SessionPowerAction.logout => Icons.logout_rounded,
-  SessionPowerAction.restartDenial => Icons.refresh_rounded,
+  SessionPowerAction.restartDenial => ShellIcons.restartShell,
   SessionPowerAction.suspend => Icons.bedtime_rounded,
   SessionPowerAction.hibernate => Icons.ac_unit_rounded,
   SessionPowerAction.reboot => Icons.restart_alt_rounded,

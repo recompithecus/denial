@@ -368,7 +368,7 @@ class _Label extends StatelessWidget {
       color: context.shellColors.panelText,
       fontSize: 16,
       height: 1.2,
-      fontWeight: FontWeight.w600,
+      fontWeight: context.textWeight(FontWeight.w600),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 7),
@@ -420,7 +420,6 @@ class _Keys extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
-    final accent = theme.accentPalette;
     final radius = theme.borderRadius(ShadeReferenceGeometry.cardRadius);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -453,7 +452,7 @@ class _Keys extends StatelessWidget {
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: accent.primary,
+                  color: theme.action,
                   borderRadius: radius,
                 ),
               ),
@@ -486,10 +485,12 @@ class _Keys extends StatelessWidget {
                                 style: DefaultTextStyle.of(context).style.merge(
                                   ShellText.base.copyWith(
                                     color: index == selected
-                                        ? accent.onPrimary
+                                        ? theme.onAction
                                         : context.shellColors.panelText,
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: context.textWeight(
+                                      FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 child: Text(label, maxLines: 1),
@@ -548,7 +549,7 @@ class _SizeBar extends StatelessWidget {
           RangeBar(
             value: value,
             height: 38,
-            activeColor: context.shellTheme.accentPalette.primary,
+            activeColor: context.shellTheme.level,
             inactiveColor: context.shellColors.panelText.withValues(
               alpha: 0.12,
             ),

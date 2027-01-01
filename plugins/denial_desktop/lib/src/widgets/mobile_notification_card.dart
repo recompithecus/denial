@@ -240,7 +240,7 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
             ),
             child: RotationTransition(
               turns: (progress ?? kAlwaysDismissedAnimation).drive(_halfTurn),
-              child: Icon(
+              child: ShellIcon(
                 Icons.expand_more_rounded,
                 color: context.shellColors.textSecondary,
                 size: metrics.visual(

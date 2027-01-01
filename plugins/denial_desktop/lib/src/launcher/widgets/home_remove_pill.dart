@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -125,8 +126,7 @@ class _HomeRemovePillState extends ConsumerState<HomeRemovePill>
     if (!_present) return const SizedBox.shrink();
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
-    final accent = theme.accentPalette;
-    final foreground = _aimed ? accent.onPrimary : colors.panelText;
+    final foreground = _aimed ? theme.onAction : colors.panelText;
     return IgnorePointer(
       child: Align(
         alignment: Alignment.topCenter,
@@ -146,22 +146,24 @@ class _HomeRemovePillState extends ConsumerState<HomeRemovePill>
               duration: Motion.scaled(const Duration(milliseconds: 120)),
               height: _height,
               padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
+              decoration: ShellSurfaceDecoration(
                 color: _aimed
-                    ? accent.primary
+                    ? theme.action
                     : colors.surfaceContainerHighest.withValues(alpha: 0.94),
                 borderRadius: theme.borderRadius(_height / 2),
-                border: Border.all(
-                  color: _aimed ? accent.primary : colors.hairline,
+                border: _aimed
+                    ? Border.all(color: theme.action)
+                    : context.floatingBorder,
+                boxShadow: context.floatingShadow(
+                  own: const [
+                    BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
+                  ],
                 ),
-                boxShadow: const [
-                  BoxShadow(color: ShellMediaColors.shadow, blurRadius: 12),
-                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  ShellIcon(
                     Icons.remove_circle_outline_rounded,
                     size: 20,
                     color: foreground,
@@ -176,7 +178,7 @@ class _HomeRemovePillState extends ConsumerState<HomeRemovePill>
                         color: foreground,
                         fontSize: 15,
                         height: 1.2,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: context.textWeight(FontWeight.w600),
                       ),
                     ),
                   ),

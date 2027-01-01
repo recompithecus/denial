@@ -302,7 +302,6 @@ class _MobileLockPinStageState extends ConsumerState<_MobileLockPinStage>
 /// The SIM PIN goes to the modem only; it never authenticates the session.
 class _MobileSimPinStage extends ConsumerStatefulWidget {
   const _MobileSimPinStage({
-    super.key,
     required this.sim,
     required this.reveal,
     required this.interactive,

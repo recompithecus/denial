@@ -170,19 +170,19 @@ class _ClipboardFileTile extends ConsumerWidget {
               child: ColoredBox(
                 color: accent.subtle,
                 child: thumbnail == null
-                    ? Icon(
+                    ? ShellIcon(
                         isFolder
                             ? Icons.folder_rounded
                             : Icons.insert_drive_file_rounded,
                         size: 24,
-                        color: accent.primary,
+                        color: context.shellTheme.tint,
                       )
                     : thumbnail.when(
                         data: (bytes) => bytes == null
-                            ? Icon(
+                            ? ShellIcon(
                                 Icons.image_outlined,
                                 size: 24,
-                                color: accent.primary,
+                                color: context.shellTheme.tint,
                               )
                             : Image.memory(
                                 bytes,
@@ -191,10 +191,10 @@ class _ClipboardFileTile extends ConsumerWidget {
                                 filterQuality: FilterQuality.medium,
                                 semanticLabel:
                                     context.l10n.clipboardImageFileThumbnail,
-                                errorBuilder: (_, _, _) => Icon(
+                                errorBuilder: (_, _, _) => ShellIcon(
                                   Icons.broken_image_outlined,
                                   size: 23,
-                                  color: accent.primary,
+                                  color: context.shellTheme.tint,
                                 ),
                               ),
                         loading: () => const Center(
@@ -203,10 +203,10 @@ class _ClipboardFileTile extends ConsumerWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
-                        error: (_, _) => Icon(
+                        error: (_, _) => ShellIcon(
                           Icons.broken_image_outlined,
                           size: 23,
-                          color: accent.primary,
+                          color: context.shellTheme.tint,
                         ),
                       ),
               ),
@@ -258,7 +258,11 @@ class _ClipboardTextTile extends StatelessWidget {
             : maxTileWidth;
         final contentWidth = math.max(1.0, tileWidth - horizontalPadding * 2);
         final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
+          text: TextSpan(
+            text: text,
+            // As Text draws it, in the shell's face.
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
           maxLines: maxLines,
           ellipsis: '…',
           textDirection: Directionality.of(context),
@@ -267,11 +271,25 @@ class _ClipboardTextTile extends StatelessWidget {
         )..layout(maxWidth: contentWidth);
         final measuredSize = painter.size;
         painter.dispose();
+        final decoration = _clipboardNoteDecoration(
+          context,
+          entry: entry,
+          highlighted: highlighted,
+          lifted: lifted,
+        );
+        // The note's line takes room too, or the last word is cut. Denial in
+        // the system's font has always left it out, and is left as it is.
+        final theme = context.shellTheme;
+        final line =
+            theme.paintedFontFamily == null &&
+                identical(theme.tokens, ShellDesignTokens.denial)
+            ? Size.zero
+            : decoration.padding.collapsedSize;
         final minimumWidth = math.min(72.0, tileWidth);
-        final width = (measuredSize.width + horizontalPadding * 2)
+        final width = (measuredSize.width + horizontalPadding * 2 + line.width)
             .clamp(minimumWidth, tileWidth)
             .toDouble();
-        final height = measuredSize.height + verticalPadding * 2;
+        final height = measuredSize.height + verticalPadding * 2 + line.height;
 
         return AnimatedContainer(
           duration: Motion.cardSettle,
@@ -282,12 +300,7 @@ class _ClipboardTextTile extends StatelessWidget {
             horizontal: horizontalPadding,
             vertical: verticalPadding,
           ),
-          decoration: _clipboardNoteDecoration(
-            context,
-            entry: entry,
-            highlighted: highlighted,
-            lifted: lifted,
-          ),
+          decoration: decoration,
           child: Text(
             text,
             maxLines: maxLines,
@@ -307,13 +320,25 @@ BoxDecoration _clipboardNoteDecoration(
   required bool lifted,
 }) {
   final theme = ShellTheme.of(context);
-  final accent = theme.accentPalette;
+  final radius = theme.borderRadius(18);
   final raised = highlighted || lifted;
   final tint = entry.active
       ? 0.16
       : raised
       ? 0.11
       : 0.055;
+  if (!theme.tokens.states.accentFills) {
+    // A row of its own tier; the clip in use, or under a pointer, the next.
+    return BoxDecoration(
+      color: theme.surface(
+        entry.active || raised
+            ? ShellSurfaceTier.tier2
+            : ShellSurfaceTier.tier1,
+      ),
+      borderRadius: radius,
+      border: theme.flowBorder(),
+    );
+  }
   return BoxDecoration(
     gradient: LinearGradient(
       begin: Alignment.topLeft,
@@ -321,21 +346,21 @@ BoxDecoration _clipboardNoteDecoration(
       colors: [
         theme.cardColor(
           Color.alphaBlend(
-            accent.primary.withValues(alpha: tint),
+            context.shellTheme.wash(tint),
             context.shellColors.surfaceContainerLow.withValues(alpha: 1),
           ),
         ),
         theme.cardColor(
           Color.alphaBlend(
-            accent.primary.withValues(alpha: tint * 0.3),
+            context.shellTheme.wash(tint * 0.3),
             context.shellColors.panelBackgroundBottom.withValues(alpha: 1),
           ),
         ),
       ],
     ),
-    borderRadius: context.shellTheme.borderRadius(18),
+    borderRadius: radius,
     border: Border.all(
-      color: accent.primary.withValues(
+      color: context.shellTheme.tint.withValues(
         alpha: entry.active
             ? 0.48
             : raised
