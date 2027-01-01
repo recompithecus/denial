@@ -1,51 +1,49 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
+import 'package:denial_flutter_sdk/launcher.dart';
 
 import 'widgets/home_app_tile.dart';
 
-/// An app of the drawer with what a search reads of it, in lowercase.
+/// An app of the drawer with what a search reads of it.
 @immutable
 class DrawerApp {
   const DrawerApp({
     required this.item,
     required this.name,
-    this.metadata = '',
-    this.description = '',
+    required this.entry,
   });
 
   factory DrawerApp.of(BuildContext context, HomeGridItem item) {
     final desktop = item.app;
-    final local = item.localApp;
+    final name = HomeAppTile.nameOf(context, item);
     return DrawerApp(
       item: item,
-      name: HomeAppTile.nameOf(context, item).toLowerCase(),
-      metadata:
-          desktop?.searchableText ??
-          [
-            ?local?.id,
-            ...?local?.categoriesFor(context),
-          ].join(' ').toLowerCase(),
-      description: desktop?.description?.toLowerCase() ?? '',
+      name: name.toLowerCase(),
+      entry: LauncherSearchEntry(
+        name: name,
+        searchableText:
+            desktop?.searchableText ??
+            item.localApp?.searchableTextFor(context) ??
+            '',
+        description: desktop?.description ?? '',
+      ),
     );
   }
 
   final HomeGridItem item;
+
+  /// In lowercase: the drawer's order.
   final String name;
 
-  /// Its ID, categories and keywords, as the desktop launcher searches them.
-  final String metadata;
-  final String description;
+  /// What a search reads, as the desktop launcher reads it.
+  final LauncherSearchEntry entry;
 }
 
-/// What [query] finds in [apps], as the desktop launcher ranks it.
+/// What [query] finds in [apps], best first: the same apps in the same order
+/// as the desktop launcher finds ([LauncherSearchIndex]). An empty query
+/// finds them all.
 List<HomeGridItem> searchDrawerApps(List<DrawerApp> apps, String query) => [
-  for (final app in searchApplications(
-    apps,
-    query,
-    nameOf: (app) => app.name,
-    metadataOf: (app) => app.metadata,
-    descriptionOf: (app) => app.description,
-  ))
+  for (final app in matchLauncherSearch(apps, (app) => app.entry, query))
     app.item,
 ];
