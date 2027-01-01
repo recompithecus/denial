@@ -254,7 +254,8 @@ output for one frame, so a still screen still answers them. Pixels are the
 target's 8-bit values, decoded as sRGB. Shell content above the surface
 that covers the whole rectangle, a full-screen scrim say, is taken for the
 surface; a surface that wants exact results keeps such layers out of its
-way. GLES has no samples.
+way. GLES has no samples; there the phone's status bar goes by one texel of the
+window below it (`status_ink.rs` in deniald).
 
 ### Pipelines
 
