@@ -11,6 +11,8 @@ export 'src/platform/authentication_protocol.dart'
     show AuthenticationPromptStyle;
 export 'src/platform/denial_bridge.dart'
     show DenialBridge, DenialOutputControlException;
+export 'src/platform/denial_screenshot_event.dart'
+    show DenialScreenshotEvent, DenialScreenshotPending, DenialScreenshotSaved;
 export 'src/platform/bridge/user_verification_client.dart'
     show
         DenialUserVerification,

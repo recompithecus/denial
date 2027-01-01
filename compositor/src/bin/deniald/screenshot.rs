@@ -21,8 +21,11 @@ use super::flutter_runtime::FlutterRuntime;
 use super::flutter_runtime::system_command::ScreenshotRequest;
 use super::kms_state::ScreenshotBuffer;
 use super::wayland_frontend::OutputCompositeSource;
+use super::wire::SavedScreenshot;
 
 const MAX_PENDING_SCREENSHOT_WRITES: usize = 2;
+/// Saved screenshots the loop has not told the shell about yet.
+const MAX_UNANNOUNCED_SCREENSHOTS: usize = 4;
 const WRITER_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
 const BYTES_PER_PIXEL: usize = 4;
 
@@ -30,7 +33,20 @@ struct ScreenshotJob {
     pixels: Vec<u8>,
     width: u32,
     height: u32,
+    shown: ShownArea,
 }
+
+/// What a screenshot shows, for the shell's preview of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct ShownArea {
+    /// Scene logical pixels: x, y, width, height.
+    rect: (f64, f64, f64, f64),
+    monitor_id: Option<i64>,
+    region: bool,
+}
+
+/// Saved screenshots, written by the worker and announced by the loop.
+type SavedQueue = Arc<Mutex<VecDeque<SavedScreenshot>>>;
 
 #[derive(Default)]
 struct WriterState {
@@ -60,9 +76,11 @@ struct ScreenshotWriter {
 }
 
 impl ScreenshotWriter {
-    fn new(clipboard: ClipboardManager) -> Self {
+    fn new(clipboard: ClipboardManager, saved: SavedQueue) -> Self {
         let handler = Arc::new(move |job: ScreenshotJob| {
-            handle_screenshot_job(job, &clipboard);
+            if let Some(screenshot) = handle_screenshot_job(job, &clipboard) {
+                announce_saved(&saved, screenshot);
+            }
         });
         Self::with_handler(WRITER_IDLE_TIMEOUT, handler)
     }
@@ -199,23 +217,76 @@ fn run_writer_worker(
     }
 }
 
-fn handle_screenshot_job(job: ScreenshotJob, clipboard: &ClipboardManager) {
-    match write_png(job) {
-        Ok(output) => {
-            info!(path = %output.path.display(), "saved screenshot");
-            match clipboard.set_image_png(output.png) {
-                Ok(item_id) => {
-                    info!(item_id, "published screenshot to the clipboard");
-                    // The loop hands the new selection to Wayland and the shell.
-                    crate::loop_wake::wake();
-                }
-                Err(error) => {
-                    warn!(?error, "could not publish screenshot to the clipboard")
-                }
-            }
+fn handle_screenshot_job(
+    job: ScreenshotJob,
+    clipboard: &ClipboardManager,
+) -> Option<SavedScreenshot> {
+    let (width, height, shown) = (job.width, job.height, job.shown);
+    let output = match write_png(job) {
+        Ok(output) => output,
+        Err(error) => {
+            warn!(%error, "could not save screenshot");
+            return None;
         }
-        Err(error) => warn!(%error, "could not save screenshot"),
+    };
+    info!(path = %output.path.display(), "saved screenshot");
+    let clipboard_item_id = match clipboard.set_image_png(output.png) {
+        Ok(item_id) => {
+            info!(item_id, "published screenshot to the clipboard");
+            // The loop hands the new selection to Wayland and the shell.
+            crate::loop_wake::wake();
+            Some(item_id)
+        }
+        Err(error) => {
+            warn!(?error, "could not publish screenshot to the clipboard");
+            None
+        }
+    };
+    let Some(path) = output.path.to_str() else {
+        warn!(path = %output.path.display(), "screenshot path is not UTF-8; the shell is not told");
+        return None;
+    };
+    Some(saved_screenshot(
+        path,
+        width,
+        height,
+        shown,
+        clipboard_item_id,
+    ))
+}
+
+fn saved_screenshot(
+    path: &str,
+    pixel_width: u32,
+    pixel_height: u32,
+    shown: ShownArea,
+    clipboard_item_id: Option<u64>,
+) -> SavedScreenshot {
+    let logical_width = shown.rect.2;
+    SavedScreenshot {
+        path: path.to_owned(),
+        rect: shown.rect,
+        scale: if logical_width > 0.0 {
+            f64::from(pixel_width) / logical_width
+        } else {
+            1.0
+        },
+        pixel_width,
+        pixel_height,
+        clipboard_item_id,
+        monitor_id: shown.monitor_id,
+        region: shown.region,
     }
+}
+
+fn announce_saved(saved: &SavedQueue, screenshot: SavedScreenshot) {
+    let mut queue = saved.lock().unwrap_or_else(|error| error.into_inner());
+    if queue.len() >= MAX_UNANNOUNCED_SCREENSHOTS {
+        queue.pop_front();
+    }
+    queue.push_back(screenshot);
+    drop(queue);
+    crate::loop_wake::wake();
 }
 
 struct ScreenshotSelection {
@@ -225,6 +296,7 @@ struct ScreenshotSelection {
     buffer: ScreenshotBuffer,
     texture_id: Option<i64>,
     since: Instant,
+    shell: ShellPreparation,
 }
 
 /// A whole-screen or region shot without selection, waiting for a frame
@@ -232,27 +304,106 @@ struct ScreenshotSelection {
 struct LiveScreenshot {
     request: ScreenshotRequest,
     since: Instant,
+    /// The id the shell answers ScreenshotPending with.
+    request_id: u64,
+    shell: ShellPreparation,
 }
 
 /// How long a screenshot waits for frames without cursor before it takes
 /// the screen as it is.
 const CURSOR_FREE_FRAME_WAIT: Duration = Duration::from_secs(1);
 
+/// How long a screenshot waits for the shell to clear its overlays (the
+/// preview card of the last one) before it takes the screen as it is. A
+/// shell that does not answer, such as one built before ScreenshotPending,
+/// costs each screenshot this long.
+const SHELL_PREPARATION_WAIT: Duration = Duration::from_millis(250);
+
+/// Whether the shell has answered for a waiting screenshot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ShellPreparation {
+    asked: Instant,
+    answered: bool,
+}
+
+impl ShellPreparation {
+    fn asked(at: Instant) -> Self {
+        Self {
+            asked: at,
+            answered: false,
+        }
+    }
+
+    /// The shot waits while the shell has neither answered nor run out of time.
+    fn holds(&self, now: Instant) -> bool {
+        !self.answered && now.saturating_duration_since(self.asked) < SHELL_PREPARATION_WAIT
+    }
+}
+
 pub(super) struct ScreenshotManager {
     writer: ScreenshotWriter,
     selection: Option<ScreenshotSelection>,
     live: Option<LiveScreenshot>,
     next_request_id: u64,
+    saved: SavedQueue,
 }
 
 impl ScreenshotManager {
     pub(super) fn new(clipboard: ClipboardManager) -> io::Result<Self> {
+        let saved = SavedQueue::default();
         Ok(Self {
-            writer: ScreenshotWriter::new(clipboard),
+            writer: ScreenshotWriter::new(clipboard, Arc::clone(&saved)),
             selection: None,
             live: None,
             next_request_id: 1,
+            saved,
         })
+    }
+
+    fn take_request_id(&mut self) -> u64 {
+        let request_id = self.next_request_id.max(1);
+        self.next_request_id = request_id.checked_add(1).unwrap_or(1);
+        request_id
+    }
+
+    /// The next screenshot saved since the last call, for the shell.
+    pub(super) fn take_saved(&mut self) -> Option<SavedScreenshot> {
+        self.saved
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .pop_front()
+    }
+
+    /// The shell answered ScreenshotRegion or ScreenshotPending `request_id`.
+    pub(super) fn shell_prepared(&mut self, request_id: u64) {
+        if let Some(selection) = self
+            .selection
+            .as_mut()
+            .filter(|selection| selection.request_id == request_id)
+        {
+            selection.shell.answered = true;
+        }
+        if let Some(live) = self
+            .live
+            .as_mut()
+            .filter(|live| live.request_id == request_id)
+        {
+            live.shell.answered = true;
+        }
+    }
+
+    /// Whether a waiting shot still waits for the shell.
+    pub(super) fn waits_for_shell(&self, now: Instant) -> bool {
+        let selection = self
+            .selection
+            .as_ref()
+            .filter(|selection| selection.texture_id.is_none())
+            .map(|selection| selection.shell);
+        let live = self.live.as_ref().map(|live| live.shell);
+        selection
+            .into_iter()
+            .chain(live)
+            .any(|shell| shell.holds(now))
     }
 
     pub(super) fn begin_selection(
@@ -266,29 +417,35 @@ impl ScreenshotManager {
             return Ok(None);
         }
         let buffer = ScreenshotBuffer::allocate(allocator, atlas.pixel_size, modifier)?;
-        let request_id = self.next_request_id.max(1);
-        self.next_request_id = request_id.checked_add(1).unwrap_or(1);
+        let request_id = self.take_request_id();
+        let now = Instant::now();
         self.selection = Some(ScreenshotSelection {
             request_id,
             target_output,
             atlas,
             buffer,
             texture_id: None,
-            since: Instant::now(),
+            since: now,
+            shell: ShellPreparation::asked(now),
         });
         Ok(Some(request_id))
     }
 
-    /// Queues a shot without selection. One waits at a time.
-    pub(super) fn queue_live(&mut self, request: ScreenshotRequest) -> bool {
+    /// Queues a shot without selection and returns the id the shell is asked
+    /// to prepare for. One waits at a time.
+    pub(super) fn queue_live(&mut self, request: ScreenshotRequest) -> Option<u64> {
         if self.live.is_some() {
-            return false;
+            return None;
         }
+        let request_id = self.take_request_id();
+        let now = Instant::now();
         self.live = Some(LiveScreenshot {
             request,
-            since: Instant::now(),
+            since: now,
+            request_id,
+            shell: ShellPreparation::asked(now),
         });
-        true
+        Some(request_id)
     }
 
     pub(super) fn take_live(&mut self) -> Option<ScreenshotRequest> {
@@ -365,6 +522,7 @@ impl ScreenshotManager {
         }
         let source = project_request(request, atlas)
             .ok_or_else(|| io::Error::other("screenshot region is outside the canvas"))?;
+        let shown = shown_area(request, atlas, None);
         let atlas_size = atlas_physical_size(atlas)?;
         let mut buffer = ScreenshotBuffer::allocate(allocator, atlas.pixel_size, modifier)?;
         super::wayland_frontend::compose_output_targets_to_atlas(
@@ -383,6 +541,7 @@ impl ScreenshotManager {
             pixels,
             width: u32::try_from(source.size.w)?,
             height: u32::try_from(source.size.h)?,
+            shown,
         })
     }
 
@@ -410,6 +569,8 @@ impl ScreenshotManager {
             let source = project_request(request, &selection.atlas).ok_or_else(|| {
                 io::Error::other("screenshot region is outside the frozen canvas")
             })?;
+            let monitor_id = i64::try_from(selection.target_output.0).ok();
+            let shown = shown_area(request, &selection.atlas, monitor_id);
             let pixels = super::wayland_frontend::copy_atlas_region_to_memory(
                 renderer,
                 &mut selection.buffer.dmabuf,
@@ -420,6 +581,7 @@ impl ScreenshotManager {
                 pixels,
                 width: u32::try_from(source.size.w)?,
                 height: u32::try_from(source.size.h)?,
+                shown,
             })
         })();
         let teardown_result = teardown_selection(runtime, &selection);
@@ -527,6 +689,35 @@ fn project_request(
             .into(),
         (i32::try_from(width).ok()?, i32::try_from(height).ok()?).into(),
     ))
+}
+
+/// The part of the canvas `request` takes, clamped as `project_request`
+/// clamps it, in logical pixels.
+fn shown_area(request: ScreenshotRequest, atlas: &AtlasPlan, monitor_id: Option<i64>) -> ShownArea {
+    clamped_area(request, atlas.logical_size, monitor_id)
+}
+
+fn clamped_area(
+    request: ScreenshotRequest,
+    (logical_width, logical_height): (f64, f64),
+    monitor_id: Option<i64>,
+) -> ShownArea {
+    let Some(region) = request.region else {
+        return ShownArea {
+            rect: (0.0, 0.0, logical_width, logical_height),
+            monitor_id,
+            region: false,
+        };
+    };
+    let left = region.x.clamp(0.0, logical_width);
+    let top = region.y.clamp(0.0, logical_height);
+    let right = (region.x + region.width).clamp(0.0, logical_width);
+    let bottom = (region.y + region.height).clamp(0.0, logical_height);
+    ShownArea {
+        rect: (left, top, right - left, bottom - top),
+        monitor_id,
+        region: true,
+    }
 }
 
 struct WrittenScreenshot {
@@ -637,7 +828,50 @@ mod tests {
             pixels: Vec::new(),
             width,
             height: 1,
+            shown: ShownArea::default(),
         }
+    }
+
+    #[test]
+    fn a_shot_waits_for_the_shell_until_it_answers_or_runs_out_of_time() {
+        let asked = Instant::now();
+        let mut shell = ShellPreparation::asked(asked);
+        assert!(shell.holds(asked));
+        assert!(shell.holds(asked + SHELL_PREPARATION_WAIT - Duration::from_millis(1)));
+        assert!(!shell.holds(asked + SHELL_PREPARATION_WAIT));
+        shell.answered = true;
+        assert!(!shell.holds(asked));
+    }
+
+    #[test]
+    fn a_saved_region_reports_what_it_shows_at_its_own_scale() {
+        let request = ScreenshotRequest {
+            request_id: std::num::NonZeroU64::new(5),
+            region: Some(
+                super::super::flutter_runtime::system_command::ScreenshotRegion {
+                    x: -10.0,
+                    y: 100.0,
+                    width: 210.0,
+                    height: 50.0,
+                },
+            ),
+        };
+        let atlas_size = (405.0, 896.0);
+        let shown = clamped_area(request, atlas_size, Some(3));
+        assert_eq!(shown.rect, (0.0, 100.0, 200.0, 50.0));
+        assert!(shown.region);
+        let saved = saved_screenshot("/tmp/s.png", 600, 150, shown, Some(9));
+        assert_eq!(saved.scale, 3.0);
+        assert_eq!(saved.monitor_id, Some(3));
+        assert_eq!(saved.clipboard_item_id, Some(9));
+
+        let whole = ScreenshotRequest {
+            request_id: None,
+            region: None,
+        };
+        let shown = clamped_area(whole, atlas_size, None);
+        assert_eq!(shown.rect, (0.0, 0.0, 405.0, 896.0));
+        assert!(!shown.region);
     }
 
     #[test]
