@@ -35,7 +35,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-// A small phone upright, so three cards overflow; asama turned.
+// A small phone upright, so three cards overflow; a larger one turned.
 const _upright = Size(412, 839);
 const _turned = Size(1195, 540);
 final _now = DateTime(2026, 12, 20, 9, 41);
