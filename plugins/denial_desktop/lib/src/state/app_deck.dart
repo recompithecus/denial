@@ -619,14 +619,36 @@ class DeckGeometry {
     required this.switchRadius,
     required this.ltr,
     required this.homeIconSize,
-  }) : card = centerPreviewRectFor(
+    this.room,
+  }) : card = _cardIn(
          size,
          cardSizeFor(
            constraints: BoxConstraints.tight(size),
            padding: padding,
            aspect: viewAspectFor(size),
          ),
+         room,
        );
+
+  /// The card in the screen's centre; with a [room], no taller than it and
+  /// moved inside it, still centred across.
+  static Rect _cardIn(Size size, Size card, Rect? room) {
+    final centred = centerPreviewRectFor(size, card);
+    if (room == null || room.height <= 0) return centred;
+    var fit = card;
+    if (card.height > room.height) {
+      fit = Size(room.height * card.width / card.height, room.height);
+    }
+    final top = ((size.height - fit.height) / 2)
+        .clamp(room.top, math.max(room.top, room.bottom - fit.height))
+        .toDouble();
+    return Rect.fromLTWH(
+      (size.width - fit.width) / 2,
+      top,
+      fit.width,
+      fit.height,
+    );
+  }
 
   static final empty = DeckGeometry(
     size: Size.zero,
@@ -646,6 +668,11 @@ class DeckGeometry {
   /// The corners of apps sliding side by side.
   final double switchRadius;
   final bool ltr;
+
+  /// Where the card must stay when the theme fits it to its room
+  /// ([ShellRecentsTokens.cardFitsRoom]): under the card's name below the
+  /// status bar, above the load. Null keeps Denial's centred card.
+  final Rect? room;
 
   /// The size of the home icons the cards grow from.
   final double homeIconSize;
@@ -760,9 +787,17 @@ class DeckGeometry {
       other.windowRadius == windowRadius &&
       other.switchRadius == switchRadius &&
       other.ltr == ltr &&
-      other.homeIconSize == homeIconSize;
+      other.homeIconSize == homeIconSize &&
+      other.room == room;
 
   @override
-  int get hashCode =>
-      Object.hash(size, padding, windowRadius, switchRadius, ltr, homeIconSize);
+  int get hashCode => Object.hash(
+    size,
+    padding,
+    windowRadius,
+    switchRadius,
+    ltr,
+    homeIconSize,
+    room,
+  );
 }

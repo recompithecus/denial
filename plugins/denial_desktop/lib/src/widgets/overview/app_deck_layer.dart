@@ -24,6 +24,7 @@ import '../../features/mobile/mobile_split_window_stage.dart';
 import 'overview_card_label.dart';
 import 'overview_chrome.dart';
 import 'recents_stats_panel.dart';
+import 'recents_card_room.dart';
 
 /// Draws the open apps and split groups wherever the [deck] has them, while it
 /// presents: switching, lifting into recents, recents itself, a card opening,
@@ -45,6 +46,7 @@ class AppDeckLayer extends StatefulWidget {
     this.windowsOver = const <int, List<DenialWindow>>{},
     this.sceneOrigin = Offset.zero,
     required this.homeIconSize,
+    this.statusBarHeight = StatusBarHeight.usual,
     required this.recents,
     this.backdrop,
     required this.onPresentationChanged,
@@ -79,6 +81,9 @@ class AppDeckLayer extends StatefulWidget {
 
   /// The size of the home icons the cards grow from.
   final double homeIconSize;
+
+  /// How tall the status bar is over the cards.
+  final double statusBarHeight;
 
   /// Recents is open or opening, and takes touches.
   final bool recents;
@@ -218,15 +223,25 @@ class _AppDeckLayerState extends State<AppDeckLayer>
     _syncGeometry();
   }
 
+  /// The deck's geometry for this screen, theme and load.
   void _syncGeometry() {
     final theme = context.shellTheme;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final geometry = DeckGeometry(
-      size: MediaQuery.sizeOf(context),
-      padding: MediaQuery.paddingOf(context),
+      size: size,
+      padding: padding,
       windowRadius: theme.windowRadius,
       switchRadius: theme.scaledRadius(18),
       ltr: Directionality.of(context) == TextDirection.ltr,
       homeIconSize: widget.homeIconSize,
+      room: recentsCardRoom(
+        context,
+        size: size,
+        padding: padding,
+        statusBarHeight: widget.statusBarHeight,
+        showsLoad: widget.showSystemStats,
+      ),
     );
     if (geometry != widget.deck.geometry) {
       final sizeChanged = geometry.size != widget.deck.geometry.size;
@@ -247,7 +262,10 @@ class _AppDeckLayerState extends State<AppDeckLayer>
       oldWidget.deck.removeListener(_update);
       widget.deck.addListener(_update);
     }
-    if (widget.homeIconSize != oldWidget.homeIconSize) _syncGeometry();
+    if (widget.homeIconSize != oldWidget.homeIconSize ||
+        widget.statusBarHeight != oldWidget.statusBarHeight) {
+      _syncGeometry();
+    }
     final cardsChanged = !identical(widget.cards, oldWidget.cards);
     if (cardsChanged) _indexCards();
     if (!widget.recents) {
@@ -265,6 +283,8 @@ class _AppDeckLayerState extends State<AppDeckLayer>
         _recentsFullyOpen = fullyOpen;
       }
     }
+    // The load's room under the card comes and goes with it.
+    if (widget.showSystemStats != oldWidget.showSystemStats) _syncGeometry();
   }
 
   @override

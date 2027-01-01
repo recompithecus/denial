@@ -149,10 +149,11 @@ lib/src/widgets/osk/shell_osk_panel.dart radius 4
 lib/src/widgets/osk/shell_osk_panel.dart duration 8
 lib/src/widgets/overview/app_deck_layer.dart radius 2
 lib/src/widgets/overview/app_deck_layer.dart duration 4
-lib/src/widgets/overview/overview_card_label.dart size 2
+lib/src/widgets/overview/overview_card_label.dart size 1
 lib/src/widgets/overview/overview_chrome.dart size 1
-lib/src/widgets/overview/recents_stats_panel.dart size 3
+lib/src/widgets/overview/recents_stats_paint.dart size 1
 lib/src/widgets/overview/recents_stats_panel.dart duration 3
+lib/src/widgets/overview/recents_stats_readouts.dart size 2
 lib/src/widgets/overview/recents_system_stats.dart duration 3
 lib/src/widgets/phone_trigger_points_layer.dart size 2
 lib/src/widgets/sampled_ink.dart duration 1
