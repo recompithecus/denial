@@ -7,7 +7,9 @@ mod denial_files;
 mod file_chooser;
 mod inhibit;
 mod location;
+mod persistence;
 mod remote_desktop;
+mod screen_cast;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -32,6 +34,8 @@ const SERVICE_NAME: &str = "org.freedesktop.impl.portal.desktop.denial";
 #[cfg(test)]
 const FRONTEND_SERVICE_NAME: &str = "org.freedesktop.portal.Desktop";
 const OBJECT_PATH: &str = "/org/freedesktop/portal/desktop";
+/// deniald's public control socket, beside the portal's own.
+const CONTROL_SOCKET_FILE: &str = "control.sock";
 const INTERFACE_NAME: &str = "org.freedesktop.impl.portal.Settings";
 const APPEARANCE_NAMESPACE: &str = "org.freedesktop.appearance";
 const COLOR_SCHEME_KEY: &str = "color-scheme";
@@ -207,7 +211,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             .init();
     }
 
-    let (dialog, backend) = arguments()?;
+    let Some((dialog, backend)) = arguments()? else {
+        return screen_cast::choose_source();
+    };
     if backend == Backend::DenialFiles {
         return denial_files::serve(dialog);
     }
@@ -216,6 +222,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let broker = Arc::new(remote_desktop::EisBroker::new(Arc::clone(&socket)));
     let inhibitors = Arc::new(inhibit::Inhibitors::new(Arc::clone(&socket)));
     let cache = Arc::new(RwLock::new(Cache { snapshot: initial }));
+    let chooser = Arc::new(screen_cast::Chooser::new(
+        dialog.clone(),
+        default_socket_path()?.with_file_name(CONTROL_SOCKET_FILE),
+    ));
+    let screen_cast = screen_cast::ScreenCastInterface::new(Arc::clone(&chooser));
+    let screen_casts = Arc::clone(&screen_cast.sessions);
     let connection = ConnectionBuilder::session()?
         .name(SERVICE_NAME)?
         .serve_at(
@@ -242,6 +254,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             OBJECT_PATH,
             remote_desktop::RemoteDesktopInterface::new(dialog, Arc::clone(&broker)),
         )?
+        .serve_at(OBJECT_PATH, screen_cast)?
+        .serve_at(OBJECT_PATH, screen_cast::ChooserInterface { chooser })?
         .serve_at(
             OBJECT_PATH,
             inhibit::InhibitInterface {
@@ -262,6 +276,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         )?
         .build()?;
     inhibit::watch_owners(&connection, Arc::clone(&inhibitors))?;
+    screen_cast::watch_streams(&connection, screen_casts)?;
     // Another desktop's screensaver may hold the name; it keeps it.
     match connection.request_name_with_flags(
         inhibit::SCREEN_SAVER_NAME,
@@ -306,10 +321,12 @@ enum Backend {
 }
 
 /// `--dialog PROGRAM`: the program Access requests start as
-/// `PROGRAM --access`, app choices as `PROGRAM --app-chooser` and file
-/// choices as `PROGRAM --file-chooser`. `--denial-files`: the denial-files
-/// backend, whose file choices start `PROGRAM --denial-files`.
-fn arguments() -> Result<(PathBuf, Backend), Box<dyn Error>> {
+/// `PROGRAM --access`, app choices as `PROGRAM --app-chooser`, file choices
+/// as `PROGRAM --file-chooser` and the screen-share picker as
+/// `PROGRAM --screen-share`. `--denial-files`: the denial-files backend, whose
+/// file choices start `PROGRAM --denial-files`. None with `--choose-source`,
+/// which only asks the portal that runs.
+fn arguments() -> Result<Option<(PathBuf, Backend)>, Box<dyn Error>> {
     let mut dialog = PathBuf::from(DEFAULT_DIALOG_PROGRAM);
     let mut backend = Backend::Denial;
     let mut arguments = std::env::args_os().skip(1);
@@ -330,14 +347,15 @@ fn arguments() -> Result<(PathBuf, Backend), Box<dyn Error>> {
                 );
             }
             Some("--denial-files") => backend = Backend::DenialFiles,
+            Some("--choose-source") => return Ok(None),
             Some("--help") => {
-                println!("denial-portal [--dialog PROGRAM] [--denial-files]");
+                println!("denial-portal [--dialog PROGRAM] [--denial-files] | --choose-source");
                 std::process::exit(0);
             }
             _ => return Err(format!("unknown argument {}", argument.to_string_lossy()).into()),
         }
     }
-    Ok((dialog, backend))
+    Ok(Some((dialog, backend)))
 }
 
 fn receive_updates(
