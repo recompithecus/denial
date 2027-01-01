@@ -4372,6 +4372,65 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileChangeFailed => '无法更改移动数据';
 
   @override
+  String mobileDataLeft(String amount) {
+    return '剩余 $amount';
+  }
+
+  @override
+  String mobileDataUsed(String amount) {
+    return '已用 $amount';
+  }
+
+  @override
+  String mobileDataOffAtLimit(String amount) {
+    return '已关闭，达 $amount';
+  }
+
+  @override
+  String get mobileDataLimitStillOn => '仍开启，已超上限';
+
+  @override
+  String mobileDataNoLimitUntil(String month, int day) {
+    return '$month$day日前不限量';
+  }
+
+  @override
+  String get mobileDataOffAtLimitShort => '达上限已关';
+
+  @override
+  String get mobileDataLimitStillOnShort => '仍开启';
+
+  @override
+  String get mobileDataNoLimitShort => '不限量';
+
+  @override
+  String get mobileDataCutTitle => '移动数据已关闭';
+
+  @override
+  String mobileDataCutBody(String amount) {
+    return '你已达到 $amount 的上限。WLAN 和短信仍可使用。';
+  }
+
+  @override
+  String get mobileDataTurnOn => '开启';
+
+  @override
+  String mobileDataTurnOnDetail(String month, int day) {
+    return '$month$day日前不限量';
+  }
+
+  @override
+  String get mobileDataLeaveOff => '保持关闭';
+
+  @override
+  String mobileDataLeaveOffDetail(String month, int day) {
+    return '直到$month$day日';
+  }
+
+  @override
+  String get dataSaver => '省流量';
+
+  @override
   String get simPinTitle => '解锁 SIM 卡';
 
   @override

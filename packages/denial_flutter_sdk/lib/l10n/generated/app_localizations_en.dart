@@ -4571,6 +4571,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobileChangeFailed => 'Unable to change mobile data';
 
   @override
+  String mobileDataLeft(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String mobileDataUsed(String amount) {
+    return '$amount used';
+  }
+
+  @override
+  String mobileDataOffAtLimit(String amount) {
+    return 'Off at $amount';
+  }
+
+  @override
+  String get mobileDataLimitStillOn => 'Still on, over limit';
+
+  @override
+  String mobileDataNoLimitUntil(String month, int day) {
+    return 'No limit to $month $day';
+  }
+
+  @override
+  String get mobileDataOffAtLimitShort => 'Off at limit';
+
+  @override
+  String get mobileDataLimitStillOnShort => 'Still on';
+
+  @override
+  String get mobileDataNoLimitShort => 'No limit';
+
+  @override
+  String get mobileDataCutTitle => 'Mobile data is off';
+
+  @override
+  String mobileDataCutBody(String amount) {
+    return 'You reached your $amount limit. Wi‑Fi and texts still work.';
+  }
+
+  @override
+  String get mobileDataTurnOn => 'Turn it on';
+
+  @override
+  String mobileDataTurnOnDetail(String month, int day) {
+    return 'No limit until $month $day';
+  }
+
+  @override
+  String get mobileDataLeaveOff => 'Leave it off';
+
+  @override
+  String mobileDataLeaveOffDetail(String month, int day) {
+    return 'Until $month $day';
+  }
+
+  @override
+  String get dataSaver => 'Data Saver';
+
+  @override
   String get simPinTitle => 'Unlock SIM';
 
   @override
