@@ -31,6 +31,7 @@ import 'bridge/displays_client.dart';
 import 'bridge/events_client.dart';
 import 'bridge/activation_client.dart';
 import 'bridge/flashlight_client.dart';
+import 'bridge/lock_camera_client.dart';
 import 'bridge/input_client.dart';
 import 'bridge/input_deck_client.dart';
 import 'bridge/shell_drop_client.dart';
@@ -82,6 +83,7 @@ class DenialBridge {
     _inputDeck = BridgeInputDeckClient(_context);
     _weather = BridgeWeatherClient();
     _rotation = BridgeRotationClient(_context);
+    _lockCamera = BridgeLockCameraClient(_context);
     _inputMethodPanel = BridgeInputMethodPanelClient(_context);
     shellDrops = BridgeShellDropClient(_context);
     _brightness = BridgeBrightnessClient(_context);
@@ -103,10 +105,14 @@ class DenialBridge {
       'denial/input_deck_state': _inputDeck.handleState,
       'denial/weather_state': _weather.handleState,
       BridgeRotationClient.offerChannel: _rotation.handleOffer,
+      BridgeLockCameraClient.stateChannel: _lockCamera.handleState,
       BridgeInputMethodPanelClient.stateChannel: _inputMethodPanel.handleState,
       'denial/shell_drop_events': shellDrops.handleEvent,
       wire.denialWireToFlutterChannel: _events.handleMessage,
       'denial/call_volume_state': _audio.handleCallVolume,
+      'denial/call_volume_snapshot': _audio.handleCallVolumeSnapshot,
+      'denial/ring_volume_state': _audio.handleRingVolume,
+      'denial/alarm_volume_state': _audio.handleAlarmVolume,
       'denial/audio_state': _audio.handleState,
       'denial/audio_streams_state': _audio.handleStreams,
       'denial/audio_devices_state': _audio.handleDevices,
@@ -118,6 +124,8 @@ class DenialBridge {
       denialUiDevelopmentStateChannel: _session.handleDevelopmentState,
       BridgeSessionClient.ambientDisplayChannel: _session.handleAmbientDisplay,
       BridgeSessionClient.displayPowerChannel: _session.handleDisplayPower,
+      BridgeSessionClient.stayAwakeChannel: _session.handleStayAwake,
+      BridgeSessionClient.launchEndChannel: _session.handleLaunchEnd,
       BridgeUserVerificationClient.channel: _userVerification.handleMessage,
     });
   }
@@ -133,6 +141,7 @@ class DenialBridge {
   late final BridgeInputDeckClient _inputDeck;
   late final BridgeWeatherClient _weather;
   late final BridgeRotationClient _rotation;
+  late final BridgeLockCameraClient _lockCamera;
   late final BridgeInputMethodPanelClient _inputMethodPanel;
   late final BridgeShellDropClient shellDrops;
   late final BridgeBrightnessClient _brightness;
@@ -239,6 +248,16 @@ class DenialBridge {
   /// Turns the screen by [turns] of [rotationOffers] and keeps it locked.
   void acceptRotationOffer(int turns) => _rotation.accept(turns);
 
+  /// What Denial let the lock screen's camera do, and the last of it.
+  Stream<DenialLockCamera> get lockCameraChanges => _lockCamera.changes;
+  DenialLockCamera get lockCamera => _lockCamera.current;
+
+  /// Asks Denial for the camera over the lock screen.
+  void openLockCamera() => _lockCamera.open();
+
+  /// The person went home or back from the camera over the lock screen.
+  void leaveLockCamera() => _lockCamera.leave();
+
   /// fcitx5's candidates while it composes in the focused editor.
   DenialInputMethodPanel get currentInputMethodPanel =>
       _inputMethodPanel.current;
@@ -272,6 +291,11 @@ class DenialBridge {
   Stream<DenialDragIcon?> get dragIcons => _events.dragIcons;
 
   Stream<DenialCallVolume> get callVolumes => _audio.callVolumes;
+  DenialCallVolumeSnapshot? get currentCallVolume => _audio.currentCallVolume;
+  Stream<DenialCallVolumeSnapshot> get callVolumeSnapshots =>
+      _audio.callVolumeSnapshots;
+  Stream<DenialRingVolume> get ringVolumes => _audio.ringVolumes;
+  Stream<DenialRingVolume> get alarmVolumes => _audio.alarmVolumes;
   Stream<DenialAudioState> get audioStates => _audio.audioStates;
 
   Stream<List<DenialAudioStream>> get audioStreamStates =>
@@ -810,6 +834,13 @@ class DenialBridge {
   /// The power button was held: deniald asks the shell for its power menu.
   Stream<void> get powerMenuRequests => _session.powerMenuRequests;
 
+  /// Whether the user keeps the screen on, as Denial last said.
+  bool get stayAwake => _session.stayAwake;
+  Stream<bool> get stayAwakeChanges => _session.stayAwakeChanges;
+
+  /// Asks Denial to keep the screen on until the session locks, or to stop.
+  void requestStayAwake(bool hold) => _session.requestStayAwake(hold);
+
   /// The session is ending (logout, poweroff or reboot): deniald gives the
   /// apps a few seconds to quit, then exits. The shell covers every output.
   Stream<void> get sessionEnding => _session.sessionEnding;
@@ -865,8 +896,17 @@ class DenialBridge {
   int setUiDevelopmentAutoReload(bool enabled) =>
       _session.setUiDevelopmentAutoReload(enabled);
 
+  /// Starts a program with the environment applications get, displays
+  /// included, which `Process.start` does not give it. False when the command
+  /// could not be sent.
   bool launchApplication(List<String> argv, {int? launchRequestId}) =>
       _session.launchApplication(argv, launchRequestId: launchRequestId);
+
+  /// Launches with a request id that ended before their window came. After a
+  /// failure none will come; otherwise only an application that ran before can
+  /// still open one. A program that left something running, or that asked a
+  /// service for the application, is not reported: its window may take long.
+  Stream<({int requestId, bool failed})> get launchEnds => _session.launchEnds;
 
   bool launchDesktopApplication(
     String desktopFileId,
@@ -949,6 +989,14 @@ class DenialBridge {
 
   void setCallVolume(int step) => _audio.setCallVolume(step);
 
+  void readCallVolume() => _audio.readCallVolume();
+
+  void setAnyCallVolume(int step) => _audio.setAnyCallVolume(step);
+
+  void setRingVolume(int percent) => _audio.setRingVolume(percent);
+
+  void setAlarmVolume(int percent) => _audio.setAlarmVolume(percent);
+
   void setAudioLevel(int percent, {required int requestSerial}) =>
       _audio.setAudioLevel(percent, requestSerial: requestSerial);
 
@@ -981,6 +1029,7 @@ class DenialBridge {
     _inputDeck.dispose();
     _weather.dispose();
     _rotation.dispose();
+    _lockCamera.dispose();
     _inputMethodPanel.dispose();
     shellDrops.dispose();
     _context.platform.dispose();

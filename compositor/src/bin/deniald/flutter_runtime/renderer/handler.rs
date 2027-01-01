@@ -588,7 +588,9 @@ impl FlutterGlHandler {
                             destroy_targets(gl, &display, &mut targets);
                             destroy_depth_stencils(gl, &mut depth_stencils);
                             raw_render.unbind()?;
-                            return Err("offscreen blit target is missing its render DMA-BUF".into());
+                            return Err(
+                                "offscreen blit target is missing its render DMA-BUF".into()
+                            );
                         };
                         // The scene matches scanout, or is half float for an HDR
                         // output whose copy encodes PQ. The allocator chose and
@@ -704,7 +706,9 @@ impl FlutterGlHandler {
                             destroy_targets(gl, &display, &mut targets);
                             destroy_depth_stencils(gl, &mut depth_stencils);
                             raw_render.unbind()?;
-                            return Err("a Flutter offscreen output framebuffer is incomplete".into());
+                            return Err(
+                                "a Flutter offscreen output framebuffer is incomplete".into()
+                            );
                         }
                     } else {
                         target.render_framebuffer = target.scanout_framebuffer;
@@ -977,11 +981,9 @@ impl FlutterGlHandler {
         };
         let mut matched = 0usize;
         let mut all_ok = true;
-        for target in self
-            .target_info
-            .iter()
-            .filter(|target| target.output_id == output_id && target.render_view_id == render_view_id)
-        {
+        for target in self.target_info.iter().filter(|target| {
+            target.output_id == output_id && target.render_view_id == render_view_id
+        }) {
             matched += 1;
             all_ok &= overlays
                 .get(target.buffer_index)
@@ -1157,7 +1159,7 @@ impl FlutterGlHandler {
             texture_id,
             source,
             expects_sample,
-            hidden,
+            visibility,
             presentation,
             damage,
             layer,
@@ -1171,15 +1173,15 @@ impl FlutterGlHandler {
                 slot.reset_cursor_queue();
             }
             let latest_only = slot.latest_only;
-            let queued = slot.queue(
+            if slot.stage(
                 source,
                 expects_sample,
+                visibility,
                 presentation,
                 layer,
                 damage.as_ref(),
                 now,
-            );
-            if queued | (hidden && slot.keep_newest()) {
+            ) {
                 changed.push(texture_id);
             }
             if slot.latest_only != latest_only {
@@ -1221,18 +1223,41 @@ impl FlutterGlHandler {
         &self,
         texture_ids: &[i64],
     ) -> Vec<(i64, Vec<[f64; 4]>)> {
+        self.external_texture_damage(texture_ids, true)
+    }
+
+    /// Side-effect-free variant of `take_external_texture_damage` used while
+    /// attempting a retained scene replay so a fallback leaves client damage
+    /// intact for Flutter on the same tick.
+    pub(super) fn peek_external_texture_damage(
+        &self,
+        texture_ids: &[i64],
+    ) -> Vec<(i64, Vec<[f64; 4]>)> {
+        self.external_texture_damage(texture_ids, false)
+    }
+
+    fn external_texture_damage(
+        &self,
+        texture_ids: &[i64],
+        consume: bool,
+    ) -> Vec<(i64, Vec<[f64; 4]>)> {
         if texture_ids.is_empty() {
             return Vec::new();
         }
-        let windows = self.native_window_plans(texture_ids);
+        let windows = self.native_window_plans(texture_ids, consume);
         let mut sources = lock(&self.external_texture_sources);
         if !windows.iter().any(|(_, plan)| plan.is_some()) {
             let mut damage = Vec::new();
             for &texture_id in texture_ids {
                 if let Some(slot) = sources.get_mut(&texture_id) {
                     let has_canvas = slot.canvas_size().is_some();
-                    let _ = slot.take_layer_change();
-                    if let Some(rects) = slot.take_unit_damage()
+                    let rects = if consume {
+                        let _ = slot.take_layer_change();
+                        slot.take_unit_damage()
+                    } else {
+                        slot.peek_unit_damage()
+                    };
+                    if let Some(rects) = rects
                         && has_canvas
                     {
                         damage.push((texture_id, rects));
@@ -1248,10 +1273,20 @@ impl FlutterGlHandler {
             if let Some(slot) = sources.get_mut(&texture_id) {
                 let canvas = slot.canvas_size();
                 // A layer placed anew changed more than its new rect.
-                if slot.take_layer_change() {
+                let layer_moved = if consume {
+                    slot.take_layer_change()
+                } else {
+                    slot.layer_changed()
+                };
+                if layer_moved {
                     moved.push(texture_id);
                 }
-                taken.insert(texture_id, slot.take_unit_damage().zip(canvas));
+                let unit = if consume {
+                    slot.take_unit_damage()
+                } else {
+                    slot.peek_unit_damage()
+                };
+                taken.insert(texture_id, unit.zip(canvas));
             }
         }
         let mut damage = Vec::with_capacity(taken.len() + windows.len());
@@ -1421,10 +1456,7 @@ impl FlutterGlHandler {
         }
     }
 
-    pub(super) fn note_sampled_queued_textures(
-        &self,
-        texture_ids: impl IntoIterator<Item = i64>,
-    ) {
+    pub(super) fn note_sampled_queued_textures(&self, texture_ids: impl IntoIterator<Item = i64>) {
         let mut iter = texture_ids.into_iter().peekable();
         if iter.peek().is_none() {
             return;
@@ -1924,8 +1956,7 @@ impl FlutterGlHandler {
         if shader_blit.look_generation != look_generation {
             let lut = crate::output_color::desktop_lut();
             let texels = lut.as_deref().map(|lut| (lut.texels.as_slice(), lut.size));
-            if let Err(error) = replace_desktop_look(gl, shader_blit, texels, look_generation)
-            {
+            if let Err(error) = replace_desktop_look(gl, shader_blit, texels, look_generation) {
                 error!(
                     error = format_args!("{error:#x}"),
                     "could not upload the desktop look; showing the scene without it"
@@ -2689,10 +2720,7 @@ fn composer_supports_layered(composer: &stagecraft::SceneComposer) -> bool {
     // SAFETY: `device.instance` is live for the composer's lifetime and the
     // procedure name is NUL-terminated.
     let proc_fn = unsafe {
-        stagecraft::shell_instance_proc(
-            device.instance,
-            c"vkGetPhysicalDeviceProperties".as_ptr(),
-        )
+        stagecraft::shell_instance_proc(device.instance, c"vkGetPhysicalDeviceProperties".as_ptr())
     };
     let Some(proc_fn) = proc_fn else {
         return false;

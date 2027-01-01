@@ -1,7 +1,7 @@
 import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
-import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
@@ -111,7 +111,7 @@ void main() {
       await _pumpDrawer(tester, topInset: topInset);
       expect(
         tester.getTopLeft(find.text('Files')).dy,
-        greaterThanOrEqualTo(topInset + ReferenceShellMetrics.statusBarHeight),
+        greaterThanOrEqualTo(topInset + StatusBarHeight.usual),
       );
     });
   }
