@@ -344,6 +344,7 @@ class ShellAppearanceSettings {
     this.colorSchemePreference = DesktopColorSchemePreference.preferDark,
     this.accentSource = ShellAccentSource.custom,
     this.customAccentColor = const Color(0xff6b3f73),
+    this.wallpaperAccentColor,
     this.fontFamily = '',
     this.theme = ShellDesignTokens.denialId,
     this.windowCornerRadiusScale = 0.5,
@@ -362,6 +363,8 @@ class ShellAppearanceSettings {
     this.windowTransparencyAccepted = false,
     this.homeLabelSize = defaultHomeLabelSize,
     this.homeIconScale = 1,
+    this.homeColumns = 0,
+    this.homeColumnsLandscape = 0,
     this.focusedWindowBorderEnabled = true,
     this.focusedWindowBorderWidth = defaultFocusedWindowBorderWidth,
     this.focusedWindowOpacity = 1,
@@ -375,6 +378,11 @@ class ShellAppearanceSettings {
   final DesktopColorSchemePreference colorSchemePreference;
   final ShellAccentSource accentSource;
   final Color customAccentColor;
+
+  /// The accent picked among the wallpaper's colors
+  /// (`appearance.wallpaperAccentColor`). Null, or a color the wallpaper does
+  /// not offer, takes the wallpaper's own.
+  final Color? wallpaperAccentColor;
   final String fontFamily;
 
   /// The id of the shell's theme (`appearance.theme`): `denial`, Denial's own
@@ -403,8 +411,9 @@ class ShellAppearanceSettings {
   /// Whether a phone hides the pills that mark its gesture areas: the home
   /// pill, the keyboard's swipe pill beside it, the open keyboard's pill
   /// that swipes it closed and the lock screen's swipe pill
-  /// (`appearance.hideGesturePills`). The gestures stay where they are. Off
-  /// by default.
+  /// (`appearance.hideGesturePills`). The desktop hides the keyboard's swipe
+  /// pill, which it shows on a touch screen. The gestures stay where they
+  /// are. Off by default.
   final bool hideGesturePills;
 
   /// Whether translucent apps on a phone, in front and in recents, show
@@ -427,11 +436,27 @@ class ShellAppearanceSettings {
   final double homeLabelSize;
 
   static const double defaultHomeLabelSize = 13;
+  static const double minHomeLabelSize = 11;
+  static const double maxHomeLabelSize = 18;
 
   /// The size of the icons on a phone's home screen and drawer, relative to
   /// their full size (`appearance.homeIconScale`). The grid and the names
   /// stay as they are.
   final double homeIconScale;
+
+  static const double minHomeIconScale = 0.7;
+
+  /// Icons in a row on a phone's home screen and drawer while it is upright
+  /// (`appearance.homeColumns`); 0 picks them from the screen's width. A
+  /// narrow screen takes no more than fit.
+  final int homeColumns;
+
+  /// [homeColumns] while the phone lies on its side
+  /// (`appearance.homeColumnsLandscape`).
+  final int homeColumnsLandscape;
+
+  static const int minHomeColumns = 3;
+  static const int maxHomeColumns = 12;
   final bool focusedWindowBorderEnabled;
 
   /// How wide the focused window's border is, in logical pixels. The desktop
@@ -456,6 +481,7 @@ class ShellAppearanceSettings {
     DesktopColorSchemePreference? colorSchemePreference,
     ShellAccentSource? accentSource,
     Color? customAccentColor,
+    Color? wallpaperAccentColor,
     String? fontFamily,
     String? theme,
     double? windowCornerRadiusScale,
@@ -474,6 +500,8 @@ class ShellAppearanceSettings {
     bool? windowTransparencyAccepted,
     double? homeLabelSize,
     double? homeIconScale,
+    int? homeColumns,
+    int? homeColumnsLandscape,
     bool? focusedWindowBorderEnabled,
     double? focusedWindowBorderWidth,
     double? focusedWindowOpacity,
@@ -488,6 +516,7 @@ class ShellAppearanceSettings {
           colorSchemePreference ?? this.colorSchemePreference,
       accentSource: accentSource ?? this.accentSource,
       customAccentColor: customAccentColor ?? this.customAccentColor,
+      wallpaperAccentColor: wallpaperAccentColor ?? this.wallpaperAccentColor,
       fontFamily: fontFamily ?? this.fontFamily,
       theme: theme ?? this.theme,
       windowCornerRadiusScale:
@@ -511,6 +540,8 @@ class ShellAppearanceSettings {
           windowTransparencyAccepted ?? this.windowTransparencyAccepted,
       homeLabelSize: homeLabelSize ?? this.homeLabelSize,
       homeIconScale: homeIconScale ?? this.homeIconScale,
+      homeColumns: homeColumns ?? this.homeColumns,
+      homeColumnsLandscape: homeColumnsLandscape ?? this.homeColumnsLandscape,
       focusedWindowBorderEnabled:
           focusedWindowBorderEnabled ?? this.focusedWindowBorderEnabled,
       focusedWindowBorderWidth:
@@ -526,11 +557,12 @@ class ShellAppearanceSettings {
     );
   }
 
-  Map<String, Object> toJson() {
-    return <String, Object>{
+  Map<String, Object?> toJson() {
+    return <String, Object?>{
       'colorSchemePreference': colorSchemePreference.name,
       'accentSource': accentSource.name,
       'customAccentColor': customAccentColor.toARGB32(),
+      'wallpaperAccentColor': wallpaperAccentColor?.toARGB32(),
       'fontFamily': fontFamily,
       'theme': theme,
       'windowCornerRadiusScale': windowCornerRadiusScale,
@@ -550,6 +582,8 @@ class ShellAppearanceSettings {
       'windowTransparencyAccepted': windowTransparencyAccepted,
       'homeLabelSize': homeLabelSize,
       'homeIconScale': homeIconScale,
+      'homeColumns': homeColumns,
+      'homeColumnsLandscape': homeColumnsLandscape,
       'focusedWindowBorderEnabled': focusedWindowBorderEnabled,
       'focusedWindowBorderWidth': focusedWindowBorderWidth,
       'focusedWindowOpacity': focusedWindowOpacity,
@@ -567,6 +601,7 @@ class ShellAppearanceSettings {
         other.colorSchemePreference == colorSchemePreference &&
         other.accentSource == accentSource &&
         other.customAccentColor == customAccentColor &&
+        other.wallpaperAccentColor == wallpaperAccentColor &&
         other.fontFamily == fontFamily &&
         other.theme == theme &&
         other.windowCornerRadiusScale == windowCornerRadiusScale &&
@@ -585,6 +620,8 @@ class ShellAppearanceSettings {
         other.windowTransparencyAccepted == windowTransparencyAccepted &&
         other.homeLabelSize == homeLabelSize &&
         other.homeIconScale == homeIconScale &&
+        other.homeColumns == homeColumns &&
+        other.homeColumnsLandscape == homeColumnsLandscape &&
         other.focusedWindowBorderEnabled == focusedWindowBorderEnabled &&
         other.focusedWindowBorderWidth == focusedWindowBorderWidth &&
         other.focusedWindowOpacity == focusedWindowOpacity &&
@@ -610,6 +647,7 @@ class ShellAppearanceSettings {
     backdropBlurOpacityThreshold,
     glass,
     Object.hash(
+      wallpaperAccentColor,
       applicationThemingEnabled,
       theme,
       liquidAnimations,
@@ -619,6 +657,8 @@ class ShellAppearanceSettings {
       windowTransparencyAccepted,
       homeLabelSize,
       homeIconScale,
+      homeColumns,
+      homeColumnsLandscape,
     ),
     Object.hash(focusedWindowBorderEnabled, focusedWindowBorderWidth),
     focusedWindowOpacity,
@@ -1713,6 +1753,7 @@ class ShellSoundSettings {
     this.swipeVibration = false,
     this.vibration = true,
     this.vibrationStrength = vibrationStrengthDefault,
+    this.silent = false,
     this.ringVolume = ringVolumeDefault,
     this.notificationVolume = notificationVolumeDefault,
     this.alarmVolume = alarmVolumeDefault,
@@ -1732,6 +1773,10 @@ class ShellSoundSettings {
   /// How strongly, as a share of the phone's calibrated feel.
   final double vibrationStrength;
 
+  /// Calls and notifications vibrate and make no sound, whatever their
+  /// volumes. Alarms, timers and media keep theirs.
+  final bool silent;
+
   /// Incoming-call ring volume, 0 (silent) to 1 (full).
   final double ringVolume;
 
@@ -1746,6 +1791,7 @@ class ShellSoundSettings {
     bool? swipeVibration,
     bool? vibration,
     double? vibrationStrength,
+    bool? silent,
     double? ringVolume,
     double? notificationVolume,
     double? alarmVolume,
@@ -1755,6 +1801,7 @@ class ShellSoundSettings {
       swipeVibration: swipeVibration ?? this.swipeVibration,
       vibration: vibration ?? this.vibration,
       vibrationStrength: vibrationStrength ?? this.vibrationStrength,
+      silent: silent ?? this.silent,
       ringVolume: ringVolume ?? this.ringVolume,
       notificationVolume: notificationVolume ?? this.notificationVolume,
       alarmVolume: alarmVolume ?? this.alarmVolume,
@@ -1766,6 +1813,7 @@ class ShellSoundSettings {
     'swipeVibration': swipeVibration,
     'vibration': vibration,
     'vibrationStrength': vibrationStrength,
+    'silent': silent,
     'ringVolume': ringVolume,
     'notificationVolume': notificationVolume,
     'alarmVolume': alarmVolume,
@@ -1790,6 +1838,7 @@ class ShellSoundSettings {
         vibrationStrengthMinimum,
         vibrationStrengthMaximum,
       ),
+      silent: json['silent'] is bool ? json['silent'] as bool : defaults.silent,
       ringVolume: _number(
         json['ringVolume'],
         defaults.ringVolume,
@@ -1818,6 +1867,7 @@ class ShellSoundSettings {
         other.swipeVibration == swipeVibration &&
         other.vibration == vibration &&
         other.vibrationStrength == vibrationStrength &&
+        other.silent == silent &&
         other.ringVolume == ringVolume &&
         other.notificationVolume == notificationVolume &&
         other.alarmVolume == alarmVolume;
@@ -1829,6 +1879,7 @@ class ShellSoundSettings {
     swipeVibration,
     vibration,
     vibrationStrength,
+    silent,
     ringVolume,
     notificationVolume,
     alarmVolume,
@@ -1839,6 +1890,7 @@ class ShellSoundSettings {
 class ShellOskSettings {
   const ShellOskSettings({
     this.autocorrect = true,
+    this.autoCapitals = true,
     this.keyPopup = true,
     this.predictionLanguages = const <String>['en'],
     this.activePredictionLanguage,
@@ -1851,6 +1903,10 @@ class ShellOskSettings {
   static const double maximumHeight = 1.3;
 
   final bool autocorrect;
+
+  /// The keyboard turns Shift on by itself where a capital is due. Off, only
+  /// the user's own Shift does.
+  final bool autoCapitals;
   final bool keyPopup;
 
   /// A keyboard on a view wide enough for it parts in two halves, one under
@@ -1904,6 +1960,7 @@ class ShellOskSettings {
 
   ShellOskSettings copyWith({
     bool? autocorrect,
+    bool? autoCapitals,
     bool? keyPopup,
     List<String>? predictionLanguages,
     String? activePredictionLanguage,
@@ -1914,6 +1971,7 @@ class ShellOskSettings {
   }) {
     return ShellOskSettings(
       autocorrect: autocorrect ?? this.autocorrect,
+      autoCapitals: autoCapitals ?? this.autoCapitals,
       keyPopup: keyPopup ?? this.keyPopup,
       predictionLanguages: predictionLanguages ?? this.predictionLanguages,
       activePredictionLanguage: clearActivePredictionLanguage
@@ -1927,6 +1985,7 @@ class ShellOskSettings {
 
   Map<String, Object?> toJson() => <String, Object?>{
     'autocorrect': autocorrect,
+    'autoCapitals': autoCapitals,
     'keyPopup': keyPopup,
     'predictionLanguages': predictionLanguages,
     'activePredictionLanguage': activePredictionLanguage,
@@ -1967,6 +2026,9 @@ class ShellOskSettings {
       autocorrect: json['autocorrect'] is bool
           ? json['autocorrect'] as bool
           : defaults.autocorrect,
+      autoCapitals: json['autoCapitals'] is bool
+          ? json['autoCapitals'] as bool
+          : defaults.autoCapitals,
       keyPopup: json['keyPopup'] is bool
           ? json['keyPopup'] as bool
           : defaults.keyPopup,
@@ -1989,6 +2051,7 @@ class ShellOskSettings {
   bool operator ==(Object other) {
     return other is ShellOskSettings &&
         other.autocorrect == autocorrect &&
+        other.autoCapitals == autoCapitals &&
         other.keyPopup == keyPopup &&
         listEquals(other.predictionLanguages, predictionLanguages) &&
         other.activePredictionLanguage == activePredictionLanguage &&
@@ -2000,6 +2063,7 @@ class ShellOskSettings {
   @override
   int get hashCode => Object.hash(
     autocorrect,
+    autoCapitals,
     keyPopup,
     Object.hashAll(predictionLanguages),
     activePredictionLanguage,
@@ -2538,6 +2602,9 @@ class ShellSettings {
           appearanceJson['customAccentColor'],
           defaults.appearance.customAccentColor,
         ),
+        wallpaperAccentColor: _nullableColor(
+          appearanceJson['wallpaperAccentColor'],
+        ),
         fontFamily: _fontFamily(
           appearanceJson['fontFamily'],
           defaults.appearance.fontFamily,
@@ -2612,14 +2679,22 @@ class ShellSettings {
         homeLabelSize: _number(
           appearanceJson['homeLabelSize'],
           defaults.appearance.homeLabelSize,
-          11,
-          18,
+          ShellAppearanceSettings.minHomeLabelSize,
+          ShellAppearanceSettings.maxHomeLabelSize,
         ),
         homeIconScale: _number(
           appearanceJson['homeIconScale'],
           defaults.appearance.homeIconScale,
-          0.7,
+          ShellAppearanceSettings.minHomeIconScale,
           1,
+        ),
+        homeColumns: _homeColumns(
+          appearanceJson['homeColumns'],
+          defaults.appearance.homeColumns,
+        ),
+        homeColumnsLandscape: _homeColumns(
+          appearanceJson['homeColumnsLandscape'],
+          defaults.appearance.homeColumnsLandscape,
         ),
         focusedWindowBorderEnabled:
             appearanceJson['focusedWindowBorderEnabled'] is bool
@@ -3220,12 +3295,16 @@ T? _nullableEnumValue<T extends Enum>(List<T> values, Object? value) {
 }
 
 Color _color(Object? value, Color fallback) {
+  return _nullableColor(value) ?? fallback;
+}
+
+Color? _nullableColor(Object? value) {
   if (value is! num) {
-    return fallback;
+    return null;
   }
   final argb = value.toInt();
   if (argb < 0 || argb > 0xffffffff) {
-    return fallback;
+    return null;
   }
   return Color(argb).withAlpha(0xff);
 }
@@ -3267,6 +3346,16 @@ int _integer(Object? value, int fallback, int minimum, int maximum) {
   }
   return value.round().clamp(minimum, maximum).toInt();
 }
+
+/// Icons in a row on home, or 0 to pick them from the screen's width.
+int _homeColumns(Object? value, int fallback) => value == 0
+    ? 0
+    : _integer(
+        value,
+        fallback,
+        ShellAppearanceSettings.minHomeColumns,
+        ShellAppearanceSettings.maxHomeColumns,
+      );
 
 String _cursorThemeId(Object? value, String fallback) {
   if (value is! String) {

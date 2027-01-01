@@ -38,9 +38,13 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
     onChanged: () => setState(() {}),
   );
 
+  /// Another card coming or going moves them, as a swipe aside does.
+  final _motion = NotificationMotion();
+
   @override
   void dispose() {
     _gaps.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -101,10 +105,12 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
         // A scrollbar's thumb would take the swipe to the PIN.
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-          child: BackdropGroup(
+          child: WindowBackdropMotion(
+            motion: _motion,
             child: LockCardList(
               controller: scroll,
               room: room,
+              onCardsMoved: _motion.moved,
               // The recognizer drives it.
               physics: const NeverScrollableScrollPhysics(
                 parent: ClampingScrollPhysics(),
@@ -154,6 +160,7 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
                                 context,
                               )
                             : DismissDirection.none,
+                        onUpdate: (_) => _motion.moved(),
                         confirmDismiss: (_) async {
                           // The controller drops the rows when it can.
                           final height = context.size!.height;
@@ -176,6 +183,7 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
                             interactive: false,
                             previewMode: state.lockPreview,
                             groupedBackdrop: true,
+                            cachedBackdrop: true,
                             fade: AnimationMin(fade, shown),
                           ),
                         ),
@@ -278,6 +286,7 @@ class _LockMediaCard extends ConsumerWidget {
           playback: playback,
           showDetails: showDetails,
           groupedBackdrop: true,
+          cachedBackdrop: true,
           fade: fade,
         ),
       ),
@@ -347,7 +356,10 @@ class _LockNotificationPressState extends State<_LockNotificationPress>
                   },
               ),
         },
-        child: ScaleTransition(scale: _scale, child: widget.child),
+        child: ScaleTransition(
+          scale: _scale,
+          child: WindowBackdropMotion(motion: _scale, child: widget.child),
+        ),
       ),
     );
   }
