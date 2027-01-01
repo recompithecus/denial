@@ -99,9 +99,11 @@ class _AppUndoBarState extends State<AppUndoBar>
     final theme = ShellTheme.of(context);
     final colors = context.shellColors;
     final radius = BorderRadius.circular(theme.notificationRadius);
+    // The message in the theme's title size, regular; Undo, the one thing
+    // to act on, in its medium weight and the accent.
     final style = DefaultTextStyle.of(context).style.copyWith(
-      fontSize: AppMenuStyle.undoLabel,
-      fontWeight: FontWeight.w500,
+      fontSize: theme.type(ShellDensity.touch).title.size,
+      fontWeight: theme.tokens.type.regular,
       color: colors.textPrimary,
       decoration: TextDecoration.none,
     );
@@ -143,14 +145,20 @@ class _AppUndoBarState extends State<AppUndoBar>
                   height: AppMenuStyle.undoButton.height,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: _pressed ? AppMenuStyle.pressedFill : null,
-                    borderRadius: BorderRadius.circular(14),
+                    color: _pressed
+                        ? colors.panelText.withValues(
+                            alpha: theme.tokens.states.veil,
+                          )
+                        : null,
+                    borderRadius: BorderRadius.circular(
+                      theme.tokens.radii.nested(theme.notificationRadius),
+                    ),
                   ),
                   child: Text(
                     context.l10n.homeAppMenuUndo,
                     style: style.copyWith(
                       color: theme.accentPalette.primary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: theme.tokens.type.medium,
                     ),
                   ),
                 ),

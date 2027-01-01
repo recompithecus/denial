@@ -43,13 +43,13 @@ class HomePageEditor extends StatefulWidget {
 }
 
 class _HomePageEditorState extends State<HomePageEditor> {
-  static const double _side = 32;
-  static const double _gap = 20;
   static const double _tallest = 620;
   static const double _addWidth = 136;
 
   ScrollController? _scroll;
   double _viewport = 0;
+  double _side = 0;
+  double _gap = 0;
   double _cardWidth = 0;
 
   /// Where the cards scroll to have that of [page] in the middle.
@@ -90,6 +90,10 @@ class _HomePageEditorState extends State<HomePageEditor> {
   @override
   Widget build(BuildContext context) {
     final geometry = widget.geometry;
+    final look = context.shellTokens.home.editor;
+    final overhang = look.removeSize / 2;
+    _side = look.cardsInset;
+    _gap = look.cardGap;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
@@ -97,7 +101,7 @@ class _HomePageEditorState extends State<HomePageEditor> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Cards keep the grid's shape.
-          final height = (constraints.maxHeight - _HomePageCard.overhang - 32)
+          final height = (constraints.maxHeight - overhang - 32)
               .clamp(0.0, _tallest)
               .toDouble();
           _cardWidth = height * geometry.width / geometry.pageHeight;
@@ -107,12 +111,12 @@ class _HomePageEditorState extends State<HomePageEditor> {
           );
           return Center(
             child: SizedBox(
-              height: height + _HomePageCard.overhang,
+              height: height + overhang,
               child: ListView(
                 controller: _scroll,
                 scrollDirection: Axis.horizontal,
                 shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(horizontal: _side),
+                padding: EdgeInsets.symmetric(horizontal: _side),
                 children: [
                   for (var index = 0; index < widget.pageCount; index++) ...[
                     _HomePageCard(
@@ -129,7 +133,7 @@ class _HomePageEditorState extends State<HomePageEditor> {
                         page: index,
                       ),
                     ),
-                    const SizedBox(width: _gap),
+                    SizedBox(width: _gap),
                   ],
                   _HomePageCard(
                     size: Size(math.min(_addWidth, _cardWidth), height),
@@ -150,28 +154,31 @@ class _AddPage extends StatelessWidget {
   const _AddPage();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(
-          Icons.add_rounded,
-          size: 40,
-          color: ShellMediaColors.lightForeground,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.l10n.homeEditorAddPage,
-          textAlign: TextAlign.center,
-          style: ShellText.base.copyWith(
+  Widget build(BuildContext context) {
+    final look = context.shellTokens.home.editor;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.add_rounded,
+            size: look.addGlyph,
             color: ShellMediaColors.lightForeground,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
           ),
-        ),
-      ],
-    ),
-  );
+          SizedBox(height: look.addGap),
+          Text(
+            context.l10n.homeEditorAddPage,
+            textAlign: TextAlign.center,
+            style: ShellText.base.copyWith(
+              color: ShellMediaColors.lightForeground,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A page's own items as home shows them.
@@ -215,10 +222,6 @@ class _HomePageCard extends StatelessWidget {
     this.onRemove,
   });
 
-  /// Room above a card for its remove button.
-  static const double overhang = _removeSize / 2;
-  static const double _removeSize = 44;
-
   final Size size;
   final bool current;
   final VoidCallback onTap;
@@ -228,6 +231,10 @@ class _HomePageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.shellTheme;
+    final look = theme.tokens.home.editor;
+    final removeSize = look.removeSize;
+    // Room above a card for its remove button.
+    final overhang = removeSize / 2;
     final onRemove = this.onRemove;
     return SizedBox(
       width: size.width,
@@ -249,18 +256,25 @@ class _HomePageCard extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: ShellMediaColors.lightForeground.withValues(
-                      alpha: 0.12,
+                      alpha: look.cardFill,
                     ),
-                    borderRadius: theme.borderRadius(28),
+                    borderRadius: theme.borderRadius(look.cardRadius),
                     border: current
                         ? Border.all(
                             color: theme.accentPalette.primary,
-                            width: 3,
+                            width: look.currentBorderWidth,
+                          )
+                        : look.cardBorderWidth > 0
+                        ? Border.all(
+                            color: ShellMediaColors.lightForeground.withValues(
+                              alpha: look.cardBorder,
+                            ),
+                            width: look.cardBorderWidth,
                           )
                         : null,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: EdgeInsets.all(look.cardPadding),
                     child: child,
                   ),
                 ),
@@ -270,23 +284,23 @@ class _HomePageCard extends StatelessWidget {
           if (onRemove != null)
             Positioned(
               top: 0,
-              left: (size.width - _removeSize) / 2,
+              left: (size.width - removeSize) / 2,
               child: Semantics(
                 button: true,
                 label: context.l10n.homeEditorRemovePage,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
                       color: ShellMediaColors.lightForeground,
                       shape: BoxShape.circle,
                     ),
                     child: SizedBox.square(
-                      dimension: _removeSize,
+                      dimension: removeSize,
                       child: Icon(
                         Icons.remove_rounded,
-                        size: 26,
+                        size: look.removeGlyph,
                         color: ShellMediaColors.darkSurface,
                       ),
                     ),

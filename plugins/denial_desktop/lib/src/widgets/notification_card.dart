@@ -149,7 +149,7 @@ class NotificationCard extends StatelessWidget {
                 : Padding(
                     padding: EdgeInsets.only(
                       bottom: mobile
-                          ? visual(MobileNotificationMetrics.copySpacing)
+                          ? visual(MobileNotificationMetrics.of(context).copySpacing)
                           : 4,
                     ),
                     child: _NotificationGroupHeader(
@@ -197,7 +197,7 @@ class NotificationCard extends StatelessWidget {
         if (fullPreview && notification.hasProgress) ...[
           SizedBox(
             height: mobile
-                ? visual(MobileNotificationMetrics.sectionSpacing)
+                ? visual(MobileNotificationMetrics.of(context).sectionSpacing)
                 : 11,
           ),
           _NotificationProgress(
@@ -221,9 +221,9 @@ class NotificationCard extends StatelessWidget {
     // The control's icon lines up with the copy's corner; its touch target
     // reaches past it toward the card's edges.
     final cornerOffset = visual(
-      MobileNotificationMetrics.horizontalContentInset -
-          (MobileNotificationMetrics.detailsExtent -
-                  MobileNotificationMetrics.detailsIcon) /
+      MobileNotificationMetrics.of(context).horizontalContentInset -
+          (MobileNotificationMetrics.of(context).detailsExtent -
+                  MobileNotificationMetrics.of(context).detailsIcon) /
               2,
     );
     final decoration = DecoratedBox(
@@ -258,10 +258,10 @@ class NotificationCard extends StatelessWidget {
       child: Padding(
         padding: mobile
             ? mobileMetrics.visualInsets(
-                left: MobileNotificationMetrics.horizontalContentInset,
-                top: MobileNotificationMetrics.verticalContentInset,
-                right: MobileNotificationMetrics.horizontalContentInset,
-                bottom: MobileNotificationMetrics.verticalContentInset,
+                left: MobileNotificationMetrics.of(context).horizontalContentInset,
+                top: MobileNotificationMetrics.of(context).verticalContentInset,
+                right: MobileNotificationMetrics.of(context).horizontalContentInset,
+                bottom: MobileNotificationMetrics.of(context).verticalContentInset,
               )
             : EdgeInsets.fromLTRB(
                 compact ? 12 : 14,
@@ -275,18 +275,18 @@ class NotificationCard extends StatelessWidget {
                 children: [
                   NotificationArtwork(
                     notification: notification,
-                    size: visual(MobileNotificationMetrics.leadingArtwork),
+                    size: visual(MobileNotificationMetrics.of(context).leadingArtwork),
                     preferContentImage: fullPreview,
                   ),
-                  SizedBox(width: visual(MobileNotificationMetrics.leadingGap)),
+                  SizedBox(width: visual(MobileNotificationMetrics.of(context).leadingGap)),
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
                         right: cornerControl == null
                             ? 0
                             : visual(
-                                MobileNotificationMetrics.detailsIcon +
-                                    MobileNotificationMetrics.copySpacing,
+                                MobileNotificationMetrics.of(context).detailsIcon +
+                                    MobileNotificationMetrics.of(context).copySpacing,
                               ),
                       ),
                       child: copy,
@@ -372,22 +372,22 @@ class NotificationCard extends StatelessWidget {
     final visual = MobileUiMetrics.of(context).visual;
     return Padding(
       padding: EdgeInsets.only(
-        top: mobile ? visual(MobileNotificationMetrics.sectionSpacing) : 11,
+        top: mobile ? visual(MobileNotificationMetrics.of(context).sectionSpacing) : 11,
       ),
       child: SizedBox(
-        height: mobile ? visual(MobileNotificationMetrics.actionHeight) : 34,
+        height: mobile ? visual(MobileNotificationMetrics.of(context).actionHeight) : 34,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: actions.length,
           separatorBuilder: (_, _) => SizedBox(
-            width: mobile ? visual(MobileNotificationMetrics.actionSpacing) : 7,
+            width: mobile ? visual(MobileNotificationMetrics.of(context).actionSpacing) : 7,
           ),
           itemBuilder: (context, index) {
             final action = actions[index];
             return _NotificationActionButton(
               label: action.label.isEmpty ? action.key : action.label,
               mobile: mobile,
-              fontSize: mobile ? MobileNotificationMetrics.actionFontSize : 12,
+              fontSize: mobile ? MobileNotificationMetrics.of(context).actionFontSize : 12,
               visualScale: mobile ? visual(1) : 1,
               textColor: mobile ? context.shellColors.textPrimary : null,
               onPressed: () => onAction(action.key),
@@ -527,10 +527,14 @@ class _NotificationBody extends StatelessWidget {
             style: ShellText.cardTitle.copyWith(
               color: mobile ? context.shellColors.textPrimary : null,
               fontSize: mobile
-                  ? MobileNotificationMetrics.titleFontSize
+                  ? MobileNotificationMetrics.of(context).titleFontSize
                   : (compact ? 13.5 : 14.5),
-              fontWeight: mobile ? FontWeight.w700 : FontWeight.w600,
-              height: 1.2,
+              fontWeight: mobile
+                  ? MobileNotificationMetrics.of(context).titleWeight
+                  : FontWeight.w600,
+              height: mobile
+                  ? MobileNotificationMetrics.of(context).titleHeight
+                  : 1.2,
               letterSpacing: 0,
             ),
           ),
@@ -538,7 +542,7 @@ class _NotificationBody extends StatelessWidget {
         ),
         if (bodyOf(NotificationLook.card).isNotEmpty) ...[
           SizedBox(
-            height: mobile ? visual(MobileNotificationMetrics.copySpacing) : 4,
+            height: mobile ? visual(MobileNotificationMetrics.of(context).copySpacing) : 4,
           ),
           part(
             'body',
@@ -552,10 +556,12 @@ class _NotificationBody extends StatelessWidget {
                     ? context.shellColors.textPrimary
                     : context.shellColors.textSecondary,
                 fontSize: mobile
-                    ? MobileNotificationMetrics.bodyFontSize
+                    ? MobileNotificationMetrics.of(context).bodyFontSize
                     : (compact ? 12 : 12.5),
                 fontWeight: FontWeight.w400,
-                height: 1.34,
+                height: mobile
+                    ? MobileNotificationMetrics.of(context).bodyHeight
+                    : 1.34,
               ),
             ),
             rewrites
@@ -598,7 +604,7 @@ class _NotificationProgress extends StatelessWidget {
       child: ClipRRect(
         borderRadius: context.shellTheme.borderRadius(2 * visualScale),
         child: SizedBox(
-          height: MobileNotificationMetrics.progressHeight * visualScale,
+          height: MobileNotificationMetrics.of(context).progressHeight * visualScale,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -663,8 +669,10 @@ class _NotificationGroupHeader extends StatelessWidget {
       maxLines: 1,
       style: ShellText.base.copyWith(
         color: context.shellColors.textSecondary,
-        fontSize: mobile ? MobileNotificationMetrics.groupHeaderFontSize : 11.5,
-        fontWeight: FontWeight.w600,
+        fontSize: mobile ? MobileNotificationMetrics.of(context).groupHeaderFontSize : 11.5,
+        fontWeight: mobile
+            ? MobileNotificationMetrics.of(context).groupHeaderWeight
+            : FontWeight.w600,
         height: 1.2,
       ),
     );
@@ -698,10 +706,10 @@ class _NotificationGroupLine extends StatelessWidget {
         ? plainNotificationBody(notification.body)
         : notificationMessageLines(messages, l10n, 1);
     final visual = MobileUiMetrics.of(context).visual;
-    final fontSize = mobile ? MobileNotificationMetrics.bodyFontSize : 12.0;
+    final fontSize = mobile ? MobileNotificationMetrics.of(context).bodyFontSize : 12.0;
     return Padding(
       padding: EdgeInsets.only(
-        top: mobile ? visual(MobileNotificationMetrics.copySpacing) : 3,
+        top: mobile ? visual(MobileNotificationMetrics.of(context).copySpacing) : 3,
       ),
       child: TrimmedEllipsisText.spans(
         [
@@ -709,7 +717,11 @@ class _NotificationGroupLine extends StatelessWidget {
             notification.summary.isEmpty
                 ? l10n.notificationGeneric
                 : notification.summary,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontWeight: mobile
+                  ? MobileNotificationMetrics.of(context).groupLineSummaryWeight
+                  : FontWeight.w600,
+            ),
           ),
           if (detail.isNotEmpty)
             TrimmedEllipsisSpan('  ${detail.split('\n').first}'),
