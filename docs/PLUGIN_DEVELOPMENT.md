@@ -714,6 +714,14 @@ them all:
 Anyone can read the lock screen: show nothing private there. A status mark
 shows there too unless its state says `private`.
 
+A tile's glyph takes a colour from `QuickTileState.tint` when something waits
+for the user: `accent` is the theme's accent, for something there to use, and
+`warning` its warning colour, for something that runs out soon. A theme may
+also colour the glyph of a tile that is on; `plain` keeps that colour away, so
+that a colour always means that something waits. The colour
+does not say whether the tile is on, and a screen reader does not hear it:
+say the same in `title` or `subtitle`.
+
 ### Open a panel from a quick settings tile
 
 A tile whose class also implements `ShellQuickTilePanel` opens a panel of its
