@@ -71,11 +71,19 @@ impl Mode {
 
 pub(crate) struct FileChooserInterface {
     dialog: PathBuf,
+    /// What the dialog program is started with: `--file-chooser`, or
+    /// another picker that answers the same request.
+    argument: &'static str,
 }
 
 impl FileChooserInterface {
     pub(crate) fn new(dialog: PathBuf) -> Self {
-        Self { dialog }
+        Self::with_argument(dialog, "--file-chooser")
+    }
+
+    /// Asks through `PROGRAM ARGUMENT` instead.
+    pub(crate) fn with_argument(dialog: PathBuf, argument: &'static str) -> Self {
+        Self { dialog, argument }
     }
 
     async fn choose(
@@ -93,7 +101,7 @@ impl FileChooserInterface {
             server,
             &handle,
             &self.dialog,
-            "--file-chooser",
+            self.argument,
             request,
             None,
             MAX_ANSWER_BYTES,
