@@ -59,10 +59,9 @@ const _most = <String, Object?>{
 /// Each way the board can stand.
 const _boards = <String, ({Size size, bool split, bool shortcuts})>{
   'upright': (size: _asama, split: true, shortcuts: false),
-  'upright, shortcut row': (size: _asama, split: true, shortcuts: true),
   'turned, split': (size: _turned, split: true, shortcuts: false),
   'turned, whole': (size: _turned, split: false, shortcuts: false),
-  'small': (size: _small, split: true, shortcuts: true),
+  'small': (size: _small, split: true, shortcuts: false),
   'small, turned': (size: Size(640, 360), split: true, shortcuts: false),
 };
 

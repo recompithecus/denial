@@ -124,8 +124,8 @@ class OskHalvesStrip extends StatelessWidget {
                 child: _FittedWord(
                   word: word ?? '',
                   weight: best && autoCommit
-                      ? FontWeight.w600
-                      : FontWeight.w400,
+                      ? context.nameWeight(FontWeight.w600)
+                      : context.textWeight(FontWeight.w400),
                 ),
               ),
             ),
