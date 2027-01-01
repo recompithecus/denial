@@ -151,8 +151,13 @@ class HomeGridLayout {
         ..addAll(item.apps.map((app) => app.id));
     }
 
-    // Home always has a clock.
-    if (clocksIn(slots).isEmpty) {
+    // Home holds what the user placed: a saved layout without a clock stays
+    // without one. A home with no layout yet starts with a clock, and one
+    // whose clocks this shell cannot draw gets its own.
+    final wantsClock =
+        savedLayout == null ||
+        savedLayout.any((slot) => slot?.isClock ?? false);
+    if (wantsClock && clocksIn(slots).isEmpty) {
       slots = placeItemInFirstFreeSlot(slots, HomeGridItem.clock());
     }
     for (final item in appsById.values) {

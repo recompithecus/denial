@@ -116,9 +116,10 @@ class HomeLayoutRepository {
             for (final id in ids)
               if (id is String && id.isNotEmpty) id,
           ],
-          _ => const [],
+          _ => _forkOffHome(decoded),
         },
-        newAppsOnHome: decoded['newAppsOnHome'] != false,
+        newAppsOnHome:
+            decoded['newAppsOnHome'] != false && decoded['addNewApps'] != false,
         sharedBottomRow: decoded['sharedBottomRow'] == true,
         loadStatus: HomeLayoutLoadStatus.loaded,
       );
@@ -128,6 +129,31 @@ class HomeLayoutRepository {
       }
       return const HomeSavedLayouts(loadStatus: HomeLayoutLoadStatus.failed);
     }
+  }
+
+  /// The apps a layout from the integration fork's home took off: it kept
+  /// `seen`, every app home had met, and placed the others; the seen apps
+  /// no layout places are off home. Its `addNewApps` is [newAppsOnHome].
+  /// The next save writes them as `offHome` and `newAppsOnHome`.
+  static List<String> _forkOffHome(Map<String, Object?> decoded) {
+    final seen = decoded['seen'];
+    if (seen is! List) return const [];
+    final placed = <String>{};
+    void place(Object? slot) {
+      if (slot is String) placed.add(slot);
+      if (slot is Map) {
+        if (slot['id'] case final String id) placed.add(id);
+        if (slot['apps'] case final List apps) placed.addAll(apps.whereType());
+      }
+    }
+
+    for (final key in ['slots', ...HomeOrientation.values.map((o) => o.name)]) {
+      if (decoded[key] case final List slots) slots.forEach(place);
+    }
+    return [
+      for (final id in seen)
+        if (id is String && id.isNotEmpty && !placed.contains(id)) id,
+    ];
   }
 
   static Future<void> _backupCorruptFile(File file) async {
