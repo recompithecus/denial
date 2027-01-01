@@ -316,7 +316,7 @@ class ScreenshotPreviewRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(
+          ShellBuiltInIcon(
             icon,
             size: ScreenshotPreviewMetrics.rowIcon,
             color: colors.textSecondary,
