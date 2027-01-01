@@ -6038,6 +6038,141 @@
   "mobileDisconnected": "Not connected",
   "mobileUnavailable": "Mobile network unavailable",
   "mobileChangeFailed": "Unable to change mobile data",
+  "mobileDataLeft": "{amount} left",
+  "@mobileDataLeft": {
+    "description": "Mobile data tile: what is left before the data limit, such as 6.8 GB.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLeftToday": "{amount} left today",
+  "@mobileDataLeftToday": {
+    "description": "Mobile data tile set to the day: what is left of the day's share of the data limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLeftTodayShort": "Day {amount}",
+  "@mobileDataLeftTodayShort": {
+    "description": "mobileDataLeftToday on a narrow tile.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverToday": "{amount} over today",
+  "@mobileDataOverToday": {
+    "description": "Mobile data tile set to the day: how far past the day's share the use is. Data stays on.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOverTodayShort": "Over today",
+  "@mobileDataOverTodayShort": {
+    "description": "mobileDataOverToday on a narrow tile, where no amount fits."
+  },
+  "mobileDataUsed": "{amount} used",
+  "@mobileDataUsed": {
+    "description": "Mobile data tile: data used this billing cycle, with no limit set.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataOffAtLimit": "Off at {amount}",
+  "@mobileDataOffAtLimit": {
+    "description": "Mobile data tile: the data limit turned mobile data off.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataLimitStillOn": "Still on, over limit",
+  "@mobileDataLimitStillOn": {
+    "description": "Mobile data tile: the data limit was reached but mobile data could not be turned off."
+  },
+  "mobileDataNoLimitUntil": "No limit to {month} {day}",
+  "@mobileDataNoLimitUntil": {
+    "description": "Mobile data tile: turned on after the limit; no limit until the cycle starts over on this day.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDataOffAtLimitShort": "Off at limit",
+  "@mobileDataOffAtLimitShort": {
+    "description": "Mobile data tile, on a narrow tile: the data limit turned mobile data off."
+  },
+  "mobileDataLimitStillOnShort": "Still on",
+  "@mobileDataLimitStillOnShort": {
+    "description": "Mobile data tile, on a narrow tile: the data limit was reached but mobile data is still on."
+  },
+  "mobileDataNoLimitShort": "No limit",
+  "@mobileDataNoLimitShort": {
+    "description": "Mobile data tile, on a narrow tile: turned on after the limit; no limit for the rest of the cycle."
+  },
+  "mobileDataCutTitle": "Mobile data is off",
+  "@mobileDataCutTitle": {
+    "description": "Title of the question after a tap on the Mobile data tile once the data limit turned mobile data off."
+  },
+  "mobileDataCutBody": "You reached your {amount} limit. Wi‑Fi and texts still work.",
+  "@mobileDataCutBody": {
+    "description": "Under mobileDataCutTitle.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDataTurnOn": "Turn it on",
+  "@mobileDataTurnOn": {
+    "description": "Answer after the data limit: turns mobile data on, with no limit until the cycle starts over."
+  },
+  "mobileDataTurnOnDetail": "No limit until {month} {day}",
+  "@mobileDataTurnOnDetail": {
+    "description": "Under mobileDataTurnOn: no limit until the cycle starts over on this day.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDataLeaveOff": "Leave it off",
+  "@mobileDataLeaveOff": {
+    "description": "Answer after the data limit: mobile data stays off."
+  },
+  "mobileDataLeaveOffDetail": "Until {month} {day}",
+  "@mobileDataLeaveOffDetail": {
+    "description": "Under mobileDataLeaveOff: the day the cycle starts over and mobile data comes back on.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "dataSaver": "Data Saver",
+  "@dataSaver": {
+    "description": "Data Saver: its quick tile and status-bar mark."
+  },
   "simPinTitle": "Unlock SIM",
   "simPinTitleSlot": "Unlock SIM {slot}",
   "@simPinTitleSlot": {

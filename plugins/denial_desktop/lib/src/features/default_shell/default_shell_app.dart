@@ -8,9 +8,11 @@ import 'package:denial_flutter_sdk/pets.dart';
 import 'package:denial_flutter_sdk/plugin_settings.dart';
 import 'package:denial_flutter_sdk/theme_engine.dart';
 import 'package:denial_flutter_sdk/window_frames.dart';
+import 'package:denial_flutter_sdk/themes.dart';
 import 'package:denial_flutter_sdk/window_rules.dart';
 
 import '../../core/denial_shell.dart';
+import '../../core/shell_themes.dart';
 
 import 'package:denial_flutter_sdk/shell.dart';
 import 'package:denial_flutter_sdk/environment.dart';
@@ -26,6 +28,7 @@ import 'package:denial_flutter_sdk/wallpaper.dart';
 
 import '../../wallpaper/widgets/mobile_wallpaper_selector_layer.dart';
 import '../../widgets/connectivity/bluetooth_detail_surface.dart';
+import '../../widgets/connectivity/data_saver.dart';
 import '../../widgets/lock/lock_screen_layer.dart' show LockScreenEditorLayer;
 import '../../widgets/notification_banner.dart';
 import '../../widgets/phone_trigger_points_layer.dart';
@@ -54,6 +57,7 @@ class DenialShellApp extends StatelessWidget {
     this.desktopPetShadows,
     this.desktopWindowFrame,
     this.themeEngine,
+    this.themes = const [],
     super.key,
   });
 
@@ -72,6 +76,7 @@ class DenialShellApp extends StatelessWidget {
   final ShellPetShadows? desktopPetShadows;
   final ShellWindowFrame? desktopWindowFrame;
   final ShellThemeEngine? themeEngine;
+  final List<ShellThemeContribution> themes;
 
   @override
   Widget build(BuildContext context) {
@@ -83,12 +88,19 @@ class DenialShellApp extends StatelessWidget {
         launcherSourcesProvider.overrideWithValue(launcherSources),
         dashboardCardsProvider.overrideWithValue(dashboardCards),
         quickTilesProvider.overrideWithValue(quickTiles),
-        statusMarksProvider.overrideWithValue(statusMarks),
+        // Denial's own mark stands next to Wi-Fi, after the plugins'.
+        statusMarksProvider.overrideWithValue([
+          ...statusMarks,
+          const DataSaverStatusMark(),
+        ]),
         lockWidgetsProvider.overrideWithValue(lockWidgets),
         desktopPetHoldsProvider.overrideWithValue(desktopPetHolds),
         desktopPetShadowsProvider.overrideWithValue(desktopPetShadows),
         pluginWindowFrameProvider.overrideWithValue(desktopWindowFrame),
         shellThemeEngineProvider.overrideWithValue(themeEngine),
+        shellThemeCatalogProvider.overrideWithValue(
+          ShellThemeCatalog(themes.map((theme) => theme.tokens)),
+        ),
       ],
       child: DenialShell(
         settingsPages: settingsPages,

@@ -23,6 +23,8 @@ import 'shell_scale.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
+import '../theme/shell_design_tokens.dart';
+
 enum ShellAccentSource { wallpaper, custom }
 
 enum DesktopColorSchemePreference {
@@ -76,6 +78,41 @@ enum ShellLocalePreference { system, english, simplifiedChinese }
 enum ShellTemperatureUnit { celsius, fahrenheit }
 
 enum ShellWeatherMode { off, auto, manual }
+
+/// What the Mobile data tile's line and bar are about.
+enum MobileDataTileShows {
+  /// What is left of the limit until the billing cycle starts over.
+  cycle,
+
+  /// What is left of the day's share of it.
+  today,
+}
+
+/// Mobile data in the shell (`mobileData`).
+@immutable
+class ShellMobileDataSettings {
+  const ShellMobileDataSettings({this.tileShows = MobileDataTileShows.cycle});
+
+  final MobileDataTileShows tileShows;
+
+  Map<String, Object> toJson() => <String, Object>{'tileShows': tileShows.name};
+
+  factory ShellMobileDataSettings.fromJson(Object? raw) =>
+      ShellMobileDataSettings(
+        tileShows: _enumValue(
+          MobileDataTileShows.values,
+          _map(raw)['tileShows'],
+          const ShellMobileDataSettings().tileShows,
+        ),
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShellMobileDataSettings && other.tileShows == tileShows;
+
+  @override
+  int get hashCode => tileShows.hashCode;
+}
 
 @immutable
 class ShellWeatherSettings {
@@ -344,6 +381,7 @@ class ShellAppearanceSettings {
     this.customAccentColor = const Color(0xff6b3f73),
     this.wallpaperAccentColor,
     this.fontFamily = '',
+    this.theme = ShellDesignTokens.denialId,
     this.windowCornerRadiusScale = 0.5,
     this.interfaceCornerRadiusScale = 1.2,
     this.panelOpacity = 0.5,
@@ -381,6 +419,10 @@ class ShellAppearanceSettings {
   /// not offer, takes the wallpaper's own.
   final Color? wallpaperAccentColor;
   final String fontFamily;
+
+  /// The id of the shell's theme (`appearance.theme`): `denial`, Denial's own
+  /// look, or one a plugin contributes. An id this build lacks shows Denial's.
+  final String theme;
 
   /// The corners of windows, on every screen, and the outermost corners of
   /// shell panels, so panels and windows share one shape.
@@ -476,6 +518,7 @@ class ShellAppearanceSettings {
     Color? customAccentColor,
     Color? wallpaperAccentColor,
     String? fontFamily,
+    String? theme,
     double? windowCornerRadiusScale,
     double? interfaceCornerRadiusScale,
     double? panelOpacity,
@@ -510,6 +553,7 @@ class ShellAppearanceSettings {
       customAccentColor: customAccentColor ?? this.customAccentColor,
       wallpaperAccentColor: wallpaperAccentColor ?? this.wallpaperAccentColor,
       fontFamily: fontFamily ?? this.fontFamily,
+      theme: theme ?? this.theme,
       windowCornerRadiusScale:
           windowCornerRadiusScale ?? this.windowCornerRadiusScale,
       interfaceCornerRadiusScale:
@@ -555,6 +599,7 @@ class ShellAppearanceSettings {
       'customAccentColor': customAccentColor.toARGB32(),
       'wallpaperAccentColor': wallpaperAccentColor?.toARGB32(),
       'fontFamily': fontFamily,
+      'theme': theme,
       'windowCornerRadiusScale': windowCornerRadiusScale,
       'interfaceCornerRadiusScale': interfaceCornerRadiusScale,
       'panelOpacity': panelOpacity,
@@ -593,6 +638,7 @@ class ShellAppearanceSettings {
         other.customAccentColor == customAccentColor &&
         other.wallpaperAccentColor == wallpaperAccentColor &&
         other.fontFamily == fontFamily &&
+        other.theme == theme &&
         other.windowCornerRadiusScale == windowCornerRadiusScale &&
         other.interfaceCornerRadiusScale == interfaceCornerRadiusScale &&
         other.panelOpacity == panelOpacity &&
@@ -638,6 +684,7 @@ class ShellAppearanceSettings {
     Object.hash(
       wallpaperAccentColor,
       applicationThemingEnabled,
+      theme,
       liquidAnimations,
       hideGesturePills,
       appsRealGlass,
@@ -2296,6 +2343,7 @@ class ShellSettings {
     this.phoneTriggers = const ShellPhoneTriggerSettings(),
     this.weather = const ShellWeatherSettings(),
     this.display = const ShellDisplaySettings(),
+    this.mobileData = const ShellMobileDataSettings(),
     this.plugins = const ShellPluginSettings(),
   });
 
@@ -2318,6 +2366,7 @@ class ShellSettings {
   final ShellPhoneTriggerSettings phoneTriggers;
   final ShellWeatherSettings weather;
   final ShellDisplaySettings display;
+  final ShellMobileDataSettings mobileData;
   final ShellPluginSettings plugins;
 
   ShellSettings copyWith({
@@ -2336,6 +2385,7 @@ class ShellSettings {
     ShellPhoneTriggerSettings? phoneTriggers,
     ShellWeatherSettings? weather,
     ShellDisplaySettings? display,
+    ShellMobileDataSettings? mobileData,
     ShellPluginSettings? plugins,
   }) {
     return ShellSettings(
@@ -2355,6 +2405,7 @@ class ShellSettings {
       phoneTriggers: phoneTriggers ?? this.phoneTriggers,
       weather: weather ?? this.weather,
       display: display ?? this.display,
+      mobileData: mobileData ?? this.mobileData,
       plugins: plugins ?? this.plugins,
     );
   }
@@ -2462,6 +2513,10 @@ class ShellSettings {
       patch['display'] = display.toJson();
     }
 
+    if (mobileData != previous.mobileData) {
+      patch['mobileData'] = mobileData.toJson();
+    }
+
     if (plugins != previous.plugins) {
       patch['plugins'] = <String, Object>{
         for (final MapEntry(:key, :value) in plugins.values.entries)
@@ -2490,6 +2545,7 @@ class ShellSettings {
       'phoneTriggers': phoneTriggers.toJson(),
       'weather': weather.toJson(),
       'display': display.toJson(),
+      'mobileData': mobileData.toJson(),
       'plugins': plugins.toJson(),
     };
   }
@@ -2597,6 +2653,7 @@ class ShellSettings {
           appearanceJson['fontFamily'],
           defaults.appearance.fontFamily,
         ),
+        theme: _themeId(appearanceJson['theme'], defaults.appearance.theme),
         windowCornerRadiusScale: _number(
           appearanceJson['windowCornerRadiusScale'],
           defaults.appearance.windowCornerRadiusScale,
@@ -3008,6 +3065,7 @@ class ShellSettings {
       phoneTriggers: ShellPhoneTriggerSettings.fromJson(json['phoneTriggers']),
       weather: ShellWeatherSettings.fromJson(json['weather']),
       display: ShellDisplaySettings.fromJson(json['display']),
+      mobileData: ShellMobileDataSettings.fromJson(json['mobileData']),
       plugins: ShellPluginSettings.fromJson(json['plugins']),
     );
   }
@@ -3030,6 +3088,7 @@ class ShellSettings {
         other.phoneTriggers == phoneTriggers &&
         other.weather == weather &&
         other.display == display &&
+        other.mobileData == mobileData &&
         other.plugins == plugins;
   }
 
@@ -3050,6 +3109,7 @@ class ShellSettings {
     phoneTriggers,
     weather,
     display,
+    mobileData,
     plugins,
   );
 }
@@ -3198,6 +3258,19 @@ Map<String, Object?> _diffSectionMap(
     section[key] = value;
   }
   return section;
+}
+
+String _themeId(Object? value, String fallback) {
+  if (value is! String) return fallback;
+  final id = value.trim();
+  // Kept as written, known to this build or not, so a build or an app that
+  // has the theme still finds it.
+  if (id.isEmpty ||
+      id.length > 64 ||
+      id.runes.any((rune) => rune < 0x20 || rune == 0x7f)) {
+    return fallback;
+  }
+  return id;
 }
 
 String _fontFamily(Object? value, String fallback) {
