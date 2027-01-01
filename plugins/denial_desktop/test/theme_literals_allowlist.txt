@@ -115,7 +115,8 @@ lib/src/widgets/lock/lock_authentication_panels.dart size 11
 lib/src/widgets/lock/lock_authentication_panels.dart radius 4
 lib/src/widgets/lock/lock_depth_foreground.dart duration 3
 lib/src/widgets/lock/lock_notifications.dart duration 2
-lib/src/widgets/lock/lock_pin_pad.dart duration 5
+lib/src/widgets/lock/lock_pin_dots.dart duration 5
+lib/src/widgets/lock/lock_pin_keys.dart duration 1
 lib/src/widgets/lock/lock_pin_stage.dart duration 2
 lib/src/widgets/lock/lock_screen_background.dart size 2
 lib/src/widgets/lock/lock_screen_background.dart radius 4

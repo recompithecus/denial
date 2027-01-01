@@ -48,7 +48,7 @@ void main() {
           l10n.homeEditorDrawerNames,
         ]) {
           // A tile draws its words once more in the ink of its on state.
-          await tester.tap(find.text(title).first);
+          await tester.tap(find.text(title).first, warnIfMissed: false);
           await tester.pump();
         }
         expect(turned, drawer ? ['keyboard true', 'names false'] : isEmpty);

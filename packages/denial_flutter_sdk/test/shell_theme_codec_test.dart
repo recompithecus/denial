@@ -1,0 +1,467 @@
+// What a theme file's `shell` section says and how it is read: every token
+// field has a JSON field, a field reads back as written, one left out is
+// Denial's, and one wrong value refuses the whole section.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:denial_flutter_sdk/motion.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/src/theme/shell_theme_codec.dart';
+import 'package:denial_flutter_sdk/themes.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/theme_fields.dart';
+
+/// Denial's tokens with the optional parts Denial leaves out, so that every
+/// token class appears.
+const _full = ShellDesignTokens(
+  id: 'full',
+  home: ShellHomeTokens(
+    drawer: ShellDrawerTokens(icon: 60, tileMaxWidth: 88, label: TextStyle()),
+    folder: ShellFolderTokens(label: TextStyle()),
+  ),
+  lock: ShellLockTokens(
+    centredFace: ShellLockCentredFace(
+      dateTop: 176,
+      dateGap: 11,
+      notesGap: 66,
+      margin: 44,
+      turnedNotesTop: 22,
+    ),
+    cards: ShellNotificationTokens(),
+  ),
+);
+
+ShellDesignTokens _read(Object? section, [List<String>? unknown]) =>
+    ShellThemeFile.tokens(section, 'mine', unknown ?? <String>[]);
+
+/// [json] with [value] at [path].
+Map<String, Object?> _with(
+  Map<String, Object?> json,
+  String path,
+  Object? value,
+) {
+  final copy = jsonDecode(jsonEncode(json)) as Map<String, Object?>;
+  final keys = path.split('.');
+  var at = copy;
+  for (final key in keys.take(keys.length - 1)) {
+    at =
+        at.putIfAbsent(key, () => <String, Object?>{})! as Map<String, Object?>;
+  }
+  at[keys.last] = value;
+  return copy;
+}
+
+/// Every leaf of [json], by path.
+Map<String, Object?> _leaves(Map<String, Object?> json, [String prefix = '']) =>
+    {
+      for (final MapEntry(:key, :value) in json.entries)
+        if (value is Map<String, Object?>)
+          ..._leaves(value, '$prefix$key.')
+        else
+          '$prefix$key': value,
+    };
+
+/// Values to try in place of [value], some of which its field takes.
+Iterable<Object?> _others(String path, Object? value) => [
+  if (value is bool) !value,
+  if (value is num) ...[value + 1, value / 2, 0.5, 2],
+  if (value == null) ...[3, true, 'even', 'none', 'Some Face'],
+  if (value is List) <String>['tnum'],
+  if (value is String) ...[
+    '#80123456',
+    'Some Face',
+    'strip',
+    'panel',
+    'tier1',
+    'statusRow',
+    'afterBody',
+    'words',
+    'appGroup',
+    'even',
+  ],
+  <String>['tnum'],
+  null,
+];
+
+void main() {
+  test('every field of every token class has a JSON field', () {
+    final declared = _declaredFields();
+    final recorder = RecordingFields();
+    shellDesignTokens(recorder, _full, id: 'full');
+    final seen = <String>{};
+    recorder.objects.forEach((path, object) {
+      final type = '${object.runtimeType}';
+      if (!type.startsWith('Shell')) return;
+      seen.add(type);
+      expect(
+        recorder.fieldsOf(path),
+        unorderedEquals(declared[type]!),
+        reason: '$type at "$path": shell_theme_codec*.dart must list them',
+      );
+    });
+    seen.add('ShellDesignTokens');
+    expect(
+      recorder.fieldsOf(''),
+      unorderedEquals(declared['ShellDesignTokens']!..remove('id')),
+    );
+    // Every class was reached: a new token class joins ShellDesignTokens.
+    expect(seen, declared.keys.toSet());
+  });
+
+  test("Denial's own tokens read back field by field", () {
+    final complete = ShellThemeFile.sectionOf(
+      ShellDesignTokens.denial,
+      complete: true,
+    );
+    final read = _read(jsonDecode(jsonEncode(complete)));
+    expect(fieldsOf(read), fieldsOf(ShellDesignTokens.denial));
+    expect(fieldsOf(read), hasLength(greaterThan(250)));
+    expect(ShellThemeFile.sectionOf(ShellDesignTokens.denial), isEmpty);
+    expect(read.id, 'mine');
+  });
+
+  test('every field reads its own value and changes nothing else', () {
+    final base = ShellThemeFile.sectionOf(_full, complete: true);
+    final before = _leaves(base);
+    for (final MapEntry(key: path, :value) in before.entries) {
+      // `none` is the only decoration, so null is the one other value.
+      Object? changedTo;
+      Map<String, Object?>? after;
+      for (final other in _others(path, value)) {
+        if (jsonEncode(other) == jsonEncode(value)) continue;
+        try {
+          final read = _read(_with(base, path, other));
+          after = _leaves(ShellThemeFile.sectionOf(read, complete: true));
+          changedTo = other;
+          break;
+        } on FormatException {
+          continue;
+        }
+      }
+      expect(after, isNotNull, reason: 'no other value fits $path');
+      expect(after, {...before, path: changedTo}, reason: path);
+    }
+  });
+
+  test('a field left out at any depth is Denial\'s', () {
+    final tokens = _read({
+      'type': {
+        'touch': {
+          'title': {'size': 21},
+        },
+      },
+      'shade': {
+        'title': {'fontWeight': 500},
+        'wideTilePadding': {'left': 9},
+      },
+      'lock': {'cards': <String, Object?>{}},
+    });
+    const denial = ShellDesignTokens.denial;
+    expect(tokens.type.touch.title.size, 21);
+    expect(tokens.type.touch.title.weight, denial.type.touch.title.weight);
+    expect(
+      tokens.shade.title,
+      denial.shade.title.copyWith(fontWeight: FontWeight.w500),
+    );
+    expect(
+      tokens.shade.wideTilePadding,
+      denial.shade.wideTilePadding.copyWith(left: 9),
+    );
+    expect(tokens.lock.cards?.bodyFontSize, denial.notifications.bodyFontSize);
+    expect(fieldsOf(_read(<String, Object?>{})), fieldsOf(denial));
+  });
+
+  test('null is none on an optional field and refused elsewhere', () {
+    final tokens = _read({
+      'recents': {'cardLabel': null},
+      'lock': {'notesGroups': null},
+      'notifications': {'bannerMaxWidth': null},
+      'type': {
+        'roles': {
+          'systemBarValue': {'fontFamily': null, 'letterSpacing': null},
+        },
+      },
+    });
+    expect(tokens.recents.cardLabel, isNull);
+    expect(tokens.lock.notesGroups, isNull);
+    expect(tokens.notifications.bannerMaxWidth, double.infinity);
+    expect(tokens.type.roles.systemBarValue.fontFamily, isNull);
+    for (final path in ['radii.base', 'shade', 'motion.liquid', 'closing']) {
+      expect(
+        () => _read(_with({}, path, null)),
+        throwsFormatException,
+        reason: path,
+      );
+    }
+  });
+
+  test('a wrong type or an insane number refuses the section', () {
+    final wrong = <String, List<Object?>>{
+      'radii.base': [-1, '21', true, double.nan, double.infinity, 1e9],
+      'radii.nestedShare': [0, -0.5, 11],
+      'states.veil': [-0.1, 1.1],
+      'states.opaqueTiers': ['yes', 1],
+      'motion.quick': [-1, 90.5, '90', 1000000, double.infinity],
+      'motion.spring.stiffness': [0, -3],
+      'type.touch.body.size': [0, -14],
+      'type.touch.body.weight': [0, 1001, 400.5, 'bold'],
+      'type.roles.base.fontFeatures': [
+        'tnum',
+        <String>['tabular'],
+      ],
+      'recents.load': ['stripe', 3, <String, Object?>{}],
+      'recents.bad': ['red', '#fff', '#12345', 255, 'ffd2453b'],
+      'home.drawer.minColumns': [0, 4.5],
+      'fontFamily': [3, 'a\nb', 'x' * 129],
+      'space': [22, <Object?>[]],
+    };
+    wrong.forEach((path, values) {
+      for (final value in values) {
+        // Put in after decoding: JSON cannot write NaN.
+        final keys = path.split('.');
+        Object? section = value;
+        for (final key in keys.reversed) {
+          section = <String, Object?>{key: section};
+        }
+        expect(
+          () => _read(section),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              startsWith('shell.$path: '),
+            ),
+          ),
+          reason: '$path = $value',
+        );
+      }
+    });
+  });
+
+  test('the ranges are the contract\'s, both ends included', () {
+    void range(String path, List<Object> taken, List<Object> refused) {
+      for (final value in taken) {
+        _read(_with({}, path, value));
+      }
+      for (final value in refused) {
+        expect(
+          () => _read(_with({}, path, value)),
+          throwsFormatException,
+          reason: '$path = $value',
+        );
+      }
+    }
+
+    range('radii.base', [0, 10000], [-0.1, 10000.1]);
+    range('type.touch.body.size', [1, 200], [0.99, 200.1]);
+    range('closing.fontSize', [1, 200], [0.99, 200.1]);
+    range('lock.title.fontSize', [1, 200], [0.99, 200.1]);
+    range('states.veil', [0, 1], [-0.01, 1.01]);
+    range('accent.contrast', [0, 1, 21], [0.5, 0.99, -1, 21.1]);
+    range('radii.nestedShare', [0.01, 10], [0.009, 10.1]);
+    range('type.touch.body.height', [0.01, 10], [0, 10.1]);
+    range('motion.quick', [0, 60000], [-1, 60001]);
+    range('lock.digitWeight', [1, 1000], [0, 1001]);
+    range('motion.spring.mass', [0.01, 10], [0, 10.1]);
+    // Stricter: a digit nobody can read, a drawer of endless columns.
+    range('lock.digitShare', [0.3, 0.9], [0.29, 0.91]);
+    range('home.drawer.tileMaxWidth', [24, 10000], [0, 23]);
+  });
+
+  test('a spring settles, whichever of its values a file gives', () {
+    Map<String, Object?> spring(Map<String, num> values) => {
+      'motion': {'spring': values},
+    };
+    void settles(Map<String, num> values) => _read(spring(values));
+    void never(Map<String, num> values) => expect(
+      () => _read(spring(values)),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          startsWith('shell.motion.spring'),
+        ),
+      ),
+      reason: '$values',
+    );
+
+    settles({'stiffness': 10000, 'damping': 1000});
+    never({'stiffness': 10000.1});
+    never({'damping': 1000.1});
+    // Under critical damping the rate is c / 2.
+    settles({'stiffness': 520, 'damping': 2});
+    never({'stiffness': 520, 'damping': 1.99});
+    // Critical, at the least rate.
+    settles({'stiffness': 1, 'damping': 2});
+    // Over it: one per second at stiffness = damping - 1.
+    settles({'stiffness': 99, 'damping': 100});
+    never({'stiffness': 98.9, 'damping': 100});
+    settles({'stiffness': 999, 'damping': 1000});
+    never({'stiffness': 998.999, 'damping': 1000});
+    settles({'stiffness': 900, 'damping': 901});
+    never({'stiffness': 900, 'damping': 902});
+    settles({'stiffness': 59, 'damping': 60});
+    never({'stiffness': 58, 'damping': 60});
+    // One value alone goes with Denial's other: 520 and 44.
+    settles({'damping': 521});
+    never({'damping': 522});
+    never({'damping': 1.9});
+    settles({'stiffness': 43});
+    never({'stiffness': 42.9});
+    // A heavier thing settles slower: c / 2m.
+    settles({'mass': 10, 'damping': 20});
+    never({'mass': 10, 'damping': 19.9});
+    settles({'mass': 2, 'stiffness': 98, 'damping': 100});
+    never({'mass': 2, 'stiffness': 97.9, 'damping': 100});
+    // Every spring the shell has itself passes.
+    for (final own in [
+      Motion.gentle,
+      Motion.snappy,
+      Motion.iconReturn,
+      Motion.bouncy,
+    ]) {
+      settles({
+        'mass': own.mass,
+        'stiffness': own.stiffness,
+        'damping': own.damping,
+      });
+    }
+  });
+
+  test('a whole number may be written 90 or 90.0', () {
+    final tokens = _read(
+      jsonDecode(
+        '{"motion":{"quick":90.0},"lock":{"digitWeight":400.0,'
+        '"notesGroups":2.0},"home":{"drawer":{"minColumns":5.0}}}',
+      ),
+    );
+    expect(tokens.motion.tuned.quick, const Duration(milliseconds: 90));
+    expect(tokens.lock.digitWeight, FontWeight.w400);
+    expect(tokens.lock.notesGroups, 2);
+    expect(tokens.home.drawer.minColumns, 5);
+  });
+
+  test('every colour field keeps its alpha', () {
+    // Each of the shell's colours is a Color, which holds one.
+    final fields = fieldsOf(ShellDesignTokens.denial);
+    final colours = [
+      for (final MapEntry(:key, :value) in fields.entries)
+        if (value is Color) key,
+    ];
+    expect(colours, isNotEmpty);
+    for (final path in colours) {
+      final read = _read(_with({}, path, '#80123456'));
+      expect(fieldsOf(read)[path], const Color(0x80123456), reason: path);
+    }
+  });
+
+  test('an optional object without a part it needs is refused', () {
+    expect(
+      () => _read({
+        'lock': {
+          'centredFace': {'dateTop': 176},
+        },
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('colours, choices and font features have the contract\'s forms', () {
+    final tokens = _read({
+      'recents': {
+        'bad': '#D2453B',
+        'load': {'kind': 'strip'},
+      },
+      'home': {
+        'folder': {'tint': '#24ffffff', 'fill': 'panel'},
+      },
+      'type': {
+        'roles': {
+          'base': {
+            'fontFeatures': ['tnum', 'ss01=2', 'zero=0'],
+          },
+        },
+      },
+    });
+    expect(tokens.recents.bad, const Color(0xffd2453b));
+    expect(tokens.recents.load, ShellRecentsLoad.strip);
+    expect(tokens.home.folder.tint, const Color(0x24ffffff));
+    expect(tokens.home.folder.fill, ShellFolderFill.panel);
+    expect(tokens.type.roles.base.fontFeatures, const [
+      FontFeature('tnum'),
+      FontFeature('ss01', 2),
+      FontFeature('zero', 0),
+    ]);
+    final section = ShellThemeFile.sectionOf(tokens);
+    expect(section['type'], {
+      'roles': {
+        'base': {
+          'fontFeatures': ['tnum', 'ss01=2', 'zero=0'],
+        },
+      },
+    });
+  });
+
+  test('unknown fields are named and ignored, at any depth', () {
+    final unknown = <String>[];
+    final tokens = _read({
+      'glow': 3,
+      'radii': {'base': 20, 'squircle': true},
+      'shade': {
+        'title': {'color': '#ffffff'},
+      },
+    }, unknown);
+    expect(tokens.radii.base, 20);
+    expect(
+      unknown,
+      unorderedEquals([
+        'shell.glow',
+        'shell.radii.squircle',
+        'shell.shade.title.color',
+      ]),
+    );
+  });
+
+  test('durations are as tuned, whatever the animation speed', () {
+    addTearDown(() => Motion.useDurationScale(1));
+    Motion.useDurationScale(2);
+    final tokens = _read({
+      'motion': {'quick': 150},
+    });
+    expect(tokens.motion.tuned.quick, const Duration(milliseconds: 150));
+    expect(tokens.motion.quick, const Duration(milliseconds: 300));
+    // Left out: Denial's 90 ms scaled once, not twice.
+    expect(tokens.motion.pressHold, const Duration(milliseconds: 180));
+    expect(ShellThemeFile.sectionOf(tokens), {
+      'motion': {'quick': 150},
+    });
+  });
+}
+
+/// The constructor parameters of every class a token file declares, read
+/// from the source: ShellDesignTokens and each class one of its fields holds.
+Map<String, Set<String>> _declaredFields() {
+  final constructor = RegExp(
+    r'^  const (Shell\w+)\(([^;]*?)\)(?:;|\s*:)',
+    multiLine: true,
+  );
+  final classes = <String, Set<String>>{};
+  final sources = Directory('lib/src/theme').listSync().whereType<File>().where(
+    (file) =>
+        RegExp(r'/shell_\w+_(tokens|scale|style|rule)\.dart$')
+            .hasMatch(file.path),
+  );
+  for (final file in sources) {
+    for (final match in constructor.allMatches(file.readAsStringSync())) {
+      classes[match[1]!] = {
+        for (final name in RegExp(r'this\._?(\w+)').allMatches(match[2]!))
+          name[1]!,
+      };
+    }
+  }
+  // Worked out from a scale, not given by a theme.
+  classes.remove('ShellSpace');
+  return classes;
+}
