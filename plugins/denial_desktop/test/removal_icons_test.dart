@@ -119,6 +119,10 @@ const _drawn = <String, (int, String)>{
   'desktop/system_tray_module.dart': (1, 'removes nothing: a box half ticked'),
   'launcher/widgets/home_app_menu_layer.dart': (3, 'the scenes above'),
   'launcher/widgets/home_page_editor.dart': (1, 'the scenes above'),
+  'launcher/widgets/home_remove_pill.dart': (
+    1,
+    'a place to drop on, not a button',
+  ),
   'launcher/widgets/home_resize_frame.dart': (1, 'the scenes above'),
   'widgets/clipboard_tray_surface.dart': (1, 'the scenes above'),
   'widgets/connectivity/bluetooth_device_list.dart': (2, 'trusted controls'),

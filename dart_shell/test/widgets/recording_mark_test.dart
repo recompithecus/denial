@@ -73,17 +73,21 @@ Future<_Phone> _pump(
   addTearDown(tester.view.reset);
   final settings = _Settings();
   final recording = _Recording();
+  final container = ProviderContainer(
+    overrides: [
+      shellSettingsProvider.overrideWith(() => settings),
+      screenRecordingProvider.overrideWith(() => recording),
+      shellThemeEngineProvider.overrideWithValue(const Mix()),
+      referenceShellProvider.overrideWith(() => _Shell(locked: locked)),
+      clockProvider.overrideWith(
+        (ref) => Stream.value(DateTime(2026, 12, 25, 9, 41)),
+      ),
+    ],
+  );
+  _container = container;
   await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        shellSettingsProvider.overrideWith(() => settings),
-        screenRecordingProvider.overrideWith(() => recording),
-        shellThemeEngineProvider.overrideWithValue(const Mix()),
-        referenceShellProvider.overrideWith(() => _Shell(locked: locked)),
-        clockProvider.overrideWith(
-          (ref) => Stream.value(DateTime(2026, 12, 25, 9, 41)),
-        ),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: ShellTheme(
         data: const ShellThemeData(),
         child: const DenialLocalizationScope(
@@ -138,8 +142,13 @@ Future<void> _alwaysMarked(WidgetTester tester, Duration time) async {
   }
 }
 
+late ProviderContainer _container;
+
+/// Takes the phone away. The island gives its room back after its last frame,
+/// so the providers outlive that frame, as they do in the shell.
 Future<void> _settle(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
+  _container.dispose();
   await tester.pump(const Duration(minutes: 1));
 }
 

@@ -4,7 +4,6 @@ import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
 
-import '../state/reference_shell_metrics.dart';
 import 'shade/shade_reference_geometry.dart';
 
 /// Resolves painted mobile dimensions independently of reference-page scale.
@@ -32,13 +31,6 @@ final class MobileUiMetrics {
         ? ShellMediaColors.darkness.withValues(alpha: sheetDarkness)
         : theme.tokens.colors.dark.panelBackground.withValues(alpha: 1);
   }
-
-  /// Where a shell surface that covers the screen starts its content: under
-  /// the system inset and the shell's own status bar, which draws over it
-  /// and is not part of [MediaQuery]'s padding.
-  static double belowStatusBar(BuildContext context) =>
-      MediaQuery.viewPaddingOf(context).top +
-      ReferenceShellMetrics.statusBarHeight;
 
   const MobileUiMetrics._(this._visualScale);
 

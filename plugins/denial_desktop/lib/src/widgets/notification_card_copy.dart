@@ -4,27 +4,35 @@ class _NotificationBody extends StatelessWidget {
   const _NotificationBody({
     required this.notification,
     required this.summary,
-    required this.body,
+    required this.bodyOf,
+    required this.rewrites,
+    required this.part,
     required this.fullPreview,
     required this.compact,
     this.mobile = false,
-    this.expanded = false,
-    this.metaApp,
+    this.meta,
     this.titleEnd = 0,
   });
 
   final DesktopNotification notification;
   final String summary;
-  final String body;
+  final String Function(NotificationLook look) bodyOf;
+
+  /// The body's details begin with something else than the body does.
+  final bool rewrites;
+  final Widget Function(
+    String id,
+    Widget? Function(NotificationLook look) of,
+    NotificationPartMotion motion,
+  )
+  part;
   final bool fullPreview;
   final bool compact;
   final bool mobile;
-  final bool expanded;
 
-  /// The app a phone's card names after its body, when the theme puts its
-  /// app and time there ([ShellNotificationMeta.afterBody]); null names the
-  /// time only, as a group's row does.
-  final String? metaApp;
+  /// A phone card's app and time under its body, when the theme puts them
+  /// there ([ShellNotificationMeta.afterBody]).
+  final Widget? meta;
 
   /// Room at the title's end for a cross over the card's corner.
   final double titleEnd;
@@ -33,9 +41,9 @@ class _NotificationBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final visual = MobileUiMetrics.of(context).visual;
     final tokens = MobileNotificationMetrics.of(context);
-    final title = TrimmedEllipsisText(
+    Widget titleOf(NotificationLook look) => TrimmedEllipsisText(
       summary,
-      maxLines: expanded ? null : (mobile ? 1 : 2),
+      maxLines: look == NotificationLook.details ? null : (mobile ? 1 : 2),
       style: context.textRoles.cardTitle.copyWith(
         color: mobile ? context.shellColors.textPrimary : null,
         fontSize: mobile ? tokens.titleFontSize : (compact ? 13.5 : 14.5),
@@ -46,10 +54,8 @@ class _NotificationBody extends StatelessWidget {
         letterSpacing: 0,
       ),
     );
-    final meta =
-        mobile && fullPreview && tokens.meta == ShellNotificationMeta.afterBody
-        ? _NotificationMetaLine(notification: notification, app: metaApp)
-        : null;
+    final title = part('title', titleOf, NotificationPartMotion.grow);
+    final meta = this.meta;
     final copy = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,23 +67,29 @@ class _NotificationBody extends StatelessWidget {
           )
         else
           title,
-        if (body.isNotEmpty) ...[
+        if (bodyOf(NotificationLook.card).isNotEmpty) ...[
           SizedBox(height: mobile ? visual(tokens.copySpacing) : 4),
-          TrimmedEllipsisText(
-            body,
-            maxLines: expanded
-                ? null
-                : mobile
-                ? tokens.bodyMaxLines
-                : (compact ? 2 : 3),
-            style: ShellText.base.copyWith(
-              color: mobile && !tokens.bodySecondaryInk
-                  ? context.shellColors.textPrimary
-                  : context.shellColors.textSecondary,
-              fontSize: mobile ? tokens.bodyFontSize : (compact ? 12 : 12.5),
-              fontWeight: FontWeight.w400,
-              height: mobile ? tokens.bodyHeight : 1.34,
+          part(
+            'body',
+            (look) => TrimmedEllipsisText(
+              bodyOf(look),
+              maxLines: look == NotificationLook.details
+                  ? null
+                  : mobile
+                  ? tokens.bodyMaxLines
+                  : (compact ? 2 : 3),
+              style: ShellText.base.copyWith(
+                color: mobile && !tokens.bodySecondaryInk
+                    ? context.shellColors.textPrimary
+                    : context.shellColors.textSecondary,
+                fontSize: mobile ? tokens.bodyFontSize : (compact ? 12 : 12.5),
+                fontWeight: FontWeight.w400,
+                height: mobile ? tokens.bodyHeight : 1.34,
+              ),
             ),
+            rewrites
+                ? NotificationPartMotion.fade
+                : NotificationPartMotion.grow,
           ),
         ],
         if (meta != null) ...[

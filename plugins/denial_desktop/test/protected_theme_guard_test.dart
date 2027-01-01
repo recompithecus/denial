@@ -51,7 +51,6 @@ const _files = [
   'widgets/screenshot_preview/screenshot_preview_surface.dart',
   'widgets/shade/shade_buttons.dart',
   'features/setup/first_user_setup_layer.dart',
-  'features/setup/setup_recovery_key.dart',
   'launcher/widgets/home_app_menu_layer.dart',
   'desktop/desktop_app_menu_extras.dart',
 ];

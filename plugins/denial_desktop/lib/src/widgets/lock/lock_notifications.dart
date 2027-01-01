@@ -38,9 +38,13 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
     onChanged: () => setState(() {}),
   );
 
+  /// Another card coming or going moves them, as a swipe aside does.
+  final _motion = NotificationMotion();
+
   @override
   void dispose() {
     _gaps.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -95,123 +99,102 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
       rect.right,
       rect.bottom + room,
     );
-    // Over the whole screen, for a fast finger is first seen past the card it
-    // went down on.
-    final Widget list = RawGestureDetector(
-      behavior: HitTestBehavior.translucent,
-      gestures: {
-        _LockCardsDragRecognizer:
-            GestureRecognizerFactoryWithHandlers<_LockCardsDragRecognizer>(
-              () => _LockCardsDragRecognizer(scroll),
-              (recognizer) => recognizer
-                ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
-                ..cards = Rect.fromLTRB(
-                  place.left + margin,
-                  place.top,
-                  place.right - margin,
-                  // The swipe pill's own strip is the face's.
-                  math.min(
-                    place.bottom,
-                    MediaQuery.sizeOf(context).height -
-                        ReferenceShellMetrics.gestureHitHeight -
-                        ReferenceShellMetrics.gestureBottomInset,
-                  ),
-                ),
-            ),
-      },
-      // A scrollbar's thumb would take the swipe to the PIN.
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: BackdropGroup(
-          child: LockCardList(
-            controller: scroll,
-            place: place,
-            room: room,
-            // The recognizer drives it.
-            physics: const NeverScrollableScrollPhysics(
-              parent: ClampingScrollPhysics(),
-            ),
-            // Above the clock, the first card sits next to it too.
-            reverse: above,
-            delegate: SliverChildBuilderDelegate(
-              addAutomaticKeepAlives: false,
-              addRepaintBoundaries: false,
-              addSemanticIndexes: false,
-              childCount: first + items.length,
-              findChildIndexCallback: (key) =>
-                  key is ValueKey ? indices[key.value] : null,
-              (context, index) {
-                if (index < first) {
-                  return LockCard(
-                    key: const ValueKey<Object>(mediaPlayerOpenKey),
-                    builder: (context, shown) => _LockMediaCard(
-                      showDetails: !hidden,
-                      fade: AnimationMin(fade, shown),
-                      onOpen: () => onOpen(mediaPlayerOpenKey),
-                    ),
-                  );
-                }
-                final item = items[index - first];
-                if (item is NotificationGap) {
-                  return NotificationGapSpace(item);
-                }
-                final group = item as DesktopNotificationGroup;
-                void leave(BuildContext context) {
-                  // The controller drops the rows when it can.
-                  final height = context.size!.height;
-                  notifications.dismissGroupFromHistory(group.key);
-                  if (!ref
-                      .read(desktopNotificationsProvider)
-                      .hasGroup(group.key)) {
-                    _gaps.open(groups.indexOf(group), height);
-                  }
-                }
-
+    // A scrollbar's thumb would take the swipe to the PIN.
+    final Widget list = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: WindowBackdropMotion(
+        motion: _motion,
+        child: LockCardList(
+          controller: scroll,
+          room: room,
+          onCardsMoved: _motion.moved,
+          // The recognizer drives it.
+          physics: const NeverScrollableScrollPhysics(
+            parent: ClampingScrollPhysics(),
+          ),
+          // Above the clock, the first card sits next to it too.
+          reverse: above,
+          delegate: SliverChildBuilderDelegate(
+            addAutomaticKeepAlives: false,
+            addRepaintBoundaries: false,
+            addSemanticIndexes: false,
+            childCount: first + items.length,
+            findChildIndexCallback: (key) =>
+                key is ValueKey ? indices[key.value] : null,
+            (context, index) {
+              if (index < first) {
                 return LockCard(
-                  key: ValueKey<Object>(group.key),
-                  builder: (context, shown) => Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      margin,
-                      0,
-                      margin,
-                      metrics.visual(tokens.rowSpacing),
-                    ),
-                    // Swiped aside, it leaves the history; a swipe up still
-                    // opens the phone.
-                    child: Dismissible(
-                      key: ValueKey(group.key),
-                      direction: group.clearable
-                          ? MobileUiMetrics.notificationDismissDirection(
-                              context,
-                            )
-                          : DismissDirection.none,
-                      confirmDismiss: (_) async {
-                        leave(context);
-                        return false;
+                  key: const ValueKey<Object>(mediaPlayerOpenKey),
+                  builder: (context, shown) => _LockMediaCard(
+                    showDetails: !hidden,
+                    fade: AnimationMin(fade, shown),
+                    onOpen: () => onOpen(mediaPlayerOpenKey),
+                  ),
+                );
+              }
+              final item = items[index - first];
+              if (item is NotificationGap) {
+                return NotificationGapSpace(item);
+              }
+              final group = item as DesktopNotificationGroup;
+              void leave(BuildContext context) {
+                // The controller drops the rows when it can.
+                final height = context.size!.height;
+                notifications.dismissGroupFromHistory(group.key);
+                if (!ref
+                    .read(desktopNotificationsProvider)
+                    .hasGroup(group.key)) {
+                  _gaps.open(groups.indexOf(group), height);
+                }
+              }
+
+              return LockCard(
+                key: ValueKey<Object>(group.key),
+                builder: (context, shown) => Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    0,
+                    margin,
+                    metrics.visual(tokens.rowSpacing),
+                  ),
+                  // Swiped aside, it leaves the history; a swipe up still
+                  // opens the phone.
+                  child: Dismissible(
+                    key: ValueKey(group.key),
+                    direction: group.clearable
+                        ? MobileUiMetrics.notificationDismissDirection(context)
+                        : DismissDirection.none,
+                    onUpdate: (_) => _motion.moved(),
+                    confirmDismiss: (_) async {
+                      leave(context);
+                      return false;
+                    },
+                    child: _LockNotificationPress(
+                      onTap: () {
+                        ref.read(hapticsServiceProvider).pulse();
+                        onOpen(group.key);
                       },
-                      child: _LockNotificationPress(
-                        onTap: () {
-                          ref.read(hapticsServiceProvider).pulse();
-                          onOpen(group.key);
-                        },
-                        child: _card(
-                          group,
-                          tokens,
-                          state.lockPreview,
-                          AnimationMin(fade, shown),
-                          () => leave(context),
-                        ),
+                      child: _card(
+                        group,
+                        tokens,
+                        state.lockPreview,
+                        AnimationMin(fade, shown),
+                        () => leave(context),
                       ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
-    return Positioned.fill(
+    return _lockCardDragArea(
+      context,
+      scroll: scroll,
+      place: place,
+      margin: margin,
       child: cards == null
           ? list
           : NotificationTokensScope(tokens: cards, child: list),
@@ -238,6 +221,7 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
         interactive: false,
         previewMode: preview,
         groupedBackdrop: true,
+        cachedBackdrop: true,
         fade: fade,
         onDismissGroup: onDismiss,
       );
@@ -248,62 +232,10 @@ class _LockNotificationsState extends ConsumerState<_LockNotifications>
       interactive: false,
       previewMode: preview,
       groupedBackdrop: true,
+      cachedBackdrop: true,
       fade: fade,
       onDismiss: onDismiss,
     );
-  }
-}
-
-/// Scrolls the lock screen's cards. It takes a drag only while there is more to
-/// show that way: any other drag is the face's, and opens the PIN. One it took
-/// stays a scroll to its end.
-class _LockCardsDragRecognizer extends VerticalDragGestureRecognizer {
-  _LockCardsDragRecognizer(this._scroll) {
-    onDown = (_) => _hold = _scroll.position.hold(() => _hold = null);
-    onStart = (details) =>
-        _drag = _scroll.position.drag(details, () => _drag = null);
-    onUpdate = (details) => _drag?.update(details);
-    onEnd = (details) => _drag?.end(details);
-    onCancel = () {
-      _hold?.cancel();
-      _drag?.cancel();
-    };
-  }
-
-  final ScrollController _scroll;
-  ScrollHoldController? _hold;
-  Drag? _drag;
-
-  /// Where a finger has to go down for the cards to scroll: from anywhere
-  /// else, or from nobody knows where, the drag is the face's.
-  Rect cards = Rect.zero;
-
-  @override
-  bool isPointerAllowed(PointerEvent event) {
-    if (event is! PointerDownEvent || _scroll.position.maxScrollExtent <= 0.0) {
-      return false;
-    }
-    final down = TouchOrigins.localOf(event);
-    return down != null &&
-        cards.contains(down) &&
-        super.isPointerAllowed(event);
-  }
-
-  @override
-  bool hasSufficientGlobalDistanceToAccept(
-    PointerDeviceKind pointerDeviceKind,
-    double? deviceTouchSlop,
-  ) {
-    final position = _scroll.position;
-    final forward = axisDirectionIsReversed(position.axisDirection)
-        ? globalDistanceMoved > 0.0
-        : globalDistanceMoved < 0.0;
-    // Less than a pixel left is the end.
-    return (forward ? position.extentAfter : position.extentBefore) >= 1.0 &&
-        super.hasSufficientGlobalDistanceToAccept(
-          pointerDeviceKind,
-          deviceTouchSlop,
-        );
   }
 }
 
@@ -344,6 +276,7 @@ class _LockMediaCard extends ConsumerWidget {
           playback: playback,
           showDetails: showDetails,
           groupedBackdrop: true,
+          cachedBackdrop: true,
           fade: fade,
         ),
       ),
@@ -413,7 +346,10 @@ class _LockNotificationPressState extends State<_LockNotificationPress>
                   },
               ),
         },
-        child: ScaleTransition(scale: _scale, child: widget.child),
+        child: ScaleTransition(
+          scale: _scale,
+          child: WindowBackdropMotion(motion: _scale, child: widget.child),
+        ),
       ),
     );
   }
