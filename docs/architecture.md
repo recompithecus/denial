@@ -70,11 +70,13 @@ buffer, so outputs are clocked and backpressured independently. Output views are
 A build without the Flutter feature allocates one desktop-wide atlas instead,
 with each CRTC scanning a distinct source rectangle of it.
 
-Denial's Flutter engine is a Slimpeller build: it runs Impeller GLES, while
-Skia's Ganesh and Graphite renderers are disabled at engine-generation time.
-The locked engine fork connects Impeller directly to the rotating
-compositor-owned FBOs, preserves each buffer's damage, and keeps external
-client textures alive through native GPU fences.
+Denial renders with Vulkan: the locked engine fork stages each frame as an
+ordered list, and Stagecraft draws it into the output's buffer together with the
+client windows. On a GPU Vulkan cannot open, both sides use GLES, and the fork
+connects Impeller directly to the rotating compositor-owned FBOs. Either way the
+frame path preserves each buffer's damage and keeps external client textures
+alive through native GPU fences. The engine is a Slimpeller build: Skia's Ganesh
+and Graphite renderers are disabled at engine-generation time.
 
 Atomic presentation synchronization lives in the in-tree
 `denial_core::volition` library module at `compositor/core/src/volition/`. Volition
@@ -146,15 +148,17 @@ orientation after buffer-coordinate cropping and swaps layout dimensions for
 quarter turns. Droidloom can therefore supply original Android layers as
 ordinary subsurfaces instead of flattening every supported task in Android.
 
-A window made of several surfaces is drawn from their buffers as they are.
-One surface that is the whole window is sampled like any other client.
-Stagecraft draws up to four surfaces in one window draw: the window shader
-samples each layer's own buffer at its place, turned and cropped as the
-surface asks, and blends them in order before the window's corners, opacity
-and backdrop apply, so the result is the one a single image of the window
-would give. A window of more surfaces, and the GLES composition, first draw
-the surfaces into one image; deniald then logs `window copied` for that
-window, at most once every ten seconds.
+A window made of several surfaces is drawn from their buffers as they are. One
+surface that is the whole window is sampled like any other client. Stagecraft
+draws up to four surfaces in one window draw: the window shader samples each
+layer's own buffer at its place, turned and cropped as the surface asks,
+through its own YCbCr conversion and HDR grade, and blends them in order before
+the window's corners, opacity and backdrop apply, so the result is the one a
+single image of the window would give. A window of more surfaces, and the GLES
+composition, first draw the surfaces into one image; deniald then logs `window
+copied` for that window, at most once every ten seconds. That image holds the
+scene's colors, so such a window with HDR or otherwise described colors stays a
+tree of surfaces that the engine draws.
 
 ## Input
 
@@ -383,8 +387,9 @@ no suitable hardware is connected.
 `denial-portal` owns
 `org.freedesktop.impl.portal.desktop.denial` and implements
 `org.freedesktop.impl.portal.Settings`,
-`org.freedesktop.impl.portal.Access` and
-`org.freedesktop.impl.portal.RemoteDesktop` at
+`org.freedesktop.impl.portal.Access`,
+`org.freedesktop.impl.portal.RemoteDesktop` and
+`org.freedesktop.impl.portal.ScreenCast` at
 `/org/freedesktop/portal/desktop`. Its authoritative appearance keys are
 `org.freedesktop.appearance/color-scheme` and `accent-color`; unknown keys
 return the standard portal `NotFound` error. Portal routing selects
@@ -407,9 +412,11 @@ automation tools use. Start asks the user through the same dialog. An app
 with an ID can be answered for good: the portal permission store keeps its
 answer in table `denial`, entry `remote-desktop`, by app ID, as for keyboard
 shortcuts inhibition below, and a remembered answer covers whatever devices
-the app asks for. An app without an ID is asked every time. Settings > Remote
-control lists the asked apps and changes their stored answers. ConnectToEIS
-asks deniald over the portal socket
+the app asks for. An app without an ID is asked every time, unless it asks to
+persist (`persist_mode`) and the user turns on the switch that offers: the
+portal frontend then keeps the allowed devices and gives the app a token that
+lets it back in for them. Settings > Remote control lists the asked apps and
+those let back in, and changes their stored answers. ConnectToEIS asks deniald over the portal socket
 (`ConnectEis`), which makes a socket pair, serves EIS on one end in its frame
 loop and returns the other as `SCM_RIGHTS`; the portal passes it to the app.
 The connection offers only the devices the user allowed: a keyboard with the
@@ -419,8 +426,12 @@ physical input routes, so focus, grabs and shortcuts apply, and are dropped
 while the session is locked. Closing the session sends `CloseEis`, and the
 portal leaving ends every connection; keys and buttons still held are
 released. The `Notify*` methods and screen sharing inside a remote-desktop
-session are not offered: ScreenCast stays with the wlroots backend, which
-cannot join a RemoteDesktop session.
+session are not offered.
+
+ScreenCast asks what an app may record, one source or several, and whether it
+may record the same again without a question. xdg-desktop-portal-wlr captures
+the sources and makes the PipeWire streams; [Screen capture](SCREEN_CAPTURE.md)
+describes how the two work together.
 
 ### Keyboard shortcuts inhibition
 
@@ -447,10 +458,12 @@ snapshot and wakes a worker; it never waits for D-Bus or the helper. The
 embedded Flutter shell is the sole source of resolved accent state because it
 owns wallpaper extraction. The portal worker atomically caches the last
 resolved accent under `$XDG_STATE_HOME/denial`, avoiding a fallback-color flash
-on restart without adding frame-loop I/O. The helper connects and receives its
-initial snapshot before claiming its bus name, ignores stale revisions, and
-emits `SettingChanged` only for values that changed. It exits when `deniald`
-disconnects.
+on restart without adding frame-loop I/O. The shell keeps the colors the
+wallpaper offers as the accent beside it, in `wallpaper-accents.json`, where
+Settings reads them; the one picked is `appearance.wallpaperAccentColor`. The
+helper connects and receives its initial snapshot before claiming its bus name,
+ignores stale revisions, and emits `SettingChanged` only for values that
+changed. It exits when `deniald` disconnects.
 
 Neither Flutter nor `denial-portal` reads or writes the settings file. That
 keeps validation, migration, persistence, effective brightness, and portal

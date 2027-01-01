@@ -201,6 +201,8 @@ impl FlutterRuntime {
                     ?elapsed,
                     "output rotation did not finish; showing the outputs as they are"
                 );
+            } else {
+                info!(?elapsed, "output rotation finished");
             }
             self.end_output_rotation();
         } else if progress.holding
@@ -582,8 +584,8 @@ impl FlutterRuntime {
             // AnimationController timestamps stay jitter-free at the panel's
             // cadence while touch/pointer events are sampled later.
             if selected_tick.effective_interval > target_after_deadline {
-                let period_nanos = u64::try_from(selected_tick.effective_interval.as_nanos())
-                    .unwrap_or(u64::MAX);
+                let period_nanos =
+                    u64::try_from(selected_tick.effective_interval.as_nanos()).unwrap_or(u64::MAX);
                 frame_start_nanos = frame_target_nanos
                     .saturating_sub(period_nanos)
                     .min(now_nanos);

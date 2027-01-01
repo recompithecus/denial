@@ -99,8 +99,18 @@ pub(super) fn synchronize_flutter_window_management(
             runtime.send_shell_action(action.action, action.monitor_id, action.workspace_id)?;
         }
     }
+    runtime.send_launch_ends()?;
     // Also drain here when handing off or replacing the Flutter runtime.
     synchronize_flutter_window_commands(runtime, events)?;
+    // Flush any floating-drag pointer sample before window placement events so
+    // a fast motion-and-release batch updates Dart's snap zone before Move End.
+    if let Some((x, y)) = events
+        .wayland
+        .as_mut()
+        .and_then(wayland_frontend::WaylandFrontend::take_drag_position_update)
+    {
+        runtime.send_cursor_position(x, y)?;
+    }
     if events.window_events.pending.is_empty() {
         return Ok(());
     }
@@ -536,6 +546,20 @@ pub(super) fn synchronize_settings(
         }
         events.scene_sync.mark_dirty();
     }
+    if std::mem::take(&mut events.ring_settings_sync_pending) {
+        let (revision, document) = {
+            let settings = &events.frontend().settings;
+            (settings.revision(), settings.document_json())
+        };
+        match document {
+            Ok(document) => {
+                runtime.send_settings_document_response(0, revision, Some(&document), None)?;
+            }
+            Err(error) => {
+                warn!(%error, "could not serialize Denial settings after ring volume update");
+            }
+        }
+    }
     publish_settings_document(events)?;
     synchronize_committed_theme(runtime, events)?;
     Ok(())
@@ -548,6 +572,7 @@ fn synchronize_external_settings(
     if !std::mem::take(&mut events.settings_external_change_pending) {
         return;
     }
+    crate::ambient_display::sync_capability(events);
     let prepared = match events.frontend().settings.prepare_external_reload() {
         Ok(None) => return,
         Err(error) => {
@@ -740,7 +765,9 @@ fn publish_settings_document(events: &mut RuntimeState) -> Result<(), Box<dyn Er
         return Ok(());
     }
     synchronize_fingerprint_unlock(events);
-    if publisher.publish_settings_document(revision, frontend.settings.document_json()?) {
+    if publisher.publish_settings_document(revision, frontend.settings.document_json()?)
+        || revision <= publisher.settings_document_revision()
+    {
         events.published_settings_document_revision = Some(revision);
     }
     Ok(())
@@ -818,6 +845,7 @@ fn synchronize_control_settings(
         let (command, reply) = request.into_parts();
         let result = match command {
             SettingsControlCommand::ReadDocument => {
+                crate::ambient_display::sync_capability(events);
                 let settings = &events.frontend().settings;
                 settings
                     .document_json()
@@ -1108,6 +1136,7 @@ fn apply_control_shortcut_update(
 const fn shortcut_input_kind_name(kind: native_shortcut::ShortcutInputKind) -> &'static str {
     match kind {
         native_shortcut::ShortcutInputKind::Key => "key",
+        native_shortcut::ShortcutInputKind::Pointer => "pointer",
         native_shortcut::ShortcutInputKind::Gesture => "gesture",
     }
 }
@@ -1125,6 +1154,7 @@ const fn shortcut_input_category_name(
         native_shortcut::ShortcutInputCategory::Hardware => "hardware",
         native_shortcut::ShortcutInputCategory::Special => "special",
         native_shortcut::ShortcutInputCategory::Gesture => "gesture",
+        native_shortcut::ShortcutInputCategory::Pointer => "pointer",
     }
 }
 

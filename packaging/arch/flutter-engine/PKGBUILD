@@ -10,16 +10,23 @@ url='https://github.com/denialwm/denial'
 license=('BSD-3-Clause')
 depends=('fontconfig' 'glibc')
 _flutter_generation='3.50.3.denial1'
-provides=("denial-flutter-engine-abi=${_flutter_generation}")
+# The engine's Dart, as tools/read-denial-flutter-dart reads it from the
+# manifests. Apps built against the stock embedder API depend on this, not on
+# the generation: their compiled Dart only needs the same Dart.
+_flutter_dart='3.14.3'
+provides=(
+  "denial-flutter-engine-abi=${_flutter_generation}"
+  "denial-flutter-dart=${_flutter_dart}"
+)
 conflicts=('denial-flutter-engine-git')
 options=('!strip' '!debug')
 source_x86_64=('manifest.json')
 source_aarch64=('manifest.aarch64.json')
-sha256sums_x86_64=('c2f007f4027c4f6fcb29cc1c9b5080062ee88a5c888bd805a50247e900d4c97b')
-sha256sums_aarch64=('03eaf57c86b48be6de76652f3389026a5250db26795805d4289e10d3579af64b')
+sha256sums_x86_64=('652859a2e1a70a91708c666c932dfa1c3cccdaa97bc1a9c276e93b4ff1704940')
+sha256sums_aarch64=('7dad201acd5e37c1ec883ad55b273b611c2fba1d91f69eaad3b6ff5057137d23')
 
-_engine_sha256_x86_64='e708c7d0ff61ef2e8463bc9bfcebe30697fe2342bc50583fe47551b5930cea14'
-_engine_sha256_aarch64='6a0bb2cc6e83f5472a35ac84f27ee334d21ea323b4587719ec96dc3f2e330cd2'
+_engine_sha256_x86_64='3e2e7b31fa1cc28bc967a08bead9002a33e780ea30933d686ff11cf66dba6ad8'
+_engine_sha256_aarch64='6dff996a8a78365c8e77270e555d80f7720e9e808d69a46f9177f72a43f6fe2e'
 _icu_sha256='325a86063d26334c2eabe1743cea073b612540fbf3d8fc2ef0b5708e3763a8c7'
 
 package() {

@@ -333,14 +333,15 @@ pub enum DartRuntimeMode {
     Aot,
     AotProfile,
     Jit,
+    JitRelease,
 }
 
 impl DartRuntimeMode {
-    fn runs_aot(self) -> bool {
+    pub fn runs_aot(self) -> bool {
         matches!(self, Self::Aot | Self::AotProfile)
     }
 
-    fn exposes_vm_service(self) -> bool {
+    pub fn exposes_vm_service(self) -> bool {
         matches!(self, Self::AotProfile | Self::Jit)
     }
 }
@@ -358,6 +359,9 @@ pub struct EngineProject {
     /// Denial engines only: Impeller's offscreen targets are half float, so
     /// HDR content brighter than SDR white survives layers and filters.
     pub float_color: bool,
+    /// Directory where the engine persists caches such as Impeller's Vulkan
+    /// pipeline cache (`flutter.impeller.vkcache`).
+    pub persistent_cache_path: Option<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -573,8 +577,14 @@ fn engine_command_line(project: &EngineProject) -> Vec<CString> {
             .expect("numeric Flutter cache threshold has no NUL"),
         );
     }
-    if project.runtime == DartRuntimeMode::Jit {
-        arguments.push(CString::new("--enable-checked-mode").expect("static argv has no NUL"));
+    match project.runtime {
+        DartRuntimeMode::Jit => {
+            arguments.push(CString::new("--enable-checked-mode").expect("static argv has no NUL"));
+        }
+        DartRuntimeMode::JitRelease => {
+            arguments.push(CString::new("--disable-dart-asserts").expect("static argv has no NUL"));
+        }
+        DartRuntimeMode::Aot | DartRuntimeMode::AotProfile => {}
     }
     if project.runtime.exposes_vm_service() {
         for argument in [
@@ -600,6 +610,7 @@ struct EngineHostState {
     _project_args: Box<sys::FlutterProjectArgs>,
     _assets: CString,
     _icu_data: CString,
+    _persistent_cache_path: Option<CString>,
     _argv: Vec<CString>,
     _argv_pointers: Vec<*const std::ffi::c_char>,
     _dart_argv: Vec<CString>,
@@ -680,10 +691,15 @@ impl EngineHost {
                         .ok_or(HostError::MissingAotLibrary)?,
                 )?,
             ),
-            DartRuntimeMode::Jit => None,
+            DartRuntimeMode::Jit | DartRuntimeMode::JitRelease => None,
         };
         let assets = path_cstring("assets", &project.assets)?;
         let icu_data = path_cstring("ICU", &project.icu_data)?;
+        let persistent_cache_path = project
+            .persistent_cache_path
+            .as_deref()
+            .map(|path| path_cstring("persistent cache", path))
+            .transpose()?;
         let argv = engine_command_line(project);
         let argv_pointers = argv
             .iter()
@@ -805,6 +821,10 @@ impl EngineHost {
             struct_size: mem::size_of::<sys::FlutterProjectArgs>(),
             assets_path: assets.as_ptr(),
             icu_data_path: icu_data.as_ptr(),
+            persistent_cache_path: persistent_cache_path
+                .as_deref()
+                .map_or(ptr::null(), CStr::as_ptr),
+            is_persistent_cache_read_only: false,
             // AOT data is owned by this host and collected after shutdown.
             // A full Dart VM shutdown is also required before Denial swaps an
             // AOT engine library for a JIT one (or vice versa); process-global
@@ -892,6 +912,7 @@ impl EngineHost {
                 _project_args: project_args,
                 _assets: assets,
                 _icu_data: icu_data,
+                _persistent_cache_path: persistent_cache_path,
                 _argv: argv,
                 _argv_pointers: argv_pointers,
                 _dart_argv: dart_argv,

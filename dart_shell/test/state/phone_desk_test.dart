@@ -8,6 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('the phone sees its panel alone, from its own origin', () {
     final split = PhoneDeskLayout(phone: _phone(), desks: [_desk()]);
     final layout = _layout();
@@ -128,6 +130,44 @@ void main() {
     expect(
       resolvePhoneDeskLayout(ReferenceShellProfile.mobile, withDeck),
       isNull,
+    );
+  });
+
+  test('a monitor alone shows the desktop only while the phone screen '
+      'stays off beside it', () {
+    for (final phoneScreenWithMonitor in [true, false]) {
+      // Several outputs without a split show the desktop either way.
+      expect(
+        mobileSessionShowsDesktop([
+          _phone(),
+          _desk(),
+        ], phoneScreenWithMonitor: phoneScreenWithMonitor),
+        isTrue,
+      );
+      // The phone alone keeps the mobile shell.
+      expect(
+        mobileSessionShowsDesktop([
+          _phone(),
+        ], phoneScreenWithMonitor: phoneScreenWithMonitor),
+        isFalse,
+      );
+      expect(
+        mobileSessionShowsDesktop(
+          const [],
+          phoneScreenWithMonitor: phoneScreenWithMonitor,
+        ),
+        isFalse,
+      );
+    }
+    expect(
+      mobileSessionShowsDesktop([_desk()], phoneScreenWithMonitor: false),
+      isTrue,
+    );
+    // With the phone screen on, a lone monitor keeps the presentation the
+    // user chose, as on a machine without a built-in panel.
+    expect(
+      mobileSessionShowsDesktop([_desk()], phoneScreenWithMonitor: true),
+      isFalse,
     );
   });
 }

@@ -14,7 +14,7 @@ use tracing::info;
 
 use super::managed_window::{ClientWindowState, ManagedWindow};
 use super::shm_cache_budget_for_atlas;
-use super::{RuntimeState, WaylandFrontend, WaylandOutput};
+use super::{RuntimeState, WaylandFrontend, WaylandOutput, status_bar};
 
 #[derive(Debug, Default)]
 pub(crate) struct TopologyWindowReconciliation {
@@ -380,6 +380,7 @@ impl WaylandFrontend {
                     .map_output(&existing.output, (spec.position.x, spec.position.y));
                 existing.transform = spec.transform;
                 existing.logical_geometry = output_logical_bounds(spec);
+                existing.status_inset = status_bar::height_on(spec);
                 existing.capture_source = capture_source;
                 existing.capture_size = capture_size;
                 continue;
@@ -409,6 +410,7 @@ impl WaylandFrontend {
                 output,
                 global,
                 logical_geometry: output_logical_bounds(spec),
+                status_inset: status_bar::height_on(spec),
                 capture_source,
                 capture_size,
                 powered,
@@ -449,6 +451,20 @@ impl WaylandFrontend {
                 self.ensure_window_record_for_surface(&surface_id)
                     .expect("managed window has no stable id")
                     .restore_geometry = Some(restore);
+            }
+            // The desktop place a phone window returns to when the shell
+            // leaves the mobile presentation moves with the outputs too: when
+            // the phone's panel goes dark beside a monitor, it lies on the
+            // monitor.
+            if let Some((intent, _)) = self
+                .window_record_for_surface_mut(&surface_id)
+                .and_then(|record| record.mobile_restore.as_mut())
+            {
+                intent.target = migrate_window_geometry(
+                    intent.target,
+                    &old_output_geometries,
+                    &new_output_geometries,
+                );
             }
 
             let target = if record.fullscreen || record.maximized {
@@ -551,6 +567,7 @@ impl WaylandFrontend {
         }
         self.space.refresh();
         self.refresh_image_copy_constraints();
+        self.fail_outdated_image_copies();
         self.refresh_eis_regions();
         // A desk coming or going moves windows off or onto the phone.
         self.send_system_insets();

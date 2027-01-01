@@ -3,14 +3,15 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/rendering.dart';
 
+import '../../state/reference_shell_metrics.dart';
 import 'shade_live_scope.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
+import 'package:denial_flutter_sdk/theme_engine.dart';
 
-import 'package:denial_sdk/system.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
@@ -28,21 +29,23 @@ class StatusRowMetrics {
 
   final double scale;
 
+  double get _scale => ReferenceShellMetrics.statusRowScale * scale;
+
   /// The height of every mark: the status clock's capitals.
-  double get iconHeight => _grid * scale;
+  double get iconHeight => _grid * _scale;
 
   /// Labels beside marks ("5G", "52%").
-  double get labelSize => 14 * scale;
+  double get labelSize => 14 * _scale;
 
   /// Between a label and its mark.
-  double get labelGap => 3.5 * scale;
+  double get labelGap => 3.5 * _scale;
 
   /// Between groups: cellular, Wi-Fi, battery.
-  double get groupGap => 8 * scale;
+  double get groupGap => 8 * _scale;
 
-  double get signalWidth => _signalWidth * scale;
-  double get wifiWidth => _wifiWidth * scale;
-  double get batteryWidth => _batteryWidth * scale;
+  double get signalWidth => _signalWidth * _scale;
+  double get wifiWidth => _wifiWidth * _scale;
+  double get batteryWidth => _batteryWidth * _scale;
 }
 
 /// The marks are designed on a grid this many units tall.
@@ -862,6 +865,25 @@ Widget _batteryGlyph(
   foreground: foreground,
 );
 
+/// The battery, which a theme engine may draw.
+Widget _batterySlot(
+  BatteryStatus status,
+  StatusRowMetrics metrics,
+  Color foreground, {
+  required bool showPercent,
+  required Widget original,
+}) => ShellPieceSlot(
+  piece: ShellPieces.battery,
+  facts: BatteryFacts(
+    status: status,
+    low: _batteryLow(status),
+    showPercent: showPercent,
+    height: metrics.iconHeight,
+    color: foreground,
+  ),
+  original: original,
+);
+
 /// Battery percentage label before the battery.
 class BatteryMark extends StatelessWidget {
   const BatteryMark({
@@ -879,7 +901,7 @@ class BatteryMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = StatusRowMetrics(scale);
     final foreground = color ?? context.shellColors.textPrimary;
-    return Row(
+    final original = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _StatusLabel(
@@ -892,6 +914,13 @@ class BatteryMark extends StatelessWidget {
         SizedBox(width: metrics.labelGap),
         _batteryGlyph(status, metrics, foreground),
       ],
+    );
+    return _batterySlot(
+      status,
+      metrics,
+      foreground,
+      showPercent: true,
+      original: original,
     );
   }
 }
@@ -912,14 +941,22 @@ class BatteryIconMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = color ?? context.shellColors.textPrimary;
-    return _batteryGlyph(status, StatusRowMetrics(scale), foreground);
+    final metrics = StatusRowMetrics(scale);
+    return _batterySlot(
+      status,
+      metrics,
+      foreground,
+      showPercent: false,
+      original: _batteryGlyph(status, metrics, foreground),
+    );
   }
 }
 
 // Rows -------------------------------------------------------------------
 
 /// The compact status cluster (signal · wifi · battery) shared by the status
-/// bar and the shade header.
+/// bar and the shade header. The connectivity marks bring the gap after them:
+/// with neither a SIM nor Wi-Fi there is none.
 class StatusCluster extends StatelessWidget {
   const StatusCluster({
     super.key,
@@ -938,7 +975,6 @@ class StatusCluster extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MobileConnectivityMarks(color: color, scale: scale),
-        SizedBox(width: StatusRowMetrics(scale).groupGap),
         BatteryMark(status: battery, scale: scale, color: color),
       ],
     );
@@ -964,7 +1000,6 @@ class StatusIconCluster extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MobileConnectivityMarks(color: color, scale: scale),
-        SizedBox(width: StatusRowMetrics(scale).groupGap),
         BatteryIconMark(status: battery, scale: scale, color: color),
       ],
     );
@@ -993,6 +1028,8 @@ class StatusIconCluster extends StatelessWidget {
 
 enum _CellularSemanticState { connected, locked, unavailable, disconnected }
 
+/// The airplane or the cellular mark, then Wi-Fi while it is connected, each
+/// with the gap to what follows.
 class MobileConnectivityMarks extends LiveGatedConsumerWidget {
   const MobileConnectivityMarks({super.key, this.color, this.scale = 1});
   final Color? color;
@@ -1000,13 +1037,10 @@ class MobileConnectivityMarks extends LiveGatedConsumerWidget {
 
   @override
   Widget buildLive(BuildContext context, WidgetRef ref) {
-    final wifi = ref.watch(
+    final wifiLevel = ref.watch(
       networkConnectivityProvider.select((state) {
         final connected = state.snapshot.connectedNetwork;
-        return (
-          active: connected != null,
-          level: connected == null ? 0 : WifiGlyph.levelOf(connected.strength),
-        );
+        return connected == null ? null : WifiGlyph.levelOf(connected.strength);
       }),
     );
     final cellular = ref.watch(
@@ -1096,12 +1130,15 @@ class MobileConnectivityMarks extends LiveGatedConsumerWidget {
           ),
           SizedBox(width: metrics.groupGap),
         ],
-        WifiGlyph(
-          active: wifi.active,
-          level: wifi.level,
-          height: metrics.iconHeight,
-          color: foreground,
-        ),
+        if (wifiLevel != null) ...[
+          WifiGlyph(
+            active: true,
+            level: wifiLevel,
+            height: metrics.iconHeight,
+            color: foreground,
+          ),
+          SizedBox(width: metrics.groupGap),
+        ],
       ],
     );
   }

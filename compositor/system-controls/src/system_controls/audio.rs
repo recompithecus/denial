@@ -1,3 +1,4 @@
+use super::raised_output::RaisedOutput;
 use super::*;
 
 #[repr(C)]
@@ -650,6 +651,19 @@ struct PulseSinkState {
     channels: u8,
     muted: bool,
     available: bool,
+    port: ActivePort,
+}
+
+/// Where an output plays: each port, such as speaker or headphones, keeps a
+/// level of its own.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum ActivePort {
+    /// The output has no ports.
+    Portless,
+    /// The session manager has yet to choose a port. It puts the saved level
+    /// back in the same step.
+    Unchosen,
+    Chosen(CString),
 }
 
 type SinkListQuery = PulseQuery<SinkListQueryState, CString>;
@@ -689,6 +703,18 @@ fn sink_is_available(info: &PaSinkInfoPrefix) -> bool {
         // implement jack detection. Only an explicit NO means disconnected.
         // SAFETY: `active_port` was checked non-null above and belongs to this callback record.
         unsafe { (*info.active_port).available != PA_PORT_AVAILABLE_NO }
+    }
+}
+
+fn active_port(info: &PaSinkInfoPrefix) -> ActivePort {
+    // SAFETY: a non-null active_port belongs to this callback record.
+    match unsafe { info.active_port.as_ref() } {
+        Some(port) if !port.name.is_null() => {
+            // SAFETY: PulseAudio callback strings are NUL-terminated.
+            ActivePort::Chosen(unsafe { CStr::from_ptr(port.name) }.to_owned())
+        }
+        _ if info.n_ports > 0 => ActivePort::Unchosen,
+        _ => ActivePort::Portless,
     }
 }
 
@@ -765,6 +791,7 @@ unsafe extern "C" fn on_sink_info(
                 channels,
                 muted: info.mute != 0,
                 available: sink_is_available(info),
+                port: active_port(info),
             });
         }
     }
@@ -1357,10 +1384,45 @@ fn apply_operation(
     ) && lock_unpoisoned(&query.state).success
 }
 
-fn read_pulse_state(api: &PulseApi, connection: &PulseConnection) -> Option<(f64, bool)> {
+/// The output last read: the audio service gives one that comes back a new
+/// index.
+type LastOutput = Option<(u32, ActivePort)>;
+
+/// The level, whether it is muted, and whether it only starts there.
+fn read_pulse_state(
+    api: &PulseApi,
+    connection: &PulseConnection,
+    last: &mut LastOutput,
+) -> Option<(f64, bool, bool)> {
     let sink = query_default_sink(api, connection)?;
-    let state = query_sink(api, connection, &sink)?;
-    Some((pulse_level(api, &state.volume), state.muted))
+    let state = query_media_volume(api, connection, &sink)?;
+    let starts = is_starting_point(last, (state.index, state.port));
+    Some((pulse_level(api, &state.volume), state.muted, starts))
+}
+
+/// Whether the level read from `output` came with it: another output or port
+/// was in use before, or its saved level is still to be put back.
+fn is_starting_point(last: &mut LastOutput, output: (u32, ActivePort)) -> bool {
+    let starts = output.1 == ActivePort::Unchosen || last.as_ref() != Some(&output);
+    *last = Some(output);
+    starts
+}
+
+/// The output `sink` with the media volume: its own, or the one it goes back
+/// to while something raised it.
+fn query_media_volume(
+    api: &PulseApi,
+    connection: &PulseConnection,
+    sink: &CStr,
+) -> Option<PulseSinkState> {
+    let mut state = query_sink(api, connection, sink)?;
+    if let Some(raised) = RaisedOutput::of(sink) {
+        state.muted = raised.muted;
+        for (value, noted) in state.volume.values.iter_mut().zip(&raised.volume) {
+            *value = *noted;
+        }
+    }
+    Some(state)
 }
 
 fn pulse_volume(api: &PulseApi, channels: u8, level: f64) -> PaCVolume {
@@ -1391,6 +1453,11 @@ fn apply_pulse_sink_level(
 ) -> Option<f64> {
     let target = target.clamp(0.0, MAX_AUDIO_LEVEL);
     let volume = pulse_volume(api, state.channels, target);
+    if let Some(mut raised) = RaisedOutput::of(sink) {
+        raised.volume = volume.values[..usize::from(volume.channels)].to_vec();
+        raised.muted &= target <= 0.0;
+        return raised.note().is_ok().then_some(target);
+    }
     // SAFETY: see apply_operation.
     let applied = apply_operation(api, connection, |context, done, data| unsafe {
         (api.context_set_sink_volume_by_name)(context, sink.as_ptr(), &volume, done, data)
@@ -1402,7 +1469,7 @@ fn apply_pulse_sink_level(
     if target > 0.0 && state.muted && !mute_pulse_sink(api, connection, sink, false) {
         return None;
     }
-    Some(target.clamp(0.0, 1.0))
+    Some(target)
 }
 
 fn set_pulse_level(api: &PulseApi, connection: &PulseConnection, target: f64) -> Option<f64> {
@@ -1413,13 +1480,17 @@ fn set_pulse_level(api: &PulseApi, connection: &PulseConnection, target: f64) ->
 
 fn adjust_pulse_level(api: &PulseApi, connection: &PulseConnection, delta: f64) -> Option<f64> {
     let sink = query_default_sink(api, connection)?;
-    let state = query_sink(api, connection, &sink)?;
+    let state = query_media_volume(api, connection, &sink)?;
     // SAFETY: state.volume is a valid pa_cvolume copied from libpulse.
     let current = f64::from(unsafe { (api.cvolume_avg)(&state.volume) }) / 65_536.0;
     apply_pulse_sink_level(api, connection, &sink, &state, current + delta)
 }
 
 fn mute_pulse_sink(api: &PulseApi, connection: &PulseConnection, sink: &CStr, muted: bool) -> bool {
+    if let Some(mut raised) = RaisedOutput::of(sink) {
+        raised.muted = muted;
+        return raised.note().is_ok();
+    }
     // SAFETY: see apply_operation.
     apply_operation(api, connection, |context, done, data| unsafe {
         (api.context_set_sink_mute_by_name)(context, sink.as_ptr(), c_int::from(muted), done, data)
@@ -1428,7 +1499,7 @@ fn mute_pulse_sink(api: &PulseApi, connection: &PulseConnection, sink: &CStr, mu
 
 fn toggle_pulse_mute(api: &PulseApi, connection: &PulseConnection) -> Option<()> {
     let sink = query_default_sink(api, connection)?;
-    let state = query_sink(api, connection, &sink)?;
+    let state = query_media_volume(api, connection, &sink)?;
     mute_pulse_sink(api, connection, &sink, !state.muted).then_some(())
 }
 
@@ -1551,6 +1622,7 @@ unsafe extern "C" fn on_source_list(
                     channels: info.volume.channels,
                     muted: info.mute != 0,
                     available: sink_is_available(info),
+                    port: active_port(info),
                 });
             }
             state.devices.push(AudioDeviceState {
@@ -1832,6 +1904,7 @@ pub(super) fn run_audio_worker(
         .map(Arc::new);
     let mut calls = call_volume::CallVolume::default();
     let mut connection: Option<PulseConnection> = None;
+    let mut last_output = None;
     let mut failure_latched = false;
     // Nobody hears about microphones before someone asked for them.
     let mut inputs_watched = false;
@@ -1850,6 +1923,8 @@ pub(super) fn run_audio_worker(
         let mut selected_device = None;
         let mut inputs_requested = false;
         let mut activity_requested = false;
+        let mut call_volume_read = false;
+        let mut call_volume_set = None;
         let mut changes = Vec::new();
 
         let mut absorb = |command: AudioCommand| -> bool {
@@ -1859,7 +1934,7 @@ pub(super) fn run_audio_worker(
                     level: next,
                     request_serial: serial,
                 } => {
-                    level = Some(next.clamp(0.0, 1.0));
+                    level = Some(next.clamp(0.0, MAX_AUDIO_LEVEL));
                     delta = 0.0;
                     adjusted = false;
                     request_serial = serial;
@@ -1867,6 +1942,13 @@ pub(super) fn run_audio_worker(
                 }
                 AudioCommand::SetCallVolume(step) => {
                     calls.handle(call_volume::Change::Set(step), &events);
+                }
+                AudioCommand::ReadCallVolume => {
+                    call_volume_read = true;
+                }
+                AudioCommand::SetAnyCallVolume(step) => {
+                    call_volume_set = Some(step);
+                    call_volume_read = false;
                 }
                 AudioCommand::AdjustCallOnly(up) => {
                     calls.handle(call_volume::Change::Step(up), &events);
@@ -1952,6 +2034,11 @@ pub(super) fn run_audio_worker(
                 break 'worker;
             }
         }
+        if let Some(step) = call_volume_set {
+            calls.set_any(step, &events);
+        } else if call_volume_read {
+            calls.read(&events);
+        }
         if !(state_requested
             || streams_requested
             || devices_requested
@@ -1963,7 +2050,23 @@ pub(super) fn run_audio_worker(
         let Some(api) = &api else { continue };
         if connection.is_none() {
             match PulseConnection::connect(api, subscription_commands.clone()) {
-                Ok(active) => connection = Some(active),
+                Ok(active) => {
+                    last_output = None;
+                    // Read at once, so that whatever moves it next is a change.
+                    if let Some((level, muted, starting_point)) =
+                        read_pulse_state(api, &active, &mut last_output)
+                    {
+                        events.try_send(SystemControlEvent::AudioLevel {
+                            level,
+                            muted,
+                            from_key: false,
+                            limit_reached: false,
+                            request_serial: 0,
+                            starting_point,
+                        });
+                    }
+                    connection = Some(active);
+                }
                 Err(error) => {
                     if !std::mem::replace(&mut failure_latched, true) {
                         warn!(%error, "native audio connection failed");
@@ -2004,13 +2107,27 @@ pub(super) fn run_audio_worker(
             }
         }
         if !operation_failed && state_requested {
-            if let Some((level, muted)) = read_pulse_state(api, active) {
+            // Set or muted from here, it changed whatever output it is.
+            let changed_here = adjusted
+                || toggle_mute
+                || level.is_some()
+                || changes.iter().any(|change| {
+                    matches!(
+                        change,
+                        AudioChange::Mute {
+                            target: AudioTarget::Output,
+                            ..
+                        }
+                    )
+                });
+            if let Some((level, muted, starts)) = read_pulse_state(api, active, &mut last_output) {
                 events.try_send(SystemControlEvent::AudioLevel {
                     level,
                     muted,
                     from_key: adjusted,
                     limit_reached: adjusted && (level <= 0.0 || level >= 1.0),
                     request_serial,
+                    starting_point: starts && !changed_here,
                 });
             } else {
                 operation_failed = true;
@@ -2124,6 +2241,25 @@ mod tests {
         assert_eq!(apps(&activity.recording), ["recorder"]);
         assert!(activity.holds_sleep());
         assert!(!AudioActivity::default().holds_sleep());
+    }
+
+    #[test]
+    fn a_level_that_comes_with_an_output_is_a_starting_point() {
+        let speaker = || ActivePort::Chosen(c"[Out] Speaker".to_owned());
+        let headphones = || ActivePort::Chosen(c"[Out] Headphones".to_owned());
+        let mut last = None;
+        assert!(is_starting_point(&mut last, (40, speaker())));
+        assert!(!is_starting_point(&mut last, (40, speaker())));
+        assert!(is_starting_point(&mut last, (40, headphones())));
+        assert!(!is_starting_point(&mut last, (40, headphones())));
+        // The session manager starts again: the output comes back without a
+        // port, moves, and gets its port and its saved level in one step.
+        assert!(is_starting_point(&mut last, (90, ActivePort::Unchosen)));
+        assert!(is_starting_point(&mut last, (90, ActivePort::Unchosen)));
+        assert!(is_starting_point(&mut last, (90, speaker())));
+        assert!(!is_starting_point(&mut last, (90, speaker())));
+        assert!(is_starting_point(&mut last, (91, ActivePort::Portless)));
+        assert!(!is_starting_point(&mut last, (91, ActivePort::Portless)));
     }
 
     fn test_stream(id: u32, app_id: &str, processes: Vec<i32>) -> AudioStreamState {

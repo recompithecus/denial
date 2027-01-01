@@ -20,8 +20,19 @@ Sensor observations continue while locked. Unlocking uses the latest **valid**
 reading, even when there is no subsequent sensor event. Unknown readings, missing
 hardware and service disconnects do not rotate to natural orientation or erase a
 queued valid reading. With no valid reading since startup, unlocking keeps the
-startup orientation until a valid reading arrives. Renderer and scanout readiness
-still gate actual geometry changes through the existing native transaction path.
+startup orientation until a valid reading arrives. A turn begins once the panel
+shows its last frame drawn the old way up. The panel starts no other frame until
+then, so a client that draws at every refresh cannot hold the turn back; a monitor
+beside it keeps drawing.
+
+While locked, the owner tells the shell which turn the lock keeps back: one byte
+on `denial/rotation_offer`, the quarter turns from the applied rotation to the way
+the device is held, 0 for none. The phone shows them as a small button for five
+seconds; it leaves with a turn back, another app or the lock screen. A tap answers
+with the same byte on `denial/rotation_accept`. The owner compares it with the turn
+on offer then and refuses it on a locked session. The screen turns first, with the
+animation of an automatic turn; the owner saves the held rotation as the locked one
+once it has turned. Rotation stays locked.
 
 The frozen offset applies to the existing internal-panel sensor targets (DSI,
 eDP, LVDS), including panels reconnected while locked. External displays are not

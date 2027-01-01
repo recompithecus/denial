@@ -87,8 +87,23 @@ impl FlutterRuntime {
             self.host().respond(&mut message, &[])?;
             return Ok(());
         }
+        if message.channel == crate::orientation_sensor::ACCEPT_CHANNEL {
+            self.accepted_rotation_offer = message.data.first().copied();
+            self.host().respond(&mut message, &[])?;
+            return Ok(());
+        }
+        if message.channel == crate::lock_camera::REQUEST_CHANNEL {
+            match crate::lock_camera::Request::decode(&message.data) {
+                Some(request) => self.lock_camera_request = Some(request),
+                None => warn!("rejected a malformed lock screen camera request"),
+            }
+            self.host().respond(&mut message, &[])?;
+            return Ok(());
+        }
         if message.channel == "denial/animation" {
-            crate::cpu_scheduling::note_animation(message.data.first() == Some(&1));
+            crate::cpu_scheduling::note_shell_motion(
+                crate::cpu_scheduling::ShellMotion::from_wire(&message.data),
+            );
             self.host().respond(&mut message, &[])?;
             return Ok(());
         }
@@ -281,6 +296,11 @@ impl FlutterRuntime {
             match idle_policy::decode_display_power(&message.data) {
                 Ok(request) => self.pending_display_power = Some(request),
                 Err(error) => warn!(%error, "rejected Denial display-power request from Flutter"),
+            }
+        } else if message.channel.as_bytes() == idle_policy::STAY_AWAKE_CHANNEL.to_bytes() {
+            match idle_policy::decode_stay_awake(&message.data) {
+                Some(hold) => self.pending_stay_awake = Some(hold),
+                None => warn!("rejected a malformed stay awake request from Flutter"),
             }
         } else if message.channel.as_bytes() == ambient_display::CHANNEL.to_bytes() {
             if ambient_display::decode_ready(&message.data) {

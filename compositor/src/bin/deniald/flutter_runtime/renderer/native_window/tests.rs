@@ -77,6 +77,30 @@ fn firefox_layers_merge_in_client_space_without_shadow_padding() {
     assert_eq!(child[3].uv, [1.0, 1.0]);
 }
 
+/// denial#367: a 1920x1080 screen at scale 0.95. Without a plan the shell
+/// draws the window from its surfaces, which with a backdrop keeps the whole
+/// output off the scene composer.
+#[test]
+fn windows_merge_on_an_output_scaled_below_one() {
+    let canvas = ClientRect::new(24.0, 24.0, 2024.0, 1088.0).unwrap();
+    let surfaces = [
+        surface(
+            1,
+            ClientRect::new(0.0, 0.0, 2072.0, 1136.0).unwrap(),
+            [2072, 1136],
+        ),
+        surface(2, canvas, [2024, 1088]),
+    ];
+    let plan = NativeWindowPlan::new(1, canvas, 0.95, &surfaces).unwrap();
+    assert_eq!((plan.width, plan.height), (1923, 1034));
+    let child = plan.vertices(&plan.layers[1], [2024, 1088]).unwrap();
+    assert_eq!(child[0].uv, [0.0, 0.0]);
+    close(child[3].uv[0], 1.0);
+    close(child[3].uv[1], 1.0);
+    assert!(NativeWindowPlan::new(1, canvas, MIN_OUTPUT_SCALE, &surfaces).is_some());
+    assert!(NativeWindowPlan::new(1, canvas, 0.0, &surfaces).is_none());
+}
+
 #[test]
 fn all_buffer_orientations_preserve_cropped_corner_order() {
     let mut layer = firefox_plan().layers[1].clone();
@@ -237,7 +261,11 @@ fn a_cover_without_a_current_buffer_shows_what_it_covers() {
     let mut surfaces = vec![
         surface(1, plan.canvas, [3356, 2260]),
         surface(2, plan.canvas, [3356, 2260]),
-        surface(3, ClientRect::new(100.0, 100.0, 200.0, 200.0).unwrap(), [400, 400]),
+        surface(
+            3,
+            ClientRect::new(100.0, 100.0, 200.0, 200.0).unwrap(),
+            [400, 400],
+        ),
     ];
     surfaces[1].opaque = true;
     let plan = NativeWindowPlan::new(1, plan.canvas, 2.0, &surfaces).unwrap();
@@ -376,20 +404,70 @@ fn layer_damage_shows_where_the_layer_is_drawn_in_the_window() {
     let plan = firefox_plan();
     let root = &plan.layers[0];
     // Buffer pixels at scale 2, half a logical pixel wider on each side.
-    let damage = plan
+    let (damage, strip) = plan
         .window_damage(root, Some([126.0, 123.0, 200.0, 100.0]))
         .unwrap();
+    assert_eq!(strip, None);
     let expected = [36.5 / 1678.0, 38.0 / 1130.0, 101.0 / 1678.0, 51.0 / 1130.0];
     for (actual, expected) in damage.into_iter().zip(expected) {
-        assert!((actual - expected).abs() < 1e-9, "{damage:?} != {expected:?}");
+        assert!(
+            (actual - expected).abs() < 1e-9,
+            "{damage:?} != {expected:?}"
+        );
     }
     // The shadow outside the window shows nowhere.
     assert_eq!(plan.window_damage(root, Some([0.0, 0.0, 20.0, 20.0])), None);
     // A layer changed whole changes where it shows.
     assert_eq!(
         plan.window_damage(&plan.layers[1], None),
-        Some([0.0, 0.0, 1.0, 1.0])
+        Some(([0.0, 0.0, 1.0, 1.0], None))
     );
+}
+
+#[test]
+fn mobile_inset_plan_projects_content_below_status_strip() {
+    let content = ClientRect::new(24.0, 24.0, 610.0, 1308.0).unwrap();
+    let frame = ClientRect::new(24.0, -24.0, 610.0, 1356.0).unwrap();
+    let plan = NativeWindowPlan::new_with_inset(
+        7,
+        frame,
+        Some(content),
+        2.0,
+        &[
+            surface(1, content, [1220, 2616]),
+            surface(2, content, [1220, 2617]),
+        ],
+    )
+    .unwrap();
+    assert_eq!((plan.width, plan.height), (1220, 2616));
+    assert_eq!(plan.presented_dimensions(), (1220, 2712, 1220.0, 2712.0));
+    let presentation = plan.presentation.expect("mobile inset presentation");
+    assert_eq!(presentation.width, 1220.0);
+    assert_eq!(presentation.height, 2712.0);
+    assert_eq!(presentation.source, [0.0, 0.0, 1220.0, 2616.0]);
+    assert_eq!(presentation.destination, [0.0, 96.0, 1220.0, 2616.0]);
+    assert_eq!(presentation.background, [0.0, 0.0, 1220.0, 96.0]);
+
+    let adapted = plan.presentation_for_buffer([1220, 2617]).unwrap();
+    assert_eq!(adapted.source, [0.0, 0.0, 1220.0, 2617.0]);
+
+    // Damage in the middle of the page maps into the content destination without
+    // dirtying the status strip.
+    let (mid, mid_strip) = plan
+        .window_damage(&plan.layers[1], Some([100.0, 500.0, 200.0, 100.0]))
+        .unwrap();
+    assert_eq!(mid_strip, None);
+    assert!(mid[1] > 96.0 / 2712.0);
+
+    // Damage touching the top-left sample texel also dirties the status strip.
+    let (_, top_strip) = plan
+        .window_damage(&plan.layers[1], Some([0.0, 0.0, 40.0, 40.0]))
+        .unwrap();
+    let strip = top_strip.expect("top-left damage invalidates backing strip");
+    assert!((strip[0] - 0.0).abs() < 1e-9);
+    assert!((strip[1] - 0.0).abs() < 1e-9);
+    assert!((strip[2] - 1.0).abs() < 1e-9);
+    assert!((strip[3] - 96.0 / 2712.0).abs() < 1e-9);
 }
 
 #[test]
@@ -475,6 +553,135 @@ fn native_routing_preserves_reserved_system_images() {
     }
     registry.remove(id);
     assert!(!registry.handles_texture(id));
+}
+
+#[test]
+fn unrounded_app_scale_subsurfaces_map_one_to_one_without_upscale() {
+    // Moto Edge 70 (1220x2712 at 2x, apps_scale 1.5, preferred_scale 3x):
+    // Vector5 root 407x904 (1221x2712) + Firefox 407x811 at (0, 93) (1221x2433)
+    // in exact logical space: root 610.5x1356.0, Firefox (0, 139.5) 610.5x1216.5.
+    let roadstr_canvas = ClientRect::new(0.0, 0.0, 610.0, 1356.0).unwrap();
+    let roadstr_layers = [
+        surface(
+            1,
+            ClientRect::new(0.0, 0.0, 610.5, 1356.0).unwrap(),
+            [1221, 2712],
+        ),
+        surface(
+            2,
+            ClientRect::new(0.0, 139.5, 610.5, 1216.5).unwrap(),
+            [1221, 2433],
+        ),
+    ];
+    let plan = NativeWindowPlan::new(1, roadstr_canvas, 2.0, &roadstr_layers).unwrap();
+    let firefox = plan.vertices(&plan.layers[1], [1221, 2433]).unwrap();
+    assert_eq!(firefox[0].position, [0.0, 279.0]);
+    assert_eq!(firefox[3].position, [1220.0, 2712.0]);
+    assert!((firefox[3].uv[0] * 1221.0 - 1220.0).abs() < 1e-4);
+    assert!((firefox[3].uv[1] * 2433.0 - 2433.0).abs() < 1e-4);
+
+    // RedMagic 11 Pro (1216x2688 at 2x, apps_scale 1.5, client 406x896):
+    // root 609.0x1344.0 (1218x2688), Firefox (0, 139.5) 609.0x1204.5 (1218x2409).
+    let nx_canvas = ClientRect::new(0.0, 0.0, 608.0, 1344.0).unwrap();
+    let nx_layers = [
+        surface(
+            1,
+            ClientRect::new(0.0, 0.0, 609.0, 1344.0).unwrap(),
+            [1218, 2688],
+        ),
+        surface(
+            2,
+            ClientRect::new(0.0, 139.5, 609.0, 1204.5).unwrap(),
+            [1218, 2409],
+        ),
+    ];
+    let plan = NativeWindowPlan::new(2, nx_canvas, 2.0, &nx_layers).unwrap();
+    let firefox = plan.vertices(&plan.layers[1], [1218, 2409]).unwrap();
+    assert_eq!(firefox[0].position, [0.0, 279.0]);
+    assert_eq!(firefox[3].position, [1216.0, 2688.0]);
+    assert!((firefox[3].uv[0] * 1218.0 - 1216.0).abs() < 1e-4);
+    assert!((firefox[3].uv[1] * 2409.0 - 2409.0).abs() < 1e-4);
+}
+
+#[test]
+fn fractional_app_scale_subsurfaces_snap_to_whole_pixels_and_unit_texel_scale() {
+    // Desktop 1x monitor with apps.scale = 1.1: Vector5 places Firefox at
+    // client y = 85 -> exact logical y = 93.5, exact size 1268.3 x 1331.0
+    // (or 1333.2 with a 1333 px buffer). Snapping keeps texel centers aligned
+    // to output pixel centers (du/dx = 1/w, dv/dy = 1/h, integer origin) even
+    // when linear sampling is active beside a YCbCr video layer.
+    let canvas = ClientRect::new(0.0, 0.0, 1268.0, 1424.0).unwrap();
+    let layers = [
+        surface(
+            1,
+            ClientRect::new(0.0, 0.0, 1268.3, 1424.5).unwrap(),
+            [1268, 1425],
+        ),
+        surface(
+            2,
+            ClientRect::new(0.0, 93.5, 1268.3, 1331.0).unwrap(),
+            [1268, 1331],
+        ),
+    ];
+    let plan = NativeWindowPlan::new(1, canvas, 1.0, &layers).unwrap();
+
+    let root = plan.vertices(&plan.layers[0], [1268, 1425]).unwrap();
+    assert_eq!(root[0].position, [0.0, 0.0]);
+    assert_eq!(root[3].position, [1268.0, 1424.0]);
+    close(root[3].uv[0], 1.0);
+    close(root[3].uv[1], 1424.0 / 1425.0);
+
+    let firefox = plan.vertices(&plan.layers[1], [1268, 1331]).unwrap();
+    assert_eq!(firefox[0].position, [0.0, 94.0]);
+    assert_eq!(firefox[3].position, [1268.0, 1424.0]);
+    close(firefox[0].uv[0], 0.0);
+    close(firefox[0].uv[1], 0.0);
+    close(firefox[3].uv[0], 1.0);
+    close(firefox[3].uv[1], 1330.0 / 1331.0);
+
+    // When a client floors its fractional-scale buffer height (1337 px for
+    // 1337.6 px starting at y = 92.4 inside a 1430 px window), snapping picks
+    // y = 93 so the bottom edge stays flush at 1430 with exact 1:1 texels.
+    let floored_canvas = ClientRect::new(0.0, 0.0, 1268.0, 1430.0).unwrap();
+    let floored_layers = [
+        surface(
+            1,
+            ClientRect::new(0.0, 0.0, 1268.3, 1430.0).unwrap(),
+            [1268, 1430],
+        ),
+        surface(
+            2,
+            ClientRect::new(0.0, 92.4, 1268.3, 1337.6).unwrap(),
+            [1268, 1337],
+        ),
+    ];
+    let floored_plan = NativeWindowPlan::new(2, floored_canvas, 1.0, &floored_layers).unwrap();
+    let floored_ff = floored_plan
+        .vertices(&floored_plan.layers[1], [1268, 1337])
+        .unwrap();
+    assert_eq!(floored_ff[0].position, [0.0, 93.0]);
+    assert_eq!(floored_ff[3].position, [1268.0, 1430.0]);
+    close(floored_ff[0].uv[1], 0.0);
+    close(floored_ff[3].uv[1], 1.0);
+
+    // A full-window buffer genuinely 1 px short of an integer canvas must not
+    // shrink short of the canvas edge and expose a 1 px transparent seam.
+    let short_canvas = ClientRect::new(0.0, 0.0, 1268.0, 1424.0).unwrap();
+    let short_layers = [
+        surface(1, short_canvas, [1268, 1423]),
+        surface(
+            2,
+            ClientRect::new(0.0, 100.0, 1268.0, 1324.0).unwrap(),
+            [1268, 1324],
+        ),
+    ];
+    let short_plan = NativeWindowPlan::new(3, short_canvas, 1.0, &short_layers).unwrap();
+    let short_root = short_plan
+        .vertices(&short_plan.layers[0], [1268, 1423])
+        .unwrap();
+    assert_eq!(short_root[0].position, [0.0, 0.0]);
+    assert_eq!(short_root[3].position, [1268.0, 1424.0]);
+    close(short_root[3].uv[1], 1.0);
 }
 
 #[test]

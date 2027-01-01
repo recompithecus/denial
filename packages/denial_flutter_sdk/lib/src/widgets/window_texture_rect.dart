@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
 import '../models/denial_window.dart';
@@ -7,6 +5,7 @@ import '../theme/glass_configuration.dart';
 import '../theme/shell_theme.dart';
 
 import 'window_backdrop_cache.dart';
+import 'window_geometry.dart';
 import 'window_plane.dart';
 import 'window_surface_tree.dart';
 
@@ -55,11 +54,14 @@ class WindowTextureRect extends StatelessWidget {
         (theme.transparencyMode == ShellTransparencyMode.glass ||
             theme.backdropBlurSigma > 0);
     final cache = glass ? WindowBackdropCache.maybeOf(context) : null;
-    final windowSize = Size(window.width.toDouble(), window.height.toDouble());
+    final windowSize = window.surfaceWidth > 0 && window.surfaceHeight > 0
+        ? Size(window.surfaceWidth, window.surfaceHeight)
+        : Size(window.width.toDouble(), window.height.toDouble());
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final texture = window.popupSurfaceLayers.isEmpty
-        ? singleWindowPlaneTexture(window)
-        : null;
+    final texture = singleWindowPlaneTexture(window);
+    final popups = window.popupSurfaceLayers
+        .where((layer) => layer.textureId > 0)
+        .toList(growable: false);
     return LayoutBuilder(
       builder: (context, constraints) {
         final parent = constraints.biggest;
@@ -75,13 +77,9 @@ class WindowTextureRect extends StatelessWidget {
         final drawnAspect = fitWidth ? heightPerWidth : null;
         final size = drawnAspect != null
             ? Size(parent.width, parent.width * drawnAspect)
-            : windowSize *
-                  (fitWidth
-                      ? widthScale
-                      : math.max(
-                          widthScale,
-                          parent.height / windowSize.height,
-                        ));
+            : fitWidth
+            ? windowSize * widthScale
+            : windowCoverSize(windowSize, parent);
         final radius = borderRadius.topLeft.x;
         final backdrop = glass && cache == null
             ? theme.backdropFilterConfigAt(
@@ -91,23 +89,71 @@ class WindowTextureRect extends StatelessWidget {
                 // transparent pixels, like the shell's own glass panels.
               )
             : null;
-        final Widget plane = texture != null
-            ? WindowPlane.texture(
-                texture: texture,
-                radius: radius,
-                backdrop: backdrop,
-                filterQuality: FilterQuality.low,
-                presentationScale: devicePixelRatio,
-              )
-            : WindowPlane.child(
-                radius: radius,
-                backdrop: backdrop,
-                child: WindowSurfaceTree(
-                  window: window,
-                  includePopups: true,
-                  filterQuality: FilterQuality.low,
-                ),
-              );
+        final Widget plane;
+        if (texture != null) {
+          final basePlane = WindowPlane.texture(
+            texture: texture,
+            radius: radius,
+            backdrop: backdrop,
+            filterQuality: FilterQuality.none,
+            presentationScale: devicePixelRatio,
+          );
+          if (popups.isEmpty) {
+            plane = basePlane;
+          } else {
+            final targetRect = Offset.zero & size;
+            final stacked = Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.hardEdge,
+              children: [
+                basePlane,
+                for (final layer in popups)
+                  Positioned.fromRect(
+                    key: ValueKey(layer.surfaceId),
+                    rect: window.mapSurfaceRect(layer, targetRect),
+                    child: SurfaceLayerTexture(
+                      layer: layer,
+                      filterQuality: FilterQuality.none,
+                      presentationScale: devicePixelRatio,
+                    ),
+                  ),
+              ],
+            );
+            plane = radius > 0
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: stacked,
+                  )
+                : stacked;
+          }
+        } else if (backdrop == null) {
+          // Without a live backdrop material, draw the surface tree directly
+          // instead of wrapping in WindowPlane.child, which forces the engine
+          // composer fallback ("material filter").
+          final tree = WindowSurfaceTree(
+            window: window,
+            includePopups: true,
+            filterQuality: FilterQuality.none,
+            presentationScale: devicePixelRatio,
+          );
+          plane = radius > 0
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: tree,
+                )
+              : tree;
+        } else {
+          plane = WindowPlane.child(
+            radius: radius,
+            backdrop: backdrop,
+            child: WindowSurfaceTree(
+              window: window,
+              includePopups: true,
+              filterQuality: FilterQuality.none,
+              presentationScale: devicePixelRatio,
+            ),
+          );
+        }
         Widget covered = OverflowBox(
           alignment: Alignment.topCenter,
           minWidth: size.width,

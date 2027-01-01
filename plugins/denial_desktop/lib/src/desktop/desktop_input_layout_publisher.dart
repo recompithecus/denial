@@ -12,12 +12,13 @@ import '../features/default_shell/panel_composition.dart';
 import '../state/desktop_window_switcher.dart';
 import '../state/desktop_visibility.dart';
 import '../state/input_deck.dart';
-import '../state/osk_split.dart';
+import '../state/osk_shape.dart';
 import '../state/reference_shell_metrics.dart';
 
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 
+import 'desk_keyboard_swipe.dart';
 import 'desktop_workspace.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_input_surface_index.dart';
@@ -95,7 +96,8 @@ class _DesktopInputLayoutPublisherState
         ),
       ),
     );
-    ref.watch(oskSplitProvider);
+    ref.watch(oskShapeProvider);
+    ref.watch(deskKeyboardSwipeProvider);
     ref.watch(desktopLauncherProvider);
     ref.watch(desktopWindowFrameProvider);
     ref.watch(deskDisplayLayoutProvider);
@@ -210,7 +212,8 @@ class _DesktopInputLayoutPublisherState
               ? 0.0
               : ref.read(referenceShellProvider.notifier).edgePanelProgress,
           shortcuts: shell.oskShortcuts,
-          split: ref.read(oskSplitProvider),
+          shape: ref.read(oskShapeProvider),
+          bar: ref.read(deskKeyboardSwipeProvider).bar,
         ),
         panelSwipes: panelSwipes,
       );
@@ -244,7 +247,8 @@ class _DesktopInputLayoutPublisherState
             progress: source.softwareKeyboard.progress,
             scrollStripVisible: source.softwareKeyboard.visible,
             shortcuts: source.softwareKeyboard.shortcuts,
-            split: source.softwareKeyboard.split,
+            shape: source.softwareKeyboard.shape,
+            bar: source.softwareKeyboard.bar,
           )
         : const <Rect>[];
 
@@ -804,7 +808,8 @@ class _DesktopInputLayoutSource {
     bool visible,
     double progress,
     bool shortcuts,
-    bool split,
+    OskShape shape,
+    double bar,
   })
   softwareKeyboard;
   final ({DesktopPanelSwipe? launcher, DesktopPanelSwipe? dashboard})

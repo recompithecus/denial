@@ -139,6 +139,19 @@ fn prepare_output_persistence(
     .map(Some)
 }
 
+/// How far each output is with its frames.
+fn output_frames(
+    scanouts: &[Scanout],
+    scheduler: &output_scheduler::OutputScheduler,
+    flutter: &flutter_runtime::FlutterRuntime,
+) -> impl Iterator<Item = (OutputId, orientation_sensor::OutputFrames)> {
+    scanouts.iter().map(|scanout| {
+        let output = scanout.output.id;
+        let drawing = !flutter.output_target_available(output);
+        (output, scheduler.output_frames(output, drawing))
+    })
+}
+
 impl Session<'_, '_> {
     pub(super) fn handle_output_confirmation_requests(&mut self) -> bool {
         let Self {
@@ -172,7 +185,7 @@ impl Session<'_, '_> {
                     if let Some(prepared) = pending.prepared_persistence
                         && let Err(error) = prepared.commit()
                     {
-                        *output_configuration = pending.rollback_configuration;
+                        output_configuration.roll_back_to(pending.rollback_configuration);
                         events.output_power_requests.extend(pending.rollback_power);
                         events.resident_geometry_reconfigure_requested = true;
                         events.output_control_dirty = true;
@@ -188,7 +201,7 @@ impl Session<'_, '_> {
                     successful_confirmations.push_back(request);
                 }
                 OutputConfirmationAction::Rollback => {
-                    *output_configuration = pending.rollback_configuration;
+                    output_configuration.roll_back_to(pending.rollback_configuration);
                     events.output_power_requests.extend(pending.rollback_power);
                     events.resident_geometry_reconfigure_requested = true;
                     events.output_control_dirty = true;
@@ -624,6 +637,7 @@ impl Session<'_, '_> {
                     .settings
                     .locked_sensor_rotation()
                     .is_none()
+                && self.events.frontend().surface_locked_rotation().is_none()
             {
                 self.events.wake_orientation.begin(Instant::now());
             }
@@ -636,35 +650,96 @@ impl Session<'_, '_> {
         }
     }
 
+    /// With rotation locked, offers the shell the turn to the way the device
+    /// is held, and moves the lock there when the user takes it. The screen
+    /// turns first, as an automatic turn does: saving the lock and telling
+    /// the shell of it wait until it has turned.
+    pub(super) fn synchronize_rotation_offer(&mut self) -> Result<(), Box<dyn Error>> {
+        if self.events.frontend().surface_locked_rotation().is_some() {
+            self.taken_rotation = None;
+            return self.flutter.publish_rotation_offer(0);
+        }
+        let applied = self.output_configuration.sensor_rotation;
+        let held = self.pending_sensor_rotation;
+        let accepted = self.flutter.take_accepted_rotation_offer();
+        let locked_session = self.events.secure_session_locked();
+        let settings = &mut self.events.frontend_mut().settings;
+        let Some(locked) = settings.locked_sensor_rotation() else {
+            self.taken_rotation = None;
+            return self.flutter.publish_rotation_offer(0);
+        };
+        if let Some(rotation) = self.taken_rotation {
+            if rotation == applied && !self.flutter.output_rotation_animation_active() {
+                self.taken_rotation = None;
+                match settings
+                    .prepare_locked_rotation(rotation)
+                    .and_then(|prepared| settings.commit(prepared))
+                {
+                    Ok(()) => info!(?rotation, "the rotation lock moved to the turn taken"),
+                    Err(error) => warn!(%error, "could not move the rotation lock"),
+                }
+            }
+            return Ok(());
+        }
+        // A lock that moved is applied before anything else is offered.
+        let turns = orientation_sensor::offered_turns(applied, held, locked == applied);
+        // The device may have turned on since the shell drew the button.
+        if accepted == Some(turns) && turns != 0 && !locked_session {
+            self.taken_rotation = Some(held);
+            return self.flutter.publish_rotation_offer(0);
+        }
+        self.flutter.publish_rotation_offer(turns)
+    }
+
+    /// Whether a turn is asked for and can begin now.
+    pub(super) fn pending_turn_begins(&mut self, now: Instant) -> bool {
+        self.pending_turn.begins(
+            now,
+            output_frames(self.scanouts, &self.scheduler, self.flutter),
+        )
+    }
+
     pub(super) fn apply_pending_sensor_orientation(
         &mut self,
         now: Instant,
     ) -> Result<(), Box<dyn Error>> {
         let Self {
             pending_sensor_rotation,
+            taken_rotation,
+            pending_turn,
             output_configuration,
-            active_output_confirmation,
             scanouts,
-            swapchain,
-            topology,
             scheduler,
             frame_scheduler,
-            bypass_tracker,
             flutter,
             events,
             event_loop,
             ..
         } = self;
         let pending_sensor_rotation = *pending_sensor_rotation;
+        let surface_locked = events.frontend().surface_locked_rotation();
         let requested_rotation = orientation_sensor::select_rotation(
             pending_sensor_rotation,
-            events.frontend().settings.locked_sensor_rotation(),
+            surface_locked.or_else(|| {
+                events
+                    .frontend()
+                    .settings
+                    .locked_sensor_rotation()
+                    .map(|locked| taken_rotation.unwrap_or(locked))
+            }),
         );
         let wake_answered = events.wake_orientation.answered();
         if requested_rotation == output_configuration.sensor_rotation {
             if wake_answered {
                 // The wake frame was drawn the way the device is held.
                 events.wake_orientation.end();
+            }
+            if pending_turn.end().is_some() && !flutter.output_rotation_animation_active() {
+                // The device turned back before the turn began.
+                denial_stagecraft::plane_candidates::block(
+                    denial_stagecraft::plane_candidates::Block::Rotation,
+                    false,
+                );
             }
             return Ok(());
         }
@@ -675,39 +750,69 @@ impl Session<'_, '_> {
                 frame_scheduler.mark_output_dirty(output);
             }
             for watch in scheduler.drain_ready_fence_watches() {
-                install_ready_fence_watch(event_loop, watch)?;
+                install_ready_fence_watch(event_loop, events, watch)?;
             }
         }
-        if scheduler.has_pending_scanout_work()
-            || scanouts
+        pending_turn.ask(
+            now,
+            scanouts
                 .iter()
-                .any(|scanout| !flutter.output_target_available(scanout.output.id))
-        {
-            return Ok(());
+                .filter(|scanout| output_topology::orientation_sensor_output(&scanout.output.name))
+                .map(|scanout| scanout.output.id),
+        );
+        denial_stagecraft::plane_candidates::block(
+            denial_stagecraft::plane_candidates::Block::Rotation,
+            true,
+        );
+        if self.pending_turn_begins(now) {
+            return self.begin_turn(requested_rotation, now);
         }
-        scheduler.prepare_reconfiguration(scanouts, events)?;
+        for (output, frames) in output_frames(self.scanouts, &self.scheduler, self.flutter) {
+            if self.pending_turn.composes(now, output, frames)
+                && !self.frame_scheduler.output_dirty(output)
+            {
+                self.frame_scheduler.mark_output_dirty(output);
+                self.bypass_tracker.mark_shell_dirty(output);
+            }
+        }
+        Ok(())
+    }
+
+    /// Turns the outputs that follow the sensor. The render pools stay, so a
+    /// frame another output still has to show is shown as it was drawn.
+    fn begin_turn(
+        &mut self,
+        rotation: OutputTransform,
+        now: Instant,
+    ) -> Result<(), Box<dyn Error>> {
+        let asked = self.pending_turn.end().unwrap_or(now);
+        let waited = now.saturating_duration_since(asked);
+        info!(?rotation, ?waited, "a turn begins");
         apply_automatic_orientation(
-            scanouts,
-            swapchain,
-            topology,
-            output_configuration,
-            requested_rotation,
-            scheduler,
-            events,
-            flutter,
+            self.scanouts,
+            self.swapchain,
+            self.topology,
+            &mut self.output_configuration,
+            rotation,
+            &self.scheduler,
+            &mut self.events,
+            self.flutter,
         )?;
-        if wake_answered {
-            events.wake_orientation.end();
+        if !self.flutter.output_rotation_animation_active() {
+            denial_stagecraft::plane_candidates::block(
+                denial_stagecraft::plane_candidates::Block::Rotation,
+                false,
+            );
         }
-        if let Some(pending) = active_output_confirmation.as_mut() {
-            pending.rollback_configuration.sensor_rotation = requested_rotation;
+        if self.events.wake_orientation.answered() {
+            self.events.wake_orientation.end();
         }
-        events.frontend_mut().settings.current_sensor_rotation =
-            output_configuration.sensor_rotation;
-        scheduler.clear_direct_bypass_baselines();
-        flutter.invalidate_retained_scenes();
-        frame_scheduler.reconfigure(scanouts, now);
-        bypass_tracker.mark_all_shell_dirty();
+        self.events.frontend_mut().settings.current_sensor_rotation =
+            self.output_configuration.sensor_rotation;
+        self.scheduler.clear_direct_bypass_baselines();
+        self.flutter.invalidate_retained_scenes();
+        self.frame_scheduler.reconfigure(self.scanouts, now);
+        self.bypass_tracker.mark_all_shell_dirty();
         Ok(())
     }
 
@@ -717,23 +822,66 @@ impl Session<'_, '_> {
     pub(super) fn apply_pending_lid_position(&mut self) {
         let Self {
             output_configuration,
-            active_output_confirmation,
             events,
             ..
         } = self;
         let Some(closed) = events.lid.take_pending() else {
             return;
         };
-        if closed == output_configuration.lid_closed {
+        if closed == output_configuration.cover.lid_closed {
             return;
         }
-        output_configuration.lid_closed = closed;
-        // A rollback restores the user's configuration, not an older lid position.
-        if let Some(pending) = active_output_confirmation.as_mut() {
-            pending.rollback_configuration.lid_closed = closed;
-        }
+        output_configuration.cover.lid_closed = closed;
         info!(closed, "lid moved");
         events.topology_dirty = true;
+    }
+
+    /// Lets the display policy follow `power.phoneScreenWithMonitor`,
+    /// whoever changed it: the shell, Settings or an edit of the file. As
+    /// for the lid, a topology rescan then lights or turns off the built-in
+    /// panels, and nothing changes without a monitor that shows its frames.
+    pub(super) fn apply_phone_screen_setting(&mut self) {
+        let Self {
+            output_configuration,
+            events,
+            ..
+        } = self;
+        let Some(frontend) = events.wayland.as_ref() else {
+            return;
+        };
+        let monitor_covers = !frontend.settings.phone_screen_with_monitor();
+        if monitor_covers == output_configuration.cover.monitor_covers {
+            return;
+        }
+        output_configuration.cover.monitor_covers = monitor_covers;
+        info!(
+            phone_screen_with_monitor = !monitor_covers,
+            "the phone screen setting beside a monitor changed"
+        );
+        events.topology_dirty = true;
+    }
+
+    /// The plugins and displays of the home the PIN just unlocked, which
+    /// Denial could not read when it started. Later display changes are
+    /// saved in the file these came from.
+    pub(super) fn adopt_unlocked_home(&mut self) {
+        if std::mem::take(&mut self.events.unlocked_plugins_pending)
+            && self.flutter_launcher.read_unlocked_home(self.flutter)
+        {
+            self.events.flutter_reload_requested = true;
+        }
+        // A change that waits for its answer would roll back over them.
+        if self.active_output_confirmation.is_some() {
+            return;
+        }
+        let Some((path, configuration)) = self.events.unlocked_outputs.take() else {
+            return;
+        };
+        info!(path = %path.display(), "using the unlocked home's display configuration");
+        self.output_config = Some(path);
+        self.output_configuration.roll_back_to(configuration);
+        self.events.resident_geometry_reconfigure_requested = true;
+        self.events.output_control_dirty = true;
     }
 
     pub(super) fn expire_output_confirmation(&mut self, now: Instant) {
@@ -752,7 +900,7 @@ impl Session<'_, '_> {
         let pending = active_confirmation
             .take()
             .expect("expired output confirmation exists");
-        *output_configuration = pending.rollback_configuration;
+        output_configuration.roll_back_to(pending.rollback_configuration);
         events.output_power_requests.extend(pending.rollback_power);
         events.resident_geometry_reconfigure_requested = true;
         events.output_control_dirty = true;

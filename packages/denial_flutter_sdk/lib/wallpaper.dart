@@ -2,6 +2,7 @@
 library;
 
 export 'src/theme/wallpaper_accent.dart' show WallpaperAccent;
+export 'src/wallpaper/lock_wallpaper.dart' show LockWallpaper, lockWallpaper;
 export 'src/wallpaper/providers/local_wallpaper_provider.dart'
     show LocalWallpaperProvider;
 export 'src/wallpaper/providers/wallhaven_wallpaper_provider.dart'
@@ -10,11 +11,13 @@ export 'src/wallpaper/state/wallpaper_accent.dart'
     show
         WallpaperAccentController,
         WallpaperAccentExtractor,
-        dominantVibrantColor,
-        extractWallpaperAccent,
+        extractWallpaperAccents,
         shellAccentProvider,
+        vibrantColors,
         wallpaperAccentExtractorProvider,
         wallpaperAccentProvider;
+export 'src/wallpaper/state/wallpaper_accent_store.dart'
+    show WallpaperAccentStore, wallpaperAccentStoreProvider;
 export 'src/wallpaper/state/wallpaper_controller.dart'
     show
         WallpaperController,
@@ -25,6 +28,7 @@ export 'src/wallpaper/state/wallpaper_controller.dart'
         localWallpaperSourceProvider,
         wallhavenWallpaperSourceProvider,
         wallpaperControllerProvider,
+        wallpaperPickerPictureProvider,
         wallpaperSourcesProvider,
         wallpaperStoreProvider;
 export 'src/wallpaper/state/wallpaper_depth.dart'
@@ -35,6 +39,7 @@ export 'src/wallpaper/wallpaper.dart'
         WallpaperCandidate,
         WallpaperHorizontalAlignment,
         WallpaperPage,
+        WallpaperPlace,
         WallpaperQuery,
         WallpaperResource,
         WallpaperResourceKind,
@@ -49,4 +54,7 @@ export 'src/wallpaper/wallpaper_provider.dart'
         WallpaperProvider;
 export 'src/wallpaper/wallpaper_status.dart' show WallpaperStatus;
 export 'src/wallpaper/widgets/wallpaper_image.dart'
-    show wallpaperCandidateImageProvider, wallpaperImageProvider;
+    show
+        wallpaperCandidateImageProvider,
+        wallpaperImageProvider,
+        wallpaperSourceRect;
