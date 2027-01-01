@@ -45,6 +45,11 @@ class _NotificationActivatorState extends State<_NotificationActivator> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onActivate,
         child: DecoratedBox(
+          // An opaque card (the theme's opaque tiers) would hide a ring drawn
+          // under it: there the ring goes over the card.
+          position: ShellTheme.of(context).tokens.states.opaqueTiers
+              ? DecorationPosition.foreground
+              : DecorationPosition.background,
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
             border: _focused
@@ -304,12 +309,16 @@ class _NotificationIconButton extends StatefulWidget {
     required this.icon,
     required this.onPressed,
     this.visualScale = 1,
+    this.tertiary = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final double visualScale;
+
+  /// The third ink, for a cross that should not draw the eye.
+  final bool tertiary;
 
   @override
   State<_NotificationIconButton> createState() =>
@@ -371,7 +380,9 @@ class _NotificationIconButtonState extends State<_NotificationIconButton> {
               size:
                   MobileNotificationMetrics.of(context).dismissIcon *
                   widget.visualScale,
-              color: context.shellColors.textSecondary,
+              color: widget.tertiary
+                  ? context.shellColors.textTertiary
+                  : context.shellColors.textSecondary,
             ),
           ),
         ),

@@ -35,13 +35,22 @@ export 'src/theme/shell_design_tokens.dart' show ShellDesignTokens;
 export 'src/theme/shell_home_tokens.dart'
     show
         ShellDrawerTokens,
+        ShellFolderFill,
         ShellFolderTokens,
         ShellHoldMenuTokens,
         ShellHomeEditorTokens,
         ShellHomeTokens;
-export 'src/theme/shell_lock_tokens.dart' show ShellLockTokens;
+export 'src/theme/shell_lock_tokens.dart'
+    show ShellLockCentredFace, ShellLockGlyphPlacement, ShellLockTokens;
 export 'src/theme/shell_motion_scale.dart' show ShellMotionScale;
-export 'src/theme/shell_notification_tokens.dart' show ShellNotificationTokens;
+export 'src/theme/shell_closing_tokens.dart' show ShellClosingTokens;
+export 'src/theme/shell_notification_tokens.dart'
+    show
+        ShellNotificationActionStyle,
+        ShellNotificationFill,
+        ShellNotificationGrouping,
+        ShellNotificationMeta,
+        ShellNotificationTokens;
 export 'src/theme/shell_radius_scale.dart' show ShellRadiusScale;
 export 'src/theme/shell_press_state.dart' show ShellPressState;
 export 'src/theme/shell_shade_tokens.dart' show ShellShadeTokens;

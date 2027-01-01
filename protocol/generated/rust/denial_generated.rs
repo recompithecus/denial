@@ -2353,13 +2353,14 @@ impl flatbuffers::SimpleToVerifyInSlice for DesktopNotificationUrgency {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_DESKTOP_NOTIFICATION_COMMAND_KIND: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_DESKTOP_NOTIFICATION_COMMAND_KIND: u8 = 2;
+pub const ENUM_MAX_DESKTOP_NOTIFICATION_COMMAND_KIND: u8 = 3;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_DESKTOP_NOTIFICATION_COMMAND_KIND: [DesktopNotificationCommandKind; 3] = [
+pub const ENUM_VALUES_DESKTOP_NOTIFICATION_COMMAND_KIND: [DesktopNotificationCommandKind; 4] = [
   DesktopNotificationCommandKind::Dismiss,
   DesktopNotificationCommandKind::InvokeAction,
   DesktopNotificationCommandKind::InvokeDefault,
+  DesktopNotificationCommandKind::Reply,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -2370,13 +2371,15 @@ impl DesktopNotificationCommandKind {
   pub const Dismiss: Self = Self(0);
   pub const InvokeAction: Self = Self(1);
   pub const InvokeDefault: Self = Self(2);
+  pub const Reply: Self = Self(3);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 2;
+  pub const ENUM_MAX: u8 = 3;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Dismiss,
     Self::InvokeAction,
     Self::InvokeDefault,
+    Self::Reply,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
@@ -2384,6 +2387,7 @@ impl DesktopNotificationCommandKind {
       Self::Dismiss => Some("Dismiss"),
       Self::InvokeAction => Some("InvokeAction"),
       Self::InvokeDefault => Some("InvokeDefault"),
+      Self::Reply => Some("Reply"),
       _ => None,
     }
   }
@@ -13354,6 +13358,7 @@ impl<'a> DesktopNotification<'a> {
   pub const VT_TIME_MS: flatbuffers::VOffsetT = 58;
   pub const VT_MESSAGES: flatbuffers::VOffsetT = 60;
   pub const VT_CLEARABLE: flatbuffers::VOffsetT = 62;
+  pub const VT_ANSWERED: flatbuffers::VOffsetT = 64;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -13366,6 +13371,7 @@ impl<'a> DesktopNotification<'a> {
   ) -> flatbuffers::WIPOffset<DesktopNotification<'bldr>> {
     let mut builder = DesktopNotificationBuilder::new(_fbb);
     builder.add_time_ms(args.time_ms);
+    builder.add_answered(args.answered);
     if let Some(x) = args.messages { builder.add_messages(x); }
     if let Some(x) = args.group_key { builder.add_group_key(x); }
     builder.add_expire_timeout_ms(args.expire_timeout_ms);
@@ -13609,6 +13615,13 @@ impl<'a> DesktopNotification<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<bool>(DesktopNotification::VT_CLEARABLE, Some(true)).unwrap()}
   }
+  #[inline]
+  pub fn answered(&self) -> u32 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u32>(DesktopNotification::VT_ANSWERED, Some(0)).unwrap()}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotification<'_> {
@@ -13648,6 +13661,7 @@ impl flatbuffers::Verifiable for DesktopNotification<'_> {
      .visit_field::<i64>("time_ms", Self::VT_TIME_MS, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<DesktopNotificationMessage>>>>("messages", Self::VT_MESSAGES, false)?
      .visit_field::<bool>("clearable", Self::VT_CLEARABLE, false)?
+     .visit_field::<u32>("answered", Self::VT_ANSWERED, false)?
      .finish();
     Ok(())
   }
@@ -13683,6 +13697,7 @@ pub struct DesktopNotificationArgs<'a> {
     pub time_ms: i64,
     pub messages: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<DesktopNotificationMessage<'a>>>>>,
     pub clearable: bool,
+    pub answered: u32,
 }
 impl<'a> Default for DesktopNotificationArgs<'a> {
   #[inline]
@@ -13718,6 +13733,7 @@ impl<'a> Default for DesktopNotificationArgs<'a> {
       time_ms: 0,
       messages: None,
       clearable: true,
+      answered: 0,
     }
   }
 }
@@ -13848,6 +13864,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationBuilder<'a, 
     self.fbb_.push_slot::<bool>(DesktopNotification::VT_CLEARABLE, clearable, true);
   }
   #[inline]
+  pub fn add_answered(&mut self, answered: u32) {
+    self.fbb_.push_slot::<u32>(DesktopNotification::VT_ANSWERED, answered, 0);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DesktopNotificationBuilder {
@@ -13895,6 +13915,7 @@ impl core::fmt::Debug for DesktopNotification<'_> {
       ds.field("time_ms", &self.time_ms());
       ds.field("messages", &self.messages());
       ds.field("clearable", &self.clearable());
+      ds.field("answered", &self.answered());
       ds.finish()
   }
 }
@@ -14065,6 +14086,7 @@ impl<'a> DesktopNotificationCommand<'a> {
   pub const VT_KIND: flatbuffers::VOffsetT = 4;
   pub const VT_NOTIFICATION_ID: flatbuffers::VOffsetT = 6;
   pub const VT_ACTION_KEY: flatbuffers::VOffsetT = 8;
+  pub const VT_REPLY_TEXT: flatbuffers::VOffsetT = 10;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -14076,6 +14098,7 @@ impl<'a> DesktopNotificationCommand<'a> {
     args: &'args DesktopNotificationCommandArgs<'args>
   ) -> flatbuffers::WIPOffset<DesktopNotificationCommand<'bldr>> {
     let mut builder = DesktopNotificationCommandBuilder::new(_fbb);
+    if let Some(x) = args.reply_text { builder.add_reply_text(x); }
     if let Some(x) = args.action_key { builder.add_action_key(x); }
     builder.add_notification_id(args.notification_id);
     builder.add_kind(args.kind);
@@ -14104,6 +14127,13 @@ impl<'a> DesktopNotificationCommand<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotificationCommand::VT_ACTION_KEY, None)}
   }
+  #[inline]
+  pub fn reply_text(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(DesktopNotificationCommand::VT_REPLY_TEXT, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DesktopNotificationCommand<'_> {
@@ -14116,6 +14146,7 @@ impl flatbuffers::Verifiable for DesktopNotificationCommand<'_> {
      .visit_field::<DesktopNotificationCommandKind>("kind", Self::VT_KIND, false)?
      .visit_field::<u32>("notification_id", Self::VT_NOTIFICATION_ID, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("action_key", Self::VT_ACTION_KEY, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("reply_text", Self::VT_REPLY_TEXT, false)?
      .finish();
     Ok(())
   }
@@ -14124,6 +14155,7 @@ pub struct DesktopNotificationCommandArgs<'a> {
     pub kind: DesktopNotificationCommandKind,
     pub notification_id: u32,
     pub action_key: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub reply_text: Option<flatbuffers::WIPOffset<&'a str>>,
 }
 impl<'a> Default for DesktopNotificationCommandArgs<'a> {
   #[inline]
@@ -14132,6 +14164,7 @@ impl<'a> Default for DesktopNotificationCommandArgs<'a> {
       kind: DesktopNotificationCommandKind::Dismiss,
       notification_id: 0,
       action_key: None,
+      reply_text: None,
     }
   }
 }
@@ -14154,6 +14187,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DesktopNotificationCommandBuild
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotificationCommand::VT_ACTION_KEY, action_key);
   }
   #[inline]
+  pub fn add_reply_text(&mut self, reply_text: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DesktopNotificationCommand::VT_REPLY_TEXT, reply_text);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DesktopNotificationCommandBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DesktopNotificationCommandBuilder {
@@ -14174,6 +14211,7 @@ impl core::fmt::Debug for DesktopNotificationCommand<'_> {
       ds.field("kind", &self.kind());
       ds.field("notification_id", &self.notification_id());
       ds.field("action_key", &self.action_key());
+      ds.field("reply_text", &self.reply_text());
       ds.finish()
   }
 }

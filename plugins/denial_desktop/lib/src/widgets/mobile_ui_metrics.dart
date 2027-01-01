@@ -44,8 +44,16 @@ final class MobileUiMetrics {
 
   /// Standalone notifications keep the panel shape. Inside the shade the
   /// card, its glass and the list's clipping path follow the quick tiles.
+  /// A theme that sets [ShellNotificationTokens.themeCorners] gives every
+  /// one its notification radius instead, undone from the shade's scale so
+  /// it measures the same on screen everywhere.
   static BorderRadius notificationCorners(BuildContext context) {
     final theme = ShellTheme.of(context);
+    if (MobileNotificationMetrics.of(context).themeCorners) {
+      return BorderRadius.circular(
+        MobileUiMetrics.of(context).visual(theme.notificationRadius),
+      );
+    }
     final shade = context
         .dependOnInheritedWidgetOfExactType<ShadeReferenceGeometry>();
     return shade == null
@@ -102,10 +110,30 @@ abstract final class MobileMediaMetrics {
   static const double controlSpacing = 28;
 }
 
+/// The cards under it take [tokens] instead of the theme's notification
+/// tokens.
+class NotificationTokensScope extends InheritedWidget {
+  const NotificationTokensScope({
+    super.key,
+    required this.tokens,
+    required super.child,
+  });
+
+  final ShellNotificationTokens tokens;
+
+  @override
+  bool updateShouldNotify(NotificationTokensScope oldWidget) =>
+      !identical(oldWidget.tokens, tokens);
+}
+
 /// A phone's notification cards, as the theme sets them
-/// ([ShellNotificationTokens]).
+/// ([ShellNotificationTokens]), or as a [NotificationTokensScope] above
+/// them sets them for one place (the lock screen's cards).
 abstract final class MobileNotificationMetrics {
   static ShellNotificationTokens of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<NotificationTokensScope>()
+          ?.tokens ??
       ShellTheme.of(context).tokens.notifications;
 
   // Upstream's constants, kept with upstream's values: the fork's other

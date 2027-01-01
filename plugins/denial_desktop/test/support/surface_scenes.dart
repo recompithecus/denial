@@ -1,8 +1,9 @@
 // The phone's home, lock and notification surfaces as scenes a test can
-// pump under any theme: the app drawer, a folder, the hold menus, the home
-// editor, the lock screen (bare, with notifications, with its PIN stage),
-// the PIN pad, the notification cards and the shade's history. Simon's
-// settings: dark, his accent, roundness 1.2, transparency off.
+// pump under any theme: home with names on, the app drawer, a folder, the
+// hold menus, the home editor, the lock screen (bare, with notifications,
+// with its PIN stage), the PIN pad, the notification cards and the shade's
+// history. Simon's settings: dark, his accent, roundness 1.2, transparency
+// off.
 import 'package:denial_desktop/src/features/default_shell/panel_composition.dart';
 import 'package:denial_desktop/src/launcher/home_drag_controller.dart';
 import 'package:denial_desktop/src/launcher/home_grid_geometry.dart';
@@ -12,6 +13,8 @@ import 'package:denial_desktop/src/launcher/widgets/home_app_drawer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_app_menu_layer.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_drawer_recent.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_folder_panel.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_backdrop.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_grid_page.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_page_editor.dart';
 import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
@@ -25,6 +28,8 @@ import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/settings.dart';
+import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +57,11 @@ class SurfaceProps {
   final interactions = _Interactions();
 }
 
-ShellThemeData surfaceTheme(ShellDesignTokens tokens) => ShellThemeData(
+ShellThemeData surfaceTheme(
+  ShellDesignTokens tokens, {
+  ShellColorScheme colors = ShellColorScheme.dark,
+}) => ShellThemeData(
+  colors: colors,
   accent: const Color(0xffd0bcff),
   cornerRadiusScale: 1.2,
   windowCornerRadiusScale: 0.5,
@@ -62,20 +71,24 @@ ShellThemeData surfaceTheme(ShellDesignTokens tokens) => ShellThemeData(
   tokens: tokens,
 );
 
-/// Pumps [scene] at [size] under the theme [tokens]. [face] is the family
-/// text with none of its own resolves to, as the phone's fallback list
-/// does; null keeps the test font.
+/// Pumps [scene] at [size] under the theme [tokens], dark or in [colors].
+/// [face] is the family text with none of its own resolves to, as the
+/// phone's fallback list does; null keeps the test font. [textScale] and
+/// [locale] set the reader's text size and language.
 Future<void> pumpSurface(
   WidgetTester tester,
   SurfaceScene scene,
   Size size,
   ShellDesignTokens tokens, {
   String? face,
+  ShellColorScheme colors = ShellColorScheme.dark,
+  double textScale = 1,
+  Locale? locale,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final theme = surfaceTheme(tokens);
+  final theme = surfaceTheme(tokens, colors: colors);
   final props = SurfaceProps();
   await tester.pumpWidget(
     ProviderScope(
@@ -90,6 +103,7 @@ Future<void> pumpSurface(
         ...scene.overrides().cast(),
       ],
       child: MaterialApp(
+        locale: locale,
         debugShowCheckedModeBanner: false,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -97,7 +111,13 @@ Future<void> pumpSurface(
         home: ShellTheme(
           data: theme,
           child: MediaQuery(
-            data: MediaQueryData(size: size, disableAnimations: true),
+            data: MediaQueryData(
+              size: size,
+              disableAnimations: true,
+              textScaler: textScale == 1
+                  ? TextScaler.noScaling
+                  : TextScaler.linear(textScale),
+            ),
             child: DefaultTextStyle(
               style: theme.text.base.copyWith(fontFamily: face),
               child: RepaintBoundary(
@@ -131,9 +151,21 @@ final _now = DateTime(2026, 12, 20, 9, 41);
 class _Shell extends ReferenceShellController {
   @override
   ReferenceShellState build() => ReferenceShellState.initial(
-    ShellState(windows: const [], windowSnapshotSequence: 0, locked: false),
+    ShellState(
+      windows: const [],
+      windowSnapshotSequence: 0,
+      locked: ref.watch(_lockedProvider),
+    ),
   );
 }
+
+class _Locked extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void lock() => state = true;
+}
+
+final _lockedProvider = NotifierProvider<_Locked, bool>(_Locked.new);
 
 class _Host implements HomeGridHost {
   @override
@@ -162,14 +194,98 @@ class _Grid extends HomeGridController {
   Future<HomeGridState> build() async => HomeGridState(slots: slots, pages: 1);
 }
 
+/// What a scene asked the notifications to clear or hide, in order:
+/// `dismiss:id`, `history:id`, `group:key` or `hide:id`. A test clears it.
+final surfaceCleared = <String>[];
+
+/// The replies a scene handed to deniald, and whether it can take them. A test
+/// clears it.
+final surfaceReplies = <(int, String)>[];
+bool surfaceTakesReplies = true;
+
 class _Notes extends DesktopNotificationsController {
-  _Notes(this.notes, {this.banners = const []});
+  _Notes(
+    this.notes, {
+    this.preview = NotificationPreviewMode.full,
+    this.banners = const [],
+  });
   final List<DesktopNotification> notes;
+  final NotificationPreviewMode preview;
 
   /// The IDs of those that show as a banner.
   final List<int> banners;
+
+  /// Deniald shows [note], new or once more. It takes the banner when it alerts.
+  void shows(DesktopNotification note) {
+    final others = state.history.where((it) => it.notification.id != note.id);
+    state = state.copyWith(
+      active: {...state.active, note.id: note},
+      history: [
+        DesktopNotificationRecord(notification: note, sequence: 99, unread: true),
+        ...others,
+      ],
+      bannerQueue: [
+        if (note.alert) note.id,
+        ...state.bannerQueue.where((id) => !note.alert || id != note.id),
+      ],
+    );
+  }
+
+  /// Deniald closes one.
+  void closes(int id) => state = state.copyWith(
+    active: {...state.active}..remove(id),
+    history: [
+      ...state.history.where((it) => it.notification.id != id),
+    ],
+    bannerQueue: [...state.bannerQueue.where((other) => other != id)],
+  );
+
+  @override
+  bool invokeAction(int notificationId, String actionKey) {
+    surfaceCleared.add('action:$notificationId:$actionKey');
+    return true;
+  }
+
+  @override
+  bool invokeDefaultAction(int notificationId) {
+    surfaceCleared.add('open:$notificationId');
+    return true;
+  }
+
+  @override
+  bool reply(int notificationId, String text) {
+    if (surfaceTakesReplies) surfaceReplies.add((notificationId, text));
+    return surfaceTakesReplies;
+  }
+
+  @override
+  bool dismiss(int notificationId) {
+    surfaceCleared.add('dismiss:$notificationId');
+    return true;
+  }
+
+  @override
+  bool dismissFromHistory(int notificationId) {
+    surfaceCleared.add('history:$notificationId');
+    return true;
+  }
+
+  @override
+  bool dismissGroupFromHistory(String groupKey) {
+    surfaceCleared.add('group:$groupKey');
+    return true;
+  }
+
+  @override
+  void hideBanner(int notificationId) {
+    surfaceCleared.add('hide:$notificationId');
+    super.hideBanner(notificationId);
+  }
+
   @override
   DesktopNotificationsState build() => DesktopNotificationsState(
+    lockPreview: preview,
+    bannerQueue: banners,
     active: {for (final note in notes) note.id: note},
     history: [
       for (final (index, note) in notes.indexed)
@@ -179,7 +295,6 @@ class _Notes extends DesktopNotificationsController {
           unread: false,
         ),
     ],
-    bannerQueue: banners,
   );
 }
 
@@ -237,6 +352,11 @@ DesktopNotification _note(
   String summary,
   String body, {
   int expireTimeoutMs = 0,
+  String groupKey = '',
+  List<DesktopNotificationAction> actions = const [],
+  int minutesAgo = 0,
+  bool alert = true,
+  int answered = 0,
 }) => DesktopNotification(
   id: id,
   sender: app,
@@ -244,7 +364,7 @@ DesktopNotification _note(
   appIcon: '',
   summary: summary,
   body: body,
-  actions: const [],
+  actions: actions,
   urgency: DesktopNotificationUrgency.normal,
   category: '',
   desktopEntry: '',
@@ -262,7 +382,10 @@ DesktopNotification _note(
   progress: 0,
   hasProgress: false,
   expireTimeoutMs: expireTimeoutMs,
-  timeMs: _now.millisecondsSinceEpoch,
+  alert: alert,
+  answered: answered,
+  groupKey: groupKey,
+  timeMs: _now.subtract(Duration(minutes: minutesAgo)).millisecondsSinceEpoch,
 );
 
 final _messages = _note(1, 'Messages', 'Laure', 'Dinner at 7? I booked it.');
@@ -349,6 +472,55 @@ SurfaceScene _hold({required bool fromDrawer}) => (
   },
 );
 
+/// Home's first page with names on over a wallpaper of two tones (dark at
+/// the top, light at the bottom) under home's own scrim: eight apps in the
+/// top rows, and three apps and a folder in the bottom row.
+Widget _home(Size size, SurfaceProps props) => HomeInteractionScope(
+  interactions: props.interactions,
+  child: Stack(
+    fit: StackFit.expand,
+    children: [
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xff3d4a5c), Color(0xffb9a58c)],
+          ),
+        ),
+      ),
+      const CustomPaint(painter: HomeBackdropPainter()),
+      Padding(
+        padding: const EdgeInsets.only(top: 48, bottom: 72),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final geometry = HomeGridGeometry.forViewport(
+              constraints.biggest,
+              inset: 22,
+            );
+            final columns = geometry.columns;
+            final top = _apps.take(columns * 2).toList();
+            final bottom = [
+              ..._apps.skip(top.length).take(columns - 1),
+              _folder,
+            ];
+            return HomeGridPage(
+              slots: [
+                ...top,
+                for (var i = top.length; i < (geometry.rows - 1) * columns; i++)
+                  null,
+                ...bottom,
+              ],
+              page: 0,
+              geometry: geometry,
+            );
+          },
+        ),
+      ),
+    ],
+  ),
+);
+
 Widget _lock(Size size, SurfaceProps props) =>
     const LockScreenLayer(unlockProgress: kAlwaysDismissedAnimation);
 
@@ -382,6 +554,7 @@ final List<SurfaceScene> surfaceScenes = [
       await tester.pump(const Duration(seconds: 1));
     },
   ),
+  (name: 'home', overrides: _none, build: _home, then: null),
   _hold(fromDrawer: false),
   _hold(fromDrawer: true),
   (
@@ -493,3 +666,262 @@ final List<SurfaceScene> surfaceScenes = [
     then: null,
   ),
 ];
+
+/// The lock screen with its notifications, its clock in [style].
+SurfaceScene lockNotesScene(LockClockStyle style) => (
+  name: 'lock-notes-${style.name}',
+  overrides: () => [
+    ..._locked(notes: true),
+    shellSettingsProvider.overrideWith(() => _LockSettings(style)),
+  ],
+  build: _lock,
+  then: null,
+);
+
+class _LockSettings extends ShellSettingsController {
+  _LockSettings(this.style);
+  final LockClockStyle style;
+  @override
+  ShellSettings build() =>
+      ShellSettings(lockScreen: ShellLockScreenSettings(clockStyle: style));
+}
+
+/// The shade's history and the lock screen with one app's four
+/// notifications and two single ones: a theme that groups per app draws a
+/// group with its row limit and the rest counted. Not in [surfaceScenes]:
+/// Denial's goldens draw the single cards only.
+final List<SurfaceScene> notificationGroupScenes = [
+  (
+    name: 'history-grouped',
+    overrides: _lockedChat,
+    build: (size, props) => const Padding(
+      padding: EdgeInsets.only(top: 120),
+      child: MobileNotificationHistory(
+        progress: kAlwaysCompleteAnimation,
+        closed: false,
+      ),
+    ),
+    then: null,
+  ),
+  (name: 'lock-grouped', overrides: _lockedChat, build: _lock, then: null),
+];
+
+const _replies = [
+  DesktopNotificationAction(key: 'reply', label: 'Reply'),
+  DesktopNotificationAction(key: 'read', label: 'Mark as read'),
+];
+
+DesktopNotification _laure(int id, String body, int minutesAgo) => _note(
+  id,
+  'Messages',
+  'Laure',
+  body,
+  groupKey: 'Messages',
+  actions: _replies,
+  minutesAgo: minutesAgo,
+);
+
+/// One app that sent four, newest first, and two apps that sent one each:
+/// a group with its row limit and a line for the rest, and groups of one.
+final _chat = [
+  _laure(11, 'Running ten minutes late, start without me', 0),
+  _laure(12, 'Table by the window, the one with the plant', 1),
+  _laure(13, 'Ordered you a flat white', 3),
+  _laure(14, 'Are we still on for 11?', 9),
+  _note(
+    15,
+    'Terminal',
+    'Build finished on aka',
+    'denial integration: 3,412 tests passed, 0 failed. The goldens match.',
+    minutesAgo: 4,
+  ),
+  _mail,
+];
+
+/// Locked, with [_chat] in the history.
+List<Object> _lockedChat() => [
+  authenticationProvider.overrideWith(_Auth.new),
+  desktopNotificationsProvider.overrideWith(() => _Notes(_chat)),
+];
+
+/// The lock screen with the first [count] of the grouped scenes'
+/// notifications: one is a single card that fits.
+SurfaceScene lockChatScene(int count) => (
+  name: 'lock-chat-$count',
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(
+      () => _Notes(_chat.take(count).toList()),
+    ),
+  ],
+  build: _lock,
+  then: null,
+);
+
+/// The shade's history with [notes], unlocked.
+SurfaceScene historyOfScene(String name, List<DesktopNotification> notes) => (
+  name: name,
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(() => _Notes(notes)),
+  ],
+  build: (size, props) => const Padding(
+    padding: EdgeInsets.only(top: 120),
+    child: MobileNotificationHistory(
+      progress: kAlwaysCompleteAnimation,
+      closed: false,
+    ),
+  ),
+  then: null,
+);
+
+/// The lock screen with [notes], their content shown or [hidden].
+SurfaceScene lockOfScene(
+  String name,
+  List<DesktopNotification> notes, {
+  bool hidden = false,
+}) => (
+  name: name,
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(
+      () => _Notes(
+        notes,
+        preview: hidden
+            ? NotificationPreviewMode.hidden
+            : NotificationPreviewMode.full,
+      ),
+    ),
+  ],
+  build: _lock,
+  then: null,
+);
+
+/// A note from [app] with [actions], [minutesAgo] old; one that [opens]
+/// its app has a default action.
+DesktopNotification surfaceNote(
+  int id,
+  String app,
+  String summary,
+  String body, {
+  List<String> actions = const [],
+  int minutesAgo = 0,
+  bool opens = false,
+}) => _note(
+  id,
+  app,
+  summary,
+  body,
+  actions: [
+    if (opens) const DesktopNotificationAction(key: 'default', label: ''),
+    for (final (index, label) in actions.indexed)
+      DesktopNotificationAction(key: 'a$index', label: label),
+  ],
+  minutesAgo: minutesAgo,
+);
+
+/// A chat that he can answer on its card.
+DesktopNotification surfaceChatNote(
+  int id,
+  String summary,
+  String body, {
+  bool alert = true,
+  int answered = 0,
+}) => _note(
+  id,
+  'Messages',
+  summary,
+  body,
+  expireTimeoutMs: -1,
+  groupKey: summary,
+  alert: alert,
+  answered: answered,
+  actions: const [
+    DesktopNotificationAction(
+      key: DesktopNotificationAction.replyKey,
+      label: 'Reply',
+    ),
+    DesktopNotificationAction(key: 'done', label: 'Done'),
+  ],
+);
+
+/// The shell's own banner, with nothing on it before [surfaceShows].
+SurfaceScene get bannerLayer => (
+  name: 'banner-layer',
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(() => _Notes(const [])),
+  ],
+  build: (size, props) => const NotificationBannerLayer(mobile: true),
+  then: null,
+);
+
+_Notes _notesOf(WidgetTester tester) =>
+    ProviderScope.containerOf(
+          tester.element(find.byKey(surfaceBoard)),
+        ).read(desktopNotificationsProvider.notifier)
+        as _Notes;
+
+/// Deniald shows [note] in the scene on screen.
+Future<void> surfaceShows(WidgetTester tester, DesktopNotification note) async {
+  _notesOf(tester).shows(note);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// The keyboard stands [extent] pixels up in the scene on screen.
+Future<void> surfaceKeyboard(WidgetTester tester, double extent) async {
+  ProviderScope.containerOf(
+    tester.element(find.byKey(surfaceBoard)),
+  ).read(referenceShellProvider.notifier).reportEdgePanelExtent(extent);
+  await tester.pump();
+  await tester.pump();
+}
+
+/// The session of the scene on screen locks.
+Future<void> surfaceLocks(WidgetTester tester) async {
+  ProviderScope.containerOf(
+    tester.element(find.byKey(surfaceBoard)),
+  ).read(_lockedProvider.notifier).lock();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// Deniald closes [id] in the scene on screen.
+Future<void> surfaceCloses(WidgetTester tester, int id) async {
+  _notesOf(tester).closes(id);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// One notification from each of [apps] apps, the first the newest.
+List<DesktopNotification> surfaceApps(int apps) => [
+  for (var i = 0; i < apps; i++)
+    surfaceNote(
+      100 + i,
+      'App $i',
+      'Note from app $i',
+      'Body $i',
+      minutesAgo: i,
+    ),
+];
+
+/// The grouped scenes' notifications: one app's four and two single ones.
+List<DesktopNotification> get surfaceChat => _chat;
+
+/// A banner wired as the shell wires it: "Hide" and the swipe up hide it,
+/// a swipe aside clears it.
+SurfaceScene get bannerOfScene => (
+  name: 'banner-wired',
+  overrides: () => [
+    authenticationProvider.overrideWith(_Auth.new),
+    desktopNotificationsProvider.overrideWith(
+      () => _Notes([_popup, _mail], banners: [_popup.id]),
+    ),
+  ],
+  build: (size, props) => const NotificationBannerLayer(mobile: true),
+  then: (tester, size, props) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  },
+);

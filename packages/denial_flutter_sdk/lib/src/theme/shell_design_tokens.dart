@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'shell_accent_rule.dart';
+import 'shell_closing_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
@@ -29,6 +30,7 @@ class ShellDesignTokens {
     this.motion = ShellMotionScale.denial,
     this.shade = ShellShadeTokens.denial,
     this.accent = ShellAccentRule.denial,
+    this.closing = ShellClosingTokens.denial,
     this.home = ShellHomeTokens.denial,
     this.lock = ShellLockTokens.denial,
     this.notifications = ShellNotificationTokens.denial,
@@ -55,6 +57,9 @@ class ShellDesignTokens {
 
   /// How the user's chosen colour becomes the accent.
   final ShellAccentRule accent;
+
+  /// How notifications clear and dialogs close: crosses or words.
+  final ShellClosingTokens closing;
 
   /// Home on a phone: names under icons, the drawer, folders, the hold
   /// menu and the home editor.

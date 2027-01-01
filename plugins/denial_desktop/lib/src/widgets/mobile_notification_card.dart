@@ -20,7 +20,10 @@ class MobileNotificationCard extends StatefulWidget {
     this.sliding,
     this.onDefaultAction,
     this.onAction,
+    this.onDismiss,
     this.fade,
+    this.floating = false,
+    this.onHide,
   });
 
   final DesktopNotification notification;
@@ -51,6 +54,17 @@ class MobileNotificationCard extends StatefulWidget {
 
   final VoidCallback? onDefaultAction;
   final ValueChanged<String>? onAction;
+
+  /// The cross in the card's corner, when the theme draws one
+  /// ([ShellNotificationTokens.dismissButton]), or its "Clear" where the
+  /// theme closes with words; it swipes away either way.
+  final VoidCallback? onDismiss;
+
+  /// A banner's "Hide", where the theme closes with words.
+  final VoidCallback? onHide;
+
+  /// A banner over an app: [NotificationCard.floating].
+  final bool floating;
 
   /// The card's own fade, glass included: [NotificationCard.fade].
   final Animation<double>? fade;
@@ -107,6 +121,12 @@ class _MobileNotificationCardState extends State<MobileNotificationCard>
     super.dispose();
   }
 
+  /// Whether the card draws a way to clear it: a cross or a word. A group's
+  /// card has the word only.
+  bool _closes(BuildContext context, bool standsForGroup) =>
+      context.shellTokens.closing.words ||
+      !standsForGroup && MobileNotificationMetrics.of(context).dismissButton;
+
   @override
   Widget build(BuildContext context) {
     final notification = widget.notification;
@@ -135,6 +155,9 @@ class _MobileNotificationCardState extends State<MobileNotificationCard>
           ? NotificationLook.details
           : NotificationLook.card,
       opening: opening,
+      onDismiss: _closes(context, standsForGroup) ? widget.onDismiss : null,
+      onHide: context.shellTokens.closing.words ? widget.onHide : null,
+      floating: widget.floating,
       previewMode: widget.previewMode,
       fade: widget.fade,
       group: widget.group,
@@ -212,13 +235,17 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onPressed,
           child: SizedBox.square(
-            dimension: metrics.visual(MobileNotificationMetrics.of(context).detailsExtent),
+            dimension: metrics.visual(
+              MobileNotificationMetrics.of(context).detailsExtent,
+            ),
             child: RotationTransition(
               turns: (progress ?? kAlwaysDismissedAnimation).drive(_halfTurn),
               child: Icon(
                 Icons.expand_more_rounded,
                 color: context.shellColors.textSecondary,
-                size: metrics.visual(MobileNotificationMetrics.of(context).detailsIcon),
+                size: metrics.visual(
+                  MobileNotificationMetrics.of(context).detailsIcon,
+                ),
               ),
             ),
           ),
