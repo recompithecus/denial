@@ -7,6 +7,7 @@ class _LiquidBarPainter extends CustomPainter {
     required this.radius,
     required this.icon,
     required this.iconSize,
+    required this.iconInset,
     required this.textDirection,
     this.belowIcon,
     this.steps,
@@ -18,6 +19,7 @@ class _LiquidBarPainter extends CustomPainter {
   final double radius;
   final IconData icon;
   final double iconSize;
+  final double iconInset;
   final TextDirection textDirection;
 
   /// The icon below the bar's stop, in place of [icon].
@@ -53,10 +55,7 @@ class _LiquidBarPainter extends CustomPainter {
     // The glyph, the stop's notches and, under the finger, the number: in
     // ink over the track and in the fill's ink where the liquid covers them.
     final grabbed = motion.grabbed.clamp(0.0, 1.0);
-    final iconCentre = Offset(
-      size.width / 2,
-      size.height - math.max(22.0, 5 + iconSize / 2),
-    );
+    final iconCentre = Offset(size.width / 2, size.height - iconInset);
     final number = readout?.call(level) ?? '${(level * 100).round()}';
     final numberCentre = Offset(size.width / 2, 22);
 
@@ -351,8 +350,9 @@ class _LiquidBarPainter extends CustomPainter {
       oldDelegate.radius != radius ||
       oldDelegate.icon != icon ||
       oldDelegate.belowIcon != belowIcon ||
-      oldDelegate.steps?.count != steps?.count ||
+      oldDelegate.steps != steps ||
       oldDelegate.readout != readout ||
       oldDelegate.iconSize != iconSize ||
+      oldDelegate.iconInset != iconInset ||
       oldDelegate.textDirection != textDirection;
 }

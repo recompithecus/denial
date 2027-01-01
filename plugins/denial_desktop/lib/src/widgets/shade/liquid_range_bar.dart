@@ -78,6 +78,14 @@ class LiquidRangeBar extends StatefulWidget {
   final LiquidBarSteps? steps;
   final LiquidBarDetent? detent;
 
+  /// The size of the icon at [iconScale].
+  static double iconSize(double iconScale) => 24 * iconScale;
+
+  /// How far above the bar's bottom the icon's centre is at [iconScale]: the
+  /// line that the icons of all bars share.
+  static double iconInset(double iconScale) =>
+      math.max(22.0, 5 + iconSize(iconScale) / 2);
+
   @override
   State<LiquidRangeBar> createState() => _LiquidRangeBarState();
 }
@@ -314,7 +322,10 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
                             belowIcon: widget.detent?.belowIcon,
                             readout: widget.readout,
                             steps: widget.steps,
-                            iconSize: 24 * widget.iconScale,
+                            iconSize: LiquidRangeBar.iconSize(widget.iconScale),
+                            iconInset: LiquidRangeBar.iconInset(
+                              widget.iconScale,
+                            ),
                             textDirection: Directionality.of(context),
                           ),
                         ),
