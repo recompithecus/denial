@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/default_shell/panel_composition.dart';
 import 'desktop_app_menu.dart';
+import 'desktop_app_menu_extras.dart';
 import 'desktop_application_launcher.dart';
 import 'desktop_dashboard.dart';
 import 'desktop_panel_edges.dart';
@@ -71,8 +72,16 @@ class _DesktopPanelOverlayState extends ConsumerState<DesktopPanelOverlay> {
   bool _dashboardActive = false;
   final _appMenu = GlobalKey<DesktopAppMenuState>();
 
-  void _showAppMenu(DesktopApp app, Offset position) =>
-      _appMenu.currentState?.open(app, position);
+  late final _appMenuExtras = DesktopAppMenuExtras(
+    ref,
+    onLeave: () => widget.onDismissPanel(),
+  );
+
+  Future<void> _showAppMenu(DesktopApp app, Offset position) async {
+    if (!await _appMenuExtras.load(app) || !mounted) return;
+    if (!ref.read(desktopWorkspaceProvider).launcherOpen) return;
+    await _appMenu.currentState?.open(app, position);
+  }
 
   /// An app's menu reaches past the launcher, which stays open under it.
   void _schedulePanelClose() {
@@ -303,6 +312,7 @@ class _DesktopPanelOverlayState extends ConsumerState<DesktopPanelOverlay> {
               onLaunchAction: widget.onLaunchAppAction,
               onOpenAppInfo: widget.onOpenAppInfo,
               onClosed: _handleAppMenuClosed,
+              extraRows: _appMenuExtras.rows,
             ),
           ),
       ],

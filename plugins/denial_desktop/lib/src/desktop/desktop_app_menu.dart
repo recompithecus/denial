@@ -15,6 +15,7 @@ class DesktopAppMenu extends StatefulWidget {
     required this.onLaunchAction,
     required this.onOpenAppInfo,
     required this.onClosed,
+    this.extraRows,
   });
 
   final void Function(DesktopApp app, DesktopAppAction action) onLaunchAction;
@@ -22,6 +23,9 @@ class DesktopAppMenu extends StatefulWidget {
 
   /// The menu has closed, before the chosen row runs.
   final VoidCallback onClosed;
+
+  /// More rows for an app, after App info.
+  final List<Widget> Function(DesktopApp app)? extraRows;
 
   @override
   State<DesktopAppMenu> createState() => DesktopAppMenuState();
@@ -89,6 +93,7 @@ class DesktopAppMenuState extends State<DesktopAppMenu> {
                       context.l10n.homeAppMenuAppInfo,
                       () => widget.onOpenAppInfo(app),
                     ),
+                    ...?widget.extraRows?.call(app),
                   ],
                 ],
                 child: const SizedBox.shrink(),
