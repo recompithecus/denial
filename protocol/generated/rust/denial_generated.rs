@@ -1015,10 +1015,10 @@ impl flatbuffers::SimpleToVerifyInSlice for WindowActionKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_SHELL_ACTION_KIND: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_SHELL_ACTION_KIND: u8 = 21;
+pub const ENUM_MAX_SHELL_ACTION_KIND: u8 = 23;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 22] = [
+pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 24] = [
   ShellActionKind::Applications,
   ShellActionKind::Overview,
   ShellActionKind::WindowSwitcherNext,
@@ -1039,6 +1039,8 @@ pub const ENUM_VALUES_SHELL_ACTION_KIND: [ShellActionKind; 22] = [
   ShellActionKind::FocusDown,
   ShellActionKind::ScreenshotCaptured,
   ShellActionKind::LockScreenEditor,
+  ShellActionKind::OpenOverview,
+  ShellActionKind::CloseOverview,
   ShellActionKind::ScreenshotPending,
   ShellActionKind::ScreenshotSaved,
 ];
@@ -1068,11 +1070,13 @@ impl ShellActionKind {
   pub const FocusDown: Self = Self(17);
   pub const ScreenshotCaptured: Self = Self(18);
   pub const LockScreenEditor: Self = Self(19);
-  pub const ScreenshotPending: Self = Self(20);
-  pub const ScreenshotSaved: Self = Self(21);
+  pub const OpenOverview: Self = Self(20);
+  pub const CloseOverview: Self = Self(21);
+  pub const ScreenshotPending: Self = Self(22);
+  pub const ScreenshotSaved: Self = Self(23);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 21;
+  pub const ENUM_MAX: u8 = 23;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Applications,
     Self::Overview,
@@ -1094,6 +1098,8 @@ impl ShellActionKind {
     Self::FocusDown,
     Self::ScreenshotCaptured,
     Self::LockScreenEditor,
+    Self::OpenOverview,
+    Self::CloseOverview,
     Self::ScreenshotPending,
     Self::ScreenshotSaved,
   ];
@@ -1120,6 +1126,8 @@ impl ShellActionKind {
       Self::FocusDown => Some("FocusDown"),
       Self::ScreenshotCaptured => Some("ScreenshotCaptured"),
       Self::LockScreenEditor => Some("LockScreenEditor"),
+      Self::OpenOverview => Some("OpenOverview"),
+      Self::CloseOverview => Some("CloseOverview"),
       Self::ScreenshotPending => Some("ScreenshotPending"),
       Self::ScreenshotSaved => Some("ScreenshotSaved"),
       _ => None,
@@ -1523,13 +1531,13 @@ impl flatbuffers::SimpleToVerifyInSlice for SettingsResponseKind {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_SHORTCUT_ACTION_KIND: u8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-pub const ENUM_MAX_SHORTCUT_ACTION_KIND: u8 = 64;
+pub const ENUM_MAX_SHORTCUT_ACTION_KIND: u8 = 66;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_SHORTCUT_ACTION_KIND: [ShortcutActionKind; 65] = [
+pub const ENUM_VALUES_SHORTCUT_ACTION_KIND: [ShortcutActionKind; 67] = [
   ShortcutActionKind::Shutdown,
   ShortcutActionKind::OpenApplications,
-  ShortcutActionKind::OpenOverview,
+  ShortcutActionKind::ToggleOverview,
   ShortcutActionKind::ToggleVerticalMaximize,
   ShortcutActionKind::WindowSwitcher,
   ShortcutActionKind::OpenClipboard,
@@ -1592,6 +1600,8 @@ pub const ENUM_VALUES_SHORTCUT_ACTION_KIND: [ShortcutActionKind; 65] = [
   ShortcutActionKind::FocusPreviousMonitor,
   ShortcutActionKind::ScrollLayoutUp,
   ShortcutActionKind::ScrollLayoutDown,
+  ShortcutActionKind::OpenOverview,
+  ShortcutActionKind::CloseOverview,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1601,7 +1611,7 @@ pub struct ShortcutActionKind(pub u8);
 impl ShortcutActionKind {
   pub const Shutdown: Self = Self(0);
   pub const OpenApplications: Self = Self(1);
-  pub const OpenOverview: Self = Self(2);
+  pub const ToggleOverview: Self = Self(2);
   pub const ToggleVerticalMaximize: Self = Self(3);
   pub const WindowSwitcher: Self = Self(4);
   pub const OpenClipboard: Self = Self(5);
@@ -1664,13 +1674,15 @@ impl ShortcutActionKind {
   pub const FocusPreviousMonitor: Self = Self(62);
   pub const ScrollLayoutUp: Self = Self(63);
   pub const ScrollLayoutDown: Self = Self(64);
+  pub const OpenOverview: Self = Self(65);
+  pub const CloseOverview: Self = Self(66);
 
   pub const ENUM_MIN: u8 = 0;
-  pub const ENUM_MAX: u8 = 64;
+  pub const ENUM_MAX: u8 = 66;
   pub const ENUM_VALUES: &'static [Self] = &[
     Self::Shutdown,
     Self::OpenApplications,
-    Self::OpenOverview,
+    Self::ToggleOverview,
     Self::ToggleVerticalMaximize,
     Self::WindowSwitcher,
     Self::OpenClipboard,
@@ -1733,13 +1745,15 @@ impl ShortcutActionKind {
     Self::FocusPreviousMonitor,
     Self::ScrollLayoutUp,
     Self::ScrollLayoutDown,
+    Self::OpenOverview,
+    Self::CloseOverview,
   ];
   /// Returns the variant's name or "" if unknown.
   pub fn variant_name(self) -> Option<&'static str> {
     match self {
       Self::Shutdown => Some("Shutdown"),
       Self::OpenApplications => Some("OpenApplications"),
-      Self::OpenOverview => Some("OpenOverview"),
+      Self::ToggleOverview => Some("ToggleOverview"),
       Self::ToggleVerticalMaximize => Some("ToggleVerticalMaximize"),
       Self::WindowSwitcher => Some("WindowSwitcher"),
       Self::OpenClipboard => Some("OpenClipboard"),
@@ -1802,6 +1816,8 @@ impl ShortcutActionKind {
       Self::FocusPreviousMonitor => Some("FocusPreviousMonitor"),
       Self::ScrollLayoutUp => Some("ScrollLayoutUp"),
       Self::ScrollLayoutDown => Some("ScrollLayoutDown"),
+      Self::OpenOverview => Some("OpenOverview"),
+      Self::CloseOverview => Some("CloseOverview"),
       _ => None,
     }
   }
