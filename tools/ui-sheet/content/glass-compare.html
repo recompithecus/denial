@@ -1,0 +1,16 @@
+<p class="lede">Upstream's guide covers Flutter apps on the SDK's materials; its own header sends native apps to MOBILE_APP_MATERIALS.md. Where it speaks to the same things, this is how it lines up with the design language.</p>
+<div class="scroll-x"><table class="compare">
+<thead><tr><th>Topic</th><th>Glass guide</th><th>Design language</th><th></th></tr></thead>
+<tbody>
+<tr><th>Reading surfaces</th><td>Lists, forms and long reading stay opaque</td><td>Every surface in flow is opaque; tone separates</td><td>agree</td></tr>
+<tr><th>Your choices</th><td>Keep the user's accent, font and light or dark</td><td>The user's layer sits over any theme and is never reset</td><td>agree</td></tr>
+<tr><th>Nested corners</th><td>Derived from the container: R − inset, at least 4</td><td>Derived from one base: max(R − inset, 0.55 R)</td><td>agree on deriving; differ on the floor</td></tr>
+<tr><th>Menus</th><td>Anchored to the control that opened them, opaque</td><td>Opened at the row, on the floating panel</td><td>agree</td></tr>
+<tr><th>Decoration</th><td>No stock imagery or gradients to show off blur</td><td>No effects; one focal point</td><td>agree</td></tr>
+<tr><th>Glass</th><td>Navigation and commands float on glass</td><td>Glass off; tiers are opaque</td><td>differ</td></tr>
+<tr><th>Neutrals</th><td>Warm charcoal, canvas #22211F</td><td>The shell's cool family, ground #14171d</td><td>differ</td></tr>
+<tr><th>Accent</th><td>For actions, selection and status; accent borders and checks on a picked option</td><td>Only a state that is on, and the one Undo; never selection</td><td>differ</td></tr>
+<tr><th>Floating edge</th><td>0.75 lp edge, foreground 12 %; shadow 0.18, blur 24, y 6</td><td>1 lp hairline at 24 %; shadow 0.42, blur 34, y 10</td><td>differ</td></tr>
+<tr><th>Type</th><td>No scale or weights given</td><td>Five sizes, weights 400 and 500</td><td>only the design language says</td></tr>
+</tbody>
+</table></div>
