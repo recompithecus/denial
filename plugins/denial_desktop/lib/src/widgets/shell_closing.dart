@@ -40,6 +40,8 @@ class ShellClosingWord extends StatelessWidget {
     final extent = tokens.minExtent * scale;
     final colors = context.shellColors;
     return Semantics(
+      // A node of its own, also in a card that does nothing itself.
+      container: true,
       button: true,
       label: text,
       hint: hint,

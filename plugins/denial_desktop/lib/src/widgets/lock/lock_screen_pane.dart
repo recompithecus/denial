@@ -100,9 +100,21 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
   /// where it was.
   Rect? _revealedDock;
 
+  /// The SIM the keypad is for, kept while the keypad fades out.
+  MobileSimLock? _revealedSim;
+
   /// What deniald last heard: the reader answers only on the fingerprint
   /// face. Null until this pane has said it, and again after a new lock.
   bool? _fingerprintOffered;
+
+  /// Shared across lock notification cards and corner shortcuts so all mobile
+  /// lock glass reuses one frost capture instead of splitting the pass twice.
+  final BackdropKey _lockBackdropKey = BackdropKey();
+
+  /// Whether the panel shows the always-on picture or is fading to it. No
+  /// credential shows then: one that is due, as a SIM's PIN is until it is
+  /// typed or deferred, comes up as the screen wakes.
+  late bool _ambientOn = widget.ambient.status.isForwardOrCompleted;
 
   /// The opacity of everything the always-on picture leaves out.
   late Animation<double> _ambientHidden = _resolveAmbientHidden(widget.ambient);
@@ -125,14 +137,18 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     if (oldWidget.ambient != widget.ambient) {
       oldWidget.ambient.removeStatusListener(_ambientStatusChanged);
       widget.ambient.addStatusListener(_ambientStatusChanged);
+      _ambientOn = widget.ambient.status.isForwardOrCompleted;
       _ambientHidden = _resolveAmbientHidden(widget.ambient);
     }
   }
 
   /// The always-on picture shows the face at home: an open PIN pad or
-  /// password panel closes as it starts, and scrolled cards go back once they
-  /// have faded out.
+  /// password panel closes as it starts, a SIM's keypad steps aside until the
+  /// screen wakes, and scrolled cards go back once they have faded out.
   void _ambientStatusChanged(AnimationStatus status) {
+    if (status.isForwardOrCompleted != _ambientOn) {
+      setState(() => _ambientOn = status.isForwardOrCompleted);
+    }
     if (status == AnimationStatus.forward && _authenticationVisible) {
       _cancelAuthentication();
     }
@@ -262,13 +278,27 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         }
         _beginIfIdle(next);
       });
+      // A call swiped aside leaves for the PIN as the face does. The desk
+      // beside a phone keeps its window over it.
+      ref.listen<bool>(overLockAsideProvider, (_, aside) {
+        if (aside && ShellPart.of(context) != ShellPart.desk) {
+          _showAuthentication();
+        }
+      });
     }
     // A pending SIM PIN comes first and needs no swipe.
-    final simPending =
-        widget.authenticationEnabled && ref.watch(simPinPendingProvider);
+    final simLock = widget.authenticationEnabled
+        ? ref.watch(pendingSimLockProvider)
+        : null;
+    final simPending = simLock != null;
+    if (simPending) _revealedSim = simLock;
     if (widget.authenticationEnabled) {
       ref.listen<bool>(simPinPendingProvider, (_, pending) {
-        if (pending) _cancelAuthentication();
+        if (pending) {
+          _cancelAuthentication();
+        } else {
+          ref.read(overLockAsideProvider.notifier).bringBack();
+        }
       });
     }
     final pinMode = widget.authenticationEnabled && _pinMode(authentication);
@@ -284,11 +314,12 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     final docked = padReserved && _authenticationVisible;
     // Mobile follows the user: a cancelled attempt that deniald has not
     // closed yet must not hold the keypad up or block the next swipe.
-    final credentialShown =
+    final credentialDue =
         simPending ||
         (!widget.desktop &&
             widget.authenticationEnabled &&
             _authenticationVisible);
+    final credentialShown = credentialDue && !_ambientOn;
     if (credentialShown) {
       _revealed = simPending
           ? _LockCredential.sim
@@ -302,14 +333,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     );
     if (widget.authenticationEnabled) {
       // Beside a docked pad the finger works until a PIN attempt starts.
-      // Under the camera shown over the lock screen a reader in the panel
-      // rests too: its mark would cover the shutter, and take its touches.
-      final cameraOver =
-          authentication.fingerprintSensor != null &&
-          ref.watch(lockCameraWindowProvider.select((it) => it != null));
-      _syncFingerprintOffer(
-        !cameraOver && (docked ? !authentication.busy : !credentialShown),
-      );
+      _syncFingerprintOffer(docked ? !authentication.busy : !credentialDue);
     }
     final lockSettings = ref.watch(
       shellSettingsProvider.select((settings) => settings.lockScreen),
@@ -338,6 +362,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
     }
 
     final look = context.shellTokens.lock;
+    final statusRow = _LockStatusIcons.place(context, ref);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -345,7 +370,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         final text =
             widget.desktop || (look.centredFace == null && !look.dateFromRole)
             ? null
-            : _FaceText.of(context, look);
+            : _FaceText.of(context, look, statusRow);
         final face = _MobileFace.of(
           size,
           lockSettings,
@@ -358,7 +383,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
         // and a double tap turns the screen off, as on home.
         // The face can be caught again while it is still sliding home.
         final allowsSwipe =
-            widget.authenticationEnabled && !widget.desktop && !credentialShown;
+            widget.authenticationEnabled && !widget.desktop && !credentialDue;
         final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
         // The time and the date leave with the rest when the always-on
         // picture keeps only the fingerprint mark.
@@ -469,21 +494,6 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   opacity: _ambientHidden,
                   child: _LiveLockStatusIcons(desktop: widget.desktop),
                 ),
-              // The swipe pill stays put and fades as the face moves away.
-              // The shell draws the fingerprint mark (FingerprintMark).
-              if (!widget.desktop &&
-                  widget.authenticationEnabled &&
-                  !docked &&
-                  !swipePillHidden) ...[
-                _AmbientHidden(
-                  opacity: _ambientHidden,
-                  child: _LockSwipePill(
-                    face: _face,
-                    fadeDistance: _dragDistance(size.height) * _unlockThreshold,
-                    area: face.area,
-                  ),
-                ),
-              ],
               CompositedTranslation(
                 translation: _face,
                 devicePixelRatio: devicePixelRatio,
@@ -519,26 +529,41 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       ),
                     ],
                     if (!widget.desktop && widget.authenticationEnabled) ...[
-                      // The cards fade their glass and content apart: in a
-                      // snapshot their blur would have nothing behind it.
-                      _LockNotifications(
-                        face: face,
-                        scroll: _cards,
-                        fade: _ambientHidden,
-                        onOpen: _openAfterUnlock,
-                      ),
-                      // Their glass fades by itself, as the cards' does.
-                      _LockShortcuts(
-                        area: face.area,
-                        fade: _ambientHidden,
-                        onOpenApp: (entry) =>
-                            _openAfterUnlock(lockOpenAppKey(entry)),
+                      WindowBackdropMotion(
+                        motion: _face,
+                        child: BackdropGroup(
+                          backdropKey: _lockBackdropKey,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // The cards fade their glass and content apart: in
+                              // a snapshot their blur would have nothing behind
+                              // it.
+                              _LockNotifications(
+                                face: face,
+                                scroll: _cards,
+                                fade: _ambientHidden,
+                                onOpen: _openAfterUnlock,
+                              ),
+                              // Their glass fades by itself, as the cards' does.
+                              _LockShortcuts(
+                                area: face.area,
+                                fade: _ambientHidden,
+                                onOpenApp: (entry) =>
+                                    _openAfterUnlock(lockOpenAppKey(entry)),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                       // The docked pad shows its own lock.
                       if (!docked)
                         _AmbientHidden(
                           opacity: _ambientHidden,
-                          child: _LockGlyph(area: face.area),
+                          child: _LockGlyph(
+                            area: face.area,
+                            statusRow: statusRow,
+                          ),
                         ),
                     ],
                     if (widget.authenticationEnabled)
@@ -556,6 +581,21 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   ],
                 ),
               ),
+              // The swipe pill stays put and fades as the face moves away.
+              // The shell draws the fingerprint mark (FingerprintMark).
+              if (!widget.desktop &&
+                  widget.authenticationEnabled &&
+                  !docked &&
+                  !swipePillHidden) ...[
+                _AmbientHidden(
+                  opacity: _ambientHidden,
+                  child: _LockSwipePill(
+                    face: _face,
+                    fadeDistance: _dragDistance(size.height) * _unlockThreshold,
+                    area: face.area,
+                  ),
+                ),
+              ],
               if (widget.authenticationEnabled &&
                   !simPending &&
                   (widget.desktop
@@ -578,12 +618,19 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                       : null,
                   usingPin: pinMode,
                 ),
-              if (revealed == _LockCredential.sim)
+              if ((revealed, _revealedSim) case (
+                _LockCredential.sim,
+                final sim?,
+              ))
                 _MobileSimPinStage(
-                  key: const ValueKey<String>('mobile-sim-pin-stage'),
+                  // A keypad of its own for each SIM: nothing typed for one
+                  // goes to the other.
+                  key: ValueKey<String>('mobile-sim-pin-stage-${sim.slot}'),
+                  sim: sim,
                   reveal: _pinStageReveal,
                   interactive: credentialShown,
-                  onLater: ref.read(simPinDeferralProvider.notifier).defer,
+                  onLater: () =>
+                      ref.read(simPinDeferralProvider.notifier).defer(sim),
                 ),
               if (revealed == _LockCredential.pin)
                 _AmbientHidden(
@@ -606,7 +653,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
                   // The keypad says it itself.
                   visible:
                       authentication.fingerprintRejected &&
-                      !(authentication.fingerprintExhausted && credentialShown),
+                      !(authentication.fingerprintExhausted && credentialDue),
                   exhausted: authentication.fingerprintExhausted,
                 ),
             ],
@@ -743,6 +790,7 @@ class _LockScreenPaneState extends ConsumerState<_LockScreenPane>
 
   void _cancelAuthentication() {
     ref.read(lockNotificationOpenProvider.notifier).clear();
+    ref.read(overLockAsideProvider.notifier).bringBack();
     _responseController.clear();
     _responseFocus.unfocus();
     _beginWhenIdle = false;

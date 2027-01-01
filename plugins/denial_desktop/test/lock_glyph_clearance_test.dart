@@ -89,7 +89,7 @@ void main() {
       );
       final glyph = tester.getRect(find.byIcon(Icons.lock_rounded));
       // In the status row: its middle on the row's middle.
-      expect(glyph.center.dy, closeTo(22 + 15 / 2, 0.01));
+      expect(glyph.center.dy, closeTo(22 + 18 / 2, 0.01));
       final dates = [
         for (final (text, rect) in textRects(tester))
           if (text.contains('December')) rect,
