@@ -48,11 +48,25 @@ in
       };
     };
 
+    mobile.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether Denial sessions run the mobile shell, for phones and tablets,
+        instead of the desktop one. This sets up Denial alone: starting the
+        session, the modem and the sensors are left to the system.
+      '';
+    };
+
     ddc.enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = !cfg.mobile.enable;
+      defaultText = lib.literalExpression "!config.programs.denial.mobile.enable";
       description = ''
         Whether to enable I2C device access for Denial's DDC monitor controls.
+        The access is to every I2C bus. On a phone those can lead to the
+        charger and the touchscreen, so the mobile shell turns it off unless
+        set here.
       '';
     };
   };
@@ -65,10 +79,13 @@ in
     );
     environment.systemPackages = [
       cfg.package
-      pkgs.zenity
     ]
     ++ lib.optional cfg.plugins.enable cfg.plugins.package;
     fonts.packages = [ pkgs.source-han-sans ];
+    # For denial-session; /etc/denial/session.conf still overrides it.
+    environment.sessionVariables = lib.mkIf cfg.mobile.enable {
+      DENIAL_SHELL_PROFILE = "mobile";
+    };
 
     services.displayManager.sessionPackages = [ cfg.package ];
     services.graphical-desktop.enable = true;
@@ -108,12 +125,11 @@ in
       wlr = {
         enable = true;
         settings.screencast = {
-          # Denial does not expose layer-shell yet, so slurp cannot be used as
-          # the chooser. Keep this absolute: the wlr portal does not inherit
-          # the interactive session's PATH on NixOS.
-          # xdpw waits for the chooser, so GTK must not call back into portals.
+          # Denial's portal chooses, with its own picker, in place of the
+          # default slurp. Keep this absolute: the wlr portal does not
+          # inherit the interactive session's PATH on NixOS.
           chooser_type = "dmenu";
-          chooser_cmd = "GDK_DEBUG=no-portals ${pkgs.zenity}/bin/zenity --list --title='Share your screen' --text='Choose a source to share' --column='Source' --width=520 --height=320";
+          chooser_cmd = "${cfg.package}/bin/denial-portal --choose-source";
         };
       };
       extraPortals = [
@@ -140,8 +156,13 @@ in
         ];
         "org.freedesktop.impl.portal.RemoteDesktop" = "denial";
         "org.freedesktop.impl.portal.Inhibit" = "denial";
-        "org.freedesktop.impl.portal.ScreenCast" = "wlr";
+        "org.freedesktop.impl.portal.ScreenCast" = "denial";
         "org.freedesktop.impl.portal.Screenshot" = "wlr";
+        # Passwords of sandboxed apps: oo7, else whichever keyring is there.
+        "org.freedesktop.impl.portal.Secret" = [
+          "oo7-portal"
+          "*"
+        ];
       };
     };
   };

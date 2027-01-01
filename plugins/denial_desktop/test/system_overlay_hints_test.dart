@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 import 'package:denial_desktop/src/state/system_overlay_hints.dart';
 import 'package:test/test.dart';
 
@@ -29,6 +30,7 @@ void main() {
         view,
         surface,
         0,
+        statusBar: StatusBarHeight.usual,
         shortcuts: false,
         shape: (split: true, height: 1.0),
       );
@@ -36,11 +38,12 @@ void main() {
         view,
         surface,
         0,
+        statusBar: StatusBarHeight.usual,
         shortcuts: false,
         shape: (split: true, height: 1.0),
         fillsScreen: true,
       );
-      expect(card.top, ReferenceShellMetrics.statusBarHeight);
+      expect(card.top, StatusBarHeight.usual);
       expect(filling, const Rect.fromLTWH(0, 0, 400, 900));
     });
 
@@ -59,6 +62,7 @@ void main() {
             view,
             surface,
             1,
+            statusBar: StatusBarHeight.usual,
             shortcuts: false,
             shape: shape,
             fillsScreen: fillsScreen,

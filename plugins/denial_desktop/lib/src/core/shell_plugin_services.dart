@@ -22,11 +22,13 @@ import 'package:denial_flutter_sdk/state.dart';
 
 import '../state/desktop_visibility.dart';
 import '../state/window_emphasis.dart';
+import '../state/window_minimize_targets.dart';
 import '../state/quick_settings.dart';
 
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/wallpaper.dart';
 
+import '../launcher/widgets/app_icon_slot.dart';
 import '../widgets/notification_media.dart';
 import '../state/phone_desk.dart';
 
@@ -339,6 +341,31 @@ final class DesktopShellServices implements ShellServices {
   }
 
   @override
+  VoidCallback addMinimizeTarget(int windowId, Rect? Function() target) =>
+      ref.read(windowMinimizeTargetsProvider).add(windowId, target);
+
+  @override
+  void moveWindowToWorkspace(
+    int id, {
+    required int workspaceId,
+    int? monitorId,
+    bool follow = false,
+  }) {
+    for (final window in ref.read(referenceShellProvider).desk.openAppWindows) {
+      if (window.objectId != id) continue;
+      ref
+          .read(denialBridgeProvider)
+          .moveWindowToWorkspace(
+            window,
+            workspaceId: workspaceId,
+            monitorId: monitorId,
+            follow: follow,
+          );
+      return;
+    }
+  }
+
+  @override
   void toggleLauncher() => onToggleLauncher();
 
   @override
@@ -499,12 +526,21 @@ class _ApplicationIcon extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final local = ref.watch(localFlutterApplicationRegistryProvider)[appId];
-    if (local != null) return Icon(local.icon, size: 28);
+    if (local != null) {
+      return AppIconSlot(
+        path: null,
+        symbol: local.icon,
+        original: Icon(local.icon, size: 28),
+      );
+    }
     final normalizedId = _normalizeDesktopAppId(appId);
     final path = ref.watch(
       _applicationIconPaths.select((icons) => icons[normalizedId]),
     );
-    return AppIconImage(iconPath: path);
+    return AppIconSlot(
+      path: path,
+      original: AppIconImage(iconPath: path),
+    );
   }
 }
 

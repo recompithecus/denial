@@ -62,6 +62,8 @@ export 'src/state/display_software_dimming.dart'
     show DisplaySoftwareDimmingController, displaySoftwareDimmingProvider;
 export 'src/state/fingerprint_scene.dart'
     show FingerprintScene, FingerprintSceneController, fingerprintSceneProvider;
+export 'src/state/lock_camera.dart'
+    show LockCameraController, lockCameraProvider;
 export 'src/state/flashlight.dart'
     show FlashlightController, FlashlightState, flashlightProvider;
 export 'src/state/input_device_capabilities.dart'
@@ -121,7 +123,10 @@ export 'src/state/shortcut_configuration.dart'
         ShortcutConfigurationController,
         ShortcutConfigurationState,
         shortcutConfigurationProvider;
+export 'src/state/stay_awake.dart' show StayAwakeController, stayAwakeProvider;
 export 'src/state/suspend_modes.dart' show suspendModeCapabilitiesProvider;
+export 'src/state/next_alarm.dart'
+    show NextAlarmController, clockServiceBusProvider, nextAlarmProvider;
 export 'src/state/power_source.dart'
     show PowerSource, PowerSourceController, powerSourceProvider;
 export 'src/state/system_status.dart'

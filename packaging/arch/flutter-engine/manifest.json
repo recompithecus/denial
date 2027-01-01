@@ -15,27 +15,27 @@
     "flutter_version": "3.50.3",
     "flutter_revision": "493b58a7f990b9f69491a0116208c713946ece77",
     "engine_artifact_revision": "95122026668d749d712dbdb069255e7385e5029f",
-    "engine_content_hash": "b17b461bc87c28699cd6a643b632dba6df01b448",
+    "engine_content_hash": "f265b3ad256424674d0073d8cea55617a36f9735",
     "dart_version": "3.14.3",
     "dart_revision": "a1c36d80a694895d4174b7229251261d7d524d2d",
     "skia_revision": "0e5d8d1be81b22f5529a41cf4810dd89b63527ba",
     "flutter_repository": "https://github.com/denialwm/flutter.git",
-    "flutter_fork_revision": "622d73da5f8b0e548fcc28b2e2a79ca3e86ccd8c",
+    "flutter_fork_revision": "d427f684692103d52943240a392c0d009e91987c",
     "skia_repository": "https://skia.googlesource.com/skia.git"
   },
   "source_lock": {
     "path": "prebuilt/flutter-engine/SOURCE_LOCK.json",
-    "sha256": "c7a9b3822d1d037c8d23bc72eb1a03607d7187ffb1d350ac682c88edd3d829d5"
+    "sha256": "c9b17d39c5a3ba7cda944a05aac751870b97d6b0270742e081701209a6690771"
   },
   "abi": {
     "official_embedder_header_sha256": "e0a9fa7b06957842c18e874ff9da293d6a6f181bf8c8b9c8a7608b12ca4e4596",
-    "denial_embedder_header_sha256": "d0e3ba3aa5ec4028eb8a82ca34ed07449ad20031a088fa03363daa12506adf6d",
+    "denial_embedder_header_sha256": "b835fd3140b07bbe275489dbcbaa2bc9d4442c69cc407f0fd6bcfadc18225b0e",
     "generated_rust_bindings_sha256": "8449e81a53e91ac337f11ba5932a15be0bda4006acd57f4984582b252d75a379"
   },
   "artifacts": {
-    "gn_args_sha256": "03da7aac3ec209a82f54a819a3e98e1bb0f5a51c83d6899428d54c84affd70ba",
-    "libflutter_engine_sha256": "8b96fb9da1a8f6f0fda64c2e4453f5ecc49721a6e5bed7931697797bf679f249",
-    "libflutter_engine_build_id": "0eca995ff42ed27bae3ec6bc5cd6567bea7fa601",
+    "gn_args_sha256": "f5ad3289a5ef862bad137953c20f7b4784f38ba41a2b04b5265fe90ed9543a5e",
+    "libflutter_engine_sha256": "3e2e7b31fa1cc28bc967a08bead9002a33e780ea30933d686ff11cf66dba6ad8",
+    "libflutter_engine_build_id": "a790d8f6a611076c9df35d9b435f5ff906917116",
     "icudtl_sha256": "325a86063d26334c2eabe1743cea073b612540fbf3d8fc2ef0b5708e3763a8c7"
   },
   "assurances": {

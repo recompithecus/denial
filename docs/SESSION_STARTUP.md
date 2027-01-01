@@ -47,7 +47,8 @@ bus name, then stops when the compositor disconnects. XDG desktop portal
 routing selects it for `org.freedesktop.impl.portal.Settings` with GTK as the
 fallback for keys Denial does not implement, and for
 `org.freedesktop.impl.portal.Access` with GTK as the fallback, and for
-`org.freedesktop.impl.portal.RemoteDesktop` and
+`org.freedesktop.impl.portal.RemoteDesktop`,
+`org.freedesktop.impl.portal.ScreenCast` and
 `org.freedesktop.impl.portal.Inhibit`. It also owns `org.freedesktop.ScreenSaver`
 when no other program does, so apps that call it directly keep the screen on
 too. No portal process is placed on the compositor render or input path.
@@ -275,6 +276,26 @@ user = "alice"
 The regular, authenticated greeter path should continue to launch
 `denial-session` without `--start-locked`.
 
+A service that starts Denial again by itself, for an update or after a crash,
+can have the session come back as it was, locked or unlocked, for as long as
+the device stays on. It gives Denial the directory `/run/denial`, owned by the
+session's user:
+
+```ini
+[Service]
+ExecStart=/usr/bin/denial-session --start-locked
+RuntimeDirectory=denial
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+```
+
+There Denial keeps the file `unlocked` exactly while the session is unlocked.
+The first start after a boot finds none and is locked; without the directory
+every start is. An encrypted home that waits for its PIN is locked whatever
+the file says, and that PIN opens the session too. Setup (see "First start")
+never locks and leaves the session it hands over unlocked. An account without
+a password, fingerprint or PIN opens the lock screen with a swipe.
+
 A session started this way gave no password to a display manager, so a keyring
 that opens with the login password stays closed. Unlocking with the password
 runs the authentication step of the `login` PAM service: a keyring module in
@@ -284,8 +305,22 @@ keyring's password to the PIN and add the service `denial-pin`:
 
 ```text
 # /etc/pam.d/denial-pin
+auth optional pam_exec.so expose_authtok quiet /usr/bin/true
 auth optional pam_gnome_keyring.so
 ```
+
+Such a module reads a password an earlier module has asked for and never asks
+itself, so `pam_exec.so` stands before it: it takes the PIN from Denial and
+keeps it for the modules after it. The program it runs needs its full path;
+where there is no `/usr/bin/true`, as on NixOS, name another that does nothing.
+
+With GNOME Keyring, two more things have to be right:
+
+- its daemon already runs when the PIN is entered, for example from a user unit
+  that starts with the session. Leave `auto_start` off the module, or it starts
+  a second daemon;
+- the keyring's id is `login`, in lower case. For any other id the module makes
+  a second, empty keyring.
 
 Where this service exists, Denial runs its authentication step with every PIN
 that unlocked the session, after the lock screen opened. Its result does not
@@ -296,7 +331,9 @@ Denial handles logind and elogind session `Lock` requests, including
 `loginctl lock-session` and `loginctl lock-sessions`, through the same native
 security gate as an explicit shell lock. It resolves its own session by PID,
 accepts signals only from logind's unique bus owner for that session, and
-publishes `LockedHint` after lock and unlock transitions. Logind `Unlock`
+publishes `LockedHint` after lock and unlock transitions. The camera opens
+over the lock screen only once logind has taken the hint
+(`LOCK_SCREEN_CAMERA.md`). Logind `Unlock`
 signals do not unlock Denial; password or fingerprint authentication is still
 required.
 
@@ -409,10 +446,18 @@ Missing hardware, absent enrollment, denied authorization, and service failures
 leave password unlock available. While locked, unavailable-reader retries start
 after one second and back off to at most 30 seconds. This avoids a long initial
 delay when session authorization is still being established during startup.
-Rejected fingerprints use an increasing cooldown, up to 30 seconds. A rejected
-scan shows a localized “Fingerprint not recognized” banner for four seconds,
-including before the password panel is opened. This advisory event preserves
-the active password prompt and input focus; unlock clears the banner.
+Wrong fingers are counted from the last unlock, on the lock screen and for
+applications together, and locking again does not clear them. The fifth opens
+the PIN keypad, which says why, and from then on only the PIN or password
+unlocks. The lock screen still marks the sensor, but any finger, the right one
+too, only opens the keypad again and lights a dark screen for it. While the
+keypad is open, Denial keeps fprintd's device claimed without scanning, so no
+other client can try fingers on it. An application that asks once the session
+is unlocked hears that the reader is unavailable until the next typed unlock.
+Before the fifth, a rejected scan shows a localized “Fingerprint not
+recognized” banner for four seconds, including before the password panel is
+opened. This advisory event preserves the active password prompt and input
+focus; unlock clears the banner.
 
 The native authentication worker owns each verification and binds it to the
 current lock epoch and fprintd's unique bus owner. Unlock, re-lock, and shutdown
@@ -425,11 +470,10 @@ Changing fingers takes the lock PIN, since Denial's lock screen leaves the
 reader off without one: Settings checks it with `deniald --lock-pin check`,
 the PIN on the helper's input, never in its arguments or logs. Settings then
 claims fprintd's device as the session's user and calls `EnrollStart`,
-`DeleteEnrolledFinger` and `ListEnrolledFingers` itself. The package's polkit
-rule, `/usr/share/polkit-1/rules.d/50-denial-fingerprint.rules`, grants
-`net.reactivated.fprint.device.enroll` to the active local session, so the
-user's own fingers need no account password; another user's still take an
-administrator. Enrollment reports scan progress and supports cancellation.
+`DeleteEnrolledFinger` and `ListEnrolledFingers` itself. fprintd's own polkit
+action, `net.reactivated.fprint.device.enroll`, asks for the account password
+before it adds or removes a finger: the PIN check is Settings' own and binds
+no other program. Denial ships no rule that loosens it. Enrollment reports scan progress and supports cancellation.
 Leaving the section releases the device; the PIN is asked again after five
 minutes.
 
@@ -543,7 +587,7 @@ restart is required because the mode is selected when Xwayland starts.
 | --- | --- |
 | `denial-session` | Start the packaged desktop after an authenticated display-manager login |
 | `denial-session --check` | Validate the installation, discovered session lifecycle, bundle, output configuration, DRM and Mesa renderer selection, Qt platform theme, and Xwayland without starting a compositor |
-| `denial-session --start-locked` | Start with Denial's native security gate and Flutter lock screen already locked |
+| `denial-session --start-locked` | Start with Denial's native security gate and Flutter lock screen already locked, or as the session was where the service keeps `/run/denial` |
 
 `denial-session` forwards other arguments to `deniald`. Those lower-level
 switches exist for controlled development and compositor diagnostics and are

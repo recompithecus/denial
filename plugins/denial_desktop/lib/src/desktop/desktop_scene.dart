@@ -21,6 +21,7 @@ import '../features/default_shell/panel_composition.dart';
 import '../state/clipboard_tray.dart';
 import '../state/desktop_visibility.dart';
 import '../state/desktop_window_switcher.dart';
+import '../state/window_minimize_targets.dart';
 import '../wallpaper/widgets/wallpaper_selector_surface.dart';
 import '../widgets/clipboard_tray_layer.dart';
 import '../widgets/desktop_visibility_transition.dart';
@@ -299,6 +300,8 @@ class DesktopScene extends ConsumerStatefulWidget {
     required this.onPanelOpened,
     required this.onLaunchApp,
     required this.onLaunchLocalApp,
+    required this.onLaunchAppAction,
+    required this.onOpenAppInfo,
     required this.onActivateWindow,
     required this.onCloseWindow,
     required this.onOverviewBarrierTap,
@@ -337,6 +340,9 @@ class DesktopScene extends ConsumerStatefulWidget {
   final VoidCallback onPanelOpened;
   final ValueChanged<DesktopApp> onLaunchApp;
   final ValueChanged<LocalFlutterApplication> onLaunchLocalApp;
+  final void Function(DesktopApp app, DesktopAppAction action)
+  onLaunchAppAction;
+  final ValueChanged<DesktopApp> onOpenAppInfo;
   final ValueChanged<DenialWindow> onActivateWindow;
   final ValueChanged<DenialWindow> onCloseWindow;
   final ValueChanged<Offset> onOverviewBarrierTap;
@@ -448,6 +454,32 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
   List<DenialWindow>? _coveredOutputsSurfaces;
   DisplayLayout? _coveredOutputsLayout;
   Set<String> _coveredOutputs = const <String>{};
+
+  /// Where [placement]'s window goes when it minimizes, if a plugin says so.
+  Rect? _minimizeTargetFrame(DesktopWindowPlacement placement) {
+    final target = ref
+        .read(windowMinimizeTargetsProvider)
+        .of(placement.objectId);
+    return target == null || placement.frame.isEmpty
+        ? null
+        : DesktopHomeLayout.frameInTarget(
+            target: target,
+            source: placement.frame,
+          );
+  }
+
+  /// Whether the overview or the window switcher of [scene] shows a window,
+  /// minimized or not.
+  static bool _shows(DesktopScene scene, int objectId) =>
+      scene.desktop.isInOverview(objectId) ||
+      DesktopWindowSwitcherLayout.contains(scene.windowSwitcher, objectId);
+
+  /// Whether a window minimized in [scene] was out of sight, not on its way
+  /// there.
+  bool _restsOffscreen(DesktopScene scene, DesktopWindowPlacement placement) =>
+      scene.minimizedWindowPlacement == MinimizedWindowPlacement.offscreen &&
+      !_minimizeLayerHandoff.keepsOnForeground(placement.objectId) &&
+      !_shows(scene, placement.objectId);
 
   /// Outputs whose wallpaper a client's background surface covers.
   Set<String> _cachedCoveredOutputs(
@@ -621,15 +653,24 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
     final animateMinimize = !MediaQuery.disableAnimationsOf(context);
     for (final placement in widget.desktop.placements.values) {
       final previous = oldWidget.desktop.placements[placement.objectId];
-      if (!placement.minimized) {
-        _minimizeLayerHandoff.cancel(placement.objectId);
-      } else if (previous?.minimized == false) {
+      if (previous?.minimized == true && !placement.minimized) {
+        _minimizeLayerHandoff.restore(
+          placement.objectId,
+          origin: animateMinimize && _restsOffscreen(oldWidget, placement)
+              ? _minimizeTargetFrame(placement)
+              : null,
+        );
+      } else if (previous?.minimized == false && placement.minimized) {
         _minimizeLayerHandoff.begin(
           placement.objectId,
           animate: animateMinimize,
+          target: animateMinimize ? _minimizeTargetFrame(placement) : null,
         );
+      } else if (!placement.minimized) {
+        _minimizeLayerHandoff.cancel(placement.objectId);
       }
     }
+    _minimizeLayerHandoff.reveal((objectId) => _shows(widget, objectId));
     final minimizedObjectIds = <int>{
       for (final placement in widget.desktop.placements.values)
         if (placement.minimized && activeObjectIds.contains(placement.objectId))
@@ -1310,6 +1351,7 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                   key: ValueKey<String>('desktop-closing-window-${closing.id}'),
                   rect: closing.frame,
                   child: DesktopVisibilityTransition(
+                    separateSurfaceOpacity: true,
                     child: DesktopClosingWindowFrame(
                       closing: closing,
                       onCompleted: () => _completeCloseAnimation(closing.id),
@@ -1348,6 +1390,8 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                       onPanelOpened: widget.onPanelOpened,
                       onLaunchApp: onLaunchApp,
                       onLaunchLocalApp: onLaunchLocalApp,
+                      onLaunchAppAction: widget.onLaunchAppAction,
+                      onOpenAppInfo: widget.onOpenAppInfo,
                     ),
               ),
               // Input method popups come after the top and overlay layers.
