@@ -341,7 +341,7 @@ class _MobileNotificationHistoryState
                       _gaps.open(rows.indexOf(row), height);
                   return _ColorOsNotificationReveal(
                     // The outermost, for the list to find it by; and a row that
-                    // moves for a new one keeps what the user types.
+                  // moves for a new one keeps what the user types.
                     key: ValueKey<Object>(row.key),
                     reveal: _revealOf(index),
                     index: index,
