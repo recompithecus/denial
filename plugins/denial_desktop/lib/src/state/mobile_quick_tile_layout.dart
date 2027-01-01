@@ -13,6 +13,7 @@ abstract final class MobileQuickTileIds {
   static const String dataSaver = 'builtin:data_saver';
   static const String powerProfile = 'builtin:power_profile';
   static const String dnd = 'builtin:dnd';
+  static const String silent = 'builtin:silent';
   static const String autoRotate = 'builtin:auto_rotate';
   static const String screenRecording = 'builtin:screen_recording';
   static const String desktopMode = 'builtin:desktop_mode';
@@ -22,6 +23,7 @@ abstract final class MobileQuickTileIds {
   static const String media = 'builtin:media';
   static const String saturation = 'builtin:saturation';
   static const String nightLight = 'builtin:night_light';
+  static const String stayAwake = 'builtin:stay_awake';
 
   static const Set<String> all = <String>{
     wifi,
@@ -32,6 +34,7 @@ abstract final class MobileQuickTileIds {
     dataSaver,
     powerProfile,
     dnd,
+    silent,
     autoRotate,
     screenRecording,
     desktopMode,
@@ -41,11 +44,16 @@ abstract final class MobileQuickTileIds {
     media,
     saturation,
     nightLight,
+    stayAwake,
   };
 
   /// Built-in tiles that start disabled (below the edit divider) until the
   /// user moves them into the visible section.
-  static const Set<String> defaultHidden = <String>{media, saturation};
+  static const Set<String> defaultHidden = <String>{
+    media,
+    saturation,
+    stayAwake,
+  };
 }
 
 /// Grid footprint of a quick-settings tile in the 4-column mobile shade.
