@@ -96,6 +96,10 @@ const SNAPSHOT_IDLE: Duration = Duration::from_secs(2);
 /// belongs to a stream. Streams take the frames as they come: holding the
 /// cursor back for each of them would hide it from the screen.
 const CURSOR_FREE_STREAM_GAP: Duration = Duration::from_millis(250);
+/// A recorder asks for its next frame only once it has handled the last one.
+/// Frames stay composed this long after an output capture, or the ones in
+/// between go to the screen directly, where the next capture cannot read them.
+const CAPTURE_STREAM_GAP: Duration = Duration::from_millis(250);
 
 pub(crate) struct OutputCompositeSource {
     pub(crate) dmabuf: Dmabuf,
@@ -670,6 +674,8 @@ pub(super) struct ScreencopyManager {
     output_revisions: HashMap<OutputId, u64>,
     /// When each output last served a capture without cursor.
     cursor_free_served: HashMap<OutputId, Instant>,
+    /// When any output last served a capture.
+    output_served: Option<Instant>,
 }
 
 /// A capture source's snapshot textures, reused from capture to capture.
@@ -714,6 +720,7 @@ impl ScreencopyManager {
             snapshots: HashMap::new(),
             output_revisions: HashMap::new(),
             cursor_free_served: HashMap::new(),
+            output_served: None,
         }
     }
 }
@@ -1270,6 +1277,26 @@ mod capture_rotation_tests {
     }
 
     #[test]
+    fn a_turned_output_is_another_capture_target() {
+        let target = |transform| {
+            project_capture_region(
+                OutputId(7),
+                Rectangle::from_size((1440, 2560).into()),
+                (1440, 2560).into(),
+                (1440, 2560).into(),
+                None,
+                transform,
+                false,
+            )
+            .expect("valid capture target")
+        };
+
+        assert_eq!(target(Transform::Normal), target(Transform::Normal));
+        // The same size either way up: only the orientation tells them apart.
+        assert_ne!(target(Transform::Normal), target(Transform::_180));
+    }
+
+    #[test]
     fn legacy_capture_preserves_native_output_orientation() {
         let target = project_capture_region(
             OutputId(7),
@@ -1759,6 +1786,32 @@ impl WaylandFrontend {
         self.screencopy.image_copy_capture.cleanup();
     }
 
+    /// Fails the image copies that waited while their output turned or changed
+    /// its mode: they would be cut from the new picture with the old place and
+    /// orientation. Their clients already have the new constraints.
+    pub(super) fn fail_outdated_image_copies(&mut self) {
+        let (outdated, retained) = std::mem::take(&mut self.screencopy.pending)
+            .into_iter()
+            .partition::<Vec<_>, _>(|request| {
+                matches!(request.frame, CaptureFrame::ImageCopy(_))
+                    && self
+                        .current_output_target(request.target)
+                        .is_some_and(|current| current != request.target)
+            });
+        self.screencopy.pending = retained;
+        for request in outdated {
+            request.frame.release_buffer(&request.buffer);
+            request.frame.fail(CaptureFailureReason::BufferConstraints);
+        }
+    }
+
+    /// What a capture of the whole output of `target` would read now.
+    fn current_output_target(&self, target: CaptureTarget) -> Option<CaptureTarget> {
+        let id = target.output()?;
+        let entry = self.outputs.iter().find(|entry| entry.id == id)?;
+        self.capture_target_for_output(&entry.output, None, target.overlay_cursor)
+    }
+
     pub(super) fn has_image_copy_sessions(&self) -> bool {
         !self.screencopy.image_copy_sessions.is_empty()
     }
@@ -1788,6 +1841,16 @@ impl WaylandFrontend {
 
     pub(crate) fn has_pending_screencopies(&self) -> bool {
         !self.screencopy.pending.is_empty()
+    }
+
+    /// Whether new frames must be composed for captures: one waits, or an
+    /// output served one so recently that the next is likely on its way.
+    pub(crate) fn captures_hold_composition(&self) -> bool {
+        self.has_pending_screencopies()
+            || self
+                .screencopy
+                .output_served
+                .is_some_and(|served| served.elapsed() < CAPTURE_STREAM_GAP)
     }
 
     /// Adds what the waiting output captures need from the cursor.
@@ -2274,6 +2337,7 @@ impl WaylandFrontend {
             })();
             match result {
                 Ok(Some((texture, ready))) => {
+                    self.screencopy.output_served = Some(now);
                     if !wants_cursor {
                         self.screencopy.cursor_free_served.insert(output, now);
                     }
