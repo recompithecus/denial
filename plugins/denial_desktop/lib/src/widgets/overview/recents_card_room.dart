@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../state/reference_shell_metrics.dart';
 import 'overview_card_label.dart';
 import 'recents_load_strip.dart';
 
@@ -19,6 +18,7 @@ Rect? recentsCardRoom(
   BuildContext context, {
   required Size size,
   required EdgeInsets padding,
+  required double statusBarHeight,
   required bool showsLoad,
 }) {
   final theme = context.shellTheme;
@@ -26,7 +26,7 @@ Rect? recentsCardRoom(
   if (!recents.cardFitsRoom || size.isEmpty) return null;
   final space = theme.space(ShellDensity.touch);
   final top =
-      math.max(padding.top, ReferenceShellMetrics.statusBarHeight) +
+      math.max(padding.top, statusBarHeight) +
       space.s +
       OverviewCardLabel.height +
       OverviewCardLabel.gap;

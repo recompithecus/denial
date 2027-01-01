@@ -13,16 +13,25 @@ import 'package:denial_flutter_sdk/effects.dart';
 import 'package:denial_flutter_sdk/launcher.dart' show LauncherSourceHit;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/motion.dart';
-import 'package:denial_flutter_sdk/rendering.dart' show CompositedTranslation;
+import 'package:denial_flutter_sdk/rendering.dart'
+    show
+        CompositedTranslation,
+        WindowBackdropCache,
+        WindowBackdropMotion,
+        WindowBackdropSlice;
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../../features/default_shell/panel_composition.dart'
     show launcherSourcesProvider;
+import '../../features/mobile/mobile_wallpaper_client.dart'
+    show homeWallpaperClientProvider;
 import '../../state/osk_shape.dart';
 import '../../state/osk_strip_halves.dart';
 import '../../state/osk_app_scale.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
+import '../../state/status_bar_height.dart';
 import '../../widgets/back_gesture_layer.dart';
 import '../../widgets/edge_panel_layer.dart' show KeyboardRide;
 import '../../widgets/mobile_ui_metrics.dart';
@@ -35,6 +44,7 @@ import 'home_drawer_parts.dart';
 import 'home_drawer_recent.dart';
 import 'home_drawer_results.dart';
 import 'home_drawer_search_bar.dart';
+import 'sheet_pull_physics.dart';
 
 /// Every app, by name: those on home, folders opened, and those taken off
 /// it, in a full-screen glass sheet that rises from the bottom as
@@ -110,7 +120,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
   bool _pulling = false;
   late VelocityTracker _velocity;
 
-  late final _physics = HomeSheetPullPhysics(pulling: () => _pulling);
+  late final _physics = SheetPullPhysics(pulling: () => _pulling);
 
   List<HomeGridItem?>? _sortedSlots;
   List<HomeGridItem>? _sortedOffHome;
@@ -223,7 +233,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     }
   }
 
-  /// With the user's Keyboard with the drawer on, the field takes focus and
+  /// With the user's Drawer keyboard on, the field takes focus and
   /// the keyboard comes up once the drawer stands open.
   void _keyboardOnOpen() {
     final options = ref.read(homeGridControllerProvider).asData?.value;
@@ -512,6 +522,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     Size size,
     double keyboardHeight,
     bool labels,
+    double belowStatusBar,
   ) {
     final roomy = HomeDrawerSpaces(
       top: metrics.top,
@@ -521,10 +532,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     );
     if (keyboardHeight == 0) return roomy;
     final room =
-        size.height -
-        MobileUiMetrics.belowStatusBar(context) -
-        metrics.fieldHeight -
-        keyboardHeight;
+        size.height - belowStatusBar - metrics.fieldHeight - keyboardHeight;
     if (room - roomy.gaps >= metrics.tileHeight(labels: labels)) return roomy;
     final tight = HomeDrawerSpaces(
       top: 0,
@@ -542,6 +550,12 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     final metrics = HomeDrawerMetrics.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final belowStatusBar = padding.top + statusBarHeightOf(context, ref);
+    final hasLiveWallpaper = ref.watch(homeWallpaperClientProvider) != null;
+    final cachedBackdrop =
+        theme.effectivePanelOpacity < 1.0 && !hasLiveWallpaper
+        ? WindowBackdropCache.maybeOf(context)
+        : null;
     _search.index(_appsFor(context), hidden: _hiddenFor(context));
     final apps = _shown = _search.apps;
     final showLabels = ref.watch(
@@ -575,6 +589,7 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           constraints.biggest,
           keyboardHeight,
           showLabels,
+          belowStatusBar,
         );
         _size = constraints.biggest;
         _edge = metrics.edgeFor(constraints.maxWidth);
@@ -590,6 +605,37 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           _height = height;
           _syncTranslation();
         }
+        final foreground = TextFieldTapRegion(
+          // The apps and the sheet belong to the search: a touch on
+          // them keeps the keyboard, which the sheet may take along.
+          child: Listener(
+            onPointerDown: _down,
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  excludeFromSemantics: true,
+                  onTap: _blankTapped,
+                  child: _list(
+                    apps,
+                    metrics,
+                    spaces,
+                    keyboardHeight,
+                    belowStatusBar: belowStatusBar,
+                    paintBackdrop: cachedBackdrop == null,
+                  ),
+                ),
+                if (_reflow.leaving.isNotEmpty) _leavingTiles(spaces.labels),
+                _searchBar(),
+                MobileBackGestureLayer(onBack: _back),
+              ],
+            ),
+          ),
+        );
         // No fade: glass under an opacity layer has nothing to blur.
         // Closed, it paints nothing, yet a finger that pulled it down
         // holds it. Snap vertical offset to physical pixels so placed
@@ -600,44 +646,62 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
           child: CompositedTranslation(
             translation: _translation,
             devicePixelRatio: dpr,
-            child: Semantics(
-              container: true,
-              label: context.l10n.homeDrawerSemantics,
-              child: ShellBackdropBlur(
-                separateChild: true,
-                blur: theme.effectivePanelOpacity < 1.0,
-                borderRadius: BorderRadius.zero,
-                // Paint the dark backing inside the scroll viewport via
-                // DecoratedSliver so the entire drawer foreground (backing +
-                // icons + labels) lands in RenderViewport's single full-screen
-                // PictureLayer. The engine then automatically isolates it from
-                // the status bar and places it on the GPU once for the whole
-                // slide.
-                child: TextFieldTapRegion(
-                  // The apps and the sheet belong to the search: a touch on
-                  // them keeps the keyboard, which the sheet may take along.
-                  child: Listener(
-                    onPointerDown: _down,
-                    onPointerMove: _move,
-                    onPointerUp: _up,
-                    onPointerCancel: _up,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          excludeFromSemantics: true,
-                          onTap: _blankTapped,
-                          child: _list(apps, metrics, spaces, keyboardHeight),
-                        ),
-                        if (_reflow.leaving.isNotEmpty)
-                          _leavingTiles(spaces.labels),
-                        _searchBar(),
-                        MobileBackGestureLayer(onBack: _back),
-                      ],
-                    ),
-                  ),
-                ),
+            child: WindowBackdropMotion(
+              motion: _translation,
+              child: Semantics(
+                container: true,
+                label: context.l10n.homeDrawerSemantics,
+                child: cachedBackdrop != null
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // Reuse home's pre-frosted static wallpaper with the
+                          // sheet's darkness folded into the single glass pass
+                          // instead of running a full-screen live blur on every
+                          // frame of the drawer slide.
+                          Positioned.fill(
+                            child: Builder(
+                              builder: (context) {
+                                final moving =
+                                    WindowBackdropCache.maybeOf(context) ??
+                                    cachedBackdrop;
+                                return WindowBackdropCache(
+                                  backdrop: moving.backdrop,
+                                  motion: moving.motion,
+                                  frame: moving.frame,
+                                  overlayColor: ShellMediaColors.darkness
+                                      .withValues(
+                                        alpha: MobileUiMetrics.sheetDarkness,
+                                      ),
+                                  child: Builder(
+                                    builder: (context) => WindowBackdropSlice(
+                                      cache:
+                                          WindowBackdropCache.maybeOf(
+                                            context,
+                                          ) ??
+                                          moving,
+                                      glass: theme.windowGlassShading,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          foreground,
+                        ],
+                      )
+                    : ShellBackdropBlur(
+                        separateChild: true,
+                        blur: theme.effectivePanelOpacity < 1.0,
+                        borderRadius: BorderRadius.zero,
+                        // Paint the dark backing inside the scroll viewport via
+                        // DecoratedSliver so the entire drawer foreground (backing +
+                        // icons + labels) lands in RenderViewport's single full-screen
+                        // PictureLayer. The engine then automatically isolates it from
+                        // the status bar and places it on the GPU once for the whole
+                        // slide.
+                        child: foreground,
+                      ),
               ),
             ),
           ),
@@ -663,13 +727,68 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
     List<HomeGridItem> apps,
     HomeDrawerMetrics metrics,
     HomeDrawerSpaces spaces,
-    double keyboardHeight,
-  ) {
+    double keyboardHeight, {
+    required double belowStatusBar,
+    required bool paintBackdrop,
+  }) {
     final sides = EdgeInsets.symmetric(horizontal: _edge);
     final underStatusBar = SliverToBoxAdapter(
-      child: SizedBox(
-        height: MobileUiMetrics.belowStatusBar(context) + spaces.top,
-      ),
+      child: SizedBox(height: belowStatusBar + spaces.top),
+    );
+    final group = SliverMainAxisGroup(
+      slivers: [
+        if (_searching)
+          // What is found stays next to the field as it rides.
+          SliverToBoxAdapter(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _shell.edgePanelExtent,
+              builder: (context, extent, _) =>
+                  SizedBox(height: _footRoom(extent)),
+            ),
+          )
+        else ...[
+          underStatusBar,
+          ..._recentSlivers(apps, metrics, spaces),
+        ],
+        SliverPadding(
+          padding: sides,
+          sliver: SliverGrid(
+            key: _grid,
+            gridDelegate: _gridDelegate(
+              metrics,
+              rowGap: metrics.rowGap,
+              labels: spaces.labels,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _appTile(
+                apps[index],
+                first: index == 0,
+                labels: spaces.labels,
+              ),
+              childCount: apps.length,
+              addRepaintBoundaries: false,
+              // An app that moves in the list keeps its tile and icon.
+              findChildIndexCallback: (key) {
+                final id = (key as ValueKey<String>).value;
+                final index = apps.indexWhere((app) => app.id == id);
+                return index < 0 ? null : index;
+              },
+            ),
+          ),
+        ),
+        if (_searching) ...[
+          ..._hitSlivers(apps, metrics),
+          underStatusBar,
+        ] else
+          // The last row scrolls clear of the field, wherever it stands.
+          SliverToBoxAdapter(
+            child: SizedBox(height: _footRoom(keyboardHeight)),
+          ),
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: SizedBox.shrink(),
+        ),
+      ],
     );
     final backing = MobileUiMetrics.sheetBacking(ShellTheme.of(context));
     final list = CustomScrollView(
@@ -677,68 +796,17 @@ class _HomeAppDrawerState extends ConsumerState<HomeAppDrawer>
       physics: _physics,
       reverse: _searching,
       slivers: [
-        DecoratedSliver(
-          decoration: BoxDecoration(
-            // Dark like the wallpaper under home: the labels are white. With
-            // nothing blurred behind it, it hides home instead.
-            color: backing,
-          ),
-          sliver: SliverMainAxisGroup(
-            slivers: [
-              if (_searching)
-                // What is found stays next to the field as it rides.
-                SliverToBoxAdapter(
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: _shell.edgePanelExtent,
-                    builder: (context, extent, _) =>
-                        SizedBox(height: _footRoom(extent)),
-                  ),
-                )
-              else ...[
-                underStatusBar,
-                ..._recentSlivers(apps, metrics, spaces),
-              ],
-              SliverPadding(
-                padding: sides,
-                sliver: SliverGrid(
-                  key: _grid,
-                  gridDelegate: _gridDelegate(
-                    metrics,
-                    rowGap: metrics.rowGap,
-                    labels: spaces.labels,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => _appTile(
-                      apps[index],
-                      first: index == 0,
-                      labels: spaces.labels,
-                    ),
-                    childCount: apps.length,
-                    addRepaintBoundaries: false,
-                    // An app that moves in the list keeps its tile and icon.
-                    findChildIndexCallback: (key) {
-                      final id = (key as ValueKey<String>).value;
-                      final index = apps.indexWhere((app) => app.id == id);
-                      return index < 0 ? null : index;
-                    },
-                  ),
-                ),
-              ),
-              if (_searching) ...[
-                ..._hitSlivers(apps, metrics),
-                underStatusBar,
-              ] else
-                // The last row scrolls clear of the field, wherever it stands.
-                SliverToBoxAdapter(
-                  child: SizedBox(height: _footRoom(keyboardHeight)),
-                ),
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: SizedBox.shrink(),
-              ),
-            ],
-          ),
-        ),
+        if (paintBackdrop)
+          DecoratedSliver(
+            decoration: BoxDecoration(
+              // Dark like the wallpaper under home: the labels are white. With
+              // nothing blurred behind it, it hides home instead.
+              color: backing,
+            ),
+            sliver: group,
+          )
+        else
+          group,
       ],
     );
     return backing.a < 1 ? list : HomeTileGround(color: backing, child: list);
