@@ -47,7 +47,8 @@ bus name, then stops when the compositor disconnects. XDG desktop portal
 routing selects it for `org.freedesktop.impl.portal.Settings` with GTK as the
 fallback for keys Denial does not implement, and for
 `org.freedesktop.impl.portal.Access` with GTK as the fallback, and for
-`org.freedesktop.impl.portal.RemoteDesktop` and
+`org.freedesktop.impl.portal.RemoteDesktop`,
+`org.freedesktop.impl.portal.ScreenCast` and
 `org.freedesktop.impl.portal.Inhibit`. It also owns `org.freedesktop.ScreenSaver`
 when no other program does, so apps that call it directly keep the screen on
 too. No portal process is placed on the compositor render or input path.
@@ -275,6 +276,26 @@ user = "alice"
 The regular, authenticated greeter path should continue to launch
 `denial-session` without `--start-locked`.
 
+A service that starts Denial again by itself, for an update or after a crash,
+can have the session come back as it was, locked or unlocked, for as long as
+the device stays on. It gives Denial the directory `/run/denial`, owned by the
+session's user:
+
+```ini
+[Service]
+ExecStart=/usr/bin/denial-session --start-locked
+RuntimeDirectory=denial
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+```
+
+There Denial keeps the file `unlocked` exactly while the session is unlocked.
+The first start after a boot finds none and is locked; without the directory
+every start is. An encrypted home that waits for its PIN is locked whatever
+the file says, and that PIN opens the session too. Setup (see "First start")
+never locks and leaves the session it hands over unlocked. An account without
+a password, fingerprint or PIN opens the lock screen with a swipe.
+
 A session started this way gave no password to a display manager, so a keyring
 that opens with the login password stays closed. Unlocking with the password
 runs the authentication step of the `login` PAM service: a keyring module in
@@ -284,8 +305,22 @@ keyring's password to the PIN and add the service `denial-pin`:
 
 ```text
 # /etc/pam.d/denial-pin
+auth optional pam_exec.so expose_authtok quiet /usr/bin/true
 auth optional pam_gnome_keyring.so
 ```
+
+Such a module reads a password an earlier module has asked for and never asks
+itself, so `pam_exec.so` stands before it: it takes the PIN from Denial and
+keeps it for the modules after it. The program it runs needs its full path;
+where there is no `/usr/bin/true`, as on NixOS, name another that does nothing.
+
+With GNOME Keyring, two more things have to be right:
+
+- its daemon already runs when the PIN is entered, for example from a user unit
+  that starts with the session. Leave `auto_start` off the module, or it starts
+  a second daemon;
+- the keyring's id is `login`, in lower case. For any other id the module makes
+  a second, empty keyring.
 
 Where this service exists, Denial runs its authentication step with every PIN
 that unlocked the session, after the lock screen opened. Its result does not
@@ -296,7 +331,9 @@ Denial handles logind and elogind session `Lock` requests, including
 `loginctl lock-session` and `loginctl lock-sessions`, through the same native
 security gate as an explicit shell lock. It resolves its own session by PID,
 accepts signals only from logind's unique bus owner for that session, and
-publishes `LockedHint` after lock and unlock transitions. Logind `Unlock`
+publishes `LockedHint` after lock and unlock transitions. The camera opens
+over the lock screen only once logind has taken the hint
+(`LOCK_SCREEN_CAMERA.md`). Logind `Unlock`
 signals do not unlock Denial; password or fingerprint authentication is still
 required.
 
@@ -550,7 +587,7 @@ restart is required because the mode is selected when Xwayland starts.
 | --- | --- |
 | `denial-session` | Start the packaged desktop after an authenticated display-manager login |
 | `denial-session --check` | Validate the installation, discovered session lifecycle, bundle, output configuration, DRM and Mesa renderer selection, Qt platform theme, and Xwayland without starting a compositor |
-| `denial-session --start-locked` | Start with Denial's native security gate and Flutter lock screen already locked |
+| `denial-session --start-locked` | Start with Denial's native security gate and Flutter lock screen already locked, or as the session was where the service keeps `/run/denial` |
 
 `denial-session` forwards other arguments to `deniald`. Those lower-level
 switches exist for controlled development and compositor diagnostics and are

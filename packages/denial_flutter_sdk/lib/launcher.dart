@@ -47,6 +47,7 @@ class LauncherApplication {
     required this.id,
     required this.name,
     required this.searchableText,
+    this.description = '',
   });
 
   final String id;
@@ -54,6 +55,10 @@ class LauncherApplication {
 
   /// Normalized lowercase application metadata for searching.
   final String searchableText;
+
+  /// What the application says it is, lowercase, for searching after
+  /// [searchableText].
+  final String description;
 }
 
 /// Current host data and actions. Rebuilt when catalog, locale, history or
@@ -69,6 +74,7 @@ class LauncherContext {
     required this.onExit,
     required this.onDismiss,
     required this.onLaunch,
+    this.onShowMenu,
     required this.buildIcon,
     required this.search,
     required this.strings,
@@ -89,6 +95,12 @@ class LauncherContext {
 
   /// Launch by opaque ID; the host records history and dismisses the surface.
   final ValueChanged<String> onLaunch;
+
+  /// Opens an application's menu, its own shortcuts and App info, at a
+  /// position in global coordinates, for a right click. The host draws it over
+  /// the launcher and runs what is chosen. Nothing opens for an ID that is not
+  /// an installed application's, such as a search result's.
+  final void Function(String applicationId, Offset position)? onShowMenu;
   final Widget Function(BuildContext context, String applicationId) buildIcon;
 
   /// What the selected [ShellLauncherSource]s find for a query. [onLaunch] and

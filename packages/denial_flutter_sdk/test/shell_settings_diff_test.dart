@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:denial_flutter_sdk/backdrop_blur_level.dart';
@@ -12,7 +13,7 @@ void main() {
     final document = settings.toJson();
 
     final localization = document['localization']! as Map<String, Object>;
-    final appearance = document['appearance']! as Map<String, Object>;
+    final appearance = document['appearance']! as Map<String, Object?>;
     final layout = document['layout']! as Map<String, Object?>;
     final overlays = document['overlays']! as Map<String, Object>;
     final animations = document['animations']! as Map<String, Object>;
@@ -184,7 +185,7 @@ void main() {
     final next = base.copyWith(
       inputDeck: base.inputDeck.copyWith(enabled: true),
       notifications: base.notifications.copyWith(doNotDisturb: true),
-      sound: base.sound.copyWith(swipeVibration: true),
+      sound: base.sound.copyWith(swipeVibration: true, silent: true),
       applicationEnvironment: base.applicationEnvironment.withOverride(
         'FOO',
         'bar',
@@ -216,5 +217,67 @@ void main() {
       'weather': next.weather.toJson(),
       'plugins': <String, Object>{'updated': 'new', 'added': true},
     });
+  });
+
+  test('the lock screen look is absent until chosen and round trips', () {
+    const defaults = ShellSettings();
+    final document = defaults.toJson();
+    expect(
+      (document['lockScreen']! as Map).containsKey('alwaysOnContent'),
+      isFalse,
+    );
+    expect(ShellSettings.fromJson(const {}).lockScreen.alwaysOnContent, isNull);
+
+    final chosen = defaults.copyWith(
+      appearance: defaults.appearance.copyWith(
+        liveWallpaperOn: LiveWallpaperPlaces.lock,
+      ),
+      lockScreen: defaults.lockScreen.copyWith(
+        wallpaper: 'file:/lock.png',
+        wallpaperPlacement: const LockWallpaperPlacement(
+          x: -0.5,
+          y: 0.25,
+          zoom: 2,
+        ),
+        alwaysOnContent: AlwaysOnContent.app,
+        alwaysOnApp: 'org.example.Pet',
+      ),
+    );
+    expect(chosen.differenceFrom(defaults), <String, Object?>{
+      'appearance': <String, Object?>{'liveWallpaperOn': 'lock'},
+      'lockScreen': <String, Object?>{
+        'wallpaper': 'file:/lock.png',
+        'wallpaperPlacement': <String, Object?>{
+          'x': -0.5,
+          'y': 0.25,
+          'zoom': 2.0,
+        },
+        'alwaysOnContent': 'app',
+        'alwaysOnApp': 'org.example.Pet',
+      },
+    });
+    final read = ShellSettings.fromJson(
+      jsonDecode(jsonEncode(chosen.toJson())) as Map<String, dynamic>,
+    );
+    expect(read.lockScreen, chosen.lockScreen);
+    expect(read.appearance.liveWallpaperOn, LiveWallpaperPlaces.lock);
+  });
+
+  test('a lock-screen look out of range or unknown falls back', () {
+    final read = ShellSettings.fromJson(const <String, dynamic>{
+      'appearance': {'liveWallpaperOn': 'ceiling'},
+      'lockScreen': {
+        'alwaysOnContent': 'hologram',
+        'alwaysOnApp': 4,
+        'wallpaperPlacement': {'x': -7, 'y': 'up', 'zoom': 9},
+      },
+    });
+    expect(read.appearance.liveWallpaperOn, LiveWallpaperPlaces.both);
+    expect(read.lockScreen.alwaysOnContent, isNull);
+    expect(read.lockScreen.alwaysOnApp, '');
+    expect(
+      read.lockScreen.wallpaperPlacement,
+      const LockWallpaperPlacement(x: -1, zoom: 4),
+    );
   });
 }
