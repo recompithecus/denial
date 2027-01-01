@@ -7,6 +7,7 @@ import 'package:denial_desktop/src/state/osk_shape.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
 import 'package:denial_desktop/src/state/reference_shell_state.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/glass_configuration.dart';
@@ -214,7 +215,7 @@ void main() {
       await _pumpDrawer(tester, topInset: topInset);
       expect(
         tester.getTopLeft(find.text('Files')).dy,
-        greaterThanOrEqualTo(topInset + ReferenceShellMetrics.statusBarHeight),
+        greaterThanOrEqualTo(topInset + StatusBarHeight.usual),
       );
     });
   }
@@ -231,7 +232,7 @@ void main() {
       'between the status bar and the field', (tester) async {
     await _pumpDrawer(tester, size: _turned, keyboard: true);
     final field = tester.getRect(find.byType(HomeDrawerSearchBar));
-    final room = field.top - ReferenceShellMetrics.statusBarHeight;
+    final room = field.top - StatusBarHeight.usual;
     // An icon and its name (131) or, failing that, an icon (92).
     expect(room, greaterThanOrEqualTo(92));
     final files = tester.getRect(find.bySemanticsLabel('Files'));

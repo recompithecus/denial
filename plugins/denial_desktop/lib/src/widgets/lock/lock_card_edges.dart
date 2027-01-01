@@ -11,18 +11,15 @@ import 'package:flutter/widgets.dart';
 class LockCardList extends StatelessWidget {
   const LockCardList({
     required this.controller,
-    required this.place,
     required this.room,
     required this.delegate,
     this.physics,
     this.reverse = false,
+    this.onCardsMoved,
     super.key,
   });
 
   final ScrollController controller;
-
-  /// Where the list is, [room] at each end included.
-  final Rect place;
   final double room;
 
   /// Without repaint boundaries, keep-alives or semantic indexes: a card is the
@@ -31,12 +28,11 @@ class LockCardList extends StatelessWidget {
   final ScrollPhysics? physics;
   final bool reverse;
 
-  @override
-  Widget build(BuildContext context) => Stack(
-    children: [Positioned.fromRect(rect: place, child: _list())],
-  );
+  /// Called after each layout: cards move without painting again.
+  final VoidCallback? onCardsMoved;
 
-  Widget _list() => Scrollable(
+  @override
+  Widget build(BuildContext context) => Scrollable(
     controller: controller,
     physics: physics,
     axisDirection: reverse ? AxisDirection.up : AxisDirection.down,
@@ -50,6 +46,7 @@ class LockCardList extends StatelessWidget {
             delegate: delegate,
             offset: offset,
             room: room,
+            onCardsMoved: onCardsMoved,
           ),
         ),
       ],
@@ -62,10 +59,12 @@ class _LockCardSliver extends SliverMultiBoxAdaptorWidget {
     required super.delegate,
     required this.offset,
     required this.room,
+    required this.onCardsMoved,
   });
 
   final ViewportOffset offset;
   final double room;
+  final VoidCallback? onCardsMoved;
 
   @override
   _RenderLockCardSliver createRenderObject(BuildContext context) =>
@@ -73,6 +72,7 @@ class _LockCardSliver extends SliverMultiBoxAdaptorWidget {
         childManager: context as SliverMultiBoxAdaptorElement,
         offset: offset,
         room: room,
+        onCardsMoved: onCardsMoved,
       );
 
   @override
@@ -82,7 +82,8 @@ class _LockCardSliver extends SliverMultiBoxAdaptorWidget {
   ) {
     renderObject
       ..offset = offset
-      ..room = room;
+      ..room = room
+      ..onCardsMoved = onCardsMoved;
   }
 }
 
@@ -91,7 +92,10 @@ class _RenderLockCardSliver extends RenderSliverList {
     required super.childManager,
     required this._offset,
     required this._room,
+    required this.onCardsMoved,
   });
+
+  VoidCallback? onCardsMoved;
 
   // The viewport lays out again when it scrolls.
   ViewportOffset _offset;
@@ -124,6 +128,7 @@ class _RenderLockCardSliver extends RenderSliverList {
       final past = math.max(before, after);
       child.place(past, atTop: (before >= after) != up, room: _room);
     }
+    onCardsMoved?.call();
   }
 }
 

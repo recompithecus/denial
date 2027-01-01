@@ -1,4 +1,4 @@
-// Undo after Remove from home or Hide app puts the app back where each
+// Undo after Hide app puts the app back where each
 // orientation had it.
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +38,8 @@ void main() {
 
   test('Undo in the same orientation puts the app back in its cell', () async {
     final (controller, ids) = await start();
-    final place = controller.removeFromHome('app:a.desktop')!;
+    final place = controller.placeOf('app:a.desktop')!;
+    controller.removeFromHome('app:a.desktop');
     expect(ids(), [null, null, 'app:b.desktop', 'app:c.desktop']);
     controller.restoreToHome(place);
     expect(ids(), [null, 'app:a.desktop', 'app:b.desktop', 'app:c.desktop']);
@@ -54,7 +55,8 @@ void main() {
 
   test('Undo after a turn puts the app back in both orientations', () async {
     final (controller, ids) = await start();
-    final place = controller.removeFromHome('app:a.desktop')!;
+    final place = controller.placeOf('app:a.desktop')!;
+    controller.removeFromHome('app:a.desktop');
     // The phone turns before Undo: landscape is saved without the app.
     controller.arrange(HomeOrientation.landscape, 24);
     expect(ids(), isNot(contains('app:a.desktop')));

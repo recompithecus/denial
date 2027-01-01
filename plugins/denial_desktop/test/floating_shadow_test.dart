@@ -122,7 +122,10 @@ void main() {
           );
         }
       }
-      expect(checked, greaterThan(1));
+      // A sheet from edge to edge has none of these sides in view.
+      if (rects.any((rect) => rect.left > 0 || rect.right < size.width)) {
+        expect(checked, greaterThan(1));
+      }
     });
   }
 }
