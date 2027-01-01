@@ -70,6 +70,14 @@ class LocalFlutterApplication {
     }
     return List<String>.unmodifiable(<String>{...categories, ...localized});
   }
+
+  /// What a launcher search looks in, as `DesktopApp.searchableText` is for
+  /// a desktop app.
+  String searchableTextFor(BuildContext context) => <String>[
+    id,
+    titleFor(context),
+    ...categoriesFor(context),
+  ].join(' ').toLowerCase();
 }
 
 @immutable
