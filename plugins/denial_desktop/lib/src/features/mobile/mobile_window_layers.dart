@@ -21,6 +21,7 @@ import 'mobile_primary_window_stage.dart';
 import 'mobile_split_window_stage.dart';
 import '../../state/app_presence.dart';
 import '../../state/phone_desk.dart';
+import '../../state/status_bar_height.dart';
 
 /// The app (or mobile split group) in front at rest. While the deck presents,
 /// it draws the cards instead.
@@ -179,6 +180,7 @@ class MobileAppDeckLayer extends ConsumerWidget {
       windowsOver: deckState.windowsOver,
       sceneOrigin: sceneOrigin,
       homeIconSize: ref.watch(homeIconSizeProvider),
+      statusBarHeight: statusBarHeightOf(context, ref),
       recents: recents,
       showSystemStats: !locked,
       statsOccluded: ref.watch(shadeCoversProvider),

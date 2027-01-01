@@ -6,6 +6,7 @@ import 'package:denial_desktop/src/state/input_deck.dart';
 import 'package:denial_desktop/src/state/mobile_split_state.dart';
 import 'package:denial_desktop/src/state/phone_desk.dart';
 import 'package:denial_desktop/src/state/reference_shell_profile.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 import 'package:denial_desktop/src/widgets/overview/app_deck_layer.dart';
 import 'package:denial_desktop/src/widgets/overview/recents_stats_panel.dart';
 import 'package:denial_desktop/src/widgets/overview/recents_system_stats.dart';
@@ -152,6 +153,7 @@ Future<AppDeck> pumpRecentsDeck(
       overrides: [
         denialBridgeProvider.overrideWithValue(DenialBridge()),
         phoneDeskProvider.overrideWithValue(null),
+        statusBarHeightProvider.overrideWithValue(const StatusBarHeight()),
         effectiveShellPresentationProvider.overrideWithValue(
           ReferenceShellProfile.mobile,
         ),
