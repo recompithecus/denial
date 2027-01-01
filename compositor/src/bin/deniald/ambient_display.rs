@@ -7,15 +7,27 @@
 //! ```json
 //! {
 //!   "output": "DSI-1",
-//!   "switch": "/sys/module/panel_raydium_rm692h5/parameters/ambient",
-//!   "brightness": 400
+//!   "switch": "/sys/module/panel_xiaomi_pudding_p3/parameters/ambient",
+//!   "brightness": 35,
+//!   "brightness_range": [15, 412]
 //! }
 //! ```
 //!
+//! `brightness` is the raw backlight code used when entering always-on mode.
+//! Panels whose driver retains normal `0x51` brightness while self-refreshing
+//! may also declare `"brightness_range": [min, max]` (`min < max`) to enable
+//! user-adjustable always-on brightness (`lockScreen.alwaysOnBrightness`,
+//! `0.0..=1.0`, perceptually mapped across `[min, max]` with a cube-root
+//! lightness curve). When `brightness_range` is omitted or invalid, the panel
+//! uses fixed `brightness` and Denial advertises adjustable always-on
+//! brightness as unsupported so Settings hides the option.
+//!
 //! Turning that output off while the session locks goes through the lock
 //! screen first: the shell fades everything but the always-on picture to
-//! black and says when it is on screen, the backlight fades to the
-//! `brightness` code beside it, and the output turns off with the switch set.
+//! black and says when it has drawn it, the backlight fades to the
+//! `brightness` code beside it, and the output turns off with the switch set
+//! once the frame the shell spoke of is on screen: the panel keeps whatever
+//! frame came last.
 //! The panel driver then keeps the picture lit its own way. A panel that
 //! refreshes as slowly as 1 Hz stays in normal mode at that rate, showing the
 //! picture at that code unchanged; one that cannot uses its always-on mode,
@@ -32,9 +44,14 @@
 //! `lockScreen.fingerprintWhileDark` (on by default) keeps only the
 //! fingerprint sensor's mark, where the lock screen marks an under-display
 //! sensor; that picture never changes, so it has no minute refresh. With
-//! neither, the output turns off as usual. Which of the clock's pictures
-//! shows, the wallpaper's or the clock alone over a moving wallpaper, is the
-//! shell's choice.
+//! neither, the output turns off as usual. Beside the clock,
+//! `lockScreen.alwaysOnContent` picks the wallpaper with its subject, nothing,
+//! or the picture of the app `lockScreen.alwaysOnApp` names; without it the
+//! shell chooses: the newest app's picture, the clock alone over a moving
+//! wallpaper, or the wallpaper. The shell draws the choice, and the frontend's
+//! `ambient` keeps the pictures of other apps away from it. The choice is the
+//! one at the blank: a change made while the picture is up waits for the
+//! next.
 //!
 //! The shell may also ask for a frame sooner than the next minute when its
 //! always-on picture changed (REDRAW): the output lights the same way, at
@@ -75,7 +92,7 @@ use super::output_scheduler::OutputScheduler;
 use super::system_controls::BrightnessFade;
 
 pub(super) const CHANNEL: &CStr = c"denial/ambient_display";
-const PROFILE_PATH: &str = "/etc/denial/ambient-display.json";
+pub(super) const PROFILE_PATH: &str = "/etc/denial/ambient-display.json";
 const ENTER: u8 = 1;
 const LEAVE: u8 = 2;
 const ENTER_FINGERPRINT: u8 = 3;
@@ -87,6 +104,10 @@ const SHELL_FADE: Duration = Duration::from_millis(420);
 
 /// Past this the output turns off anyway.
 const FADE_LIMIT: Duration = Duration::from_millis(1200);
+
+/// How long the output stays lit after the shell's READY for the frames it
+/// drew by then to reach the screen.
+const SHOW_LIMIT: Duration = Duration::from_millis(250);
 
 /// Past this the output turns off even if the off-thread panel switch write
 /// has not completed yet.
@@ -108,6 +129,12 @@ struct Profile {
     output: String,
     switch: PathBuf,
     brightness: u32,
+    /// Optional `[min, max]` raw backlight code range (`min < max`) for panels
+    /// that keep variable `0x51` brightness in ambient mode. When omitted or
+    /// invalid, adjustable always-on brightness is reported as unsupported and
+    /// `brightness` is always used directly.
+    #[serde(default)]
+    brightness_range: Option<[u32; 2]>,
     /// The refresh rate the output takes while it shows the always-on
     /// picture, in Hz: a panel that scans its always-on picture at a rate of
     /// its own (such as the RM692H5's idle mode at 60 Hz) and tears or
@@ -132,7 +159,117 @@ impl Profile {
             return Err("profile must be a root-owned, protected regular file".into());
         }
         let bytes = fs::read(path).map_err(|error| error.to_string())?;
-        serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+        Self::parse(&bytes)
+    }
+
+    fn parse(bytes: &[u8]) -> Result<Self, String> {
+        let profile: Self = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+        if let Some([min, max]) = profile.brightness_range
+            && min >= max
+        {
+            warn!(
+                min,
+                max,
+                "ignoring invalid ambient-display brightness_range (requires min < max)"
+            );
+        }
+        Ok(profile)
+    }
+
+    /// The declared `[min, max]` raw backlight code bounds when present and
+    /// valid (`min < max`).
+    fn valid_brightness_range(&self) -> Option<(u32, u32)> {
+        let [min, max] = self.brightness_range?;
+        (min < max).then_some((min, max))
+    }
+
+    /// Normalized `0.0..=1.0` slider default corresponding to `self.brightness`
+    /// within the declared range; `None` when adjustable always-on brightness
+    /// is not declared or invalid.
+    fn default_brightness_level(&self) -> Option<f64> {
+        let (min, max) = self.valid_brightness_range()?;
+        Some(level_for_raw(self.brightness, min, max))
+    }
+
+    /// Resolves the target raw backlight code for an always-on blank from the
+    /// user's normalized `lockScreen.alwaysOnBrightness` setting (if any),
+    /// falling back to `self.brightness` when unset or unsupported and always
+    /// clamping strictly within `[min, max]` when a valid range is declared.
+    fn resolve_brightness(&self, level: Option<f64>) -> u32 {
+        let Some((min, max)) = self.valid_brightness_range() else {
+            return self.brightness;
+        };
+        match level {
+            Some(level) if level.is_finite() => raw_for_level(level, min, max),
+            _ => self.brightness.clamp(min, max),
+        }
+    }
+}
+
+/// Maps a normalized `0.0..=1.0` brightness level onto `[min, max]` evenly to
+/// the eye (lightness scales roughly as the cube root of luminance, matching
+/// `system_controls::brightness::perceptual_mix`).
+fn raw_for_level(level: f64, min: u32, max: u32) -> u32 {
+    if min >= max {
+        return min;
+    }
+    if !level.is_finite() {
+        return min;
+    }
+    let t = level.clamp(0.0, 1.0);
+    if t <= 0.0 {
+        return min;
+    }
+    if t >= 1.0 {
+        return max;
+    }
+    let lo = f64::from(min).cbrt();
+    let hi = f64::from(max).cbrt();
+    let raw = (lo + (hi - lo) * t).powi(3).round();
+    (raw as u32).clamp(min, max)
+}
+
+/// Inverse of [`raw_for_level`]: where `raw` sits on `0.0..=1.0` within
+/// `[min, max]`, rounded to four decimals for clean settings serialization.
+fn level_for_raw(raw: u32, min: u32, max: u32) -> f64 {
+    if raw <= min || min >= max {
+        return 0.0;
+    }
+    if raw >= max {
+        return 1.0;
+    }
+    let lo = f64::from(min).cbrt();
+    let hi = f64::from(max).cbrt();
+    let level = ((f64::from(raw).cbrt() - lo) / (hi - lo)).clamp(0.0, 1.0);
+    (level * 10_000.0).round() / 10_000.0
+}
+
+/// Reads the profile from disk once (for startup settings initialization) and
+/// returns the normalized default brightness level if the display declares a
+/// valid adjustable range.
+pub(super) fn default_brightness_level() -> Option<f64> {
+    Profile::load(Path::new(PROFILE_PATH))
+        .ok()
+        .and_then(|profile| profile.default_brightness_level())
+}
+
+/// Reloads `/etc/denial/ambient-display.json` if its modification time changed
+/// and propagates any change in adjustable always-on brightness capability to
+/// the live settings metadata.
+pub(super) fn sync_capability(events: &mut RuntimeState) {
+    let default_level = events
+        .ambient_display
+        .profile()
+        .and_then(Profile::default_brightness_level);
+    apply_brightness_capability(events, default_level);
+}
+
+fn apply_brightness_capability(events: &mut RuntimeState, default_level: Option<f64>) {
+    if let Some(frontend) = events.wayland.as_mut()
+        && frontend.settings.always_on_brightness_default != default_level
+    {
+        frontend.settings.always_on_brightness_default = default_level;
+        events.published_settings_document_revision = None;
     }
 }
 
@@ -178,12 +315,30 @@ impl Look {
     }
 }
 
+/// A power-off held while the shell fades to the always-on picture.
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    output: OutputId,
+    /// Past this the output turns off without the shell's READY.
+    deadline: Instant,
+    /// The shell's READY came: past this the output turns off even if its
+    /// last frame is not on screen yet.
+    ready: Option<Instant>,
+}
+
+impl Held {
+    fn until(self) -> Instant {
+        self.ready.unwrap_or(self.deadline)
+    }
+}
+
 /// An output lit only to draw the next minute.
 #[derive(Clone, Copy, Debug)]
 struct Refresh {
     output: OutputId,
     started: Instant,
-    /// The frame is out and the output's power-off queued.
+    /// The frame is out, or a sleep did not wait for it, and the output's
+    /// power-off queued.
     shown: bool,
     /// Asked for by the shell: it ends with the shell's READY.
     redraw: bool,
@@ -310,8 +465,8 @@ pub(super) struct AmbientDisplay {
     switched: Option<bool>,
     /// Lazily started off-thread writer for the panel's ambient sysfs switch.
     switch_writer: Option<SwitchWriter>,
-    /// A power-off held while the shell fades, with its deadline.
-    held: Option<(OutputId, Instant)>,
+    /// A power-off held while the shell fades.
+    held: Option<Held>,
     /// A power transition waiting for an off-thread panel switch write to
     /// complete before DRM DPMS runs.
     switching: Option<PendingSwitch>,
@@ -324,8 +479,11 @@ pub(super) struct AmbientDisplay {
     /// Entered outputs seen off: lit again by anything but a refresh, they
     /// ask for the rest back.
     dark: BTreeSet<OutputId>,
-    /// When the next minute's frame is due.
+    /// When the next minute's frame is due (monotonic).
     refresh_due: Option<Instant>,
+    /// Wall-clock time of the next minute's frame, so resume after s2idle
+    /// (where `Instant` pauses) knows whether a minute boundary passed.
+    refresh_wall_due: Option<SystemTime>,
     refresh: Option<Refresh>,
     /// The shell asked for a frame while a refresh was under way: the next
     /// one starts as soon as that one is over.
@@ -418,7 +576,7 @@ impl AmbientDisplay {
     /// The output is still lit only to finish turning off into the always-on
     /// picture (fading, setting the panel switch, or waiting for DPMS off).
     pub(super) fn turning_off(&self, output: OutputId) -> bool {
-        self.held.is_some_and(|(held, _)| held == output)
+        self.held.is_some_and(|held| held.output == output)
             || self
                 .switching
                 .as_ref()
@@ -434,6 +592,68 @@ impl AmbientDisplay {
 
     pub(super) fn refresh_under_way(&self) -> bool {
         self.refresh.is_some()
+    }
+
+    fn schedule_next_minute(&mut self, now: Instant, wall_now: SystemTime) {
+        let delay = next_minute_delay(wall_now);
+        self.refresh_due = Some(now + delay);
+        self.refresh_wall_due = Some(wall_now + delay);
+    }
+
+    /// Refreshes at once if the picture's minute is over, or when it will be.
+    fn follow_minute(&mut self, now: Instant, wall_now: SystemTime) {
+        if self.refresh_wall_due.is_some_and(|due| wall_now >= due) {
+            self.refresh_due = Some(now);
+            self.refresh_wall_due = Some(wall_now);
+        } else {
+            self.schedule_next_minute(now, wall_now);
+        }
+    }
+
+    /// The output a refresh lit is off again. Before a sleep nothing is due:
+    /// the resume knows how late it is.
+    fn refresh_over(&mut self, now: Instant, wall_now: SystemTime, preparing: bool) {
+        self.refresh = None;
+        // Pictures asked for during this refresh that the shell has already
+        // drawn went out with it.
+        self.redraw_due = std::mem::take(&mut self.redraw_after) && self.undrawn > 0;
+        if self.redraw_due {
+            self.refresh_wall_due = Some(wall_now);
+        }
+        if !preparing {
+            self.follow_minute(now, wall_now);
+        }
+    }
+
+    /// Cuts an in-flight minute refresh short and pauses monotonic refresh
+    /// deadlines while the system prepares for sleep so a refresh never races
+    /// `PrepareForSleep(true)` and powers the panel back on.
+    ///
+    /// The refresh lasts until its output is off: forgotten sooner, the output
+    /// still lit would look woken, and the panel would lose its picture. Its
+    /// minute stays due, as the frame may not have come.
+    pub(super) fn on_sleep_prepare(
+        &mut self,
+        output_power_requests: &mut std::collections::BTreeMap<OutputId, bool>,
+    ) {
+        if let Some(refresh) = self.refresh.as_mut() {
+            refresh.shown = true;
+            self.undrawn = 0;
+            self.redraw_after = false;
+            self.redraw_due = false;
+            output_power_requests.insert(refresh.output, false);
+        }
+        self.refresh_due = None;
+    }
+
+    /// Reconciles the minute refresh deadline against wall time after resume:
+    /// `Instant` pauses during `s2idle`, so a stale pre-sleep deadline would
+    /// otherwise fire 10-20 s after wake and collide with the next suspend.
+    pub(super) fn on_sleep_resume(&mut self, now: Instant, wall_now: SystemTime) {
+        if self.look != Look::Clock || self.dark.is_empty() || self.refresh.is_some() {
+            return;
+        }
+        self.follow_minute(now, wall_now);
     }
 
     /// The shell's always-on picture changed: show it now rather than at
@@ -456,7 +676,7 @@ impl AmbientDisplay {
 
     pub(super) fn limit_dispatch_timeout(&self, now: Instant, timeout: Duration) -> Duration {
         [
-            self.held.map(|(_, deadline)| deadline),
+            self.held.map(Held::until),
             self.switching.as_ref().map(|pending| pending.deadline),
             self.refresh_due,
             self.refresh.map(|refresh| refresh.started + REFRESH_LIMIT),
@@ -469,6 +689,15 @@ impl AmbientDisplay {
             timeout.min(deadline.saturating_duration_since(now))
         })
     }
+}
+
+/// Whether every frame drawn for `output` so far has gone to the display:
+/// none is being drawn or waits to be shown. READY only says the shell built
+/// its last one, and turning the output off drops a frame still waiting, so
+/// the panel would keep the one before it. (A flip under way is waited for
+/// by the power-off itself.)
+fn frames_shown(runtime: &FlutterRuntime, scheduler: &OutputScheduler, output: OutputId) -> bool {
+    runtime.output_target_available(output) && scheduler.ready_handoff_available(output)
 }
 
 /// Holds the always-on output's power-off until the shell shows the picture,
@@ -488,6 +717,15 @@ pub(super) fn hold_power_off(
     }
     if runtime.take_ambient_display_redraw() {
         events.ambient_display.redraw(now);
+    }
+    if events.ambient_display.entered.is_empty()
+        && events
+            .wayland
+            .as_mut()
+            .is_some_and(|frontend| frontend.follow_ambient_choice())
+    {
+        // The shell learns whose picture it has.
+        events.scene_sync.mark_dirty();
     }
     app_frames(events, now);
 
@@ -511,7 +749,7 @@ pub(super) fn hold_power_off(
         if events
             .ambient_display
             .held
-            .is_some_and(|(held, _)| held == output)
+            .is_some_and(|held| held.output == output)
         {
             events.ambient_display.held = None;
             events.ambient_display.dark.insert(output);
@@ -596,7 +834,13 @@ pub(super) fn hold_power_off(
         }
         return;
     }
-    if let Some((output, deadline)) = events.ambient_display.held {
+    if let Some(mut held) = events.ambient_display.held {
+        let output = held.output;
+        if ready && held.ready.is_none() {
+            held.ready = Some(now + SHOW_LIMIT);
+            events.ambient_display.held = Some(held);
+        }
+        let shown = held.ready.is_some() && frames_shown(runtime, scheduler, output);
         match events.output_power_requests.get(&output) {
             Some(true) => {
                 // Woken while fading: the output stays lit.
@@ -606,9 +850,12 @@ pub(super) fn hold_power_off(
                 leave(runtime, events);
                 info!("always-on display cancelled by a wake");
             }
-            _ if ready || now >= deadline => {
-                if !ready {
-                    warn!("shell did not show the always-on picture in time");
+            _ if shown || now >= held.until() => {
+                if !shown {
+                    warn!(
+                        ready = held.ready.is_some(),
+                        "the always-on picture did not reach the screen in time"
+                    );
                 }
                 events.ambient_display.held = None;
                 if let Some(done) = events.ambient_display.set_switch(true) {
@@ -703,7 +950,11 @@ pub(super) fn hold_power_off(
         super::synchronize_authentication_boundary(events);
     }
     events.output_power_requests.remove(&output);
-    events.ambient_display.held = Some((output, now + FADE_LIMIT));
+    events.ambient_display.held = Some(Held {
+        output,
+        deadline: now + FADE_LIMIT,
+        ready: None,
+    });
     events.ambient_display.entered.insert(output);
     events.ambient_display.look = look;
     events.ambient_display.rate = events
@@ -743,19 +994,11 @@ fn refresh(
         }
         if refresh.shown {
             if !scanout.powered {
-                state.refresh = None;
-                // Pictures asked for during this refresh that the shell has
-                // already drawn went out with it.
-                state.redraw_due = std::mem::take(&mut state.redraw_after) && state.undrawn > 0;
-                state.refresh_due = Some(if state.redraw_due {
-                    now
-                } else {
-                    next_minute(now)
-                });
+                state.refresh_over(now, SystemTime::now(), events.sleep_transition.preparing());
             }
         } else if scanout.powered
             && !scheduler.power_on_pending(output)
-            && (!refresh.redraw || state.undrawn == 0)
+            && (!refresh.redraw || state.undrawn == 0 && frames_shown(runtime, scheduler, output))
             || now >= refresh.started + REFRESH_LIMIT
         {
             if now >= refresh.started + REFRESH_LIMIT {
@@ -767,6 +1010,8 @@ fn refresh(
             }
             refresh.shown = true;
             state.refresh = Some(refresh);
+            let wall_now = SystemTime::now();
+            state.refresh_wall_due = Some(wall_now + next_minute_delay(wall_now));
             events.output_power_requests.insert(output, false);
         }
         return true;
@@ -775,6 +1020,7 @@ fn refresh(
     if state.held.is_some()
         || state.switching.is_some()
         || events.fingerprint.active()
+        || events.sleep_transition.preparing()
         || state.refresh_due.is_none_or(|due| now < due)
         || state
             .app_asked
@@ -853,14 +1099,20 @@ fn boot_time() -> Duration {
     Duration::new(time.tv_sec as u64, time.tv_nsec as u32)
 }
 
-/// The instant the shell's clock shows the next minute.
-fn next_minute(now: Instant) -> Instant {
-    let into = SystemTime::now()
+/// Delay until the shell's clock shows the next minute.
+fn next_minute_delay(wall_now: SystemTime) -> Duration {
+    let into = wall_now
         .duration_since(UNIX_EPOCH)
         .map_or(Duration::ZERO, |since| {
             Duration::from_millis((since.as_millis() % 60_000) as u64)
         });
-    now + (Duration::from_secs(60) - into) + REFRESH_LAG
+    (Duration::from_secs(60) - into) + REFRESH_LAG
+}
+
+/// The instant the shell's clock shows the next minute.
+#[cfg(test)]
+fn next_minute(now: Instant) -> Instant {
+    now + next_minute_delay(SystemTime::now())
 }
 
 /// The lit output whose power-off the always-on display takes over, and
@@ -869,7 +1121,7 @@ fn power_off_to_hold(scanouts: &[Scanout], events: &mut RuntimeState) -> Option<
     // Load the profile once at startup so a panel switch left set by a
     // previous session (such as a restart during AOD) is cleared immediately.
     if events.ambient_display.profile.is_none() {
-        let _ = events.ambient_display.profile();
+        sync_capability(events);
     }
     if !events
         .output_power_requests
@@ -921,7 +1173,7 @@ pub(super) fn synchronize_wake(
                 state.released = None;
             }
             if (newly_dark || returned) && state.look == Look::Clock {
-                state.refresh_due = Some(next_minute(now));
+                state.schedule_next_minute(now, SystemTime::now());
             }
         } else if !events.fingerprint.exclusive_for(output) && state.dark.remove(&output) {
             state.entered.remove(&output);
@@ -940,6 +1192,7 @@ pub(super) fn synchronize_wake(
 fn leave(runtime: &mut FlutterRuntime, events: &mut RuntimeState) {
     let state = &mut events.ambient_display;
     state.refresh_due = None;
+    state.refresh_wall_due = None;
     state.refresh = None;
     state.redraw_after = false;
     state.redraw_due = false;
@@ -953,12 +1206,25 @@ fn leave(runtime: &mut FlutterRuntime, events: &mut RuntimeState) {
 
 /// Fades the always-on output's backlight to the picture's code, or back.
 fn fade_backlight(events: &mut RuntimeState, dim: bool) {
-    let Some(profile) = events.ambient_display.profile() else {
-        return;
+    let brightness_level = events
+        .wayland
+        .as_ref()
+        .and_then(|frontend| frontend.settings.always_on_brightness());
+    let (raw, output, default_level) = {
+        let Some(profile) = events.ambient_display.profile() else {
+            apply_brightness_capability(events, None);
+            return;
+        };
+        (
+            profile.resolve_brightness(brightness_level),
+            profile.output.clone(),
+            profile.default_brightness_level(),
+        )
     };
+    apply_brightness_capability(events, default_level);
     let toward = if dim {
         BrightnessFade::Dim {
-            raw: profile.brightness,
+            raw,
             duration: SHELL_FADE,
         }
     } else {
@@ -966,7 +1232,6 @@ fn fade_backlight(events: &mut RuntimeState, dim: bool) {
             duration: SHELL_FADE,
         }
     };
-    let output = profile.output.clone();
     if let Some(controls) = &events.system_controls {
         controls.fade_brightness(output, toward);
     }
@@ -989,6 +1254,106 @@ mod tests {
         assert!(wait > REFRESH_LAG && wait <= Duration::from_secs(60) + REFRESH_LAG);
     }
 
+    /// A clock on `output` whose refresh for the minute at `wall` has begun.
+    fn refreshing_clock(output: OutputId, now: Instant, wall: SystemTime) -> AmbientDisplay {
+        AmbientDisplay {
+            entered: BTreeSet::from([output]),
+            dark: BTreeSet::from([output]),
+            refresh_wall_due: Some(wall),
+            refresh: Some(Refresh {
+                output,
+                started: now,
+                shown: false,
+                redraw: false,
+            }),
+            ..AmbientDisplay::default()
+        }
+    }
+
+    #[test]
+    fn a_sleep_during_a_refresh_keeps_it_until_the_output_is_off() {
+        let now = Instant::now();
+        let wall = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let output = OutputId(1);
+        let mut state = refreshing_clock(output, now, wall);
+
+        let mut power = std::collections::BTreeMap::from([(output, true)]);
+        state.on_sleep_prepare(&mut power);
+        assert_eq!(power.get(&output), Some(&false));
+        // Still lit, and not woken: the panel keeps its picture.
+        assert!(state.refreshing(output));
+
+        // Nothing comes due on the way to sleep.
+        state.refresh_over(now, wall, true);
+        assert!(!state.refreshing(output));
+        assert_eq!(state.refresh_due, None);
+        assert!(state.covers(output));
+
+        // Three minutes later, though `Instant` stood still.
+        state.on_sleep_resume(now, wall + Duration::from_secs(180));
+        assert_eq!(state.refresh_due, Some(now));
+    }
+
+    #[test]
+    fn a_resume_before_the_output_is_off_repeats_the_cut_refresh() {
+        let now = Instant::now();
+        let wall = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let output = OutputId(1);
+        let mut state = refreshing_clock(output, now, wall);
+
+        state.on_sleep_prepare(&mut std::collections::BTreeMap::new());
+        state.on_sleep_resume(now, wall);
+        assert!(state.refreshing(output));
+
+        state.refresh_over(now, wall, false);
+        assert_eq!(state.refresh_due, Some(now));
+    }
+
+    #[test]
+    fn a_resume_refreshes_only_a_minute_that_is_over() {
+        let now = Instant::now();
+        let wall = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let output = OutputId(1);
+        let mut state = refreshing_clock(output, now, wall);
+        // Its frame came before the sleep did.
+        state.refresh.as_mut().unwrap().shown = true;
+        state.refresh_wall_due = Some(wall + next_minute_delay(wall));
+
+        let mut power = std::collections::BTreeMap::new();
+        state.on_sleep_prepare(&mut power);
+        state.refresh_over(now, wall, true);
+        state.on_sleep_resume(now, wall + Duration::from_secs(5));
+        assert!(state.refresh_due.is_some_and(|due| due > now));
+
+        // Asleep before anyone saw the output go off.
+        let mut state = refreshing_clock(output, now, wall);
+        state.refresh.as_mut().unwrap().shown = true;
+        state.refresh_wall_due = Some(wall + next_minute_delay(wall));
+        state.on_sleep_prepare(&mut power);
+        state.on_sleep_resume(now, wall + Duration::from_secs(180));
+        state.refresh_over(now, wall + Duration::from_secs(180), false);
+        assert_eq!(state.refresh_due, Some(now));
+    }
+
+    #[test]
+    fn a_ready_picture_waits_only_a_moment_to_reach_the_screen() {
+        let now = Instant::now();
+        let mut held = Held {
+            output: OutputId(1),
+            deadline: now + FADE_LIMIT,
+            ready: None,
+        };
+        assert_eq!(held.until(), now + FADE_LIMIT);
+        held.ready = Some(now + SHOW_LIMIT);
+        assert_eq!(held.until(), now + SHOW_LIMIT);
+
+        let state = AmbientDisplay {
+            held: Some(held),
+            ..AmbientDisplay::default()
+        };
+        assert_eq!(state.limit_dispatch_timeout(now, FADE_LIMIT), SHOW_LIMIT);
+    }
+
     #[test]
     fn turning_off_tracks_only_power_off_transitions() {
         let now = Instant::now();
@@ -996,7 +1361,11 @@ mod tests {
         let mut state = AmbientDisplay::default();
         assert!(!state.turning_off(output));
 
-        state.held = Some((output, now + FADE_LIMIT));
+        state.held = Some(Held {
+            output,
+            deadline: now + FADE_LIMIT,
+            ready: None,
+        });
         assert!(state.turning_off(output));
         state.held = None;
 
@@ -1019,5 +1388,156 @@ mod tests {
 
         state.released = Some(output);
         assert!(state.turning_off(output));
+    }
+
+    #[test]
+    fn profile_without_brightness_range_is_unsupported_and_uses_fixed_brightness() {
+        let profile = Profile::parse(
+            br#"{
+                "output": "DSI-1",
+                "switch": "/sys/module/panel_raydium_rm692h5/parameters/ambient",
+                "brightness": 400
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(profile.valid_brightness_range(), None);
+        assert_eq!(profile.default_brightness_level(), None);
+        for level in [None, Some(0.0), Some(0.25), Some(0.5), Some(1.0)] {
+            assert_eq!(profile.resolve_brightness(level), 400);
+        }
+    }
+
+    #[test]
+    fn profile_with_valid_brightness_range_resolves_perceptually_and_clamps() {
+        // Pudding: stock mi,doze-lbm-dbv-level=35, mi,doze-hbm-dbv-level=412.
+        let pudding = Profile::parse(
+            br#"{
+                "output": "DSI-1",
+                "switch": "/sys/module/panel_xiaomi_pudding_p3/parameters/ambient",
+                "brightness": 35,
+                "brightness_range": [15, 412]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(pudding.valid_brightness_range(), Some((15, 412)));
+        let default_level = pudding.default_brightness_level().unwrap();
+        assert!(
+            default_level > 0.10 && default_level < 0.25,
+            "default level {default_level} should sit comfortably above min"
+        );
+        assert_eq!(pudding.resolve_brightness(None), 35);
+        assert_eq!(pudding.resolve_brightness(Some(default_level)), 35);
+        assert_eq!(pudding.resolve_brightness(Some(0.0)), 15);
+        assert_eq!(pudding.resolve_brightness(Some(1.0)), 412);
+        assert_eq!(pudding.resolve_brightness(Some(-0.5)), 15);
+        assert_eq!(pudding.resolve_brightness(Some(2.0)), 412);
+        assert_eq!(pudding.resolve_brightness(Some(f64::NAN)), 35);
+        assert_eq!(pudding.resolve_brightness(Some(f64::INFINITY)), 35);
+
+        // Cube-root perceptual mapping gives finer control at low brightness
+        // than linear interpolation (linear midpoint of [15, 412] is 214).
+        let mid = pudding.resolve_brightness(Some(0.5));
+        assert!(mid > 80 && mid < 160, "perceptual midpoint was {mid}");
+
+        // Monotonic across 0..=100%.
+        let mut previous = 0;
+        for percent in 0..=100 {
+            let raw = pudding.resolve_brightness(Some(f64::from(percent) / 100.0));
+            assert!((15..=412).contains(&raw));
+            assert!(raw >= previous);
+            previous = raw;
+        }
+
+        // Aston: 1 Hz normal mode, default 60 in [15, 300].
+        let aston = Profile::parse(
+            br#"{
+                "output": "DSI-1",
+                "switch": "/sys/module/panel_oneplus_aston_aa551/parameters/ambient",
+                "brightness": 60,
+                "brightness_range": [15, 300]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(aston.valid_brightness_range(), Some((15, 300)));
+        let aston_default = aston.default_brightness_level().unwrap();
+        assert_eq!(aston.resolve_brightness(None), 60);
+        assert_eq!(aston.resolve_brightness(Some(aston_default)), 60);
+        assert_eq!(aston.resolve_brightness(Some(0.0)), 15);
+        assert_eq!(aston.resolve_brightness(Some(1.0)), 300);
+    }
+
+    #[test]
+    fn profile_with_out_of_range_default_clamps_strictly_within_range() {
+        let low = Profile::parse(
+            br#"{
+                "output": "DSI-1",
+                "switch": "/sys/module/panel_example/parameters/ambient",
+                "brightness": 5,
+                "brightness_range": [15, 412]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(low.default_brightness_level(), Some(0.0));
+        assert_eq!(low.resolve_brightness(None), 15);
+
+        let high = Profile::parse(
+            br#"{
+                "output": "DSI-1",
+                "switch": "/sys/module/panel_example/parameters/ambient",
+                "brightness": 900,
+                "brightness_range": [15, 412]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(high.default_brightness_level(), Some(1.0));
+        assert_eq!(high.resolve_brightness(None), 412);
+    }
+
+    #[test]
+    fn invalid_brightness_range_is_treated_as_unsupported() {
+        for range in ["[100, 100]", "[412, 15]", "[0, 0]"] {
+            let json = format!(
+                r#"{{
+                    "output": "DSI-1",
+                    "switch": "/sys/module/panel_example/parameters/ambient",
+                    "brightness": 60,
+                    "brightness_range": {range}
+                }}"#
+            );
+            let profile = Profile::parse(json.as_bytes()).unwrap();
+            assert_eq!(profile.valid_brightness_range(), None, "{range}");
+            assert_eq!(profile.default_brightness_level(), None, "{range}");
+            assert_eq!(profile.resolve_brightness(Some(0.0)), 60, "{range}");
+            assert_eq!(profile.resolve_brightness(Some(1.0)), 60, "{range}");
+        }
+    }
+
+    #[test]
+    fn profile_rejects_unknown_fields_and_keeps_legacy_optional_fields() {
+        let legacy = Profile::parse(
+            br#"{
+                "output": "DSI-1",
+                "switch": "/sys/module/panel_example/parameters/ambient",
+                "brightness": 400,
+                "refresh": 60,
+                "settle_ms": 1000
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(legacy.brightness, 400);
+        assert_eq!(legacy.refresh, Some(60));
+        assert_eq!(legacy.valid_brightness_range(), None);
+
+        assert!(
+            Profile::parse(
+                br#"{
+                    "output": "DSI-1",
+                    "switch": "/sys/module/panel_example/parameters/ambient",
+                    "brightness": 400,
+                    "unexpected": true
+                }"#,
+            )
+            .is_err()
+        );
     }
 }

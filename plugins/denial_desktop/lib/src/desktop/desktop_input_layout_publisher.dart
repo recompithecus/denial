@@ -19,6 +19,7 @@ import '../state/reference_shell_metrics.dart';
 import 'package:denial_flutter_sdk/state.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 
+import 'desk_keyboard_swipe.dart';
 import 'desktop_workspace.dart';
 import 'desktop_held_layers.dart';
 import 'desktop_input_surface_index.dart';
@@ -98,6 +99,7 @@ class _DesktopInputLayoutPublisherState
     );
     ref.watch(oskShapeProvider);
     ref.watch(oskStripOverHalvesProvider);
+    ref.watch(deskKeyboardSwipeProvider);
     ref.watch(desktopLauncherProvider);
     ref.watch(desktopWindowFrameProvider);
     ref.watch(deskDisplayLayoutProvider);
@@ -214,6 +216,7 @@ class _DesktopInputLayoutPublisherState
           shortcuts: shell.oskShortcuts,
           shape: ref.read(oskShapeProvider),
           stripOverHalves: ref.read(oskStripOverHalvesProvider),
+          bar: ref.read(deskKeyboardSwipeProvider).bar,
         ),
         panelSwipes: panelSwipes,
       );
@@ -249,6 +252,7 @@ class _DesktopInputLayoutPublisherState
             shortcuts: source.softwareKeyboard.shortcuts,
             shape: source.softwareKeyboard.shape,
             stripOverHalves: source.softwareKeyboard.stripOverHalves,
+            bar: source.softwareKeyboard.bar,
           )
         : const <Rect>[];
 
@@ -810,6 +814,7 @@ class _DesktopInputLayoutSource {
     bool shortcuts,
     OskShape shape,
     bool stripOverHalves,
+    double bar,
   })
   softwareKeyboard;
   final ({DesktopPanelSwipe? launcher, DesktopPanelSwipe? dashboard})

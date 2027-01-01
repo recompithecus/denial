@@ -480,9 +480,13 @@ impl FlutterGlHandler {
             let plan = &versioned.plan;
             // Each buffer keeps the placement of its own commit until the
             // next one is drawn.
+            let mut undrawn = !plan.layers.is_empty();
             for layer in &plan.layers {
                 if let Some(&index) = frame_indices.get(&layer.texture_id) {
                     frames[index].layer = Some(layer.placement());
+                    undrawn &= frames[index].visibility == FrameVisibility::Undrawn;
+                } else {
+                    undrawn = false;
                 }
             }
             let (width, height, source_width, source_height) = plan.presented_dimensions();
@@ -493,7 +497,10 @@ impl FlutterGlHandler {
                 source_width,
                 source_height,
             });
-            if previous != Some(versioned.revision) && !changed.contains(&plan.texture_id) {
+            if !undrawn
+                && previous != Some(versioned.revision)
+                && !changed.contains(&plan.texture_id)
+            {
                 changed.push(plan.texture_id);
             }
         }
@@ -674,10 +681,13 @@ impl FlutterGlHandler {
     }
     /// The plans of the native windows among `texture_ids`: None for one
     /// whose plan changed since its damage was last given, which changed
-    /// whole.
+    /// whole. When `consume` is false, `damage_revisions` is inspected without
+    /// advancing it so a declined retained replay leaves state intact for the
+    /// immediate Flutter fallback.
     pub(super) fn native_window_plans(
         &self,
         texture_ids: &[i64],
+        consume: bool,
     ) -> Vec<(i64, Option<Arc<VersionedWindowPlan>>)> {
         if !texture_ids.iter().any(|&id| id >= (1_i64 << 62)) {
             return Vec::new();
@@ -688,7 +698,11 @@ impl FlutterGlHandler {
             .iter()
             .filter_map(|texture_id| {
                 let plan = state.registry.get(*texture_id)?;
-                let previous = state.damage_revisions.insert(*texture_id, plan.revision);
+                let previous = if consume {
+                    state.damage_revisions.insert(*texture_id, plan.revision)
+                } else {
+                    state.damage_revisions.get(texture_id).copied()
+                };
                 Some((
                     *texture_id,
                     (previous == Some(plan.revision)).then_some(plan),
@@ -1064,8 +1078,8 @@ impl FlutterGlHandler {
                 return Err("replay cursor unavailable");
             };
             let size = source.pixel_size();
-            let placement =
-                Placement::new(bounds, size, Some(&presentation)).ok_or("replay cursor placement")?;
+            let placement = Placement::new(bounds, size, Some(&presentation))
+                .ok_or("replay cursor placement")?;
             let owned_native = matches!(
                 &source,
                 ExternalTextureSource::Dmabuf {
