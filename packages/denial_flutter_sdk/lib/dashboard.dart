@@ -61,6 +61,23 @@ abstract interface class ShellQuickTilePanel {
   Widget buildPanel(BuildContext context, {required VoidCallback close});
 }
 
+/// A colour on a tile's glyph for something that waits for the user. It says
+/// nothing about whether the tile is on: that is [QuickTileState.active].
+enum QuickTileTint {
+  /// The tile's own ink. A theme may colour it while the tile is on.
+  none,
+
+  /// The ink of a tile that is off, also while this one is on: for a tile
+  /// whose glyph takes a colour only when something waits.
+  plain,
+
+  /// Something is there to use: the theme's accent.
+  accent,
+
+  /// Something runs out soon: the theme's warning colour.
+  warning,
+}
+
 /// A message in the user's language, independent of the switch, progress and
 /// tap availability. The shell chooses the mark and reads [label] with the
 /// tile. Keep it distinct from the subtitle and safe for the lock screen.
@@ -82,6 +99,7 @@ final class QuickTileState {
     this.active = false,
     this.enabled = true,
     this.busy = false,
+    this.tint = QuickTileTint.none,
     this.status,
   });
 
@@ -92,4 +110,8 @@ final class QuickTileState {
   final bool enabled;
   final bool busy;
   final QuickTileStatus? status;
+
+  /// The glyph's colour, in the theme's tokens. A screen reader does not hear
+  /// it: say the same in [title] or [subtitle].
+  final QuickTileTint tint;
 }
