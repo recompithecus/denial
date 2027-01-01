@@ -8,6 +8,7 @@ import 'package:denial_desktop/src/widgets/lock/lock_card_edges.dart';
 import 'package:denial_desktop/src/widgets/notification_banner.dart';
 import 'package:denial_desktop/src/widgets/shell_closing.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,7 +59,13 @@ Future<void> _swipeUp(WidgetTester tester, Offset from, double dy) async {
 }
 
 void main() {
-  setUp(surfaceCleared.clear);
+  setUp(() {
+    surfaceCleared.clear();
+    // These drags come as events, without the packets a changed touch is
+    // known by (TouchOrigins): so they are not changed here.
+    GestureBinding.instance.resamplingEnabled = false;
+  });
+  tearDown(() => GestureBinding.instance.resamplingEnabled = true);
 
   for (final (side, size) in [
     ('upright', surfacePortrait),

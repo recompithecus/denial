@@ -1439,9 +1439,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSettingsSavedNetworks => 'Saved networks';
 
   @override
-  String get quickSettingsNormal => 'Normal';
-
-  @override
   String quickSettingsNotificationsCount(int count) {
     return 'Notifications · $count';
   }
@@ -1468,6 +1465,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickSettingsNightLightSun => 'Sunset to sunrise';
+
+  @override
+  String get quickSettingsStayAwake => 'Stay awake';
+
+  @override
+  String get quickSettingsStayAwakeOn => 'Until locked';
+
+  @override
+  String get quickSettingsDoNotDisturb => 'Do not disturb';
 
   @override
   String get quickSettingsSilent => 'Silent';
@@ -2950,10 +2956,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeAppIconColors => 'App icon colors';
 
   @override
-  String get themeAppIconPack => 'App icon pack';
+  String get themeAppIconHighlight => 'Highlight color';
 
   @override
-  String get themeColorsAccent => 'Accent';
+  String get themeAppIconHighlightDescription => 'For app icons only.';
+
+  @override
+  String get themeAppIconPack => 'App icon pack';
 
   @override
   String get themeColorsGlass => 'Glass';
@@ -2962,10 +2971,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeColorsGray => 'Gray';
 
   @override
+  String get themeColorsHighlight => 'Highlight';
+
+  @override
   String get themeColorsOriginal => 'Original';
 
   @override
   String get themeColorsTinted => 'Tinted';
+
+  @override
+  String get themeDenialIcons => 'Denial\'s app icons';
+
+  @override
+  String get themeDenialIconsDark => 'Dark';
+
+  @override
+  String get themeDenialIconsHighlight => 'Highlight Denial\'s apps';
+
+  @override
+  String get themeDenialIconsHighlightDescription =>
+      'While app icon colors are original.';
+
+  @override
+  String get themeDenialIconsLight => 'Light';
+
+  @override
+  String get themeHighlightAccent => 'Accent color';
 
   @override
   String get themeIsland => 'Island';
@@ -4469,6 +4500,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get simPinTitle => 'Unlock SIM';
 
   @override
+  String simPinTitleSlot(int slot) {
+    return 'Unlock SIM $slot';
+  }
+
+  @override
   String get simPinUnlock => 'Unlock SIM';
 
   @override
@@ -5895,11 +5931,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeEditorNewAppsDetail => 'Off, new apps wait in the drawer';
 
   @override
+  String get homeEditorNewAppsNeedsDrawer => 'Needs the app drawer';
+
+  @override
   String get homeEditorSharedRow => 'Fixed bottom row';
 
   @override
   String get homeEditorSharedRowDetail =>
       'The bottom row stays put when you change page';
+
+  @override
+  String get homeEditorIconsPerRow => 'Icons per row';
+
+  @override
+  String get homeEditorIconsPerRowAuto => 'Auto';
+
+  @override
+  String get homeEditorIconSize => 'Icon size';
+
+  @override
+  String get homeEditorNameSize => 'Name size';
 
   @override
   String get homeEditorDone => 'Done';
@@ -5908,13 +5959,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDrawerSemantics => 'All apps';
 
   @override
-  String get homeEditorDrawerKeyboard => 'Keyboard with the drawer';
+  String get homeEditorDrawerKeyboard => 'Drawer keyboard';
 
   @override
   String get homeEditorDrawerKeyboardDetail => 'Off, tap the search field';
 
   @override
-  String get homeEditorDrawerNames => 'App names in the drawer';
+  String get homeEditorDrawerNames => 'Drawer names';
 
   @override
   String get homeEditorDrawerNamesDetail => 'Off, the drawer shows icons only';
@@ -5930,6 +5981,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeAppMenuRemoveFromFolder => 'Remove from folder';
+
+  @override
+  String get homeUndoRemove => 'Undo';
 
   @override
   String get powerActionRestartDenial => 'Restart Denial';
@@ -5993,10 +6047,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetPickerTitle => 'Widgets';
 
   @override
-  String get homeWidgetPickerEmpty => 'No widgets available';
+  String get homeWidgetPickerRefresh => 'Refresh widgets';
 
   @override
-  String get homeWidgetPickerRefresh => 'Refresh widgets';
+  String get homeClocks => 'Clock';
+
+  @override
+  String get homeClockClassic => 'Classic';
+
+  @override
+  String get homeClockClassicDetail => 'Time, date and battery';
+
+  @override
+  String get homeClockGlance => 'Glance';
+
+  @override
+  String get homeClockGlanceDetail => 'Time, date and weather in one line';
+
+  @override
+  String get homeClockToday => 'Today';
+
+  @override
+  String get homeClockTodayDetail => 'Date, weather, time and next alarm';
+
+  @override
+  String get homeClockDial => 'Dial';
+
+  @override
+  String get homeClockDialDetail => 'Hands, date and next alarm';
+
+  @override
+  String get homeClockStack => 'Stack';
+
+  @override
+  String get homeClockStackDetail => 'Large hours over minutes';
+
+  @override
+  String get homeClockSky => 'Sky';
+
+  @override
+  String get homeClockSkyDetail => 'Weather and time';
+
+  @override
+  String homeClockNextAlarm(String time) {
+    return 'Next alarm $time';
+  }
 
   @override
   String get homeWidgetRemove => 'Remove';

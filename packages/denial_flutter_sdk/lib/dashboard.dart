@@ -29,6 +29,24 @@ abstract interface class ShellQuickTile {
   void activate(WidgetRef ref);
 }
 
+/// A panel of its own for a [ShellQuickTile], which a long press on the tile
+/// opens. The tile's class implements both; without this a long press does
+/// nothing.
+///
+/// It looks, moves and closes as the shell's own panels, such as Wi-Fi's. The
+/// shade opens over the lock screen too, and so does the panel: show nothing
+/// there that only the user may see.
+abstract interface class ShellQuickTilePanel {
+  /// What stands at the top of the panel, in the user's language.
+  String panelTitle(BuildContext context);
+
+  /// The panel's content below its title, as wide as the panel and as tall as
+  /// it wants: the shell scrolls what does not fit. The shell builds it only
+  /// while the panel is open. [close] closes the panel, for instance before
+  /// the content opens an application.
+  Widget buildPanel(BuildContext context, {required VoidCallback close});
+}
+
 /// A colour on a tile's glyph for something that waits for the user. It says
 /// nothing about whether the tile is on: that is [QuickTileState.active].
 enum QuickTileTint {
@@ -46,6 +64,18 @@ enum QuickTileTint {
   warning,
 }
 
+/// A message in the user's language, independent of the switch, progress and
+/// tap availability. The shell chooses the mark and reads [label] with the
+/// tile. Keep it distinct from the subtitle and safe for the lock screen.
+@immutable
+final class QuickTileStatus {
+  const QuickTileStatus.info(this.label) : isWarning = false;
+  const QuickTileStatus.warning(this.label) : isWarning = true;
+
+  final String label;
+  final bool isWarning;
+}
+
 @immutable
 final class QuickTileState {
   const QuickTileState({
@@ -56,6 +86,7 @@ final class QuickTileState {
     this.enabled = true,
     this.busy = false,
     this.tint = QuickTileTint.none,
+    this.status,
   });
 
   final IconData icon;
@@ -64,6 +95,7 @@ final class QuickTileState {
   final bool active;
   final bool enabled;
   final bool busy;
+  final QuickTileStatus? status;
 
   /// The glyph's colour, in the theme's tokens. A screen reader does not hear
   /// it: say the same in [title] or [subtitle].

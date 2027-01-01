@@ -258,7 +258,9 @@ class ShellHoldMenuTokens {
   final TextStyle rowText;
 }
 
-/// The home editor: page cards over a dim, and the settings island.
+/// The home editor: page cards over a dim. Its settings are quick tiles and
+/// take the shade's tokens, so [top], [bottom] and the sizes of the island and
+/// its rows, which themes may still set, draw nothing.
 @immutable
 class ShellHomeEditorTokens {
   const ShellHomeEditorTokens({
@@ -266,17 +268,17 @@ class ShellHomeEditorTokens {
     this.top = 56,
     this.bottom = 28,
     this.cardsInset = 32,
-    this.cardGap = 24,
+    this.cardGap = 20,
     this.cardRadius = 28,
-    this.cardPadding = 14,
-    this.cardFill = 0.08,
+    this.cardPadding = 12,
+    this.cardFill = 0.12,
     this.cardBorder = 0.32,
-    this.cardBorderWidth = 1.5,
-    this.currentBorderWidth = 2.5,
-    this.addGlyph = 48,
-    this.addGap = 10,
+    this.cardBorderWidth = 0,
+    this.currentBorderWidth = 3,
+    this.addGlyph = 40,
+    this.addGap = 8,
     this.removeSize = 44,
-    this.removeGlyph = 24,
+    this.removeGlyph = 26,
     this.islandGap = 24,
     this.islandMaxWidth = 560,
     this.islandMargin = 16,

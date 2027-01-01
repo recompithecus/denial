@@ -1,6 +1,6 @@
 import 'dart:ui' show Tristate;
 
-import 'package:denial_desktop/src/widgets/shade/plugin_quick_tile_detail.dart';
+import 'package:denial_desktop/src/widgets/shade/plugin_quick_tile.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_icons.dart';
@@ -65,8 +65,10 @@ Future<Color?> _glyph(
               child: SizedBox.square(
                 dimension: 96,
                 child: Consumer(
-                  builder: (context, ref, _) =>
-                      pluginQuickTile(tile, tile.watch(context, ref), ref),
+                  builder: (context, ref, _) => PluginQuickTile(
+                    state: tile.watch(context, ref),
+                    onTap: () => tile.activate(ref),
+                  ),
                 ),
               ),
             ),
@@ -167,10 +169,9 @@ void main() {
                   child: Consumer(
                     builder: (context, ref, _) {
                       const tile = _Tile(QuickTileTint.warning);
-                      return pluginQuickTile(
-                        tile,
-                        tile.watch(context, ref),
-                        ref,
+                      return PluginQuickTile(
+                        state: tile.watch(context, ref),
+                        onTap: () => tile.activate(ref),
                       );
                     },
                   ),

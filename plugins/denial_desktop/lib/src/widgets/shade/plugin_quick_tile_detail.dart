@@ -1,56 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:denial_flutter_sdk/dashboard.dart';
-import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/quick_tile_detail.dart';
 import 'package:denial_flutter_sdk/settings_pages.dart' show pluginSettingsPage;
-import 'package:denial_flutter_sdk/system_services.dart';
 
 import '../../desktop/settings_application.dart';
 import '../connectivity/mobile_connection_dialog.dart';
 import 'quick_settings_tiles.dart';
-
-/// A plugin's tile in quick settings. A tap calls [ShellQuickTile.activate];
-/// a tile that is also a [ShellQuickTileDetail] opens its panel on a long
-/// press.
-QuickTile pluginQuickTile(
-  ShellQuickTile tile,
-  QuickTileState state,
-  WidgetRef ref,
-) => QuickTile(
-  key: ValueKey(tile.id),
-  icon: state.icon,
-  title: state.title,
-  subtitle: state.subtitle,
-  active: state.active,
-  enabled: state.enabled,
-  busy: state.busy,
-  tint: state.tint,
-  onTap: () => tile.activate(ref),
-  onLongPress: tile is ShellQuickTileDetail
-      ? () => openPluginQuickTileDetail(ref, tile)
-      : null,
-);
-
-/// Opens [tile]'s panel over the shade, once: a second long press while it
-/// is open keeps the one there.
-void openPluginQuickTileDetail(WidgetRef ref, ShellQuickTile tile) {
-  assert(tile is ShellQuickTileDetail);
-  ref.read(hapticsServiceProvider).heavyClick();
-  ref
-      .read(shellPopupControllerProvider.notifier)
-      .show(
-        keyName: pluginQuickTileDetailKey(tile),
-        debugLabel: '${tile.id} details',
-        builder: (_, handle) =>
-            PluginQuickTileDetailSurface(tile: tile, onClose: handle.close),
-      );
-}
-
-/// The popup key of [tile]'s panel.
-String pluginQuickTileDetailKey(ShellQuickTile tile) =>
-    'plugin-tile-details:${tile.id}';
 
 /// A plugin tile's panel, drawn as the Wi-Fi and Bluetooth dialogs are: the
 /// title, a switch that does what a tap on the tile does, and the plugin's
@@ -65,7 +21,7 @@ class PluginQuickTileDetailSurface extends ConsumerWidget {
     super.key,
   });
 
-  final ShellQuickTile tile;
+  final ShellQuickTileDetail tile;
   final VoidCallback onClose;
 
   /// Opens a Settings page from the shade.
@@ -74,13 +30,13 @@ class PluginQuickTileDetailSurface extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = tile.watch(context, ref);
-    final detail = (tile as ShellQuickTileDetail).watchDetail(context, ref);
+    final detail = tile.watchDetail(context, ref);
     if (state == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => onClose());
       return const SizedBox.shrink();
     }
     return MobileConnectionDialog(
-      title: detail.title,
+      title: tile.panelTitle(context),
       powered: state.active,
       powerChanging: state.busy,
       onToggle: state.enabled && !state.busy ? () => tile.activate(ref) : null,
@@ -93,8 +49,7 @@ class PluginQuickTileDetailSurface extends ConsumerWidget {
       },
       results: _DetailRows(
         detail: detail,
-        onActivate: (row) =>
-            (tile as ShellQuickTileDetail).activateDetailRow(ref, row),
+        onActivate: (row) => tile.activateDetailRow(ref, row),
       ),
     );
   }

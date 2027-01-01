@@ -29,8 +29,6 @@ import '../mobile/mobile_application_scene.dart'
 import 'fingerprint_text.dart';
 import 'first_user_account.dart';
 
-part 'setup_recovery_key.dart';
-
 /// The device's first start: before it has a person's account, the shell
 /// shows this over everything instead of its lock screen and home, and asks
 /// for the language, time zone, Wi-Fi, the person's name, username and
@@ -156,37 +154,14 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
 
   /// The recovery key made at its step, shown until the person goes on.
   String? _recoveryKey;
-  final _keyPage = GlobalKey<_RecoveryKeyPageState>();
 
-  /// Every group of it has been on the screen; null before its first frame.
-  bool? _keyRead;
+  /// Scrolls the recovery key's page where the screen is too short for it.
+  final _recoveryScroll = ScrollController();
 
-  /// The next group nobody has seen is further up.
-  var _keyBack = false;
-
-  /// Runs while the end of the key has only just come: a second tap on the
-  /// button that showed it must not leave the page, which never comes back.
-  Timer? _keyTurned;
-
-  void _keyLooked({required bool read, required bool back}) {
-    if (_keyRead == true || (read == _keyRead && back == _keyBack)) return;
-    if (read && _keyRead == false) {
-      _keyTurned = Timer(const Duration(milliseconds: 700), () {});
-    }
-    setState(() {
-      _keyRead = read;
-      _keyBack = back;
-    });
-  }
-
-  /// On in the key, and off its page only once all of it was on the screen.
-  void _keyPressed() {
-    if (_keyRead != true) {
-      _keyPage.currentState?.showRest();
-    } else if (!(_keyTurned?.isActive ?? false)) {
-      unawaited(_goOn());
-    }
-  }
+  /// The end of the recovery key has been on the screen; null until its page
+  /// is laid out. The key shows only once, so the step holds the person until
+  /// every digit has shown.
+  bool? _recoveryKeySeen;
 
   /// The fingerprint step's session, opened by the PIN set a step before,
   /// which stays here to open it again when it expires.
@@ -244,7 +219,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     ]) {
       field.dispose();
     }
-    _keyTurned?.cancel();
+    _recoveryScroll.dispose();
     _fingerprints?.dispose();
     super.dispose();
   }
@@ -408,7 +383,7 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
         return;
       case _Step.recovery:
-        _recoveryKey == null ? unawaited(_makeRecoveryKey()) : _keyPressed();
+        unawaited(_recoveryKey == null ? _makeRecoveryKey() : _keyWritten());
         return;
       case _Step.fingerprint:
         unawaited(_start());
@@ -557,10 +532,43 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
     setState(() {
       _busy = false;
       _recoveryKey = made.key;
+      _recoveryKeySeen = null;
       if (made.key == null) {
         _error = context.l10n.setupRecoveryFailed(made.message);
       }
     });
+  }
+
+  /// Follows the recovery key's page. Once its end has shown, every digit
+  /// has: a later turn of the screen asks for nothing again.
+  bool _recoveryScrolled(ScrollMetrics metrics) {
+    if (_recoveryKeySeen != true) {
+      final seen = metrics.extentAfter < 1;
+      if (seen != _recoveryKeySeen) setState(() => _recoveryKeySeen = seen);
+    }
+    return false;
+  }
+
+  /// The button under the shown recovery key: goes on once all of it has
+  /// been on the screen, and until then brings up the rest.
+  Future<void> _keyWritten() async {
+    if (_recoveryKeySeen ?? false) return _goOn();
+    if (!_recoveryScroll.hasClients) return;
+    final position = _recoveryScroll.position;
+    // Less than a screenful: a line cut at the bottom shows whole at the top.
+    final next = math.min(
+      position.pixels + math.max(position.viewportDimension * 0.7, 1),
+      position.maxScrollExtent,
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(next);
+    } else {
+      await position.animateTo(
+        next,
+        duration: _pageMotion,
+        curve: Motion.standard,
+      );
+    }
   }
 
   /// After the folders and their recovery key: the fingerprint where it is
@@ -673,19 +681,14 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // The lowest screens keep the room for the key.
-                                if (_recoveryKey == null ||
-                                    MediaQuery.sizeOf(context).height >=
-                                        300) ...[
-                                  _Header(
-                                    current: route.indexOf(_step),
-                                    count: route.length,
-                                    backLabel: context.l10n.setupBack,
-                                    showBack: _step.index > 0 && !_accountMade,
-                                    onBack: _busy ? null : _back,
-                                  ),
-                                  const SizedBox(height: 28),
-                                ],
+                                _Header(
+                                  current: route.indexOf(_step),
+                                  count: route.length,
+                                  backLabel: context.l10n.setupBack,
+                                  showBack: _step.index > 0 && !_accountMade,
+                                  onBack: _busy ? null : _back,
+                                ),
+                                const SizedBox(height: 28),
                                 Expanded(child: _pages(context, animate)),
                                 if (_error case final error?) ...[
                                   const SizedBox(height: 14),
@@ -816,7 +819,10 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       ),
     };
     final welcome = _step == _Step.language;
-    final head = Column(
+    // The recovery key shows only once, so its page scrolls whole where the
+    // screen is too short for it, instead of cutting its digits off.
+    final keyShown = _step == _Step.recovery && _recoveryKey != null;
+    final page = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (welcome)
@@ -855,23 +861,18 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
             ),
           ),
         ],
+        const SizedBox(height: 28),
+        if (keyShown) _content(context) else Expanded(child: _content(context)),
       ],
     );
-    if (_recoveryKey case final key? when _step == _Step.recovery) {
-      return _RecoveryKeyPage(
-        key: _keyPage,
-        head: head,
-        digits: key,
-        onLook: _keyLooked,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        head,
-        const SizedBox(height: 28),
-        Expanded(child: _content(context)),
-      ],
+    if (!keyShown) return page;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) => _recoveryScrolled(notification.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) =>
+            _recoveryScrolled(notification.metrics),
+        child: SingleChildScrollView(controller: _recoveryScroll, child: page),
+      ),
     );
   }
 
@@ -904,17 +905,12 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
         );
       case _Step.recovery:
         return _SetupButton(
-          label: _keyRead == true
+          label: _recoveryKeySeen ?? true
               ? l10n.setupRecoveryDone
               : l10n.setupRecoveryRest,
-          icon: _keyRead == true
-              ? null
-              : _keyBack
-              ? Icons.arrow_upward_rounded
-              : Icons.arrow_downward_rounded,
           primary: true,
-          busy: _busy || _keyRead == null,
-          onPressed: _busy || _keyRead == null ? null : _keyPressed,
+          busy: _busy,
+          onPressed: _busy || _recoveryKeySeen == null ? null : _keyWritten,
         );
       default:
     }
@@ -1070,7 +1066,10 @@ class _FirstUserSetupState extends ConsumerState<_FirstUserSetup> {
       case _Step.encryption:
         return const SizedBox.shrink();
       case _Step.recovery:
-        return const SizedBox.shrink();
+        return switch (_recoveryKey) {
+          final key? => _RecoveryKey(key),
+          null => const SizedBox.shrink(),
+        };
       case _Step.fingerprint:
         return _fingerprintContent(context);
     }
@@ -1574,19 +1573,13 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The recovery key's eight groups of six digits, two to a line where they
-/// fit, on an island; never selectable, so no copy of it stays on the device.
+/// The recovery key's eight groups of six digits, two to a line, on an
+/// island; never selectable, so no copy of it stays on the device. As tall as
+/// its digits: the page around it scrolls.
 class _RecoveryKey extends StatelessWidget {
-  const _RecoveryKey(this.digits, {required this.keys});
-
-  /// The digits to the island's end, one line to the next, and the foot of a
-  /// line, where a digit has nothing.
-  static const double inset = 18, gap = 10, foot = 4;
+  const _RecoveryKey(this.digits);
 
   final String digits;
-
-  /// One for each group: where it is.
-  final List<GlobalKey> keys;
 
   @override
   Widget build(BuildContext context) {
@@ -1599,34 +1592,36 @@ class _RecoveryKey extends StatelessWidget {
       letterSpacing: 2,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    Widget group(int index) => FittedBox(
-      key: keys[index],
-      fit: BoxFit.scaleDown,
-      child: Text(groups[index], softWrap: false, style: style),
-    );
     return Align(
       alignment: Alignment.topCenter,
       child: _Island(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: inset),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var line = 0; line < groups.length; line += 2)
-                Padding(
-                  padding: EdgeInsets.only(top: line == 0 ? 0 : gap),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 24,
-                    runSpacing: gap,
-                    children: [
-                      group(line),
-                      if (line + 1 < groups.length) group(line + 1),
-                    ],
-                  ),
-                ),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          // Never wider than the island: large text shrinks instead of losing
+          // a digit.
+          child: SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                children: [
+                  for (var line = 0; line < groups.length; line += 2)
+                    Padding(
+                      padding: EdgeInsets.only(top: line == 0 ? 0 : 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(groups[line], style: style),
+                          if (line + 1 < groups.length) ...[
+                            const SizedBox(width: 24),
+                            Text(groups[line + 1], style: style),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -2065,7 +2060,6 @@ class _SetupButton extends StatelessWidget {
   const _SetupButton({
     required this.label,
     required this.onPressed,
-    this.icon,
     this.primary = false,
     this.busy = false,
   });
@@ -2074,9 +2068,6 @@ class _SetupButton extends StatelessWidget {
   static const double height = 56;
 
   final String label;
-
-  /// Before the label.
-  final IconData? icon;
   final VoidCallback? onPressed;
 
   /// The step's way forward, on the accent; otherwise a smoke pill.
@@ -2142,30 +2133,14 @@ class _SetupButton extends StatelessWidget {
                             color: foreground,
                           ),
                         )
-                      // The label is the button's own already.
-                      : ExcludeSemantics(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (icon case final icon?) ...[
-                                ShellIcon(icon, size: 20, color: foreground),
-                                const SizedBox(width: 8),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: context.textRoles.cardTitle.copyWith(
-                                    color: foreground,
-                                    fontSize: 16,
-                                    fontWeight: context.nameWeight(
-                                      FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                      : Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textRoles.cardTitle.copyWith(
+                            color: foreground,
+                            fontSize: 16,
+                            fontWeight: context.nameWeight(FontWeight.w600),
                           ),
                         ),
                 ),

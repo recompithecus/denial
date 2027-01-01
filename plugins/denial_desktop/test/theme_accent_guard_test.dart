@@ -18,7 +18,6 @@ const _on = <String, String>{
   'denial_desktop/lib/src/launcher/widgets/app_undo_bar.dart': 'the one Undo',
   'denial_desktop/lib/src/launcher/widgets/home_drawer_recent.dart':
       'the best match, which Simon wants in the accent',
-  'denial_desktop/lib/src/launcher/widgets/home_page_editor.dart': 'a switch',
   'denial_desktop/lib/src/widgets/clipboard_history_card.dart':
       'the pin of a pinned clip',
   'denial_desktop/lib/src/widgets/connectivity/bluetooth_detail_controls.dart':
