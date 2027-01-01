@@ -8,6 +8,12 @@ export 'src/platform/bridge/system_command_arguments.dart'
     show SystemCommandArguments;
 export 'src/platform/bridge/input_method_panel_client.dart'
     show DenialInputMethod, DenialInputMethodPanel;
+export 'src/platform/bridge/plugin_pages_client.dart'
+    show
+        DenialPluginPageEvent,
+        DenialPluginPageOutcome,
+        DenialPluginPagePress,
+        DenialPluginPagesRead;
 
 export 'src/platform/authentication_protocol.dart'
     show AuthenticationPromptStyle;

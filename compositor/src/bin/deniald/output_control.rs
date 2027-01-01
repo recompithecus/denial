@@ -669,6 +669,7 @@ pub(super) enum SettingsControlCommand {
         mouse: MouseSettings,
     },
     ReadPluginPages,
+    PressPluginPage(super::plugin_pages::PluginPagePress),
     ReadShortcuts,
     ValidateShortcut {
         shortcut: ShortcutBinding,
@@ -2415,6 +2416,7 @@ fn handle_connection(
         "settings.plugins.get" => {
             queue_settings(request.id, SettingsControlCommand::ReadPluginPages, events)
         }
+        "settings.plugins.act" => super::plugin_pages::act(request.id, request.params, events),
         "settings.shortcuts.get" => {
             queue_settings(request.id, SettingsControlCommand::ReadShortcuts, events)
         }
@@ -2873,7 +2875,10 @@ fn handle_connection(
     write_response(&mut stream, &response)
 }
 
-fn parse_settings_params<T: for<'de> Deserialize<'de>>(id: u64, params: Value) -> Result<T, Value> {
+pub(super) fn parse_settings_params<T: for<'de> Deserialize<'de>>(
+    id: u64,
+    params: Value,
+) -> Result<T, Value> {
     serde_json::from_value(params)
         .map_err(|error| error_response(Some(id), "invalid_params", error.to_string()))
 }
@@ -2899,6 +2904,15 @@ fn queue_settings(
     command: SettingsControlCommand,
     events: &SyncSender<ControlEvent>,
 ) -> Value {
+    queue_settings_within(id, command, events, SETTINGS_COMMAND_TIMEOUT)
+}
+
+pub(super) fn queue_settings_within(
+    id: u64,
+    command: SettingsControlCommand,
+    events: &SyncSender<ControlEvent>,
+    timeout: Duration,
+) -> Value {
     let (reply, result) = mpsc::sync_channel(1);
     let pending = PendingSettingsControl { command, reply };
     match events.try_send(ControlEvent::Settings(pending)) {
@@ -2910,7 +2924,7 @@ fn queue_settings(
             "unavailable",
             "the compositor control queue is unavailable",
         ),
-        Ok(()) => match result.recv_timeout(SETTINGS_COMMAND_TIMEOUT) {
+        Ok(()) => match result.recv_timeout(timeout) {
             Ok(Ok(document)) => success_response(id, document),
             Ok(Err(error)) => error_response(Some(id), &error.code, error.message),
             Err(mpsc::RecvTimeoutError::Timeout) => error_response(
@@ -3217,7 +3231,7 @@ fn success_response(id: u64, result: impl Serialize) -> Value {
     })
 }
 
-fn error_response(id: Option<u64>, code: &str, message: impl Into<String>) -> Value {
+pub(super) fn error_response(id: Option<u64>, code: &str, message: impl Into<String>) -> Value {
     json!({
         "version": PROTOCOL_VERSION,
         "id": id,
