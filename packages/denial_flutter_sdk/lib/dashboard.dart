@@ -36,7 +36,8 @@ abstract interface class ShellQuickTileRange {
   /// The zero-based step, or null while loading.
   int? watchStep(WidgetRef ref);
 
-  /// The positive number of steps. The first fills 1 / stepCount of the bar.
+  /// The positive number of steps. The first fills the bar around the tile's
+  /// icon, so the icon is in its middle; the others share the rest equally.
   int get stepCount;
 
   /// Select a zero-based step below [stepCount].

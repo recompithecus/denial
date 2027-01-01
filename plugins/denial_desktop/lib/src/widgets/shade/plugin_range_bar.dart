@@ -14,25 +14,35 @@ Widget pluginRangeBar(
 ) => Consumer(
   builder: (context, ref, _) {
     final count = range.stepCount;
-    final steps = LiquidBarSteps(count > 0 ? count : 1);
     final step = range.watchStep(ref);
     final available = state.enabled && count > 0 && step != null;
+    final iconScale = ShadeReferenceGeometry.tileIconScaleOf(context);
+    final iconInset = LiquidRangeBar.iconInset(iconScale);
     return Semantics(
       label: state.title,
-      child: LiquidRangeBar(
-        icon: state.icon,
-        iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
-        trackColor: context.shellColors.brightnessTrack,
-        steps: steps,
-        least: steps.increment,
-        value: available ? steps.fill(step) : null,
-        valueText: steps.read,
-        readout: steps.read,
-        onChanged: (level) {
-          if (available) range.setStep(ref, steps.index(level));
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final steps = LiquidBarSteps.aroundIcon(
+            count > 0 ? count : 1,
+            height: constraints.maxHeight,
+            iconInset: iconInset,
+          );
+          return LiquidRangeBar(
+            icon: state.icon,
+            iconScale: iconScale,
+            trackColor: context.shellColors.brightnessTrack,
+            steps: steps,
+            least: steps.fill(0),
+            value: available ? steps.fill(step) : null,
+            valueText: steps.read,
+            readout: steps.read,
+            onChanged: (level) {
+              if (available) range.setStep(ref, steps.index(level));
+            },
+            onChangeEnd: (_) {},
+            onLongPress: onLongPress,
+          );
         },
-        onChangeEnd: (_) {},
-        onLongPress: onLongPress,
       ),
     );
   },
