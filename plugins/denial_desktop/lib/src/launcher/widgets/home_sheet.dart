@@ -101,8 +101,6 @@ class _HomeSheetState extends ConsumerState<HomeSheet>
   /// sheet a little past its place.
   static const double _overhang = 48;
 
-  /// How dark home is around the sheet.
-
   /// Falling faster than this closes the sheet on release, and rising faster
   /// than half of it keeps it.
   static const double _flick = 700;
