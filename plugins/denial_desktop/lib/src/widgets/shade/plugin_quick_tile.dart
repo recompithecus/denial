@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
@@ -100,12 +101,12 @@ class PluginQuickTile extends StatelessWidget {
                 widthFactor: 0.25,
                 heightFactor: 0.25,
                 child: FittedBox(
-                  child: Icon(
+                  child: ShellIcon(
                     status.isWarning
                         ? Icons.warning_amber_rounded
                         : Icons.info_outline_rounded,
                     color: state.active
-                        ? ShellTheme.of(context).accentPalette.onPrimary
+                        ? context.shellTheme.onAction
                         : context.shellColors.panelText,
                   ),
                 ),
