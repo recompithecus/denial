@@ -6,7 +6,9 @@ import 'package:denial_flutter_sdk/photo_search.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/status_bar_height.dart';
 import '../../widgets/mobile_ui_metrics.dart';
 import '../widgets/home_drawer_metrics.dart';
 import 'home_drawer_photo_tiles.dart';
@@ -108,7 +110,7 @@ class PhotoPreviewLayout {
 /// and offers "More like this" and "Open with…". A pull down or Back
 /// shrinks it back. The photo is decoded at the screen's size, upright by
 /// its EXIF orientation.
-class HomeDrawerPhotoPreview extends StatefulWidget {
+class HomeDrawerPhotoPreview extends ConsumerStatefulWidget {
   const HomeDrawerPhotoPreview({
     super.key,
     required this.hit,
@@ -130,10 +132,11 @@ class HomeDrawerPhotoPreview extends StatefulWidget {
   final VoidCallback onOpenWith;
 
   @override
-  State<HomeDrawerPhotoPreview> createState() => HomeDrawerPhotoPreviewState();
+  ConsumerState<HomeDrawerPhotoPreview> createState() =>
+      HomeDrawerPhotoPreviewState();
 }
 
-class HomeDrawerPhotoPreviewState extends State<HomeDrawerPhotoPreview>
+class HomeDrawerPhotoPreviewState extends ConsumerState<HomeDrawerPhotoPreview>
     with SingleTickerProviderStateMixin {
   /// Grows in the theme's structural time, shrinks in its settle time.
   late final AnimationController _motion = AnimationController(vsync: this);
@@ -236,13 +239,15 @@ class HomeDrawerPhotoPreviewState extends State<HomeDrawerPhotoPreview>
     final metrics = HomeDrawerMetrics.of(context);
     final space = theme.space(ShellDensity.touch);
     final l10n = context.l10n;
+    final top =
+        MediaQuery.viewPaddingOf(context).top + statusBarHeightOf(context, ref);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         _resolve(size);
         final layout = PhotoPreviewLayout.of(
           size: size,
-          top: MobileUiMetrics.belowStatusBar(context),
+          top: top,
           edge: metrics.edgeFor(size.width),
           gap: space.m,
           bottom: MediaQuery.viewPaddingOf(context).bottom + metrics.pillArea,

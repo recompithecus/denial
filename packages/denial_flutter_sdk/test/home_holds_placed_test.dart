@@ -159,6 +159,6 @@ void main() {
     expect(saved.layouts[HomeOrientation.portrait]!.map((s) => s?.id), [
       'app:0',
     ]);
-    expect(File('${file.path}.next').existsSync(), isFalse);
+    expect(File('${file.path}.tmp').existsSync(), isFalse);
   });
 }
