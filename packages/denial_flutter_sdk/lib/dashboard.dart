@@ -61,6 +61,18 @@ abstract interface class ShellQuickTilePanel {
   Widget buildPanel(BuildContext context, {required VoidCallback close});
 }
 
+/// A message in the user's language, independent of the switch, progress and
+/// tap availability. The shell chooses the mark and reads [label] with the
+/// tile. Keep it distinct from the subtitle and safe for the lock screen.
+@immutable
+final class QuickTileStatus {
+  const QuickTileStatus.info(this.label) : isWarning = false;
+  const QuickTileStatus.warning(this.label) : isWarning = true;
+
+  final String label;
+  final bool isWarning;
+}
+
 @immutable
 final class QuickTileState {
   const QuickTileState({
@@ -70,6 +82,7 @@ final class QuickTileState {
     this.active = false,
     this.enabled = true,
     this.busy = false,
+    this.status,
   });
 
   final IconData icon;
@@ -78,4 +91,5 @@ final class QuickTileState {
   final bool active;
   final bool enabled;
   final bool busy;
+  final QuickTileStatus? status;
 }
