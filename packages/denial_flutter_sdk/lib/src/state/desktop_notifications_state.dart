@@ -90,18 +90,20 @@ class DesktopNotificationsState {
   final NotificationPreviewMode lockPreview;
   final DesktopNotificationEvent? lastEvent;
 
+  /// Whether Do not disturb keeps [notification] from being announced.
+  bool silences(DesktopNotification notification) =>
+      doNotDisturb &&
+      !(criticalBypassesDoNotDisturb &&
+          notification.urgency == DesktopNotificationUrgency.critical);
+
   List<DesktopNotification> get bannerNotifications {
     final visible = <DesktopNotification>[];
     for (final id in bannerQueue) {
       final notification = active[id];
       if (notification == null ||
           notification.historyOnly ||
+          silences(notification) ||
           pendingDismissals.contains(id)) {
-        continue;
-      }
-      if (doNotDisturb &&
-          !(criticalBypassesDoNotDisturb &&
-              notification.urgency == DesktopNotificationUrgency.critical)) {
         continue;
       }
       visible.add(notification);
@@ -120,6 +122,8 @@ class DesktopNotificationsState {
   /// History as groups, newest first; derived once per history.
   List<DesktopNotificationGroup> get groups =>
       _groups[history] ??= _groupHistory(history);
+
+  bool hasGroup(String key) => groups.any((group) => group.key == key);
 
   int get unreadCount {
     var count = 0;

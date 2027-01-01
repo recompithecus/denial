@@ -22,7 +22,11 @@ bool openNotification(WidgetRef ref, int notificationId) {
       .active[notificationId];
   if (notification == null) return false;
   if (notification.actions.any((action) => action.key == 'default')) {
-    return notifications.invokeDefaultAction(notificationId);
+    final invoked = notifications.invokeDefaultAction(notificationId);
+    if (invoked && (notification.resident || !notification.clearable)) {
+      notifications.hideBanner(notificationId);
+    }
+    return invoked;
   }
   if (notification.desktopEntry.isEmpty) return false;
   openApplication(ref, notification.desktopEntry);
@@ -34,7 +38,7 @@ bool openNotification(WidgetRef ref, int notificationId) {
   return true;
 }
 
-/// Opens what a lock-screen tap asked for, once the session is unlocked: a
+/// Opens what the lock screen asked for, once the session is unlocked: a
 /// stacked group opens the shade with the group expanded, anything else its
 /// app.
 void openLockNotification(WidgetRef ref) {
@@ -43,6 +47,10 @@ void openLockNotification(WidgetRef ref) {
   ref.read(lockNotificationOpenProvider.notifier).clear();
   if (key == mediaPlayerOpenKey) {
     openMediaPlayer(ref);
+    return;
+  }
+  if (lockOpenApp(key) case final app?) {
+    openApplication(ref, app, transition: true);
     return;
   }
   final group = ref

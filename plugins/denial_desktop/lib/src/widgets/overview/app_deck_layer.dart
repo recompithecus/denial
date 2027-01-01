@@ -1,6 +1,6 @@
 import 'package:denial_desktop/src/state/app_deck.dart';
 import 'package:denial_desktop/src/state/mobile_split_state.dart';
-import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:motor/motor.dart' as motor;
 
@@ -43,6 +44,7 @@ class AppDeckLayer extends StatefulWidget {
     required this.cards,
     this.windowsOver = const <int, List<DenialWindow>>{},
     this.sceneOrigin = Offset.zero,
+    required this.homeIconSize,
     required this.recents,
     this.backdrop,
     required this.onPresentationChanged,
@@ -74,6 +76,9 @@ class AppDeckLayer extends StatefulWidget {
 
   /// Phone scene origin in compositor atlas coordinates (zero unless beside a desk).
   final Offset sceneOrigin;
+
+  /// The size of the home icons the cards grow from.
+  final double homeIconSize;
 
   /// Recents is open or opening, and takes touches.
   final bool recents;
@@ -210,6 +215,10 @@ class _AppDeckLayerState extends State<AppDeckLayer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncGeometry();
+  }
+
+  void _syncGeometry() {
     final theme = context.shellTheme;
     final geometry = DeckGeometry(
       size: MediaQuery.sizeOf(context),
@@ -217,6 +226,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
       windowRadius: theme.windowRadius,
       switchRadius: theme.scaledRadius(18),
       ltr: Directionality.of(context) == TextDirection.ltr,
+      homeIconSize: widget.homeIconSize,
     );
     if (geometry != widget.deck.geometry) {
       final sizeChanged = geometry.size != widget.deck.geometry.size;
@@ -237,6 +247,7 @@ class _AppDeckLayerState extends State<AppDeckLayer>
       oldWidget.deck.removeListener(_update);
       widget.deck.addListener(_update);
     }
+    if (widget.homeIconSize != oldWidget.homeIconSize) _syncGeometry();
     final cardsChanged = !identical(widget.cards, oldWidget.cards);
     if (cardsChanged) _indexCards();
     if (!widget.recents) {
@@ -1395,43 +1406,41 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
               if (joinAlpha > 0.005 && !_joinRect.value.isEmpty)
                 Positioned.fromRect(
                   rect: _joinRect.value,
-                  child: Opacity(
-                    opacity: joinAlpha,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.24),
-                        borderRadius: BorderRadius.circular(
-                          math.max(12.0, widget.cardRadius * 0.72),
-                        ),
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.92),
-                          width: 2.5,
-                        ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.24 * joinAlpha),
+                      borderRadius: BorderRadius.circular(
+                        math.max(12.0, widget.cardRadius * 0.72),
                       ),
-                      child: Center(
-                        child: Transform.scale(
-                          scale: lerpDouble(0.82, 1.0, joinAlpha)!,
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHigh.withValues(
-                                alpha: 0.88,
-                              ),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: accent.withValues(alpha: 0.75),
-                                width: 1.5,
-                              ),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.92 * joinAlpha),
+                        width: 2.5,
+                      ),
+                    ),
+                    child: Center(
+                      child: Transform.scale(
+                        scale: lerpDouble(0.82, 1.0, joinAlpha)!,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHigh.withValues(
+                              alpha: 0.88 * joinAlpha,
                             ),
-                            child: Icon(
-                              _joinDirection == DenialSplitDirection.left ||
-                                      _joinDirection ==
-                                          DenialSplitDirection.right
-                                  ? Icons.vertical_split_rounded
-                                  : Icons.horizontal_split_rounded,
-                              size: 22,
-                              color: colors.textPrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.75 * joinAlpha),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Icon(
+                            _joinDirection == DenialSplitDirection.left ||
+                                    _joinDirection == DenialSplitDirection.right
+                                ? Icons.vertical_split_rounded
+                                : Icons.horizontal_split_rounded,
+                            size: 22,
+                            color: colors.textPrimary.withValues(
+                              alpha: colors.textPrimary.a * joinAlpha,
                             ),
                           ),
                         ),
@@ -1445,20 +1454,17 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
                   top: _barTop + 16.0,
                   width: 6.0,
                   height: math.max(32.0, _barHeight - 32.0),
-                  child: Opacity(
-                    opacity: barAlpha,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: BorderRadius.circular(3.0),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accent.withValues(alpha: 0.65),
-                            blurRadius: 12.0,
-                            spreadRadius: 1.0,
-                          ),
-                        ],
-                      ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: accent.a * barAlpha),
+                      borderRadius: BorderRadius.circular(3.0),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.65 * barAlpha),
+                          blurRadius: 12.0,
+                          spreadRadius: 1.0,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1472,7 +1478,7 @@ class _RecentsDropOverlayState extends State<_RecentsDropOverlay>
 
 /// Floating lifted preview that springs smoothly off its card/tile on pickup
 /// and tracks the finger at 120 Hz.
-class _RecentsDraggedPreview extends StatefulWidget {
+class _RecentsDraggedPreview extends ConsumerStatefulWidget {
   const _RecentsDraggedPreview({
     required this.session,
     required this.pointerListenable,
@@ -1488,14 +1494,15 @@ class _RecentsDraggedPreview extends StatefulWidget {
   final double radius;
 
   @override
-  State<_RecentsDraggedPreview> createState() => _RecentsDraggedPreviewState();
+  ConsumerState<_RecentsDraggedPreview> createState() =>
+      _RecentsDraggedPreviewState();
 }
 
-class _RecentsDraggedPreviewState extends State<_RecentsDraggedPreview>
+class _RecentsDraggedPreviewState extends ConsumerState<_RecentsDraggedPreview>
     with SingleTickerProviderStateMixin {
   late final motor.SingleMotionController _pickup =
       motor.SingleMotionController(
-        motion: ShellSprings.appOpen,
+        motion: ShellSprings.cardPickup,
         vsync: this,
         initialValue: 0.0,
       );
@@ -1522,7 +1529,7 @@ class _RecentsDraggedPreviewState extends State<_RecentsDraggedPreview>
     final over = widget.windowsOver[window.objectId] ?? const <DenialWindow>[];
     final contentPadding = window.inSplitGroup
         ? EdgeInsets.zero
-        : const EdgeInsets.only(top: ReferenceShellMetrics.statusBarHeight);
+        : EdgeInsets.only(top: statusBarHeightOf(context, ref));
     final size = widget.session.previewSize;
 
     final listenable = Listenable.merge([widget.pointerListenable, _pickup]);
@@ -1611,7 +1618,7 @@ class _RecentsDraggedPreviewState extends State<_RecentsDraggedPreview>
 
 /// Spring flight carrying a released Recents preview smoothly from under the
 /// finger into its landing split half or standalone card slot.
-class _RecentsDropFlightOverlay extends StatefulWidget {
+class _RecentsDropFlightOverlay extends ConsumerStatefulWidget {
   const _RecentsDropFlightOverlay({
     super.key,
     required this.flight,
@@ -1628,11 +1635,12 @@ class _RecentsDropFlightOverlay extends StatefulWidget {
   final VoidCallback onComplete;
 
   @override
-  State<_RecentsDropFlightOverlay> createState() =>
+  ConsumerState<_RecentsDropFlightOverlay> createState() =>
       _RecentsDropFlightOverlayState();
 }
 
-class _RecentsDropFlightOverlayState extends State<_RecentsDropFlightOverlay>
+class _RecentsDropFlightOverlayState
+    extends ConsumerState<_RecentsDropFlightOverlay>
     with SingleTickerProviderStateMixin {
   late final motor.SingleMotionController _motion =
       motor.SingleMotionController(
@@ -1686,7 +1694,7 @@ class _RecentsDropFlightOverlayState extends State<_RecentsDropFlightOverlay>
     final over = widget.windowsOver[window.objectId] ?? const <DenialWindow>[];
     final contentPadding = window.inSplitGroup
         ? EdgeInsets.zero
-        : const EdgeInsets.only(top: ReferenceShellMetrics.statusBarHeight);
+        : EdgeInsets.only(top: statusBarHeightOf(context, ref));
     final listenable = Listenable.merge([_motion, widget.deck]);
 
     return IgnorePointer(
@@ -1768,7 +1776,7 @@ class _RecentsDropFlightOverlayState extends State<_RecentsDropFlightOverlay>
 
 /// One card (standalone app or composite split group) as the deck poses it.
 /// In recents a tap opens it, and a swipe up throws it away.
-class _DeckCard extends StatefulWidget {
+class _DeckCard extends ConsumerStatefulWidget {
   const _DeckCard({
     required this.card,
     required this.windowsOver,
@@ -1818,10 +1826,11 @@ class _DeckCard extends StatefulWidget {
   final ValueChanged<DenialWindow>? onMoveToDesk;
 
   @override
-  State<_DeckCard> createState() => _DeckCardState();
+  ConsumerState<_DeckCard> createState() => _DeckCardState();
 }
 
-class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
+class _DeckCardState extends ConsumerState<_DeckCard>
+    with TickerProviderStateMixin {
   // Android 16 TaskViewDismissTouchController: half the off-screen travel,
   // 25dp undershoot, and BaseSwipeDetector's 1dp/ms release threshold.
   static const double _downwardRubberBandLimit = 25.0;
@@ -2047,6 +2056,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
             ],
           );
 
+    final statusBar = statusBarHeightOf(context, ref);
     final fromRect = _expandFromRect;
     if (fromRect != null && !widget.viewSize.isEmpty) {
       final full = Offset.zero & widget.viewSize;
@@ -2058,9 +2068,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
           final clampedT = t.clamp(0.0, 1.0);
           final rect = Rect.lerp(fromRect, full, t)!;
           final radius = lerpDouble(splitRadius, 0.0, clampedT)!;
-          final padding = EdgeInsets.only(
-            top: ReferenceShellMetrics.statusBarHeight * clampedT,
-          );
+          final padding = EdgeInsets.only(top: statusBar * clampedT);
           final surface = buildStandalone(padding);
           return Stack(
             fit: StackFit.expand,
@@ -2079,9 +2087,7 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
         },
       );
     }
-    return buildStandalone(
-      const EdgeInsets.only(top: ReferenceShellMetrics.statusBarHeight),
-    );
+    return buildStandalone(EdgeInsets.only(top: statusBar));
   }
 
   @override
@@ -2122,22 +2128,18 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
               child: CompositedTranslation(
                 translation: _pose.label,
                 devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                child: FadeTransition(
+                child: OverviewCardLabel(
+                  window: card.primaryWindow,
+                  splitWindows: card.isSplit
+                      ? card.windows
+                      : const <DenialWindow>[],
+                  trailingSpace: onMoveToDesk == null
+                      ? 0
+                      : _MoveToDeskButton.size + OverviewCardLabel.gap,
                   opacity: labelOpacity,
-                  child: Opacity(
-                    opacity: widget.hiddenByDropFlight
-                        ? 0.0
-                        : (widget.dimmedSource ? 0.35 : 1.0),
-                    child: OverviewCardLabel(
-                      window: card.primaryWindow,
-                      splitWindows: card.isSplit
-                          ? card.windows
-                          : const <DenialWindow>[],
-                      trailingSpace: onMoveToDesk == null
-                          ? 0
-                          : _MoveToDeskButton.size + OverviewCardLabel.gap,
-                    ),
-                  ),
+                  opacityMultiplier: widget.hiddenByDropFlight
+                      ? 0.0
+                      : (widget.dimmedSource ? 0.35 : 1.0),
                 ),
               ),
             ),
@@ -2167,15 +2169,13 @@ class _DeckCardState extends State<_DeckCard> with TickerProviderStateMixin {
                     top: 0,
                     width: widget.labelWidth,
                     height: OverviewCardLabel.height,
-                    child: FadeTransition(
-                      opacity: labelOpacity,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: _MoveToDeskButton(
-                          onTap: () {
-                            if (!_leaving) onMoveToDesk(card.primaryWindow);
-                          },
-                        ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _MoveToDeskButton(
+                        opacity: labelOpacity,
+                        onTap: () {
+                          if (!_leaving) onMoveToDesk(card.primaryWindow);
+                        },
                       ),
                     ),
                   ),
@@ -2328,35 +2328,52 @@ class _RecentsStatsDockSlot extends StatelessWidget {
 
 /// Sends a card's app to the monitor beside the phone.
 class _MoveToDeskButton extends StatelessWidget {
-  const _MoveToDeskButton({required this.onTap});
+  const _MoveToDeskButton({required this.opacity, required this.onTap});
 
   static const double size = 40;
 
+  final Animation<double> opacity;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final dark = ShellTheme.of(context).brightness == Brightness.dark;
     final ink = dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
-    return Semantics(
-      button: true,
-      label: context.l10n.moveToMonitor,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: dark ? const Color(0x73000000) : const Color(0x8CFFFFFF),
-            border: Border.all(
-              color: dark ? const Color(0x24FFFFFF) : const Color(0x1F000000),
+    final fill = dark ? const Color(0x73000000) : const Color(0x8CFFFFFF);
+    final border = dark ? const Color(0x24FFFFFF) : const Color(0x1F000000);
+    final label = context.l10n.moveToMonitor;
+    return AnimatedBuilder(
+      animation: opacity,
+      builder: (context, _) {
+        final alpha = opacity.value.clamp(0.0, 1.0);
+        if (alpha <= 0.0) {
+          return const IgnorePointer(child: SizedBox.square(dimension: size));
+        }
+        return Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: fill.withValues(alpha: fill.a * alpha),
+                border: Border.all(
+                  color: border.withValues(alpha: border.a * alpha),
+                ),
+              ),
+              child: Icon(
+                Icons.desktop_windows_rounded,
+                size: 20,
+                color: ink.withValues(alpha: ink.a * alpha),
+              ),
             ),
           ),
-          child: Icon(Icons.desktop_windows_rounded, size: 20, color: ink),
-        ),
-      ),
+        );
+      },
     );
   }
 }

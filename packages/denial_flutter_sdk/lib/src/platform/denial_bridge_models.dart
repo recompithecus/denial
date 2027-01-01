@@ -3,7 +3,15 @@ import '../models/audio.dart';
 enum DenialShellAction {
   applications,
   dashboard,
+
+  /// Opens the overview, or goes to the window selected in an open one.
   overview,
+
+  /// Nothing when the overview is already open.
+  openOverview,
+
+  /// Nothing when no overview is open.
+  closeOverview,
   windowSwitcherNext,
   windowSwitcherPrevious,
   windowSwitcherEnd,
@@ -45,6 +53,8 @@ class DenialShellActionEvent {
 
 // The bridge and services share these immutable snapshots without remapping.
 typedef DenialCallVolume = ({int previous, int step, int maximum});
+typedef DenialCallVolumeSnapshot = ({bool available, int step, int maximum});
+typedef DenialRingVolume = ({double previous, double level});
 typedef DenialAudioState = AudioLevelState;
 typedef DenialAudioStream = AppAudioStream;
 typedef DenialAudioDevice = AudioOutputDevice;
@@ -82,6 +92,56 @@ class DenialSoftwareDimmingState {
   final double level;
   final bool supported;
   final bool completesRead;
+}
+
+/// What Denial does with the camera over the lock screen, in the order of its
+/// bytes.
+enum DenialLockCameraPhase {
+  closed,
+
+  /// The app starts; the lock screen stays.
+  starting,
+
+  /// The app's window shows over the lock screen.
+  showing,
+
+  /// It cannot show there: it needs the PIN like any other app.
+  refused,
+
+  /// The phone was unlocked under it, and it is the app in front.
+  unlocked,
+}
+
+class DenialLockCamera {
+  const DenialLockCamera({
+    required this.phase,
+    required this.request,
+    required this.windowId,
+  });
+
+  static const closed = DenialLockCamera(
+    phase: DenialLockCameraPhase.closed,
+    request: 0,
+    windowId: 0,
+  );
+
+  final DenialLockCameraPhase phase;
+
+  /// Counts the requests, so that one refusal is told from the next.
+  final int request;
+
+  /// The window that shows, or 0.
+  final int windowId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DenialLockCamera &&
+      other.phase == phase &&
+      other.request == request &&
+      other.windowId == windowId;
+
+  @override
+  int get hashCode => Object.hash(phase, request, windowId);
 }
 
 class DenialFlashlightState {

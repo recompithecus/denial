@@ -149,6 +149,23 @@ def development_provenance(root, flutter, engine, platform, version):
             'frontend_server_sha256': digest(flutter / 'bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot')}
 
 
+def tool_package_source(config_path, root_uri):
+    """Where a package of the Flutter tool lies.
+
+    Flutter keeps some of them below the tool itself. Nix records those by the
+    path of the folder it built Flutter in, which is gone: they are looked up
+    below this Flutter's tool instead.
+    """
+    source = Path(unquote(urlparse(urljoin(config_path.as_uri(), root_uri)).path))
+    if source.exists():
+        return source
+    tool = config_path.parent.parent
+    _, found, inside = str(source).rpartition('/packages/flutter_tools/')
+    if found and (tool / inside).is_dir():
+        return tool / inside
+    raise FileNotFoundError(f'Flutter tool package is missing: {source}')
+
+
 DEVELOPMENT_ONLY_TREES = {
     'benchmark', 'benchmarks', 'doc', 'docs', 'example', 'examples', 'test', 'tests',
 }
@@ -199,6 +216,16 @@ def main():
         '--flutter-revision',
         help='Packager-attested Flutter revision when SDK metadata is synthetic',
     )
+    parser.add_argument(
+        '--jit-engine',
+        type=Path,
+        help='Optional libflutter_engine_jit_release.so to include in the plugin build kit',
+    )
+    parser.add_argument(
+        '--jit-base-dir',
+        type=Path,
+        help='Optional prebuilt jit-base directory (base_shell.dill, base_packages.json, discovery-pkg/)',
+    )
     args = parser.parse_args()
     if args.provenance == 'development' and (
             args.flutter_revision is not None or args.source_revision is not None or
@@ -236,7 +263,7 @@ def main():
     output.mkdir(parents=True)
     runtime = output / 'runtime'
     for path in ['packages/denial_sdk', 'packages/denial_flutter_sdk', 'packages/denial_plugin_discovery',
-                 'plugins/denial_top_bar', 'plugins/denial_desktop', 'plugins/denial_launcher', 'plugins/denial_clock', 'plugins/denial_pets',
+                 'plugins/denial_top_bar', 'plugins/denial_desktop', 'plugins/denial_launcher', 'plugins/denial_clock', 'plugins/denial_pets', 'plugins/denial_mix',
                  'plugins/builtins.yaml', 'protocol/generated/dart', 'LICENSE',
                  'prebuilt/flutter-engine/SOURCE_LOCK.json']:
         copy(root / path, runtime / path, omit_development=True)
@@ -316,7 +343,7 @@ def main():
     config_path = flutter / 'packages/flutter_tools/.dart_tool/package_config.json'
     config = json.loads(config_path.read_text())
     for package in config['packages']:
-        source = Path(unquote(urlparse(urljoin(config_path.as_uri(), package['rootUri'])).path))
+        source = tool_package_source(config_path, package['rootUri'])
         target = sdk / 'packages/flutter_tools' if package['name'] == 'flutter_tools' else output / 'tool-packages' / package['name']
         if package['name'] != 'flutter_tools':
             copy(source, target, omit_development=True)
@@ -369,6 +396,16 @@ exec "$dart" --packages="$packages" "$snapshot" \\
     for path in ['shader_lib', 'font-subset', 'impellerc', 'icudtl.dat']:
         link(target_engine / path,
              sdk / f'bin/cache/artifacts/engine/{args.platform}' / path)
+    if args.jit_engine is not None:
+        jit_engine = args.jit_engine.resolve()
+        if not jit_engine.is_file():
+            parser.error(f'jit_release engine is missing: {jit_engine}')
+        copy(jit_engine, output / 'libflutter_engine_jit_release.so')
+    if args.jit_base_dir is not None:
+        jit_base = args.jit_base_dir.resolve()
+        if not jit_base.is_dir():
+            parser.error(f'prebuilt jit-base directory is missing: {jit_base}')
+        copy(jit_base, output / 'jit-base')
     # Fingerprint the entire shipped input set, including dirty development inputs.
     files = {str(file.relative_to(output)): digest(file)
              for file in sorted(output.rglob('*')) if file.is_file() and not file.is_symlink()}
