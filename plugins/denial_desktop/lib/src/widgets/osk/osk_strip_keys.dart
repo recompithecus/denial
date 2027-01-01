@@ -34,6 +34,7 @@ class _StripKeysBar extends StatelessWidget {
     required this.altArmed,
     required this.onDown,
     required this.onKey,
+    required this.actsOnce,
     required this.onShortcuts,
   });
 
@@ -42,6 +43,9 @@ class _StripKeysBar extends StatelessWidget {
   final bool altArmed;
   final VoidCallback onDown;
   final ValueChanged<_OskKeySpec> onKey;
+
+  /// A held key does not repeat: Shift is down for one key.
+  final ValueGetter<bool> actsOnce;
   final VoidCallback onShortcuts;
 
   @override
@@ -73,6 +77,7 @@ class _StripKeysBar extends StatelessWidget {
               altArmed: altArmed,
               onDown: onDown,
               onKey: onKey,
+              actsOnce: actsOnce,
             ),
           ),
         ),
@@ -97,6 +102,7 @@ class _StripKeys extends StatefulWidget {
     required this.altArmed,
     required this.onDown,
     required this.onKey,
+    required this.actsOnce,
   });
 
   final OskStripRowPlan plan;
@@ -108,6 +114,9 @@ class _StripKeys extends StatefulWidget {
   final bool altArmed;
   final VoidCallback onDown;
   final ValueChanged<_OskKeySpec> onKey;
+
+  /// A held key does not repeat: Shift is down for one key.
+  final ValueGetter<bool> actsOnce;
 
   /// The row slides in this far, after the suggestions have gone: one
   /// structural move, its first fifth (60 of 300 ms) the suggestions'.
@@ -153,6 +162,7 @@ class _StripKeysState extends State<_StripKeys> {
                     (spec.control == _OskControl.alt && widget.altArmed),
                 onDown: widget.onDown,
                 onKey: () => widget.onKey(spec),
+                actsOnce: widget.actsOnce,
               ),
             ),
           ),
@@ -219,12 +229,16 @@ class _StripKeyCap extends StatefulWidget {
     required this.held,
     required this.onDown,
     required this.onKey,
+    required this.actsOnce,
   });
 
   final _OskKeySpec spec;
   final bool held;
   final VoidCallback onDown;
   final VoidCallback onKey;
+
+  /// A held key does not repeat: Shift is down for one key.
+  final ValueGetter<bool> actsOnce;
 
   @override
   State<_StripKeyCap> createState() => _StripKeyCapState();
@@ -249,6 +263,11 @@ class _StripKeyCapState extends State<_StripKeyCap> {
     });
     if (!widget.spec.repeats) return;
     _repeat = Timer(_ShellOskPanelState._repeatDelay, () {
+      if (widget.actsOnce()) {
+        _repeated = true;
+        widget.onKey();
+        return;
+      }
       _repeat = Timer.periodic(_ShellOskPanelState._repeatInterval, (_) {
         _repeated = true;
         widget.onKey();

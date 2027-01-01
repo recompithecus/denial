@@ -853,6 +853,9 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
   bool get _shiftPressed =>
       _shiftTapped && _shift != _Shift.off && !_shiftAutomatic;
 
+  /// The user's Shift ends with the next key.
+  bool get _shiftPressedOnce => _shiftPressed && _shift == _Shift.once;
+
   void _holdShift(bool held) {
     if (held == _shiftHeld) return;
     _shiftHeld = held;
@@ -1191,9 +1194,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
       touch.done = true;
       // A key with Ctrl, Alt, Super or a Shift for one key acts once.
       final shiftOnce =
-          _shiftPressed &&
-          _shift == _Shift.once &&
-          control != _OskControl.backspace;
+          _shiftPressedOnce && control != _OskControl.backspace;
       final repeat = !_ctrlArmed && !_altArmed && !_superArmed && !shiftOnce;
       _handleControl(control, key.spec);
       if (repeat) {
@@ -2082,6 +2083,7 @@ class _ShellOskPanelState extends State<ShellOskPanel> {
               altArmed: _altArmed,
               onDown: () => widget.onKeyDown?.call(),
               onKey: _commit,
+              actsOnce: () => _shiftPressedOnce,
               onShortcuts: _toggleShortcuts,
             )
           : ValueListenableBuilder<_StripSuggestions>(
