@@ -728,6 +728,7 @@ impl Session<'_, '_> {
                     .locked_sensor_rotation()
                     .map(|locked| taken_rotation.unwrap_or(locked))
             }),
+            events.lock_screen_rotation(),
         );
         let wake_answered = events.wake_orientation.answered();
         if requested_rotation == output_configuration.sensor_rotation {
