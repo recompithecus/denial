@@ -206,6 +206,8 @@ class _MobileFace {
     final column = split
         ? Rect.fromLTWH(0, 0, size.width / 2, size.height)
         : Offset.zero & size;
+    // The time keeps at least half of its column, whatever the margin.
+    final margin = math.min(centred.margin, column.width / 4);
     // The block Denial gives the classic clock upright, inside the clock
     // block's padding.
     var timeSize = HomeClockWidget.classicTimeSize(
@@ -216,7 +218,7 @@ class _MobileFace {
     );
     // The time keeps [ShellLockCentredFace.margin] each side: wider, its
     // size shrinks; its glyphs never narrow.
-    final inner = column.width - 2 * centred.margin;
+    final inner = column.width - 2 * margin;
     var line = text.time(timeSize);
     if (line.width > inner && line.width > 0) {
       timeSize *= inner / line.width;
@@ -229,7 +231,7 @@ class _MobileFace {
     final digits = dateLine + centred.dateGap + line.digits;
     final dateTop = turned
         ? text.statusBottom +
-              (size.height - centred.margin - text.statusBottom - digits) / 2
+              (size.height - margin - text.statusBottom - digits) / 2
         : centred.dateTop;
     final baseline = dateTop + digits;
     // The time lays out at half its grown line, its baseline half way down

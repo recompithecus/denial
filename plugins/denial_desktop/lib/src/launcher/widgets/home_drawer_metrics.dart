@@ -119,13 +119,19 @@ class HomeDrawerMetrics {
   /// An own tile's name; null with home's tiles.
   TextStyle? get label => _drawer.label;
 
+  /// The narrowest an own tile gets, however many columns a theme asks for.
+  static const double _leastTile = 24;
+
   /// The columns for a grid [width] wide: home's [homeColumns], or as many
   /// own tiles as fit.
   int columnsFor(double width, int homeColumns) {
     final max = _drawer.tileMaxWidth;
     if (!ownTiles || max == null) return homeColumns;
-    final fit = ((width + columnGap) / (max + columnGap)).floor();
-    return math.max(_drawer.minColumns, fit);
+    int columns(double tile) =>
+        ((width + columnGap) / (tile + columnGap)).floor();
+    return math
+        .max(_drawer.minColumns, columns(math.max(max, _leastTile)))
+        .clamp(1, math.max(1, columns(_leastTile)));
   }
 
   /// A tile's height, with or without the name under its icon.
