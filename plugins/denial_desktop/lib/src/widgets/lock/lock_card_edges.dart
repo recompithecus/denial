@@ -16,6 +16,7 @@ class LockCardList extends StatelessWidget {
     required this.delegate,
     this.physics,
     this.reverse = false,
+    this.onCardsMoved,
     super.key,
   });
 
@@ -30,6 +31,9 @@ class LockCardList extends StatelessWidget {
   final SliverChildDelegate delegate;
   final ScrollPhysics? physics;
   final bool reverse;
+
+  /// Called after each layout: cards move without painting again.
+  final VoidCallback? onCardsMoved;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -50,6 +54,7 @@ class LockCardList extends StatelessWidget {
             delegate: delegate,
             offset: offset,
             room: room,
+            onCardsMoved: onCardsMoved,
           ),
         ),
       ],
@@ -62,10 +67,12 @@ class _LockCardSliver extends SliverMultiBoxAdaptorWidget {
     required super.delegate,
     required this.offset,
     required this.room,
+    required this.onCardsMoved,
   });
 
   final ViewportOffset offset;
   final double room;
+  final VoidCallback? onCardsMoved;
 
   @override
   _RenderLockCardSliver createRenderObject(BuildContext context) =>
@@ -73,6 +80,7 @@ class _LockCardSliver extends SliverMultiBoxAdaptorWidget {
         childManager: context as SliverMultiBoxAdaptorElement,
         offset: offset,
         room: room,
+        onCardsMoved: onCardsMoved,
       );
 
   @override
@@ -82,7 +90,8 @@ class _LockCardSliver extends SliverMultiBoxAdaptorWidget {
   ) {
     renderObject
       ..offset = offset
-      ..room = room;
+      ..room = room
+      ..onCardsMoved = onCardsMoved;
   }
 }
 
@@ -91,7 +100,10 @@ class _RenderLockCardSliver extends RenderSliverList {
     required super.childManager,
     required this._offset,
     required this._room,
+    required this.onCardsMoved,
   });
+
+  VoidCallback? onCardsMoved;
 
   // The viewport lays out again when it scrolls.
   ViewportOffset _offset;
@@ -124,6 +136,7 @@ class _RenderLockCardSliver extends RenderSliverList {
       final past = math.max(before, after);
       child.place(past, atTop: (before >= after) != up, room: _room);
     }
+    onCardsMoved?.call();
   }
 }
 

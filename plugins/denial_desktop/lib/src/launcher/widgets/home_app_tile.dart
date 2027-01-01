@@ -18,7 +18,7 @@ class HomeAppTile extends StatelessWidget {
     required this.iconSize,
     required this.labelSize,
     this.merging = false,
-    this.iconHidden = false,
+    this.inFlight = false,
     this.allowMerge = true,
     this.showLabel = true,
   });
@@ -34,8 +34,8 @@ class HomeAppTile extends StatelessWidget {
   /// A dragged app rests on this one: a folder plate grows behind it.
   final bool merging;
 
-  /// A window transition draws the icon in its place; the name stays.
-  final bool iconHidden;
+  /// A window transition draws its icon and name in its place.
+  final bool inFlight;
 
   /// Whether this tile can receive a dragged app to form a folder.
   final bool allowMerge;
@@ -89,7 +89,7 @@ class HomeAppTile extends StatelessWidget {
               children: [
                 if (allowMerge && item.isApp)
                   _MergePlate(visible: merging, iconSize: iconSize),
-                if (!iconHidden)
+                if (!inFlight)
                   SizedBox.square(
                     dimension: iconSize,
                     child: allowMerge && item.isFolder
@@ -109,20 +109,9 @@ class HomeAppTile extends StatelessWidget {
           ),
           if (showLabel) ...[
             const SizedBox(height: HomeTileMetrics.labelGap),
-            // Larger names reach into the gap below; the grid stays.
             SizedBox(
               height: HomeTileMetrics.label,
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                maxHeight: double.infinity,
-                child: Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: labelStyleOf(context).copyWith(fontSize: labelSize),
-                ),
-              ),
+              child: inFlight ? null : HomeTileName(name, size: labelSize),
             ),
           ],
         ],
@@ -149,6 +138,35 @@ class HomeTileLabelScope extends InheritedWidget {
   @override
   bool updateShouldNotify(HomeTileLabelScope oldWidget) =>
       style != oldWidget.style;
+}
+
+/// A tile's name, in [HomeTileMetrics.labelRectIn] of its cell.
+class HomeTileName extends StatelessWidget {
+  const HomeTileName(this.name, {super.key, required this.size});
+
+  final String name;
+  final double size;
+
+  /// The height of a name on two lines, the most it gets.
+  static double heightAt(BuildContext context, double size) =>
+      size * (context.shellTokens.home.label.height ?? 1.06) * 2;
+
+  @override
+  Widget build(BuildContext context) {
+    // Larger names reach into the gap below; the grid stays.
+    return OverflowBox(
+      alignment: Alignment.topCenter,
+      minWidth: 0,
+      maxHeight: double.infinity,
+      child: Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: HomeAppTile.labelStyleOf(context).copyWith(fontSize: size),
+      ),
+    );
+  }
 }
 
 /// The folder plate that grows behind an app a dragged app rests on.

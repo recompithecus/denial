@@ -57,8 +57,12 @@ class _HistoryNotification extends StatelessWidget {
     this.onOpen,
     this.onAction,
     this.group,
+    this.folded = true,
+    this.groupOpening,
     this.onExpand,
-    super.key,
+    this.holdGroup,
+    this.onSettleGroup,
+    this.sliding,
   });
 
   final DesktopNotificationRecord record;
@@ -71,9 +75,18 @@ class _HistoryNotification extends StatelessWidget {
   final VoidCallback? onOpen;
   final ValueChanged<String>? onAction;
 
-  /// A stacked group this row stands for, collapsed; a tap runs [onExpand].
+  /// The stacked group this row is the newest of; [folded], it stands for all
+  /// of it, and a tap runs [onExpand].
   final DesktopNotificationGroup? group;
+  final bool folded;
+
+  /// While the group it is in is on its way open or closed.
+  final NotificationOpening? groupOpening;
   final VoidCallback? onExpand;
+  final NotificationOpening Function()? holdGroup;
+  final void Function(NotificationOpening opening, bool open, double velocity)?
+  onSettleGroup;
+  final NotificationSliding? sliding;
 
   void _dismiss(BuildContext context) {
     final height = context.size!.height;
@@ -86,8 +99,9 @@ class _HistoryNotification extends StatelessWidget {
     final padding = MediaQuery.viewPaddingOf(context);
     final metrics = MobileUiMetrics.of(context);
     final clearable =
-        interactive && (group?.clearable ?? notification.clearable);
-    return Padding(
+        interactive &&
+        ((folded ? group?.clearable : null) ?? notification.clearable);
+    final row = Padding(
       padding: EdgeInsets.fromLTRB(
         padding.left +
             metrics.visual(
@@ -121,7 +135,12 @@ class _HistoryNotification extends StatelessWidget {
             cachedBackdrop: true,
             previewMode: preview,
             group: group,
+            folded: folded,
+            groupOpening: groupOpening,
             onExpandGroup: onExpand,
+            holdGroup: holdGroup,
+            onSettleGroup: onSettleGroup,
+            sliding: sliding,
             onDefaultAction: onOpen,
             onAction: onAction,
             onDismiss: clearable ? () => onDismiss() : null,
@@ -136,6 +155,13 @@ class _HistoryNotification extends StatelessWidget {
         ),
       ),
     );
+    // The group's other cards come out from behind its first.
+    return NotificationPart(
+      id: notification.id,
+      opening: group == null ? groupOpening : null,
+      motion: NotificationPartMotion.emerge,
+      open: row,
+    );
   }
 }
 
@@ -144,12 +170,22 @@ class _HistoryNotification extends StatelessWidget {
 class _HistoryGroupHeader extends StatelessWidget {
   const _HistoryGroupHeader({
     required this.group,
+    required this.opening,
+    required this.sliding,
+    required this.hold,
+    required this.onSettle,
     required this.onCollapse,
     this.onClear,
-    super.key,
   });
 
   final DesktopNotificationGroup group;
+
+  /// While [group] is on its way open or closed.
+  final NotificationOpening? opening;
+  final NotificationSliding sliding;
+  final NotificationOpening Function() hold;
+  final void Function(NotificationOpening opening, bool open, double velocity)
+  onSettle;
   final VoidCallback onCollapse;
 
   /// Clears the opened group in one tap, where the theme closes with
@@ -162,7 +198,7 @@ class _HistoryGroupHeader extends StatelessWidget {
     final metrics = MobileUiMetrics.of(context);
     final l10n = context.l10n;
     final appName = notificationAppName(group.newest.notification, l10n);
-    return Padding(
+    final header = Padding(
       padding: EdgeInsets.fromLTRB(
         padding.left +
             metrics.visual(
@@ -213,6 +249,18 @@ class _HistoryGroupHeader extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+    // Its first card uncovers it on the way down.
+    return NotificationPart(
+      id: 'group',
+      opening: opening,
+      open: NotificationSlide(
+        sliding: sliding,
+        isOpen: opening?.open ?? true,
+        hold: hold,
+        onSettle: onSettle,
+        child: header,
       ),
     );
   }
@@ -301,7 +349,6 @@ class _HistoryAppGroup extends ConsumerWidget {
     required this.preview,
     required this.interactive,
     required this.onDismissed,
-    super.key,
   });
 
   final DesktopNotificationGroup group;
