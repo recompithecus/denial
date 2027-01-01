@@ -156,17 +156,21 @@ class ReferenceShellMetrics {
   /// keys follow the [shape]'s height; handle, strip and shortcut row stay.
   /// [stripOverHalves]: a split keyboard has its suggestions along its top
   /// edge, over the halves (layout C).
+  /// [appScale]: App size; the keyboard is drawn that many times larger
+  /// (oskAppScaleProvider), its height too, but never past the view. The
+  /// [shape]'s height sizes the keys first, App size the whole sheet after.
   static double edgePanelHeight(
     Size viewSize, {
     required bool shortcuts,
     required OskShape shape,
     bool stripOverHalves = false,
+    double appScale = 1.0,
   }) {
     if (viewSize.height <= 0.0) {
       return 0.0;
     }
-    // The keys take 30% of the view, 40% of a landscape one; the shortcut
-    // row, the suggestion strip and the handle add to that. A split
+    // The keys take 30% of the view, 40% of a landscape one; the
+    // suggestion strip and the handle add to that. A split
     // keyboard has its strip and shortcut keys between its halves, so the
     // strip's height goes to its keys.
     final landscape = viewSize.width > viewSize.height;
@@ -179,17 +183,20 @@ class ReferenceShellMetrics {
               shape.height +
           (stripOverHalves ? oskHalvesStripHeight : 0.0);
     } else {
-      final row = shortcuts && !landscape ? oskShortcutRowExtent : 0.0;
-      body = keys * shape.height + row + oskSuggestionStripHeight;
+      // The shortcut keys show in the strip: the keyboard keeps its height.
+      body = keys * shape.height + oskSuggestionStripHeight;
     }
-    return math
-        .max(
-          body + oskHandleHeight,
-          viewSize.shortestSide * oskShortestSideShare * shape.height,
-        )
-        .clamp(0.0, viewSize.height)
-        .toDouble();
+    final height = math.max(
+      body + oskHandleHeight,
+      viewSize.shortestSide * oskShortestSideShare * shape.height,
+    );
+    return (height * oskScale(appScale)).clamp(0.0, viewSize.height).toDouble();
   }
+
+  /// The factor the keyboard is drawn at for App size [appScale]: 1 for a
+  /// value deniald would not take.
+  static double oskScale(double appScale) =>
+      appScale.isFinite && appScale >= 1.0 && appScale <= 3.0 ? appScale : 1.0;
 
   static Rect edgePanelRect(
     Size viewSize,
@@ -197,6 +204,7 @@ class ReferenceShellMetrics {
     required bool shortcuts,
     required OskShape shape,
     bool stripOverHalves = false,
+    double appScale = 1.0,
   }) {
     final height =
         edgePanelHeight(
@@ -204,6 +212,7 @@ class ReferenceShellMetrics {
           shortcuts: shortcuts,
           shape: shape,
           stripOverHalves: stripOverHalves,
+          appScale: appScale,
         ) *
         progress.clamp(0.0, 1.0);
     return Rect.fromLTWH(0, viewSize.height - height, viewSize.width, height);
@@ -214,6 +223,7 @@ class ReferenceShellMetrics {
     required bool shortcuts,
     required OskShape shape,
     bool stripOverHalves = false,
+    double appScale = 1.0,
   }) {
     final width = edgePanelScrollStripWidth.clamp(0.0, viewSize.width);
     final panelHeight = edgePanelHeight(
@@ -221,6 +231,7 @@ class ReferenceShellMetrics {
       shortcuts: shortcuts,
       shape: shape,
       stripOverHalves: stripOverHalves,
+      appScale: appScale,
     );
     return Rect.fromLTWH(
       viewSize.width - width,
@@ -237,6 +248,7 @@ class ReferenceShellMetrics {
     required bool shortcuts,
     required OskShape shape,
     bool stripOverHalves = false,
+    double appScale = 1.0,
     double bar = 0,
   }) {
     final panel = edgePanelRect(
@@ -245,6 +257,7 @@ class ReferenceShellMetrics {
       shortcuts: shortcuts,
       shape: shape,
       stripOverHalves: stripOverHalves,
+      appScale: appScale,
     );
     return <Rect>[
       // The opening swipe belongs to the keyboard too: keep the current
@@ -261,6 +274,7 @@ class ReferenceShellMetrics {
           shortcuts: shortcuts,
           shape: shape,
           stripOverHalves: stripOverHalves,
+          appScale: appScale,
         ),
     ];
   }
@@ -308,6 +322,7 @@ class ReferenceShellMetrics {
     Size surface,
     double keyboardProgress, {
     bool stripOverHalves = false,
+    double appScale = 1.0,
     required double statusBar,
     required bool shortcuts,
     required OskShape shape,
@@ -316,6 +331,7 @@ class ReferenceShellMetrics {
       viewSize,
       keyboardProgress,
       stripOverHalves: stripOverHalves,
+      appScale: appScale,
       shortcuts: shortcuts,
       shape: shape,
     ).top;
