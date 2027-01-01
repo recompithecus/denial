@@ -212,5 +212,4 @@ Status: code done 2026-10-24, deployed on aston 2026-10-24, not validated yet.
 
 ## Not in this plan
 
-Inline reply (KDE `inline-reply` + `NotificationReplied` would fit), deduping
-the same app across Linux and Android, sound and vibration policy.
+Deduping the same app across Linux and Android, sound and vibration policy.

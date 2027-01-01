@@ -1103,6 +1103,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String notificationGroupMore(int count, String applicationName) {
+    return '$count more from $applicationName';
+  }
+
+  @override
+  String get notificationClear => 'Clear';
+
+  @override
+  String get notificationGroupClearAll => 'Clear all';
+
+  @override
+  String notificationGroupClearAllLabel(int count, String applicationName) {
+    return 'Clear all $count notifications from $applicationName';
+  }
+
+  @override
+  String get notificationHide => 'Hide';
+
+  @override
+  String get notificationHideLabel => 'Hide notification, keep it in the list';
+
+  @override
   String notificationMessage(String sender, String text) {
     return '$sender: $text';
   }
@@ -1119,6 +1141,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String notificationProgress(int percent) {
     return 'Progress: $percent%';
   }
+
+  @override
+  String get notificationReplySend => 'Send';
 
   @override
   String notificationSemantics(String applicationName, String summary) {

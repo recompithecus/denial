@@ -166,6 +166,559 @@ class _LockBackdrop extends ConsumerWidget {
   }
 }
 
+/// Uses round-rect geometry with an imperceptible radius so the backdrop obeys
+/// lock-stage transforms without entering Impeller's UberSDF rect path.
+class _LockFillPainter extends CustomPainter {
+  const _LockFillPainter({
+    required this.color,
+    this.opacity = kAlwaysCompleteAnimation,
+  }) : super(repaint: opacity);
+
+  final Color color;
+  final Animation<double> opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shown = opacity.value;
+    if (shown <= 0.0) {
+      return;
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(0.01)),
+      Paint()..color = color.withValues(alpha: color.a * shown),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LockFillPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.opacity != opacity;
+  }
+}
+
+class _LockStatusIcons extends ConsumerWidget {
+  const _LockStatusIcons({
+    required this.power,
+    required this.cpu,
+    required this.gpus,
+    required this.desktop,
+  });
+
+  final ShellPowerStatus power;
+  final LoadSeries cpu;
+  final List<GpuLoad> gpus;
+  final bool desktop;
+
+  static const double _rowHeight = 30;
+
+  /// Where a phone's status row is, save for a camera in a corner.
+  static StatusRowPlace place(BuildContext context, WidgetRef ref) =>
+      StatusRowPlace.watch(
+        context,
+        ref,
+        centerY:
+            math.max(22.0, MediaQuery.paddingOf(context).top + 18.0) +
+            _LockOperatorName.size / 2,
+        inset: 28,
+      );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final topPadding = MediaQuery.paddingOf(context).top;
+    if (desktop) {
+      return Positioned(
+        top: math.max(24.0, topPadding + 18.0),
+        right: 34,
+        child: _DesktopLockStatusBar(cpu: cpu, gpus: gpus),
+      );
+    }
+    // The operator sits opposite the icons, as far in from the left edge as
+    // the battery is from the right, save for a camera in a corner. Apply the
+    // 0.92 alpha directly to the foreground color instead of wrapping the row
+    // in an Opacity layer so direct-draw never hits a saveLayer-overlap
+    // fallback on the lock screen. A theme may keep them white, as the clock
+    // is.
+    final baseColor = context.shellTokens.lock.statusInFaceInk
+        ? ShellMediaColors.lightForeground
+        : context.shellColors.textPrimary;
+    final foreground = baseColor.withValues(alpha: baseColor.a * 0.92);
+    final row = place(context, ref);
+    return Positioned(
+      top: row.centerY - _rowHeight / 2,
+      height: _rowHeight,
+      left: row.left,
+      right: row.right,
+      child: Row(
+        children: [
+          Expanded(child: _LockOperatorName(color: foreground)),
+          const SizedBox(width: 16),
+          PluginStatusMarks(lockScreen: true, color: foreground),
+          StatusIconCluster(battery: power.batteryStatus, color: foreground),
+        ],
+      ),
+    );
+  }
+}
+
+class _LockOperatorName extends ConsumerWidget {
+  const _LockOperatorName({this.color});
+
+  static const double size = 15 * ReferenceShellMetrics.statusRowScale;
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(
+      mobileNetworkProvider.select(
+        (discovery) => discovery.isLoading || discovery.hasError
+            ? ''
+            : discovery.value?.operatorName ?? '',
+      ),
+    );
+    return Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      softWrap: false,
+      style: ShellText.base.copyWith(
+        color: color ?? context.shellColors.textPrimary,
+        fontSize: size,
+        height: 1,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+      ),
+    );
+  }
+}
+
+class _DesktopLockStatusBar extends StatelessWidget {
+  const _DesktopLockStatusBar({required this.cpu, required this.gpus});
+
+  final LoadSeries cpu;
+  final List<GpuLoad> gpus;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Semantics(
+      container: true,
+      label: l10n.lockPerformanceStatusLabel,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.shellTheme.panelColor(
+            context.shellColors.panelBackground,
+          ),
+          borderRadius: context.shellTheme.borderRadius(16),
+          border: Border.all(color: context.shellColors.hairlineSoft),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _DesktopPerformanceMetric(
+                icon: Icons.memory_rounded,
+                label: l10n.lockCpuLabel,
+                series: cpu,
+              ),
+              for (final gpu in gpus) ...[
+                const SizedBox(width: 8),
+                _DesktopPerformanceMetric(
+                  icon: Icons.developer_board_rounded,
+                  label: gpu.label,
+                  series: gpu.series,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopPerformanceMetric extends StatelessWidget {
+  const _DesktopPerformanceMetric({
+    required this.icon,
+    required this.label,
+    required this.series,
+  });
+
+  final IconData icon;
+  final String label;
+  final LoadSeries series;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final usage = series.current;
+    final value = usage == null
+        ? l10n.lockMetricUnavailable
+        : l10n.settingsPercent((usage * 100).round());
+    final temperature = series.temperatureC;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.shellColors.surfaceContainerHigh.withValues(alpha: 0.72),
+        borderRadius: context.shellTheme.borderRadius(11),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: context.shellColors.textTertiary),
+            const SizedBox(width: 7),
+            Text(
+              l10n.lockPerformanceMetric(label, value),
+              style: ShellText.cardTitle.copyWith(fontSize: 11),
+            ),
+            if (temperature != null) ...[
+              const SizedBox(width: 7),
+              Text(
+                l10n.lockTemperature(temperature.round()),
+                style: ShellText.base.copyWith(
+                  color: context.shellColors.textTertiary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LockClockBlock extends StatelessWidget {
+  const _LockClockBlock({
+    required this.clock,
+    required this.desktop,
+    this.tablet = false,
+    this.style = LockClockStyle.classic,
+    required this.scale,
+    this.scaleAlignment = Alignment.center,
+    required this.showBattery,
+    this.caption,
+    this.block,
+    this.parts = const {
+      HomeClockPart.time,
+      HomeClockPart.date,
+      HomeClockPart.status,
+    },
+    this.timeSize,
+    this.dateStyle,
+    this.dateGap,
+  });
+
+  final HomeClockInfo clock;
+  final bool desktop;
+  final bool tablet;
+  final LockClockStyle style;
+  final double scale;
+  final Alignment scaleAlignment;
+  final bool showBattery;
+
+  /// A line over the date.
+  final String? caption;
+
+  /// Mobile: the time block, from [_MobileFace.clock].
+  final Rect? block;
+
+  /// Mobile draws the time under the wallpaper's subject and the date and
+  /// battery row over it, as two blocks with the same layout.
+  final Set<HomeClockPart> parts;
+
+  /// Mobile, classic, from the theme's centred face: the time's size, the
+  /// date's style and its gap to the digits; null keeps Denial's.
+  final double? timeSize;
+  final TextStyle? dateStyle;
+  final double? dateGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final block =
+        this.block ??
+        Rect.fromLTRB(
+          math.max(48.0, size.width * 0.065),
+          math.max(
+            72.0,
+            size.height * (style == LockClockStyle.classic ? 0.22 : 0.20),
+          ),
+          size.width * 0.52,
+          math.max(
+                72.0,
+                size.height * (style == LockClockStyle.classic ? 0.22 : 0.20),
+              ) +
+              (style == LockClockStyle.classic
+                  ? math.min(280.0, size.height * 0.36)
+                  : math.min(340.0, size.height * 0.44)),
+        );
+
+    final effectiveAlignment = desktop
+        ? switch (style) {
+            LockClockStyle.editorial => Alignment.topLeft,
+            LockClockStyle.compact ||
+            LockClockStyle.mono => Alignment.centerLeft,
+            LockClockStyle.classic ||
+            LockClockStyle.stacked => Alignment.center,
+          }
+        : scaleAlignment;
+
+    // Mobile stretches the classic time upward with the date on top, painted
+    // above the block, which reserves room for them.
+    final reserve = desktop || style != LockClockStyle.classic
+        ? 0.0
+        : block.height;
+    final horizontalPadding = desktop
+        ? EdgeInsets.zero
+        : EdgeInsets.symmetric(
+            horizontal: !tablet && style == LockClockStyle.editorial
+                ? math.max(28.0, math.min(block.width, 640.0) * 0.065)
+                : 24.0,
+          );
+    return Positioned(
+      left: block.left,
+      width: block.width,
+      top: block.top - reserve,
+      height: block.height + reserve,
+      child: Padding(
+        padding: EdgeInsets.only(top: reserve) + horizontalPadding,
+        child: Transform.scale(
+          alignment: effectiveAlignment,
+          scale: scale,
+          child: RepaintBoundary(
+            child: ShellPieceSlot(
+              piece: ShellPieces.lockClock,
+              facts: LockClockFacts(
+                clock: clock,
+                parts: parts,
+                showStatus: showBattery,
+                place: desktop
+                    ? LockClockPlace.desktop
+                    : tablet
+                    ? LockClockPlace.tablet
+                    : LockClockPlace.phone,
+                style: style,
+                caption: caption,
+              ),
+              original: HomeClockWidget(
+                clock: clock,
+                style: style,
+                showStatus: showBattery,
+                timeStretch: desktop ? 1.0 : 2.0,
+                detailsAbove: !desktop,
+                leftAligned: desktop,
+                centeredBlock: tablet,
+                dateColor: desktop
+                    ? ShellMediaColors.lightForegroundSecondary
+                    : ShellMediaColors.lightForeground,
+                caption: caption,
+                parts: parts,
+                timeSize: timeSize,
+                dateStyle: dateStyle,
+                dateGap: dateGap,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The lock glyph centred near the top of the mobile face: under the status
+/// row, or in it ([ShellLockTokens.glyphPlacement]).
+class _LockGlyph extends StatelessWidget {
+  const _LockGlyph({required this.area, required this.statusRow});
+
+  /// The part of the screen it centres in.
+  final Rect area;
+  final StatusRowPlace statusRow;
+
+  /// Where the glyph's box starts from the top.
+  static double top(
+    BuildContext context,
+    ShellLockTokens look,
+    StatusRowPlace statusRow,
+  ) => switch (look.glyphPlacement) {
+    ShellLockGlyphPlacement.belowStatus =>
+      MediaQuery.sizeOf(context).height / 16 - look.glyph / 2,
+    ShellLockGlyphPlacement.statusRow => statusRow.centerY - look.glyph / 2,
+  };
+
+  /// The foot of the status row with the glyph in it.
+  static double statusRowBottom(
+    BuildContext context,
+    ShellLockTokens look,
+    StatusRowPlace statusRow,
+  ) => math.max(
+    statusRow.centerY + _LockOperatorName.size / 2,
+    top(context, look, statusRow) + look.glyph,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.shellTokens.lock;
+    return Positioned(
+      left: area.left,
+      width: area.width,
+      top: top(context, look, statusRow),
+      child: Center(
+        child: Icon(
+          Icons.lock_rounded,
+          size: look.glyph,
+          color: ShellMediaColors.lightForeground,
+        ),
+      ),
+    );
+  }
+}
+
+/// Black behind the face's date and time ([ShellLockTokens.faceScrim]):
+/// upright down to the time's foot, fading out by the notifications;
+/// turned and split over the clock's half, fading out at its edge.
+class _LockFaceScrim extends StatelessWidget {
+  const _LockFaceScrim({required this.face, required this.alpha});
+
+  final _MobileFace face;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final centred = face.centred;
+    final dark = ShellMediaColors.darkness.withValues(alpha: alpha);
+    final clear = ShellMediaColors.darkness.withValues(alpha: 0);
+    if (face.split && centred != null) {
+      final width = size.width / 2;
+      return Positioned(
+        left: 0,
+        top: 0,
+        width: width,
+        height: size.height,
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [dark, dark, clear],
+                stops: [0, (width - centred.margin) / width, 1],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final hold = face.timeBottom;
+    final end = hold + (centred?.notesGap ?? 0.0);
+    if (end <= 0) return const SizedBox.shrink();
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: size.width,
+      height: end,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [dark, dark, clear],
+              stops: [0, (hold / end).clamp(0.0, 1.0), 1],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The swipe-up pill of the mobile face: as wide as the navigation pill and
+/// centred where it sits. It stays put and fades out as the face is swiped
+/// away.
+class _LockSwipePill extends StatelessWidget {
+  const _LockSwipePill({
+    required this.face,
+    required this.fadeDistance,
+    required this.area,
+  });
+
+  final ValueListenable<Offset> face;
+  final double fadeDistance;
+
+  /// The part of the screen it centres in.
+  final Rect area;
+
+  @override
+  Widget build(BuildContext context) {
+    // BottomGestureHandle centres the navigation pill below the top 20 px of
+    // its hit area.
+    return Positioned(
+      left: area.left,
+      width: area.width,
+      bottom: ReferenceShellMetrics.gestureBottomInset,
+      height: ReferenceShellMetrics.gestureHitHeight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Center(
+          child: IgnorePointer(
+            child: CustomPaint(
+              size: const Size(180, 5),
+              painter: _LockSwipePillPainter(
+                face: face,
+                fadeDistance: fadeDistance,
+                color: context.shellColors.gesturePill,
+                radius: context.shellTheme.borderRadius(3),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LockSwipePillPainter extends CustomPainter {
+  _LockSwipePillPainter({
+    required this.face,
+    required this.fadeDistance,
+    required this.color,
+    required this.radius,
+  }) : super(repaint: face);
+
+  final ValueListenable<Offset> face;
+  final double fadeDistance;
+  final Color color;
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final alpha = 1.0 - _swiped(face, fadeDistance);
+    if (alpha <= 0.0) {
+      return;
+    }
+    canvas.drawRRect(
+      radius.toRRect(Offset.zero & size),
+      Paint()
+        ..isAntiAlias = true
+        ..color = color.withValues(alpha: color.a * alpha),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LockSwipePillPainter oldDelegate) =>
+      oldDelegate.face != face ||
+      oldDelegate.fadeDistance != fadeDistance ||
+      oldDelegate.color != color ||
+      oldDelegate.radius != radius;
+}
+
+/// How far the face has been swiped toward gone for marks that stay put:
+/// 0 at rest, 1 once it has moved [fadeDistance] up.
+double _swiped(ValueListenable<Offset> face, double fadeDistance) =>
+    fadeDistance > 0.0 ? (-face.value.dy / fadeDistance).clamp(0.0, 1.0) : 0.0;
+
 /// Caches the blurred and dimmed static lock wallpaper as a single opaque
 /// [ui.Image] so sliding the lock screen during unlock draws one opaque
 /// direct-draw texture quad (occlusion-culling the hidden desktop and acting as
@@ -403,1447 +956,6 @@ class _CachedBlurredBackdropState extends State<_CachedBlurredBackdrop> {
             ),
           ],
         );
-      },
-    );
-  }
-}
-
-/// Uses round-rect geometry with an imperceptible radius so the backdrop obeys
-/// lock-stage transforms without entering Impeller's UberSDF rect path.
-class _LockFillPainter extends CustomPainter {
-  const _LockFillPainter({
-    required this.color,
-    this.opacity = kAlwaysCompleteAnimation,
-  }) : super(repaint: opacity);
-
-  final Color color;
-  final Animation<double> opacity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final shown = opacity.value;
-    if (shown <= 0.0) {
-      return;
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(0.01)),
-      Paint()..color = color.withValues(alpha: color.a * shown),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _LockFillPainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.opacity != opacity;
-  }
-}
-
-class _LockStatusIcons extends ConsumerWidget {
-  const _LockStatusIcons({
-    required this.power,
-    required this.cpu,
-    required this.gpus,
-    required this.desktop,
-  });
-
-  final ShellPowerStatus power;
-  final LoadSeries cpu;
-  final List<GpuLoad> gpus;
-  final bool desktop;
-
-  static const double _rowHeight = 30;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final topPadding = MediaQuery.paddingOf(context).top;
-    if (desktop) {
-      return Positioned(
-        top: math.max(24.0, topPadding + 18.0),
-        right: 34,
-        child: _DesktopLockStatusBar(cpu: cpu, gpus: gpus),
-      );
-    }
-    // The operator sits opposite the icons, as far in from the left edge as
-    // the battery is from the right, save for a camera in a corner. Apply the
-    // 0.92 alpha directly to the foreground color instead of wrapping the row
-    // in an Opacity layer so direct-draw never hits a saveLayer-overlap
-    // fallback on the lock screen.
-    final baseColor = context.shellColors.textPrimary;
-    final foreground = baseColor.withValues(alpha: baseColor.a * 0.92);
-    final row = StatusRowPlace.watch(
-      context,
-      ref,
-      centerY: math.max(22.0, topPadding + 18.0) + _LockOperatorName.size / 2,
-      inset: 28,
-    );
-    return Positioned(
-      top: row.centerY - _rowHeight / 2,
-      height: _rowHeight,
-      left: row.left,
-      right: row.right,
-      child: Row(
-        children: [
-          Expanded(child: _LockOperatorName(color: foreground)),
-          const SizedBox(width: 16),
-          PluginStatusMarks(lockScreen: true, color: foreground),
-          StatusIconCluster(battery: power.batteryStatus, color: foreground),
-        ],
-      ),
-    );
-  }
-}
-
-class _LockOperatorName extends ConsumerWidget {
-  const _LockOperatorName({this.color});
-
-  static const double size = 15 * ReferenceShellMetrics.statusRowScale;
-
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(
-      mobileNetworkProvider.select(
-        (discovery) => discovery.isLoading || discovery.hasError
-            ? ''
-            : discovery.value?.operatorName ?? '',
-      ),
-    );
-    return Text(
-      name,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      softWrap: false,
-      style: ShellText.base.copyWith(
-        color: color ?? context.shellColors.textPrimary,
-        fontSize: size,
-        height: 1,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0,
-      ),
-    );
-  }
-}
-
-class _DesktopLockStatusBar extends StatelessWidget {
-  const _DesktopLockStatusBar({required this.cpu, required this.gpus});
-
-  final LoadSeries cpu;
-  final List<GpuLoad> gpus;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Semantics(
-      container: true,
-      label: l10n.lockPerformanceStatusLabel,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.shellTheme.panelColor(
-            context.shellColors.panelBackground,
-          ),
-          borderRadius: context.shellTheme.borderRadius(16),
-          border: Border.all(color: context.shellColors.hairlineSoft),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _DesktopPerformanceMetric(
-                icon: Icons.memory_rounded,
-                label: l10n.lockCpuLabel,
-                series: cpu,
-              ),
-              for (final gpu in gpus) ...[
-                const SizedBox(width: 8),
-                _DesktopPerformanceMetric(
-                  icon: Icons.developer_board_rounded,
-                  label: gpu.label,
-                  series: gpu.series,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DesktopPerformanceMetric extends StatelessWidget {
-  const _DesktopPerformanceMetric({
-    required this.icon,
-    required this.label,
-    required this.series,
-  });
-
-  final IconData icon;
-  final String label;
-  final LoadSeries series;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final usage = series.current;
-    final value = usage == null
-        ? l10n.lockMetricUnavailable
-        : l10n.settingsPercent((usage * 100).round());
-    final temperature = series.temperatureC;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.shellColors.surfaceContainerHigh.withValues(alpha: 0.72),
-        borderRadius: context.shellTheme.borderRadius(11),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: context.shellColors.textTertiary),
-            const SizedBox(width: 7),
-            Text(
-              l10n.lockPerformanceMetric(label, value),
-              style: ShellText.cardTitle.copyWith(fontSize: 11),
-            ),
-            if (temperature != null) ...[
-              const SizedBox(width: 7),
-              Text(
-                l10n.lockTemperature(temperature.round()),
-                style: ShellText.base.copyWith(
-                  color: context.shellColors.textTertiary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Where the mobile lock face lays out its clock and notifications. A phone
-/// and a portrait tablet keep the clock near the top, centred. A landscape
-/// tablet keeps a third for the PIN pad on the side the user chose and puts
-/// the clock where the user placed it in the rest, at the tablet's own size.
-class _MobileFace {
-  const _MobileFace._({
-    required this.area,
-    required this.pad,
-    required this.clock,
-    required this.scale,
-    required this.scaleAlignment,
-    required this.detailsAbove,
-    required this.tablet,
-  });
-
-  factory _MobileFace.of(
-    Size size,
-    ShellLockScreenSettings settings, {
-    required bool padReserved,
-  }) {
-    final style = settings.clockStyle;
-    if (!isTablet(size)) {
-      final (top, height, alignment) = switch (style) {
-        LockClockStyle.classic => (
-          math.max(48.0, size.height * 0.25 - 96.0),
-          math.min(250.0, size.height * 0.34),
-          Alignment.center,
-        ),
-        LockClockStyle.editorial => (
-          math.max(78.0, size.height * 0.095),
-          math.min(365.0, size.height * 0.27),
-          Alignment.topLeft,
-        ),
-        LockClockStyle.stacked => (
-          math.max(82.0, size.height * 0.10),
-          math.min(410.0, size.height * 0.34),
-          Alignment.topCenter,
-        ),
-        LockClockStyle.compact || LockClockStyle.mono => (
-          math.max(92.0, size.height * 0.115),
-          math.min(340.0, size.height * 0.25),
-          Alignment.topCenter,
-        ),
-      };
-      return _MobileFace._(
-        area: Offset.zero & size,
-        pad: null,
-        clock: Rect.fromLTWH(0, top, size.width, height),
-        scale: settings.clockScale,
-        scaleAlignment: alignment,
-        detailsAbove: style == LockClockStyle.classic ? _detailsAbove : 0.0,
-        tablet: false,
-      );
-    }
-    return _MobileFace.tablet(
-      size,
-      padSide: settings.tabletPadSide,
-      padReserved: padReserved,
-      clockX: settings.tabletClockX,
-      clockY: settings.tabletClockY,
-      scale: settings.tabletClockScale,
-      clockScale: settings.clockScale,
-      style: style,
-    );
-  }
-
-  factory _MobileFace.tablet(
-    Size size, {
-    required LockPadSide padSide,
-    required bool padReserved,
-    required double clockX,
-    required double clockY,
-    required double scale,
-    double clockScale = 1.0,
-    LockClockStyle style = LockClockStyle.classic,
-  }) {
-    final third = size.width / 3;
-    final pad = !padReserved
-        ? null
-        : padSide == LockPadSide.left
-        ? Rect.fromLTWH(0, 0, third, size.height)
-        : Rect.fromLTWH(size.width - third, 0, third, size.height);
-    final area = pad == null
-        ? Offset.zero & size
-        : padSide == LockPadSide.left
-        ? Rect.fromLTRB(third, 0, size.width, size.height)
-        : Rect.fromLTRB(0, 0, size.width - third, size.height);
-    final layoutScale = scale
-        .clamp(
-          ShellLockScreenSettings.minimumTabletClockScale,
-          ShellLockScreenSettings.maximumTabletClockScale,
-        )
-        .toDouble();
-    final userScale = clockScale.clamp(0.65, 1.4).toDouble();
-    final s = layoutScale * userScale;
-    // Classic stretches its time upward above the box (reserve = block.height);
-    // the other faces fit all rows inside their box, so each gets a box sized
-    // to match Classic's visual footprint.
-    final block = switch (style) {
-      LockClockStyle.classic => Size(
-        math.min(area.width, _tabletClockWidth),
-        math.min(250.0, size.height * 0.34),
-      ),
-      LockClockStyle.editorial => Size(
-        math.min(area.width, 520.0),
-        math.min(360.0, size.height * 0.42),
-      ),
-      LockClockStyle.stacked => Size(
-        math.min(area.width, _tabletClockWidth),
-        math.min(370.0, size.height * 0.44),
-      ),
-      LockClockStyle.compact => Size(
-        math.min(area.width, 580.0),
-        math.min(340.0, size.height * 0.40),
-      ),
-      LockClockStyle.mono => Size(
-        math.min(area.width, 620.0),
-        math.min(340.0, size.height * 0.40),
-      ),
-    };
-    final detailsAbove = style == LockClockStyle.classic ? _detailsAbove : 0.0;
-    final halfWidth = block.width * s / 2;
-    final halfHeight = block.height * s / 2;
-    final x = _within(
-      area.left + clockX * area.width,
-      area.left + halfWidth,
-      area.right - halfWidth,
-    );
-    // The lock glyph keeps the top; the date and battery row sit above
-    // the time on the classic clock.
-    final y = _within(
-      clockY * size.height,
-      size.height / 16 + 30.0 + detailsAbove * s + halfHeight,
-      size.height * 0.95 - halfHeight,
-    );
-    return _MobileFace._(
-      area: area,
-      pad: pad,
-      clock: Rect.fromCenter(
-        center: Offset(x, y),
-        width: block.width,
-        height: block.height,
-      ),
-      scale: s,
-      scaleAlignment: Alignment.center,
-      detailsAbove: detailsAbove,
-      tablet: true,
-    );
-  }
-
-  /// A landscape screen whose shorter side is a tablet's.
-  static bool isTablet(Size size) =>
-      size.width > size.height && size.shortestSide >= 600.0;
-
-  /// The tablet clock block's width before scaling: wide enough for the
-  /// time and date at any size.
-  static const double _tabletClockWidth = 480.0;
-
-  /// About how far the date and battery row reach above the time block.
-  static const double _detailsAbove = 90.0;
-
-  static double _within(double value, double low, double high) =>
-      low > high ? (low + high) / 2 : value.clamp(low, high).toDouble();
-
-  /// Where the clock and notifications go: the whole screen, or the part
-  /// beside the PIN pad.
-  final Rect area;
-
-  /// The PIN pad's third, when the lock keeps one.
-  final Rect? pad;
-
-  /// The time block before [scale], which scales it about [scaleAlignment].
-  final Rect clock;
-  final double scale;
-  final Alignment scaleAlignment;
-  final double detailsAbove;
-  final bool tablet;
-
-  double get clockBottom {
-    final anchorY = clock.top + clock.height * (scaleAlignment.y + 1.0) / 2.0;
-    return anchorY + (clock.bottom - anchorY) * scale;
-  }
-
-  /// The top of the date and battery row above the time.
-  double get clockReach {
-    final anchorY = clock.top + clock.height * (scaleAlignment.y + 1.0) / 2.0;
-    return anchorY - (anchorY - clock.top) * scale - detailsAbove * scale;
-  }
-
-  /// Where notifications go, and whether that is above the clock. A
-  /// phone's go under the clock, down to the fingerprint ring. A tablet's
-  /// take the area narrowed on both sides, under the clock down to near the
-  /// bottom, or above it when more room is there.
-  (Rect, bool) notifications(
-    Size size, {
-    required double gap,
-    required EdgeInsets padding,
-  }) {
-    final sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
-    var top = clockBottom + gap;
-    var bottom = tablet
-        ? math.min(size.height * 0.92, size.height - _LockShortcuts.reach)
-        : size.height * 0.7;
-    var above = false;
-    if (tablet) {
-      final aboveTop = size.height / 16 + 30.0;
-      final aboveBottom = clockReach - gap;
-      if (aboveBottom - aboveTop > bottom - top) {
-        above = true;
-        top = aboveTop;
-        bottom = aboveBottom;
-      }
-    }
-    return (
-      Rect.fromLTRB(
-        math.max(padding.left, area.left + sideMargin),
-        top,
-        math.min(size.width - padding.right, area.right - sideMargin),
-        math.max(top, bottom),
-      ),
-      above,
-    );
-  }
-
-  /// The share of a tablet's area notifications leave free on each side.
-  static const double _tabletSideMargin = 0.08;
-
-  /// The clock's centre as fractions of the area's width and the screen's
-  /// height, as the settings keep it.
-  (double, double) clockFractions(Size size) => (
-    area.width > 0 ? (clock.center.dx - area.left) / area.width : 0.5,
-    size.height > 0 ? clock.center.dy / size.height : 0.5,
-  );
-}
-
-class _LockClockBlock extends StatelessWidget {
-  const _LockClockBlock({
-    required this.clock,
-    required this.desktop,
-    this.tablet = false,
-    this.style = LockClockStyle.classic,
-    required this.scale,
-    this.scaleAlignment = Alignment.center,
-    required this.showBattery,
-    this.caption,
-    this.block,
-    this.parts = const {
-      HomeClockPart.time,
-      HomeClockPart.date,
-      HomeClockPart.status,
-    },
-  });
-
-  final HomeClockInfo clock;
-  final bool desktop;
-  final bool tablet;
-  final LockClockStyle style;
-  final double scale;
-  final Alignment scaleAlignment;
-  final bool showBattery;
-
-  /// A line over the date.
-  final String? caption;
-
-  /// Mobile: the time block, from [_MobileFace.clock].
-  final Rect? block;
-
-  /// Mobile draws the time under the wallpaper's subject and the date and
-  /// battery row over it, as two blocks with the same layout.
-  final Set<HomeClockPart> parts;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final block =
-        this.block ??
-        Rect.fromLTRB(
-          math.max(48.0, size.width * 0.065),
-          math.max(
-            72.0,
-            size.height * (style == LockClockStyle.classic ? 0.22 : 0.20),
-          ),
-          size.width * 0.52,
-          math.max(
-                72.0,
-                size.height * (style == LockClockStyle.classic ? 0.22 : 0.20),
-              ) +
-              (style == LockClockStyle.classic
-                  ? math.min(280.0, size.height * 0.36)
-                  : math.min(340.0, size.height * 0.44)),
-        );
-
-    final effectiveAlignment = desktop
-        ? switch (style) {
-            LockClockStyle.editorial => Alignment.topLeft,
-            LockClockStyle.compact ||
-            LockClockStyle.mono => Alignment.centerLeft,
-            LockClockStyle.classic ||
-            LockClockStyle.stacked => Alignment.center,
-          }
-        : scaleAlignment;
-
-    // Mobile stretches the classic time upward with the date on top, painted
-    // above the block, which reserves room for them.
-    final reserve = desktop || style != LockClockStyle.classic
-        ? 0.0
-        : block.height;
-    final horizontalPadding = desktop
-        ? EdgeInsets.zero
-        : EdgeInsets.symmetric(
-            horizontal: !tablet && style == LockClockStyle.editorial
-                ? math.max(28.0, math.min(block.width, 640.0) * 0.065)
-                : 24.0,
-          );
-    return Positioned(
-      left: block.left,
-      width: block.width,
-      top: block.top - reserve,
-      height: block.height + reserve,
-      child: Padding(
-        padding: EdgeInsets.only(top: reserve) + horizontalPadding,
-        child: Transform.scale(
-          alignment: effectiveAlignment,
-          scale: scale,
-          child: RepaintBoundary(
-            child: ShellPieceSlot(
-              piece: ShellPieces.lockClock,
-              facts: LockClockFacts(
-                clock: clock,
-                parts: parts,
-                showStatus: showBattery,
-                place: desktop
-                    ? LockClockPlace.desktop
-                    : tablet
-                    ? LockClockPlace.tablet
-                    : LockClockPlace.phone,
-                style: style,
-                caption: caption,
-              ),
-              original: HomeClockWidget(
-                clock: clock,
-                style: style,
-                showStatus: showBattery,
-                timeStretch: desktop ? 1.0 : 2.0,
-                detailsAbove: !desktop,
-                leftAligned: desktop,
-                centeredBlock: tablet,
-                dateColor: desktop
-                    ? ShellMediaColors.lightForegroundSecondary
-                    : ShellMediaColors.lightForeground,
-                caption: caption,
-                parts: parts,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The lock glyph centred near the top of the mobile face.
-class _LockGlyph extends StatelessWidget {
-  const _LockGlyph({required this.area});
-
-  static const double _size = 26.0;
-
-  /// The part of the screen it centres in.
-  final Rect area;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: area.left,
-      width: area.width,
-      top: MediaQuery.sizeOf(context).height / 16 - _size / 2,
-      child: const Center(
-        child: Icon(
-          Icons.lock_rounded,
-          size: _size,
-          color: ShellMediaColors.lightForeground,
-        ),
-      ),
-    );
-  }
-}
-
-/// The swipe-up pill of the mobile face: as wide as the navigation pill and
-/// centred where it sits. It stays put and fades out as the face is swiped
-/// away.
-class _LockSwipePill extends StatelessWidget {
-  const _LockSwipePill({
-    required this.face,
-    required this.fadeDistance,
-    required this.area,
-  });
-
-  final ValueListenable<Offset> face;
-  final double fadeDistance;
-
-  /// The part of the screen it centres in.
-  final Rect area;
-
-  @override
-  Widget build(BuildContext context) {
-    // BottomGestureHandle centres the navigation pill below the top 20 px of
-    // its hit area.
-    return Positioned(
-      left: area.left,
-      width: area.width,
-      bottom: ReferenceShellMetrics.gestureBottomInset,
-      height: ReferenceShellMetrics.gestureHitHeight,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Center(
-          child: IgnorePointer(
-            child: CustomPaint(
-              size: const Size(180, 5),
-              painter: _LockSwipePillPainter(
-                face: face,
-                fadeDistance: fadeDistance,
-                color: context.shellColors.gesturePill,
-                radius: context.shellTheme.borderRadius(3),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LockSwipePillPainter extends CustomPainter {
-  _LockSwipePillPainter({
-    required this.face,
-    required this.fadeDistance,
-    required this.color,
-    required this.radius,
-  }) : super(repaint: face);
-
-  final ValueListenable<Offset> face;
-  final double fadeDistance;
-  final Color color;
-  final BorderRadius radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final alpha = 1.0 - _swiped(face, fadeDistance);
-    if (alpha <= 0.0) {
-      return;
-    }
-    canvas.drawRRect(
-      radius.toRRect(Offset.zero & size),
-      Paint()
-        ..isAntiAlias = true
-        ..color = color.withValues(alpha: color.a * alpha),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _LockSwipePillPainter oldDelegate) =>
-      oldDelegate.face != face ||
-      oldDelegate.fadeDistance != fadeDistance ||
-      oldDelegate.color != color ||
-      oldDelegate.radius != radius;
-}
-
-/// How far the face has been swiped toward gone for marks that stay put:
-/// 0 at rest, 1 once it has moved [fadeDistance] up.
-double _swiped(ValueListenable<Offset> face, double fadeDistance) =>
-    fadeDistance > 0.0 ? (-face.value.dy / fadeDistance).clamp(0.0, 1.0) : 0.0;
-
-/// Shared decoded subject mask and blurred halo masks for [_LockDepthForeground].
-///
-/// The standalone phone unmounts [LockScreenLayer] while unlocked, so keeping
-/// the decoded mask and its baked halo blur warm across locks lets a power
-/// press from home fade in the always-on picture with its depth focus already
-/// painted on frame 1.
-class _LockDepthMaskCache {
-  static const int _maxBaked = 4;
-  static const Duration _waitLimit = Duration(milliseconds: 600);
-
-  static String? _wallpaper;
-  static int? _masks;
-  static int _generation = 0;
-  static ui.Image? _source;
-  static bool _sourceLoaded = false;
-  static Future<void>? _loadFuture;
-  static final Map<int, ui.Image> _baked = <int, ui.Image>{};
-  static final Map<int, Future<void>> _bakeFutures = <int, Future<void>>{};
-  static final Set<VoidCallback> _listeners = <VoidCallback>{};
-
-  static void addListener(VoidCallback listener) => _listeners.add(listener);
-
-  static void removeListener(VoidCallback listener) =>
-      _listeners.remove(listener);
-
-  static void _notify() {
-    for (final listener in List<VoidCallback>.of(_listeners)) {
-      listener();
-    }
-  }
-
-  static void _disposeLater(Iterable<ui.Image> images) {
-    final stale = images.toList(growable: false);
-    if (stale.isEmpty) {
-      return;
-    }
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      for (final image in stale) {
-        image.dispose();
-      }
-    });
-  }
-
-  static int get generation => _generation;
-
-  static int _sigmaKey(double sigma) => (sigma * 1000).round();
-
-  static int sigmaKey(double sigma) => _sigmaKey(sigma);
-
-  static void _syncSource(
-    String? wallpaper,
-    int masks,
-    RuntimePaths runtimePaths,
-  ) {
-    if (wallpaper == _wallpaper &&
-        masks == _masks &&
-        (_sourceLoaded || _loadFuture != null)) {
-      return;
-    }
-    if (wallpaper != _wallpaper || masks != _masks) {
-      _generation++;
-      _CachedDepthCutoutState.invalidateAll();
-      final stale = <ui.Image>[?_source, ..._baked.values];
-      _source = null;
-      _sourceLoaded = false;
-      _loadFuture = null;
-      _baked.clear();
-      _bakeFutures.clear();
-      _wallpaper = wallpaper;
-      _masks = masks;
-      _disposeLater(stale);
-    }
-    if (wallpaper == null) {
-      _sourceLoaded = true;
-      return;
-    }
-    final generation = _generation;
-    _loadFuture = _load(wallpaper, runtimePaths, generation);
-  }
-
-  static Future<void> _load(
-    String wallpaper,
-    RuntimePaths runtimePaths,
-    int generation,
-  ) async {
-    ui.Image? image;
-    try {
-      final directory = wallpaperDepthDirectory(runtimePaths);
-      final sidecar = jsonDecode(
-        await File('$directory/lock-mask.json').readAsString(),
-      );
-      if (sidecar is Map && sidecar['wallpaper'] == wallpaper) {
-        final codec = await ui.instantiateImageCodec(
-          await File('$directory/lock-mask.png').readAsBytes(),
-        );
-        image = (await codec.getNextFrame()).image;
-        codec.dispose();
-      }
-    } on Object {
-      image = null;
-    }
-    if (generation != _generation) {
-      image?.dispose();
-      return;
-    }
-    _source = image;
-    _sourceLoaded = true;
-    _loadFuture = null;
-    _notify();
-  }
-
-  static ui.Image? sourceFor(
-    String? wallpaper,
-    int masks,
-    RuntimePaths runtimePaths,
-  ) {
-    _syncSource(wallpaper, masks, runtimePaths);
-    return _source;
-  }
-
-  static ui.Image? maskFor(ui.Image source, double sigma) {
-    if (sigma <= 0.0) {
-      return source;
-    }
-    final key = _sigmaKey(sigma);
-    final cached = _baked[key];
-    if (cached != null) {
-      return cached;
-    }
-    if (!_bakeFutures.containsKey(key)) {
-      final generation = _generation;
-      _bakeFutures[key] = _bake(source, sigma, key, generation);
-    }
-    return null;
-  }
-
-  /// Blurs the mask once with the backdrop's blur, in mask pixels.
-  static Future<void> _bake(
-    ui.Image source,
-    double sigma,
-    int key,
-    int generation,
-  ) async {
-    ui.Image? result;
-    try {
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder).drawImage(
-        source,
-        Offset.zero,
-        Paint()
-          ..imageFilter = ImageFilter.blur(
-            sigmaX: sigma,
-            sigmaY: sigma,
-            tileMode: TileMode.clamp,
-          ),
-      );
-      final picture = recorder.endRecording();
-      result = await picture.toImage(source.width, source.height);
-      picture.dispose();
-    } on Object {
-      result = null;
-    }
-    if (generation != _generation) {
-      result?.dispose();
-      return;
-    }
-    _bakeFutures.remove(key);
-    if (result == null) {
-      return;
-    }
-    if (_baked.length >= _maxBaked && !_baked.containsKey(key)) {
-      final oldestKey = _baked.keys.first;
-      final oldest = _baked.remove(oldestKey);
-      if (oldest != null) {
-        _disposeLater([oldest]);
-      }
-    }
-    final previous = _baked[key];
-    _baked[key] = result;
-    if (previous != null) {
-      _disposeLater([previous]);
-    }
-    _notify();
-  }
-
-  /// Waits briefly for any in-flight mask load or blur bake so the always-on
-  /// picture does not latch before the depth foreground has painted.
-  static Future<void> waitPending() async {
-    final deadline = DateTime.now().add(_waitLimit);
-    while (_loadFuture != null || _bakeFutures.isNotEmpty) {
-      final remaining = deadline.difference(DateTime.now());
-      if (remaining <= Duration.zero) {
-        return;
-      }
-      final pending = <Future<void>>[?_loadFuture, ..._bakeFutures.values];
-      try {
-        await Future.wait(pending).timeout(remaining);
-      } on Object {
-        return;
-      }
-      await SchedulerBinding.instance.endOfFrame;
-    }
-  }
-}
-
-/// Depth effect: the subject cut out of the lock wallpaper, drawn over the
-/// clock so the clock sits behind it. The mask comes from the optional
-/// `wallpaper-depth` program ([wallpaperDepthProvider]):
-/// `lock-mask.png` (alpha marks the subject, in wallpaper space) with a
-/// sidecar naming the wallpaper it belongs to. This layer is the backdrop
-/// again, kept where the mask is, with the mask blurred like the backdrop:
-/// away from the clock it matches the backdrop under it exactly.
-///
-/// Over a wallpaper client there is no cut on the lit lock screen: its
-/// picture is not the shell's. With `lockScreen.alwaysOnContent` at
-/// `wallpaper` the always-on picture is the still under the client, and the
-/// cut comes with it, by [ambient].
-class _LockDepthForeground extends ConsumerStatefulWidget {
-  const _LockDepthForeground({
-    this.spread = 0.0,
-    this.warmOnly = false,
-    this.ambient = kAlwaysDismissedAnimation,
-  });
-
-  /// Blur beyond the backdrop's, in logical pixels: a spread mask lights
-  /// the scene around the subject instead of cutting the subject out.
-  final double spread;
-
-  /// Only load and bake the mask into [_LockDepthMaskCache], without mounting
-  /// a painted backdrop layer.
-  final bool warmOnly;
-
-  /// 1 while the always-on picture shows the still a client covers. Unused
-  /// without a client.
-  final Animation<double> ambient;
-
-  @override
-  ConsumerState<_LockDepthForeground> createState() =>
-      _LockDepthForegroundState();
-}
-
-class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
-  ui.Image? _shaderMask;
-  (double, double, double)? _shaderKey;
-  ShaderCallback? _shaderCallback;
-
-  @override
-  void initState() {
-    super.initState();
-    _LockDepthMaskCache.addListener(_onMaskCacheChanged);
-  }
-
-  @override
-  void dispose() {
-    _LockDepthMaskCache.removeListener(_onMaskCacheChanged);
-    _clearShader();
-    super.dispose();
-  }
-
-  void _onMaskCacheChanged() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  void _clearShader() {
-    _shaderMask = null;
-    _shaderKey = null;
-    _shaderCallback = null;
-  }
-
-  ShaderCallback _shaderCallbackFor(
-    ui.Image mask,
-    double cover,
-    double tx,
-    double ty,
-  ) {
-    final key = (cover, tx, ty);
-    final cached = _shaderCallback;
-    if (cached != null && identical(_shaderMask, mask) && _shaderKey == key) {
-      return cached;
-    }
-    final matrix = Matrix4.diagonal3Values(cover, cover, 1.0)
-      ..setTranslationRaw(tx, ty, 0.0);
-    final shader = ImageShader(
-      mask,
-      TileMode.clamp,
-      TileMode.clamp,
-      matrix.storage,
-      filterQuality: FilterQuality.medium,
-    );
-    _shaderMask = mask;
-    _shaderKey = key;
-    return _shaderCallback = (_) => shader;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = ref.watch(
-      shellSettingsProvider.select((value) => value.lockScreen),
-    );
-    final client = ref.watch(lockWallpaperClientProvider) != null;
-    if (client && settings.alwaysOnContent != AlwaysOnContent.wallpaper) {
-      return const SizedBox.shrink();
-    }
-    final outputName = ref.watch(
-      sceneDisplayLayoutProvider(ShellPart.of(context))
-          .select((layout) => layout?.mainOutput?.name),
-    );
-    final wallpaperState = ref.watch(
-      wallpaperControllerProvider.select(
-        (state) =>
-            (assignment: state.assignment, outgoing: state.outgoingAssignment),
-      ),
-    );
-    final assignment = wallpaperState.assignment;
-    final picture = lockWallpaper(settings, assignment, outputName);
-    final wallpaper = picture.resource.kind == WallpaperResourceKind.file
-        ? picture.resource.path
-        : null;
-    // A new mask may be for this wallpaper: read the cache again.
-    final masks = ref.watch(wallpaperDepthProvider);
-    final source = _LockDepthMaskCache.sourceFor(
-      wallpaper,
-      masks,
-      ref.read(runtimePathsProvider),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        if (source == null || size.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        // The part of the mask the screen shows, by the picture's own rule.
-        final shown = wallpaperSourceRect(
-          imageSize: Size(source.width.toDouble(), source.height.toDouble()),
-          screenSize: size,
-          alignment: picture.alignment,
-          zoom: picture.zoom,
-        );
-        final cover = size.width / shown.width;
-        final sigma = (settings.blurRadius + widget.spread) / cover;
-        final mask = _LockDepthMaskCache.maskFor(source, sigma);
-        if (widget.warmOnly) {
-          final normalSigma = settings.blurRadius / cover;
-          final normalMask = _LockDepthMaskCache.maskFor(source, normalSigma);
-          final displayLayout = ref.read(displayLayoutProvider);
-          final singleDisplay = (displayLayout?.outputs.length ?? 1) <= 1;
-          if (normalMask != null &&
-              wallpaperState.outgoing == null &&
-              singleDisplay &&
-              !client) {
-            final dpr = MediaQuery.devicePixelRatioOf(context);
-            final bgColor = context.shellColors.background;
-            final darkness = picture.own
-                ? 0.0
-                : (outputName == null
-                      ? assignment.allDarkness
-                      : assignment.darknessForOutput(outputName));
-            final cacheKey = (
-              wallpaper,
-              picture.own,
-              picture.resource,
-              picture.alignment,
-              picture.zoom,
-              assignment,
-              settings.blurRadius,
-              settings.dimAmount,
-              0.0,
-              _LockDepthMaskCache.generation,
-              _LockDepthMaskCache.sigmaKey(normalSigma),
-              bgColor,
-            );
-            final fullKey = (
-              cacheKey,
-              size.width.round(),
-              size.height.round(),
-              (dpr * 100).round(),
-            );
-            _CachedDepthCutoutState.prebakeOffFrame(
-              fullKey: fullKey,
-              size: size,
-              dpr: dpr,
-              resource: picture.resource,
-              alignment: picture.alignment,
-              zoom: picture.zoom,
-              backgroundColor: bgColor,
-              wallpaperDarkness: darkness,
-              blurRadius: settings.blurRadius,
-              dimAmount: settings.dimAmount,
-              mask: normalMask,
-              cover: cover,
-              maskTx: -shown.left * cover,
-              maskTy: -shown.top * cover,
-            );
-          }
-          return const SizedBox.shrink();
-        }
-        if (mask == null) {
-          return const SizedBox.shrink();
-        }
-        final shaderMask = ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: _shaderCallbackFor(
-            mask,
-            cover,
-            -shown.left * cover,
-            -shown.top * cover,
-          ),
-          child: const _LockBackdrop(stillOnly: true),
-        );
-        final cut = wallpaperState.outgoing == null
-            ? _CachedDepthCutout(
-                cacheKey: (
-                  wallpaper,
-                  picture.own,
-                  picture.resource,
-                  picture.alignment,
-                  picture.zoom,
-                  assignment,
-                  settings.blurRadius,
-                  settings.dimAmount,
-                  widget.spread,
-                  _LockDepthMaskCache.generation,
-                  _LockDepthMaskCache.sigmaKey(sigma),
-                  context.shellColors.background,
-                ),
-                liveChild: shaderMask,
-              )
-            : RepaintBoundary(child: shaderMask);
-        return IgnorePointer(
-          child: client
-              ? FadeTransition(opacity: widget.ambient, child: cut)
-              : cut,
-        );
-      },
-    );
-  }
-}
-
-/// Caches the depth-masked foreground cutout as a single [ui.Image] so unlock
-/// and ambient transitions draw one direct-draw texture quad instead of
-/// falling back out of direct-draw on [BlendMode.dstIn] and allocating a
-/// full-screen slice texture on every animated frame.
-class _CachedDepthCutout extends StatefulWidget {
-  const _CachedDepthCutout({required this.cacheKey, required this.liveChild});
-
-  final Object cacheKey;
-  final Widget liveChild;
-
-  @override
-  State<_CachedDepthCutout> createState() => _CachedDepthCutoutState();
-}
-
-class _CachedDepthCutoutState extends State<_CachedDepthCutout> {
-  static const int _maxCached = 2;
-  static const int _maxRetries = 10;
-  static const Duration _settleDelay = Duration(milliseconds: 120);
-  static const Duration _retryDelay = Duration(milliseconds: 60);
-  static final Map<Object, ui.Image> _cache = <Object, ui.Image>{};
-  static final Set<Object> _baking = <Object>{};
-  static final Set<VoidCallback> _listeners = <VoidCallback>{};
-  static int _epoch = 0;
-
-  final GlobalKey _boundaryKey = GlobalKey();
-  Timer? _timer;
-  Object? _activeFullKey;
-  bool _postFrameScheduled = false;
-  int _retries = 0;
-
-  static void invalidateAll() {
-    _epoch += 1;
-    final stale = _cache.values.toList(growable: false);
-    _cache.clear();
-    _baking.clear();
-    if (stale.isNotEmpty) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        for (final image in stale) {
-          image.dispose();
-        }
-      });
-    }
-    _notify();
-  }
-
-  static void _notify() {
-    for (final listener in List<VoidCallback>.of(_listeners)) {
-      listener();
-    }
-  }
-
-  static void _disposeLater(ui.Image image) {
-    SchedulerBinding.instance.addPostFrameCallback((_) => image.dispose());
-  }
-
-  /// Pre-bakes the lock-screen depth cutout off-frame during idle unlocked
-  /// startup so the very first lock draws a cached direct-draw [RawImage]
-  /// instead of hitting Impeller's [BlendMode.dstIn] slice fallback.
-  static void prebakeOffFrame({
-    required Object fullKey,
-    required Size size,
-    required double dpr,
-    required WallpaperResource resource,
-    required Alignment alignment,
-    required double zoom,
-    required Color backgroundColor,
-    required double wallpaperDarkness,
-    required double blurRadius,
-    required double dimAmount,
-    required ui.Image mask,
-    required double cover,
-    required double maskTx,
-    required double maskTy,
-  }) {
-    if (_cache.containsKey(fullKey) || _baking.contains(fullKey)) return;
-    final pw = (size.width * dpr).round();
-    final ph = (size.height * dpr).round();
-    if (pw <= 0 || ph <= 0) return;
-    final epoch = _epoch;
-    _baking.add(fullKey);
-    final provider = wallpaperImageProvider(
-      resource,
-      targetPixelSize: Size(pw.toDouble(), ph.toDouble()),
-    );
-    final stream = provider.resolve(ImageConfiguration.empty);
-    late final ImageStreamListener listener;
-    listener = ImageStreamListener(
-      (ImageInfo info, bool _) {
-        stream.removeListener(listener);
-        unawaited(() async {
-          try {
-            if (epoch != _epoch || _cache.containsKey(fullKey)) return;
-            final wp = info.image;
-            final bounds = Offset.zero & size;
-            final recorder = ui.PictureRecorder();
-            final canvas = Canvas(recorder);
-            canvas.scale(pw / size.width, ph / size.height);
-            canvas.saveLayer(bounds, Paint());
-            canvas.drawRect(bounds, Paint()..color = backgroundColor);
-            if (blurRadius > 0.0) {
-              canvas.saveLayer(
-                bounds,
-                Paint()
-                  ..imageFilter = ImageFilter.blur(
-                    sigmaX: blurRadius,
-                    sigmaY: blurRadius,
-                    tileMode: TileMode.clamp,
-                  ),
-              );
-            }
-            final src = wallpaperSourceRect(
-              imageSize: Size(wp.width.toDouble(), wp.height.toDouble()),
-              screenSize: size,
-              alignment: alignment,
-              zoom: zoom,
-            );
-            canvas.drawImageRect(
-              wp,
-              src,
-              bounds,
-              Paint()..filterQuality = FilterQuality.low,
-            );
-            if (wallpaperDarkness > 0.0) {
-              canvas.drawRect(
-                bounds,
-                Paint()
-                  ..color = ShellMediaColors.darkness.withValues(
-                    alpha: wallpaperDarkness,
-                  ),
-              );
-            }
-            if (blurRadius > 0.0) {
-              canvas.restore();
-            }
-            if (dimAmount > 0.0) {
-              canvas.drawRect(
-                bounds,
-                Paint()
-                  ..color = ShellMediaColors.darkness.withValues(
-                    alpha: dimAmount,
-                  ),
-              );
-            }
-            final matrix = Matrix4.diagonal3Values(cover, cover, 1.0)
-              ..setTranslationRaw(maskTx, maskTy, 0.0);
-            canvas.drawRect(
-              bounds,
-              Paint()
-                ..blendMode = BlendMode.dstIn
-                ..shader = ImageShader(
-                  mask,
-                  TileMode.clamp,
-                  TileMode.clamp,
-                  matrix.storage,
-                  filterQuality: FilterQuality.medium,
-                ),
-            );
-            canvas.restore();
-            final picture = recorder.endRecording();
-            final ui.Image baked;
-            try {
-              baked = await picture.toImage(pw, ph);
-            } finally {
-              picture.dispose();
-            }
-            if (epoch != _epoch || _cache.containsKey(fullKey)) {
-              baked.dispose();
-              return;
-            }
-            if (_cache.length >= _maxCached) {
-              final oldestKey = _cache.keys.first;
-              final oldest = _cache.remove(oldestKey);
-              if (oldest != null) _disposeLater(oldest);
-            }
-            _cache[fullKey] = baked;
-            _notify();
-          } on Object {
-            // Fall back to live ShaderMask if off-frame bake fails.
-          } finally {
-            info.dispose();
-            _baking.remove(fullKey);
-          }
-        }());
-      },
-      onError: (_, _) {
-        stream.removeListener(listener);
-        _baking.remove(fullKey);
-      },
-    );
-    stream.addListener(listener);
-  }
-
-  void _onCacheChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _listeners.add(_onCacheChanged);
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _listeners.remove(_onCacheChanged);
-    super.dispose();
-  }
-
-  void _scheduleBake(Object fullKey, double dpr, {required bool immediate}) {
-    if (_activeFullKey != fullKey) {
-      _retries = 0;
-    }
-    _activeFullKey = fullKey;
-    if (_cache.containsKey(fullKey) || _baking.contains(fullKey)) return;
-    _timer?.cancel();
-    if (immediate) {
-      if (_postFrameScheduled) return;
-      _postFrameScheduled = true;
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        _postFrameScheduled = false;
-        if (!mounted || _activeFullKey != fullKey) return;
-        unawaited(_bake(fullKey, dpr));
-      });
-      return;
-    }
-    _timer = Timer(_settleDelay, () => unawaited(_bake(fullKey, dpr)));
-  }
-
-  void _scheduleRetry(Object fullKey, double dpr) {
-    if (_retries >= _maxRetries ||
-        _cache.containsKey(fullKey) ||
-        _baking.contains(fullKey)) {
-      return;
-    }
-    _retries += 1;
-    _timer?.cancel();
-    _timer = Timer(_retryDelay, () => unawaited(_bake(fullKey, dpr)));
-  }
-
-  Future<void> _bake(Object fullKey, double dpr) async {
-    _timer = null;
-    if (!mounted ||
-        _activeFullKey != fullKey ||
-        _cache.containsKey(fullKey) ||
-        _baking.contains(fullKey)) {
-      return;
-    }
-    final renderObject = _boundaryKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderRepaintBoundary ||
-        !renderObject.attached ||
-        !renderObject.hasSize ||
-        renderObject.size.isEmpty ||
-        renderObject.debugNeedsPaint ||
-        _CachedBlurredBackdropState._countLoadedImages(renderObject) < 1) {
-      _scheduleRetry(fullKey, dpr);
-      return;
-    }
-    final epoch = _epoch;
-    _baking.add(fullKey);
-    try {
-      final image = await renderObject.toImage(pixelRatio: dpr);
-      if (epoch != _epoch || _cache.containsKey(fullKey)) {
-        image.dispose();
-        return;
-      }
-      if (_cache.length >= _maxCached) {
-        final oldestKey = _cache.keys.first;
-        final oldest = _cache.remove(oldestKey);
-        if (oldest != null) _disposeLater(oldest);
-      }
-      _cache[fullKey] = image;
-      _notify();
-    } catch (_) {
-      // Leave live ShaderMask active if offscreen capture fails.
-    } finally {
-      _baking.remove(fullKey);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        if (size.isEmpty) return const SizedBox.shrink();
-        final fullKey = (
-          widget.cacheKey,
-          size.width.round(),
-          size.height.round(),
-          (dpr * 100).round(),
-        );
-        final cached = _cache[fullKey];
-        if (cached != null) {
-          _activeFullKey = fullKey;
-          _timer?.cancel();
-          return RawImage(
-            image: cached,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.low,
-          );
-        }
-        final isFirstKey = _activeFullKey == null;
-        if (_activeFullKey != fullKey ||
-            (_timer == null && !_postFrameScheduled && _retries == 0)) {
-          _scheduleBake(fullKey, dpr, immediate: isFirstKey);
-        }
-        return RepaintBoundary(key: _boundaryKey, child: widget.liveChild);
       },
     );
   }

@@ -1064,6 +1064,28 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String notificationGroupMore(int count, String applicationName) {
+    return '$applicationName 还有 $count 条';
+  }
+
+  @override
+  String get notificationClear => '清除';
+
+  @override
+  String get notificationGroupClearAll => '全部清除';
+
+  @override
+  String notificationGroupClearAllLabel(int count, String applicationName) {
+    return '清除$applicationName的全部 $count 条通知';
+  }
+
+  @override
+  String get notificationHide => '隐藏';
+
+  @override
+  String get notificationHideLabel => '隐藏通知，保留在列表中';
+
+  @override
   String notificationMessage(String sender, String text) {
     return '$sender：$text';
   }
@@ -1080,6 +1102,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String notificationProgress(int percent) {
     return '进度：$percent%';
   }
+
+  @override
+  String get notificationReplySend => '发送';
 
   @override
   String notificationSemantics(String applicationName, String summary) {

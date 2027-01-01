@@ -38,6 +38,9 @@ class _LockShortcuts extends ConsumerStatefulWidget {
   /// What they take from the bottom of the screen.
   static const double reach = _size + _bottomInset + _clearance;
 
+  /// And from each side of [area].
+  static const double sideReach = _sideInset + _size + _clearance;
+
   @override
   ConsumerState<_LockShortcuts> createState() => _LockShortcutsState();
 }
