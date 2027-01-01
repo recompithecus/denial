@@ -35,7 +35,7 @@ HeldProvider<T> _held<T>(T first) =>
 
 /// A theme that picks the strip, with every token the strip reads set apart
 /// from Denial's.
-const stripTokens = ShellDesignTokens(
+const lineTokens = ShellDesignTokens(
   id: 'strip',
   type: ShellTypeScale(
     touch: ShellTypeSteps(
@@ -70,7 +70,7 @@ const stripTokens = ShellDesignTokens(
       ShellElevationShadow(offset: Offset(0, 8), blur: 26, alpha: 0.45),
     ),
   ),
-  components: ShellComponentTokens(topBar: ShellTopBarShape.strip),
+  topBar: ShellTopBarTokens.line,
 );
 
 class _Mark implements ShellStatusMark {
@@ -196,6 +196,8 @@ class BarFixture {
 
   static const noBattery = BatteryStatus(capacity: null, charging: false);
 
+  final HeldProvider<bool> doNotDisturb = _held(false);
+
   /// The calls the bar made, in order.
   final List<String> calls = [];
 }
@@ -219,6 +221,7 @@ class _MediaCalls implements MediaCommands {
   Future<void> choosePlayer(String? serviceName) async {}
 }
 
+final _bounds = Provider<Rect?>((ref) => null);
 final _accent = Provider<Color>((ref) => const Color(0xffd0bcff));
 final _images = Provider<AsyncValue<Uint8List?>>(
   (ref) => const AsyncData(null),
@@ -279,6 +282,15 @@ class BarServices implements ShellServices {
         );
   }
 
+  @override
+  ProviderListenable<bool> get doNotDisturb => fixture.doNotDisturb;
+  @override
+  ProviderListenable<Rect?> monitorBounds(int monitorId) => _bounds;
+  @override
+  ProviderListenable<bool> get trayWantsAttention => fixture.tray.select(
+    (items) =>
+        items.any((item) => item.status == SystemTrayStatus.needsAttention),
+  );
   @override
   ProviderListenable<bool> get trayVisible =>
       fixture.tray.select((items) => items.isNotEmpty);

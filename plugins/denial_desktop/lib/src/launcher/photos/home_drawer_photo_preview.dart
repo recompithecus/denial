@@ -366,7 +366,7 @@ class _Meta extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = ShellText.base
         .merge(ShellTheme.of(context).type(ShellDensity.touch).body.style)
-        .copyWith(color: drawerScheme.textSecondary);
+        .copyWith(color: drawerSchemeOf(context).textSecondary);
     final parts = <Widget>[
       if (date != null) Text(date!, style: style, maxLines: 1),
       if (word.isNotEmpty)
@@ -376,7 +376,7 @@ class _Meta extends StatelessWidget {
             PhotoGlyph(
               PhotoGlyphShape.text,
               size: 16,
-              color: drawerScheme.textSecondary,
+              color: drawerSchemeOf(context).textSecondary,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -429,8 +429,8 @@ class _PreviewButtonState extends State<_PreviewButton> {
   @override
   Widget build(BuildContext context) {
     final fill = _down
-        ? drawerScheme.surfaceContainer
-        : drawerScheme.surfaceContainerHighest;
+        ? drawerSchemeOf(context).surfaceContainer
+        : drawerSchemeOf(context).surfaceContainerHighest;
     return Semantics(
       button: true,
       label: widget.label,
@@ -451,7 +451,10 @@ class _PreviewButtonState extends State<_PreviewButton> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                PhotoGlyph(widget.glyph, color: drawerScheme.textSecondary),
+                PhotoGlyph(
+                  widget.glyph,
+                  color: drawerSchemeOf(context).textSecondary,
+                ),
                 const SizedBox(width: 11),
                 Flexible(
                   child: Text(
@@ -465,7 +468,7 @@ class _PreviewButtonState extends State<_PreviewButton> {
                               .title
                               .style,
                         )
-                        .copyWith(color: drawerScheme.panelText),
+                        .copyWith(color: drawerSchemeOf(context).panelText),
                   ),
                 ),
               ],

@@ -61,6 +61,9 @@ class RecordingFields implements ShellThemeFields {
   }
 
   @override
+  T? retired<T extends Object>(String key, ShellThemeValue<T> kind) => null;
+
+  @override
   bool gives(String key) => true;
 
   @override

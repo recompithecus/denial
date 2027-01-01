@@ -197,6 +197,30 @@ void main() {
     look({}, surfaces: 'opaque');
     await until('surfaces', () => theme().effectivePanelOpacity == 1);
     expect(theme().colors, denial.colors);
+
+    // The bar, as a theme goes up to the new name for it, and back.
+    ShellTopBarTokens bar() => theme().tokens.topBar;
+    const before = {
+      'components': {'topBar': 'strip'},
+    };
+    look(before);
+    await until('strip', () => bar().style == ShellTopBarStyle.line);
+    expect(bar().dashboardAtTime, isFalse);
+    look({
+      ...before,
+      'topBar': {'style': 'line', 'item': 30, 'dashboardAtTime': true},
+      'notifications': {'themeCorners': true},
+    });
+    await until('the bar', () => bar().item == 30);
+    expect(bar().dashboardAtTime, isTrue);
+    expect(theme().tokens.notifications.themeCorners, isTrue);
+    look(before);
+    await until('strip again', () => bar().item == 24);
+    expect(bar().style, ShellTopBarStyle.line);
+    expect(theme().tokens.notifications.themeCorners, isFalse);
+    look({});
+    await until('cards', () => bar().style == ShellTopBarStyle.pills);
+
     look({}, surfaces: 'glass');
     await until('glass', () => theme().windowGlassShading != null);
     look({

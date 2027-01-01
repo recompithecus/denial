@@ -22,8 +22,8 @@ BoxDecoration screenshotPreviewDecoration(
 }) {
   final theme = ShellTheme.of(context);
   final radius = BorderRadius.circular(theme.panelRadius);
-  if (!bannerGlassBlurs(theme)) return opaqueCardDecoration(theme, radius);
-  if (mobile) return mobileCardDecoration(context, radius);
+  if (!bannerGlassBlurs(theme)) return opaqueCardDecoration(context, radius);
+  if (mobile) return mobileCardDecoration(context, radius, floating: true);
   final colors = theme.colors;
   return BoxDecoration(
     gradient: theme.panelGradient(
@@ -31,7 +31,7 @@ BoxDecoration screenshotPreviewDecoration(
       colors.panelBackgroundBottom,
     ),
     borderRadius: radius,
-    border: Border.all(color: colors.hairline),
+    border: context.floatingBorder,
   );
 }
 
@@ -39,6 +39,9 @@ BoxDecoration screenshotPreviewDecoration(
 /// theirs: the fill over the phone card's glass, or the desk banner's blur.
 /// [fade] fades glass and fill together without isolating the blur in an
 /// opacity group, which would leave nothing behind it to blur.
+///
+/// Its colours are the theme's checked ones, as those of the actions on it: a
+/// panel may run between two colours with a middle no ink is read on.
 class ScreenshotPreviewSurface extends StatelessWidget {
   const ScreenshotPreviewSurface({
     required this.mobile,
@@ -52,7 +55,10 @@ class ScreenshotPreviewSurface extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ShellCheckedControls(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final theme = ShellTheme.of(context);
     final radius = BorderRadius.circular(theme.panelRadius);
     final surface = DecoratedBox(
@@ -64,23 +70,28 @@ class ScreenshotPreviewSurface extends StatelessWidget {
         context,
         surface: surface,
         radius: radius,
+        floating: true,
         fade: fade,
       );
     }
-    return ShellBackdropBlur(
-      separateChild: true,
-      blur: theme.effectivePanelOpacity < 1.0,
+    return ShellFloating(
       borderRadius: radius,
-      opacity: fade,
-      child: surface,
+      opacity: fade ?? kAlwaysCompleteAnimation,
+      child: ShellBackdropBlur(
+        separateChild: true,
+        blur: theme.effectivePanelOpacity < 1.0,
+        borderRadius: radius,
+        opacity: fade,
+        child: surface,
+      ),
     );
   }
 }
 
 /// A card's fill that nothing behind shows through: the panel's colours at
 /// full opacity, with the hairline.
-BoxDecoration opaqueCardDecoration(ShellThemeData theme, BorderRadius radius) {
-  final colors = theme.colors;
+BoxDecoration opaqueCardDecoration(BuildContext context, BorderRadius radius) {
+  final colors = context.shellColors;
   return BoxDecoration(
     gradient: LinearGradient(
       begin: Alignment.topCenter,
@@ -91,6 +102,6 @@ BoxDecoration opaqueCardDecoration(ShellThemeData theme, BorderRadius radius) {
       ],
     ),
     borderRadius: radius,
-    border: Border.all(color: colors.hairline),
+    border: context.floatingBorder,
   );
 }

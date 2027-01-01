@@ -65,7 +65,6 @@ ShellComponentTokens _componentTokens(
     d.keyboard,
     const Choice(ShellKeyboardShape.values),
   ),
-  topBar: f.field('topBar', d.topBar, const Choice(ShellTopBarShape.values)),
   glyphs: f.field('glyphs', d.glyphs, const Choice(ShellGlyphShape.values)),
 );
 

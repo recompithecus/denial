@@ -32,10 +32,14 @@ const _on = <String, String>{
       'the glyph of a joined network',
   'denial_desktop/lib/src/widgets/notification_center.dart':
       'the button of a quiet mode',
+  'denial_desktop/lib/src/widgets/screenshot_preview/screenshot_preview_parts.dart':
+      'the one Undo',
   'denial_desktop/lib/src/widgets/osk/osk_sheet_look.dart':
       'the glyph or word of a flat key that is on: Shift, Ctrl, Alt, Super',
   'denial_desktop/lib/src/widgets/shade/quick_settings_tiles.dart':
       'the glyph of a tile',
+  'denial_top_bar/lib/src/desktop_system_bar_line_look.dart':
+      'Do Not Disturb, a plugin\'s mark, music that plays, an app that asks',
 };
 
 /// Files that still read the accent by its colour, and why.

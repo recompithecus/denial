@@ -1,6 +1,7 @@
 # What theme_literals_allowlist.txt lacks for local/theme-look: colours,
 # shadows, curves, weights and lines, and what this branch's own files keep.
 # A list of its own, for every branch edits the other. The larger count holds.
+../denial_top_bar/lib/src/desktop_system_bar_line_menus.dart shadow 1
 ../denial_top_bar/lib/src/desktop_workspace_indicator.dart fixed 1
 lib/glass_offscreen_benchmark.dart colour 6
 lib/src/color_tuning/color_tuning_panel.dart colour 29
@@ -9,6 +10,8 @@ lib/src/color_tuning/color_tuning_panel.dart shadow 1
 lib/src/color_tuning/liquid_color_wheel.dart colour 6
 lib/src/desktop/desktop_menu_style.dart shadow 1
 lib/src/desktop/desktop_workspace_overview_deck.dart line 1
+lib/src/desktop/system_tray_menu_shape.dart radius 1
+lib/src/desktop/system_tray_menu_shape.dart shadow 1
 lib/src/desktop/system_tray_module.dart shadow 1
 lib/src/desktop/window_frames/frame_colors.dart colour 23
 lib/src/diagnostics/glass_benchmark.dart colour 2
@@ -124,6 +127,7 @@ lib/src/widgets/shade/liquid_range_bar_painter.dart colour 1
 lib/src/widgets/shade/notification_shade_list.dart curve 1
 lib/src/widgets/shade/quick_settings_media_tile.dart colour 11
 lib/src/widgets/shade/quick_settings_media_tile.dart shadow 2
+lib/src/widgets/shade/quick_tile_meter.dart colour 2
 lib/src/widgets/shade/recording_pill.dart colour 1
 lib/src/widgets/shade/recording_pill.dart curve 2
 lib/src/widgets/shade/recording_pill.dart fixed 1
