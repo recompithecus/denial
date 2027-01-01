@@ -82,7 +82,7 @@ class NotificationArtworkPreloader {
               notificationStaticImage(
                 _ref.context,
                 bytes,
-                MobileNotificationMetrics.leadingArtwork,
+                MobileNotificationMetrics.of(_ref.context).leadingArtwork,
               ),
             ),
           ),
@@ -108,8 +108,8 @@ class NotificationArtworkPreloader {
 
   /// For a card and for the status bar.
   void _decodeIcon(String path) {
-    for (final size in const [
-      MobileNotificationMetrics.leadingArtwork,
+    for (final size in [
+      MobileNotificationMetrics.of(_ref.context).leadingArtwork,
       WaitingAppIcons.iconSize,
     ]) {
       unawaited(

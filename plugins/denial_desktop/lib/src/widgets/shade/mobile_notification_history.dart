@@ -272,8 +272,8 @@ class _MobileNotificationHistoryState
       reach:
           MediaQuery.sizeOf(context).height ~/
           metrics.visual(
-            MobileNotificationMetrics.leadingArtwork +
-                MobileNotificationMetrics.verticalContentInset * 2,
+            MobileNotificationMetrics.of(context).leadingArtwork +
+                MobileNotificationMetrics.of(context).verticalContentInset * 2,
           ),
     );
     final first = media ? 1 : 0;
@@ -335,14 +335,14 @@ class _MobileNotificationHistoryState
                       padding: EdgeInsets.fromLTRB(
                         padding.left +
                             metrics.visual(
-                              MobileNotificationCard.horizontalMargin,
+                              MobileNotificationMetrics.of(context).horizontalMargin,
                             ),
                         0,
                         padding.right +
                             metrics.visual(
-                              MobileNotificationCard.horizontalMargin,
+                              MobileNotificationMetrics.of(context).horizontalMargin,
                             ),
-                        metrics.visual(MobileNotificationMetrics.rowSpacing),
+                        metrics.visual(MobileNotificationMetrics.of(context).rowSpacing),
                       ),
                       child: Builder(
                         builder: (context) => NotificationReveal.revealed(
@@ -555,10 +555,10 @@ class _HistoryMedia extends LiveGatedConsumerWidget {
     final radius = MobileUiMetrics.notificationCorners(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        padding.left + metrics.visual(MobileNotificationCard.horizontalMargin),
+        padding.left + metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
         0,
-        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
-        metrics.visual(MobileNotificationMetrics.rowSpacing),
+        padding.right + metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
+        metrics.visual(MobileNotificationMetrics.of(context).rowSpacing),
       ),
       child: NotificationShadeSurface(
         borderRadius: radius,
@@ -633,10 +633,10 @@ class _HistoryNotification extends StatelessWidget {
         ((folded ? group?.clearable : null) ?? notification.clearable);
     final row = Padding(
       padding: EdgeInsets.fromLTRB(
-        padding.left + metrics.visual(MobileNotificationCard.horizontalMargin),
+        padding.left + metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
         0,
-        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
-        metrics.visual(MobileNotificationMetrics.rowSpacing),
+        padding.right + metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
+        metrics.visual(MobileNotificationMetrics.of(context).rowSpacing),
       ),
       child: Dismissible(
         key: ValueKey(notification.id),
@@ -720,11 +720,11 @@ class _HistoryGroupHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
         padding.left +
             metrics.visual(
-              MobileNotificationCard.horizontalMargin +
-                  MobileNotificationMetrics.horizontalContentInset,
+              MobileNotificationMetrics.of(context).horizontalMargin +
+                  MobileNotificationMetrics.of(context).horizontalContentInset,
             ),
         0,
-        padding.right + metrics.visual(MobileNotificationCard.horizontalMargin),
+        padding.right + metrics.visual(MobileNotificationMetrics.of(context).horizontalMargin),
         0,
       ),
       child: Builder(
@@ -738,8 +738,9 @@ class _HistoryGroupHeader extends StatelessWidget {
                   maxLines: 1,
                   style: ShellText.base.copyWith(
                     color: context.shellColors.textSecondary,
-                    fontSize: MobileNotificationMetrics.groupHeaderFontSize,
-                    fontWeight: FontWeight.w600,
+                    fontSize: MobileNotificationMetrics.of(context).groupHeaderFontSize,
+                    fontWeight: MobileNotificationMetrics.of(context)
+                        .groupHeaderWeight,
                     height: 1.2,
                   ),
                 ),
@@ -804,11 +805,11 @@ class _HistoryButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onPressed,
           child: SizedBox.square(
-            dimension: metrics.visual(MobileNotificationMetrics.detailsExtent),
+            dimension: metrics.visual(MobileNotificationMetrics.of(context).detailsExtent),
             child: Icon(
               icon,
               color: context.shellColors.textSecondary,
-              size: metrics.visual(MobileNotificationMetrics.detailsIcon),
+              size: metrics.visual(MobileNotificationMetrics.of(context).detailsIcon),
             ),
           ),
         ),

@@ -4,8 +4,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
-/// Where the drawer's grid puts its tiles, in the list's viewport before it
-/// scrolls.
+/// Where the drawer's grid puts its tiles, in the list's viewport.
 @immutable
 class DrawerGridMetrics {
   const DrawerGridMetrics({
@@ -16,6 +15,7 @@ class DrawerGridMetrics {
     required this.columnGap,
     required this.rowGap,
     this.rightToLeft = false,
+    this.fromBottom = false,
   });
 
   final Size viewport;
@@ -26,22 +26,34 @@ class DrawerGridMetrics {
   final double rowGap;
   final bool rightToLeft;
 
-  Rect tileAt(int index) {
+  /// The first row is the lowest and the list runs up from it, as a search's
+  /// does; [padding]'s bottom is then what comes before the grid.
+  final bool fromBottom;
+
+  /// The tile at [index] with the list scrolled by [scroll].
+  Rect tileAt(int index, {double scroll = 0}) {
     final width =
         (viewport.width - padding.horizontal - columnGap * (columns - 1)) /
         columns;
     final column = rightToLeft
         ? columns - 1 - index % columns
         : index % columns;
+    final along = (index ~/ columns) * (tileHeight + rowGap) - scroll;
     return Rect.fromLTWH(
       padding.left + column * (width + columnGap),
-      padding.top + (index ~/ columns) * (tileHeight + rowGap),
+      fromBottom
+          ? viewport.height - padding.bottom - tileHeight - along
+          : padding.top + along,
       width,
       tileHeight,
     );
   }
 
   bool shows(Rect tile) => tile.bottom > 0 && tile.top < viewport.height;
+
+  /// Past the screen's far end: no later tile shows either.
+  bool isBeyond(Rect tile) =>
+      fromBottom ? tile.bottom <= 0 : tile.top >= viewport.height;
 }
 
 /// A tile that shrinks away where it was.
@@ -94,11 +106,12 @@ class DrawerReflow<T> {
   double leavingScale(DrawerLeavingTile<T> tile) =>
       tile._scale * (1 - _shrinking.transform(progress.value));
 
-  /// The list showed [from] scrolled by [scroll] and shows [to] from its top.
-  /// The caller restarts [progress] from 0.
+  /// The list showed [from] in [was], scrolled by [scroll], and shows [to] in
+  /// [metrics] from its start. The caller restarts [progress] from 0.
   void start({
     required List<T> from,
     required List<T> to,
+    required DrawerGridMetrics was,
     required DrawerGridMetrics metrics,
     required double scroll,
   }) {
@@ -109,13 +122,13 @@ class DrawerReflow<T> {
           idOf(tile.item): DrawerLeavingTile(tile.item, tile.rect, scale),
     };
     for (var index = 0; index < from.length; index += 1) {
-      final cell = metrics.tileAt(index).translate(0, -scroll);
-      // Below the screen nothing follows that shows, but for a tile still on
+      final cell = was.tileAt(index, scroll: scroll);
+      // Beyond the screen nothing follows that shows, but for a tile still on
       // its way there.
-      if (_starts.isEmpty && cell.top >= metrics.viewport.height) break;
+      if (_starts.isEmpty && was.isBeyond(cell)) break;
       final id = idOf(from[index]);
       final rect = cell.shift(offsetOf(id));
-      if (metrics.shows(rect)) {
+      if (was.shows(rect)) {
         shown[id] = DrawerLeavingTile(from[index], rect, scaleOf(id));
       }
     }

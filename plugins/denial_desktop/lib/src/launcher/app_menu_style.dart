@@ -17,7 +17,6 @@ abstract final class AppMenuStyle {
   static const double undoBarHeight = 76;
   static const double undoBarMaxWidth = 560;
   static const double undoBarMargin = 22;
-  static const double undoLabel = 19;
   static const Size undoButton = Size(110, 60);
   static const Duration undoShown = Duration(seconds: 4);
   static const Duration undoIn = Duration(milliseconds: 220);

@@ -23,8 +23,6 @@ class MobileNotificationCard extends StatefulWidget {
     this.fade,
   });
 
-  static const horizontalMargin = MobileNotificationMetrics.horizontalMargin;
-
   final DesktopNotification notification;
   final NotificationPreviewMode previewMode;
   final bool interactive;
@@ -214,13 +212,13 @@ class _MobileNotificationDetailsButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onPressed,
           child: SizedBox.square(
-            dimension: metrics.visual(MobileNotificationMetrics.detailsExtent),
+            dimension: metrics.visual(MobileNotificationMetrics.of(context).detailsExtent),
             child: RotationTransition(
               turns: (progress ?? kAlwaysDismissedAnimation).drive(_halfTurn),
               child: Icon(
                 Icons.expand_more_rounded,
                 color: context.shellColors.textSecondary,
-                size: metrics.visual(MobileNotificationMetrics.detailsIcon),
+                size: metrics.visual(MobileNotificationMetrics.of(context).detailsIcon),
               ),
             ),
           ),

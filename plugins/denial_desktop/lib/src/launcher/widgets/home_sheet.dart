@@ -101,9 +101,6 @@ class _HomeSheetState extends ConsumerState<HomeSheet>
   /// sheet a little past its place.
   static const double _overhang = 48;
 
-  /// How dark home is around the sheet.
-  static const double _dim = 0.38;
-
   /// Falling faster than this closes the sheet on release, and rising faster
   /// than half of it keeps it.
   static const double _flick = 700;
@@ -395,7 +392,7 @@ class _HomeSheetState extends ConsumerState<HomeSheet>
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onTap: widget.onClose,
-            child: CustomPaint(painter: _DimPainter(_open, _dim)),
+            child: CustomPaint(painter: _DimPainter(_open, context.shellTokens.home.editor.dim)),
           ),
           if (_menuHeight > 0 &&
               (page == HomeSheetPage.menu || leaving == HomeSheetPage.menu))

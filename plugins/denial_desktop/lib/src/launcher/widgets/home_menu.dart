@@ -29,9 +29,13 @@ class HomeMenu extends StatelessWidget {
     super.key,
     required this.drawer,
     required this.newAppsOnHome,
+    required this.keyboardOnOpen,
+    required this.showLabels,
     required this.sharedBottomRow,
     required this.onDrawer,
     required this.onNewAppsOnHome,
+    required this.onKeyboardOnOpen,
+    required this.onShowLabels,
     required this.onSharedBottomRow,
     required this.onOpenWidgets,
   });
@@ -44,9 +48,13 @@ class HomeMenu extends StatelessWidget {
 
   final bool drawer;
   final bool newAppsOnHome;
+  final bool keyboardOnOpen;
+  final bool showLabels;
   final bool sharedBottomRow;
   final ValueChanged<bool> onDrawer;
   final ValueChanged<bool> onNewAppsOnHome;
+  final ValueChanged<bool> onKeyboardOnOpen;
+  final ValueChanged<bool> onShowLabels;
   final ValueChanged<bool> onSharedBottomRow;
   final VoidCallback onOpenWidgets;
 
@@ -175,6 +183,22 @@ class _Tiles extends ConsumerWidget {
         needs: menu.drawer ? null : l10n.homeEditorNewAppsNeedsDrawer,
       ),
       toggle(
+        Icons.keyboard_rounded,
+        l10n.homeEditorDrawerKeyboard,
+        l10n.homeEditorDrawerKeyboardDetail,
+        menu.keyboardOnOpen,
+        menu.onKeyboardOnOpen,
+        needs: menu.drawer ? null : l10n.homeEditorNewAppsNeedsDrawer,
+      ),
+      toggle(
+        Icons.label_outline_rounded,
+        l10n.homeEditorDrawerNames,
+        l10n.homeEditorDrawerNamesDetail,
+        menu.showLabels,
+        menu.onShowLabels,
+        needs: menu.drawer ? null : l10n.homeEditorNewAppsNeedsDrawer,
+      ),
+      toggle(
         Icons.dock_rounded,
         l10n.homeEditorSharedRow,
         l10n.homeEditorSharedRowDetail,
@@ -203,7 +227,11 @@ class _Tiles extends ConsumerWidget {
                     for (var column = 0; column < columns; column++) ...[
                       if (column > 0)
                         const SizedBox(width: QuickSettingsGridMetrics.gutter),
-                      Expanded(child: tiles[row * columns + column]),
+                      Expanded(
+                        child:
+                            tiles.elementAtOrNull(row * columns + column) ??
+                            const SizedBox.shrink(),
+                      ),
                     ],
                   ],
                 ),

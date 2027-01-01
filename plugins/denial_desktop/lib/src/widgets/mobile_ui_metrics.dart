@@ -102,7 +102,15 @@ abstract final class MobileMediaMetrics {
   static const double controlSpacing = 28;
 }
 
+/// A phone's notification cards, as the theme sets them
+/// ([ShellNotificationTokens]).
 abstract final class MobileNotificationMetrics {
+  static ShellNotificationTokens of(BuildContext context) =>
+      ShellTheme.of(context).tokens.notifications;
+
+  // Upstream's constants, kept with upstream's values: the fork's other
+  // branches that build on upstream (the screenshot preview's card) read
+  // them, and keep upstream's look until they move to [of].
   static const double horizontalMargin = 16;
   static const double rowSpacing = 10;
 

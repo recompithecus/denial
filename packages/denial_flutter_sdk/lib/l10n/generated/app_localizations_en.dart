@@ -6066,6 +6066,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDrawerSemantics => 'All apps';
 
   @override
+  String get homeEditorDrawerKeyboard => 'Drawer keyboard';
+
+  @override
+  String get homeEditorDrawerKeyboardDetail => 'Off, tap the search field';
+
+  @override
+  String get homeEditorDrawerNames => 'Drawer names';
+
+  @override
+  String get homeEditorDrawerNamesDetail => 'Off, the drawer shows icons only';
+
+  @override
+  String get homeDrawerRecent => 'Recent';
+
+  @override
   String get homeAppMenuAppInfo => 'App info';
 
   @override

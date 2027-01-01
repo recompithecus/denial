@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../home_grid_geometry.dart';
@@ -19,6 +20,7 @@ class HomeAppTile extends StatelessWidget {
     this.merging = false,
     this.inFlight = false,
     this.allowMerge = true,
+    this.showLabel = true,
   });
 
   final HomeGridItem item;
@@ -38,6 +40,9 @@ class HomeAppTile extends StatelessWidget {
   /// Whether this tile can receive a dragged app to form a folder.
   final bool allowMerge;
 
+  /// Its name under the icon; off, the icon alone (the drawer's choice).
+  final bool showLabel;
+
   static String nameOf(BuildContext context, HomeGridItem item) =>
       item.folderName ??
       item.localApp?.titleFor(context) ??
@@ -45,17 +50,21 @@ class HomeAppTile extends StatelessWidget {
       '';
 
   /// Keeps white labels legible over any wallpaper.
-  static const List<Shadow> labelShadows = [
-    Shadow(color: ShellMediaColors.shadow, blurRadius: 8, offset: Offset(0, 1)),
+  static List<Shadow> labelShadowsOf(BuildContext context) => [
+    Shadow(
+      color: ShellMediaColors.shadow,
+      blurRadius: context.shellTokens.home.labelShadowBlur,
+      offset: const Offset(0, 1),
+    ),
   ];
 
-  static const TextStyle labelStyle = TextStyle(
-    color: ShellMediaColors.lightForeground,
-    height: 1.06,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0,
-    shadows: labelShadows,
-  );
+  /// An icon's name: the theme's label in light ink, over its shadow; the
+  /// user's label size applies on top.
+  static TextStyle labelStyleOf(BuildContext context) =>
+      context.shellTokens.home.label.copyWith(
+        color: ShellMediaColors.lightForeground,
+        shadows: labelShadowsOf(context),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -93,11 +102,13 @@ class HomeAppTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: HomeTileMetrics.labelGap),
-          SizedBox(
-            height: HomeTileMetrics.label,
-            child: inFlight ? null : HomeTileName(name, size: labelSize),
-          ),
+          if (showLabel) ...[
+            const SizedBox(height: HomeTileMetrics.labelGap),
+            SizedBox(
+              height: HomeTileMetrics.label,
+              child: inFlight ? null : HomeTileName(name, size: labelSize),
+            ),
+          ],
         ],
       ),
     );
@@ -112,8 +123,8 @@ class HomeTileName extends StatelessWidget {
   final double size;
 
   /// The height of a name on two lines, the most it gets.
-  static double heightAt(double size) =>
-      size * HomeAppTile.labelStyle.height! * 2;
+  static double heightAt(BuildContext context, double size) =>
+      size * (context.shellTokens.home.label.height ?? 1.06) * 2;
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +138,7 @@ class HomeTileName extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
-        style: HomeAppTile.labelStyle.copyWith(fontSize: size),
+        style: HomeAppTile.labelStyleOf(context).copyWith(fontSize: size),
       ),
     );
   }
