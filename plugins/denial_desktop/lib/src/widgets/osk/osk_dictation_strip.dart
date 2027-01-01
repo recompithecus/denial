@@ -155,12 +155,19 @@ class _MicSlot extends StatelessWidget {
       child: SizedBox(
         width: width,
         child: Center(
-          child: _SheetSlotFace(
-            dictation.error == OskDictationError.micOff
-                ? OskGlyphShape.micOff
-                : OskGlyphShape.mic,
-            shown: dictation.active,
-          ),
+          child: _flatKeys(context)
+              ? _SheetSlotFace(
+                  dictation.error == OskDictationError.micOff
+                      ? OskGlyphShape.micOff
+                      : OskGlyphShape.mic,
+                  shown: dictation.active,
+                )
+              : _SlotFace(
+                  dictation.error == OskDictationError.micOff
+                      ? Icons.mic_off_rounded
+                      : Icons.mic_rounded,
+                  shown: dictation.active,
+                ),
         ),
       ),
     ),
@@ -184,11 +191,18 @@ class _CancelSlot extends StatelessWidget {
       child: SizedBox(
         width: width,
         child: Center(
-          child: OskGlyph(
-            OskGlyphShape.close,
-            size: OskLook.iconSize,
-            color: context.shellColors.textSecondary,
-          ),
+          child: _flatKeys(context)
+              ? OskGlyph(
+                  OskGlyphShape.close,
+                  size: OskLook.iconSize,
+                  color: context.shellColors.textSecondary,
+                )
+              : ShellBuiltInIcon(
+                  Icons.close_rounded,
+                  size: 24,
+                  color: context.shellColors.textSecondary,
+                  lines: false,
+                ),
         ),
       ),
     ),
@@ -224,7 +238,7 @@ class _DictationMiddle extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (words.isEmpty)
-          _Waveform(levels: dictation.levels, color: colors.textSecondary)
+          _Waveform(levels: dictation.levels, color: context.shellTheme.level)
         else
           _NewestWords(
             span: TextSpan(
@@ -320,7 +334,7 @@ class _LandingPhrase extends StatelessWidget {
         duration: still
             ? Duration.zero
             : context.shellTheme.tokens.motion.quick,
-        curve: const Cubic(0.3, 0, 0.8, 0.15),
+        curve: Motion.md3EmphasizedAccelerate,
         builder: (context, t, child) => Opacity(
           opacity: 1 - t,
           child: Transform.translate(
@@ -398,7 +412,8 @@ class _DictationMessage extends StatelessWidget {
     final l10n = context.l10n;
     final text = TextStyle(
       fontFamily: ShellText.cardTitle.fontFamily,
-      fontSize: style.functionLabelSize,
+      // Denial's own shape has the shortcut keys' size.
+      fontSize: _flatKeys(context) ? style.functionLabelSize : 17,
       height: 1,
     );
     final message = switch (error) {
