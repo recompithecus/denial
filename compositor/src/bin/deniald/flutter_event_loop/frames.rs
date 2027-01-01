@@ -355,9 +355,16 @@ impl Session<'_, '_> {
                 controller.flip_presented(drm, output, blob);
             }
         }
-        let requests = flutter
+        let mut requests = flutter
             .drain_software_dimming_requests()
             .collect::<Vec<_>>();
+        // Extra dim's reset: the shell hears it as it hears its own change.
+        requests.extend(
+            events
+                .extra_dim
+                .take_reset()
+                .map(|output| gamma_control::SoftwareDimmingRequest::Set { output, level: 1.0 }),
+        );
         let powered = scanouts.iter().any(|scanout| scanout.powered);
         let night_changed = events
             .wayland
