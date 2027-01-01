@@ -1,9 +1,20 @@
 part of 'lock_screen_layer.dart';
 
 class _LockBackdrop extends ConsumerWidget {
-  const _LockBackdrop({this.output});
+  const _LockBackdrop({
+    this.output,
+    this.clientShown = kAlwaysCompleteAnimation,
+    this.stillOnly = false,
+  });
 
   final DisplayOutput? output;
+
+  /// 1 while a wallpaper client shows, 0 where the always-on picture keeps
+  /// the still under it. At 0 nothing asks the client for frames.
+  final Animation<double> clientShown;
+
+  /// Only the shell's picture, whatever client covers it: the depth cut's.
+  final bool stillOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -11,60 +22,124 @@ class _LockBackdrop extends ConsumerWidget {
       shellSettingsProvider.select((value) => value.lockScreen),
     );
     final output = this.output;
-    final custom = WallpaperResource.fromPersistenceValue(settings.wallpaper);
+    final displayLayout = output == null
+        ? ref.watch(displayLayoutProvider)
+        : null;
+    final wallpaperState = ref.watch(
+      wallpaperControllerProvider.select(
+        (state) =>
+            (assignment: state.assignment, outgoing: state.outgoingAssignment),
+      ),
+    );
+    final picture = lockWallpaper(
+      settings,
+      wallpaperState.assignment,
+      output?.name,
+    );
+    final expectedImages = output != null || picture.own
+        ? 1
+        : math.max(1, displayLayout?.outputs.length ?? 1);
+    final layoutSignature = output != null
+        ? output.pixelSize
+        : displayLayout?.outputs
+              .map((o) => (o.name, o.logicalRect, o.pixelSize))
+              .toList(growable: false);
     // A phone's wallpaper client, such as a video, shows unblurred over the
     // captured picture, under the same dim.
     final client =
-        output == null && ref.watch(mobileWallpaperClientProvider) != null;
+        !stillOnly &&
+        output == null &&
+        ref.watch(lockWallpaperClientProvider) != null;
     final desktopWallpaper = output == null
         ? const ShellWallpaper()
         : ShellOutputWallpaper(output: output);
-    final backdrop = RepaintBoundary(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CustomPaint(
-            painter: _LockFillPainter(color: context.shellColors.background),
-          ),
-          ClipRect(
-            child: ImageFiltered(
-              key: ValueKey<String>(
-                output == null
-                    ? 'lock-wallpaper-blur'
-                    : 'lock-wallpaper-blur-${output.monitorId}',
-              ),
-              enabled: settings.blurRadius > 0,
-              imageFilter: ImageFilter.blur(
-                sigmaX: settings.blurRadius,
-                sigmaY: settings.blurRadius,
-                tileMode: TileMode.clamp,
-              ),
-              child: custom == null
-                  ? desktopWallpaper
-                  : LayoutBuilder(
-                      builder: (context, constraints) => Image(
-                        image: wallpaperImageProvider(
-                          custom,
-                          targetPixelSize:
-                              output?.pixelSize ??
-                              constraints.biggest *
-                                  MediaQuery.devicePixelRatioOf(context),
-                        ),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => desktopWallpaper,
-                      ),
-                    ),
+    final rawWallpaper = !picture.own
+        ? desktopWallpaper
+        : LayoutBuilder(
+            builder: (context, constraints) => PlacedWallpaperImage(
+              resource: picture.resource,
+              targetPixelSize:
+                  output?.pixelSize ??
+                  constraints.biggest * MediaQuery.devicePixelRatioOf(context),
+              alignment: picture.alignment,
+              zoom: picture.zoom,
+              errorBuilder: (_) => desktopWallpaper,
             ),
-          ),
-          CustomPaint(
-            painter: _LockFillPainter(
-              color: ShellMediaColors.darkness.withValues(
-                alpha: settings.dimAmount,
-              ),
-            ),
-          ),
-        ],
+          );
+    final blurredWallpaper = ClipRect(
+      child: ImageFiltered(
+        key: ValueKey<String>(
+          output == null
+              ? 'lock-wallpaper-blur'
+              : 'lock-wallpaper-blur-${output.monitorId}',
+        ),
+        enabled: settings.blurRadius > 0,
+        imageFilter: ImageFilter.blur(
+          sigmaX: settings.blurRadius,
+          sigmaY: settings.blurRadius,
+          tileMode: TileMode.clamp,
+        ),
+        child: rawWallpaper,
       ),
+    );
+    final backdrop = RepaintBoundary(
+      child: settings.blurRadius > 0 && wallpaperState.outgoing == null
+          ? _CachedBlurredBackdrop(
+              cacheKey: (
+                output?.monitorId,
+                picture.own,
+                picture.resource,
+                picture.alignment,
+                picture.zoom,
+                wallpaperState.assignment,
+                settings.blurRadius,
+                settings.dimAmount,
+                context.shellColors.background,
+                layoutSignature == null
+                    ? null
+                    : (layoutSignature is List
+                          ? Object.hashAll(layoutSignature)
+                          : layoutSignature),
+              ),
+              expectedImages: expectedImages,
+              backgroundColor: context.shellColors.background,
+              dimAmount: settings.dimAmount,
+              liveBuilder: (onPainted) => ClipRect(
+                child: ImageFiltered(
+                  key: ValueKey<String>(
+                    output == null
+                        ? 'lock-wallpaper-blur'
+                        : 'lock-wallpaper-blur-${output.monitorId}',
+                  ),
+                  imageFilter: ImageFilter.blur(
+                    sigmaX: settings.blurRadius,
+                    sigmaY: settings.blurRadius,
+                    tileMode: TileMode.clamp,
+                  ),
+                  child: !picture.own && output == null
+                      ? ShellWallpaper(onPainted: (_) => onPainted())
+                      : rawWallpaper,
+                ),
+              ),
+            )
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                CustomPaint(
+                  painter: _LockFillPainter(
+                    color: context.shellColors.background,
+                  ),
+                ),
+                blurredWallpaper,
+                CustomPaint(
+                  painter: _LockFillPainter(
+                    color: ShellMediaColors.darkness.withValues(
+                      alpha: settings.dimAmount,
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
     if (!client) {
       return backdrop;
@@ -73,12 +148,17 @@ class _LockBackdrop extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         backdrop,
-        const MobileWallpaperClient(),
+        FadeTransition(
+          opacity: clientShown,
+          child: const MobileWallpaperClient(onLock: true),
+        ),
+        // The client's dim goes with it: the still has its own.
         CustomPaint(
           painter: _LockFillPainter(
             color: ShellMediaColors.darkness.withValues(
               alpha: settings.dimAmount,
             ),
+            opacity: clientShown,
           ),
         ),
       ],
@@ -86,28 +166,278 @@ class _LockBackdrop extends ConsumerWidget {
   }
 }
 
+/// Caches the blurred and dimmed static lock wallpaper as a single opaque
+/// [ui.Image] so sliding the lock screen during unlock draws one opaque
+/// direct-draw texture quad (occlusion-culling the hidden desktop and acting as
+/// a zero-split direct frost source for lock glass) instead of re-running a
+/// full-screen [ImageFiltered] blur into a new Vulkan slice on every frame.
+class _CachedBlurredBackdrop extends StatefulWidget {
+  const _CachedBlurredBackdrop({
+    required this.cacheKey,
+    required this.expectedImages,
+    required this.backgroundColor,
+    required this.dimAmount,
+    required this.liveBuilder,
+  });
+
+  final Object cacheKey;
+  final int expectedImages;
+  final Color backgroundColor;
+  final double dimAmount;
+  final Widget Function(VoidCallback onSourcePainted) liveBuilder;
+
+  @override
+  State<_CachedBlurredBackdrop> createState() => _CachedBlurredBackdropState();
+}
+
+class _CachedBlurredBackdropState extends State<_CachedBlurredBackdrop> {
+  static const int _maxCached = 2;
+  static const int _maxRetries = 10;
+  static const Duration _settleDelay = Duration(milliseconds: 120);
+  static const Duration _retryDelay = Duration(milliseconds: 60);
+  static final Map<Object, ui.Image> _cache = <Object, ui.Image>{};
+  static final Set<Object> _baking = <Object>{};
+  static final Set<VoidCallback> _listeners = <VoidCallback>{};
+
+  final GlobalKey _boundaryKey = GlobalKey();
+  Timer? _timer;
+  Object? _activeFullKey;
+  double _activeDpr = 1.0;
+  bool _postFrameScheduled = false;
+  bool _settling = false;
+  int _retries = 0;
+
+  static void _notify() {
+    for (final listener in List<VoidCallback>.of(_listeners)) {
+      listener();
+    }
+  }
+
+  static void _disposeLater(ui.Image image) {
+    SchedulerBinding.instance.addPostFrameCallback((_) => image.dispose());
+  }
+
+  static int _countLoadedImages(RenderObject root) {
+    var count = 0;
+    void visit(RenderObject node) {
+      if (node is RenderImage && node.image != null) {
+        count += 1;
+      }
+      node.visitChildren(visit);
+    }
+
+    visit(root);
+    return count;
+  }
+
+  void _onCacheChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listeners.add(_onCacheChanged);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _listeners.remove(_onCacheChanged);
+    super.dispose();
+  }
+
+  void _scheduleBake(Object fullKey, double dpr, {required bool immediate}) {
+    if (_activeFullKey != fullKey) {
+      _retries = 0;
+    }
+    _activeFullKey = fullKey;
+    _activeDpr = dpr;
+    if (_cache.containsKey(fullKey) || _baking.contains(fullKey)) return;
+    _timer?.cancel();
+    if (immediate) {
+      _settling = false;
+      if (_postFrameScheduled) return;
+      _postFrameScheduled = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _postFrameScheduled = false;
+        if (!mounted || _activeFullKey != fullKey) return;
+        unawaited(_bake(fullKey, dpr));
+      });
+      return;
+    }
+    _settling = true;
+    _timer = Timer(_settleDelay, () {
+      _settling = false;
+      unawaited(_bake(fullKey, dpr));
+    });
+  }
+
+  void _scheduleRetry(Object fullKey, double dpr) {
+    if (_retries >= _maxRetries ||
+        _cache.containsKey(fullKey) ||
+        _baking.contains(fullKey)) {
+      return;
+    }
+    _retries += 1;
+    _timer?.cancel();
+    _timer = Timer(_retryDelay, () => unawaited(_bake(fullKey, dpr)));
+  }
+
+  void _onSourcePainted() {
+    final fullKey = _activeFullKey;
+    if (fullKey == null || _settling || _cache.containsKey(fullKey)) return;
+    _retries = 0;
+    _scheduleBake(fullKey, _activeDpr, immediate: true);
+  }
+
+  Future<void> _bake(Object fullKey, double dpr) async {
+    _timer = null;
+    if (!mounted ||
+        _activeFullKey != fullKey ||
+        _cache.containsKey(fullKey) ||
+        _baking.contains(fullKey)) {
+      return;
+    }
+    final renderObject = _boundaryKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderRepaintBoundary ||
+        !renderObject.attached ||
+        !renderObject.hasSize ||
+        renderObject.size.isEmpty ||
+        renderObject.debugNeedsPaint ||
+        _countLoadedImages(renderObject) < widget.expectedImages) {
+      _scheduleRetry(fullKey, dpr);
+      return;
+    }
+    _baking.add(fullKey);
+    try {
+      final rawBlurred = await renderObject.toImage(pixelRatio: dpr);
+      final ui.Image image;
+      try {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawColor(
+          widget.backgroundColor.withValues(alpha: 1.0),
+          BlendMode.src,
+        );
+        canvas.drawImage(rawBlurred, Offset.zero, Paint());
+        if (widget.dimAmount > 0.0) {
+          canvas.drawColor(
+            ShellMediaColors.darkness.withValues(alpha: widget.dimAmount),
+            BlendMode.srcOver,
+          );
+        }
+        final picture = recorder.endRecording();
+        try {
+          image = await picture.toImage(rawBlurred.width, rawBlurred.height);
+        } finally {
+          picture.dispose();
+        }
+      } finally {
+        rawBlurred.dispose();
+      }
+      if (_cache.containsKey(fullKey)) {
+        image.dispose();
+        return;
+      }
+      if (_cache.length >= _maxCached) {
+        final oldestKey = _cache.keys.first;
+        final oldest = _cache.remove(oldestKey);
+        if (oldest != null) _disposeLater(oldest);
+      }
+      _cache[fullKey] = image;
+      _notify();
+    } catch (_) {
+      // Leave live ImageFiltered active if offscreen capture fails.
+    } finally {
+      _baking.remove(fullKey);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        if (size.isEmpty) return const SizedBox.shrink();
+        final fullKey = (
+          widget.cacheKey,
+          size.width.round(),
+          size.height.round(),
+          (dpr * 100).round(),
+        );
+        final cached = _cache[fullKey];
+        if (cached != null) {
+          _activeFullKey = fullKey;
+          _activeDpr = dpr;
+          _settling = false;
+          _timer?.cancel();
+          return RawImage(
+            image: cached,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.low,
+          );
+        }
+        final isFirstKey = _activeFullKey == null;
+        if (_activeFullKey != fullKey ||
+            (_timer == null && !_postFrameScheduled && _retries == 0)) {
+          _scheduleBake(fullKey, dpr, immediate: isFirstKey);
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _LockFillPainter(color: widget.backgroundColor),
+            ),
+            RepaintBoundary(
+              key: _boundaryKey,
+              child: widget.liveBuilder(_onSourcePainted),
+            ),
+            CustomPaint(
+              painter: _LockFillPainter(
+                color: ShellMediaColors.darkness.withValues(
+                  alpha: widget.dimAmount,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Uses round-rect geometry with an imperceptible radius so the backdrop obeys
 /// lock-stage transforms without entering Impeller's UberSDF rect path.
 class _LockFillPainter extends CustomPainter {
-  const _LockFillPainter({required this.color});
+  const _LockFillPainter({
+    required this.color,
+    this.opacity = kAlwaysCompleteAnimation,
+  }) : super(repaint: opacity);
 
   final Color color;
+  final Animation<double> opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final shown = opacity.value;
+    if (shown <= 0.0) {
+      return;
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(0.01)),
-      Paint()..color = color,
+      Paint()..color = color.withValues(alpha: color.a * shown),
     );
   }
 
   @override
   bool shouldRepaint(covariant _LockFillPainter oldDelegate) {
-    return oldDelegate.color != color;
+    return oldDelegate.color != color || oldDelegate.opacity != opacity;
   }
 }
 
-class _LockStatusIcons extends StatelessWidget {
+class _LockStatusIcons extends ConsumerWidget {
   const _LockStatusIcons({
     required this.power,
     required this.cpu,
@@ -120,8 +450,10 @@ class _LockStatusIcons extends StatelessWidget {
   final List<GpuLoad> gpus;
   final bool desktop;
 
+  static const double _rowHeight = 30;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final topPadding = MediaQuery.paddingOf(context).top;
     if (desktop) {
       return Positioned(
@@ -131,28 +463,41 @@ class _LockStatusIcons extends StatelessWidget {
       );
     }
     // The operator sits opposite the icons, as far in from the left edge as
-    // the battery is from the right.
+    // the battery is from the right, save for a camera in a corner. Apply the
+    // 0.92 alpha directly to the foreground color instead of wrapping the row
+    // in an Opacity layer so direct-draw never hits a saveLayer-overlap
+    // fallback on the lock screen.
+    final baseColor = context.shellColors.textPrimary;
+    final foreground = baseColor.withValues(alpha: baseColor.a * 0.92);
+    final row = StatusRowPlace.watch(
+      context,
+      ref,
+      centerY: math.max(22.0, topPadding + 18.0) + _LockOperatorName.size / 2,
+      inset: 28,
+    );
     return Positioned(
-      top: math.max(22.0, topPadding + 18.0),
-      left: 28,
-      right: 28,
-      child: Opacity(
-        opacity: 0.92,
-        child: Row(
-          children: [
-            const Expanded(child: _LockOperatorName()),
-            const SizedBox(width: 16),
-            const PluginStatusMarks(lockScreen: true),
-            StatusIconCluster(battery: power.batteryStatus),
-          ],
-        ),
+      top: row.centerY - _rowHeight / 2,
+      height: _rowHeight,
+      left: row.left,
+      right: row.right,
+      child: Row(
+        children: [
+          Expanded(child: _LockOperatorName(color: foreground)),
+          const SizedBox(width: 16),
+          PluginStatusMarks(lockScreen: true, color: foreground),
+          StatusIconCluster(battery: power.batteryStatus, color: foreground),
+        ],
       ),
     );
   }
 }
 
 class _LockOperatorName extends ConsumerWidget {
-  const _LockOperatorName();
+  const _LockOperatorName({this.color});
+
+  static const double size = 15 * ReferenceShellMetrics.statusRowScale;
+
+  final Color? color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -169,8 +514,8 @@ class _LockOperatorName extends ConsumerWidget {
       overflow: TextOverflow.ellipsis,
       softWrap: false,
       style: ShellText.base.copyWith(
-        color: context.shellColors.textPrimary,
-        fontSize: 15,
+        color: color ?? context.shellColors.textPrimary,
+        fontSize: size,
         height: 1,
         fontWeight: FontWeight.w600,
         letterSpacing: 0,
@@ -478,7 +823,9 @@ class _MobileFace {
   }) {
     final sideMargin = tablet ? area.width * _tabletSideMargin : 0.0;
     var top = clockBottom + gap;
-    var bottom = size.height * (tablet ? 0.92 : 0.7);
+    var bottom = tablet
+        ? math.min(size.height * 0.92, size.height - _LockShortcuts.reach)
+        : size.height * 0.7;
     var above = false;
     if (tablet) {
       final aboveTop = size.height / 16 + 30.0;
@@ -519,7 +866,7 @@ class _LockClockBlock extends StatelessWidget {
     this.style = LockClockStyle.classic,
     required this.scale,
     this.scaleAlignment = Alignment.center,
-    required this.showSystemStatus,
+    required this.showBattery,
     this.caption,
     this.block,
     this.parts = const {
@@ -535,7 +882,7 @@ class _LockClockBlock extends StatelessWidget {
   final LockClockStyle style;
   final double scale;
   final Alignment scaleAlignment;
-  final bool showSystemStatus;
+  final bool showBattery;
 
   /// A line over the date.
   final String? caption;
@@ -601,19 +948,34 @@ class _LockClockBlock extends StatelessWidget {
           alignment: effectiveAlignment,
           scale: scale,
           child: RepaintBoundary(
-            child: HomeClockWidget(
-              clock: clock,
-              style: style,
-              showStatus: showSystemStatus,
-              timeStretch: desktop ? 1.0 : 2.0,
-              detailsAbove: !desktop,
-              leftAligned: desktop,
-              centeredBlock: tablet,
-              dateColor: desktop
-                  ? ShellMediaColors.lightForegroundSecondary
-                  : ShellMediaColors.lightForeground,
-              caption: caption,
-              parts: parts,
+            child: ShellPieceSlot(
+              piece: ShellPieces.lockClock,
+              facts: LockClockFacts(
+                clock: clock,
+                parts: parts,
+                showStatus: showBattery,
+                place: desktop
+                    ? LockClockPlace.desktop
+                    : tablet
+                    ? LockClockPlace.tablet
+                    : LockClockPlace.phone,
+                style: style,
+                caption: caption,
+              ),
+              original: HomeClockWidget(
+                clock: clock,
+                style: style,
+                showStatus: showBattery,
+                timeStretch: desktop ? 1.0 : 2.0,
+                detailsAbove: !desktop,
+                leftAligned: desktop,
+                centeredBlock: tablet,
+                dateColor: desktop
+                    ? ShellMediaColors.lightForegroundSecondary
+                    : ShellMediaColors.lightForeground,
+                caption: caption,
+                parts: parts,
+              ),
             ),
           ),
         ),
@@ -776,7 +1138,11 @@ class _LockDepthMaskCache {
     });
   }
 
+  static int get generation => _generation;
+
   static int _sigmaKey(double sigma) => (sigma * 1000).round();
+
+  static int sigmaKey(double sigma) => _sigmaKey(sigma);
 
   static void _syncSource(
     String? wallpaper,
@@ -790,6 +1156,7 @@ class _LockDepthMaskCache {
     }
     if (wallpaper != _wallpaper || masks != _masks) {
       _generation++;
+      _CachedDepthCutoutState.invalidateAll();
       final stale = <ui.Image>[?_source, ..._baked.values];
       _source = null;
       _sourceLoaded = false;
@@ -940,8 +1307,17 @@ class _LockDepthMaskCache {
 /// sidecar naming the wallpaper it belongs to. This layer is the backdrop
 /// again, kept where the mask is, with the mask blurred like the backdrop:
 /// away from the clock it matches the backdrop under it exactly.
+///
+/// Over a wallpaper client there is no cut on the lit lock screen: its
+/// picture is not the shell's. With `lockScreen.alwaysOnContent` at
+/// `wallpaper` the always-on picture is the still under the client, and the
+/// cut comes with it, by [ambient].
 class _LockDepthForeground extends ConsumerStatefulWidget {
-  const _LockDepthForeground({this.spread = 0.0, this.warmOnly = false});
+  const _LockDepthForeground({
+    this.spread = 0.0,
+    this.warmOnly = false,
+    this.ambient = kAlwaysDismissedAnimation,
+  });
 
   /// Blur beyond the backdrop's, in logical pixels: a spread mask lights
   /// the scene around the subject instead of cutting the subject out.
@@ -950,6 +1326,10 @@ class _LockDepthForeground extends ConsumerStatefulWidget {
   /// Only load and bake the mask into [_LockDepthMaskCache], without mounting
   /// a painted backdrop layer.
   final bool warmOnly;
+
+  /// 1 while the always-on picture shows the still a client covers. Unused
+  /// without a client.
+  final Animation<double> ambient;
 
   @override
   ConsumerState<_LockDepthForeground> createState() =>
@@ -1016,35 +1396,24 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
     final settings = ref.watch(
       shellSettingsProvider.select((value) => value.lockScreen),
     );
-    // The cut belongs to the shell's picture, not to a wallpaper client's.
-    if (ref.watch(mobileWallpaperClientProvider) != null) {
+    final client = ref.watch(lockWallpaperClientProvider) != null;
+    if (client && settings.alwaysOnContent != AlwaysOnContent.wallpaper) {
       return const SizedBox.shrink();
     }
     final outputName = ref.watch(
       sceneDisplayLayoutProvider(ShellPart.of(context))
           .select((layout) => layout?.mainOutput?.name),
     );
-    final assignment = ref.watch(
-      wallpaperControllerProvider.select((state) => state.assignment),
+    final wallpaperState = ref.watch(
+      wallpaperControllerProvider.select(
+        (state) =>
+            (assignment: state.assignment, outgoing: state.outgoingAssignment),
+      ),
     );
-    final custom = WallpaperResource.fromPersistenceValue(settings.wallpaper);
-    final resource =
-        custom ??
-        (outputName == null
-            ? assignment.all
-            : assignment.forOutput(outputName));
-    final alignment = custom != null
-        ? const WallpaperSpanAlignment()
-        : outputName == null
-        ? assignment.spanAlignment
-        : assignment.alignmentForOutput(outputName);
-    final zoom = custom != null
-        ? 1.0
-        : outputName == null
-        ? assignment.zoom
-        : assignment.zoomForOutput(outputName);
-    final wallpaper = resource.kind == WallpaperResourceKind.file
-        ? resource.path
+    final assignment = wallpaperState.assignment;
+    final picture = lockWallpaper(settings, assignment, outputName);
+    final wallpaper = picture.resource.kind == WallpaperResourceKind.file
+        ? picture.resource.path
         : null;
     // A new mask may be for this wallpaper: read the cache again.
     final masks = ref.watch(wallpaperDepthProvider);
@@ -1059,47 +1428,436 @@ class _LockDepthForegroundState extends ConsumerState<_LockDepthForeground> {
         if (source == null || size.isEmpty) {
           return const SizedBox.shrink();
         }
-        // Covered, then zoomed about the alignment's point, as the
-        // wallpaper is drawn.
-        final cover =
-            math.max(size.width / source.width, size.height / source.height) *
-            zoom;
+        // The part of the mask the screen shows, by the picture's own rule.
+        final shown = wallpaperSourceRect(
+          imageSize: Size(source.width.toDouble(), source.height.toDouble()),
+          screenSize: size,
+          alignment: picture.alignment,
+          zoom: picture.zoom,
+        );
+        final cover = size.width / shown.width;
         final sigma = (settings.blurRadius + widget.spread) / cover;
         final mask = _LockDepthMaskCache.maskFor(source, sigma);
         if (widget.warmOnly) {
-          if (settings.blurRadius > 0.0) {
-            _LockDepthMaskCache.maskFor(source, settings.blurRadius / cover);
+          final normalSigma = settings.blurRadius / cover;
+          final normalMask = _LockDepthMaskCache.maskFor(source, normalSigma);
+          final displayLayout = ref.read(displayLayoutProvider);
+          final singleDisplay = (displayLayout?.outputs.length ?? 1) <= 1;
+          if (normalMask != null &&
+              wallpaperState.outgoing == null &&
+              singleDisplay &&
+              !client) {
+            final dpr = MediaQuery.devicePixelRatioOf(context);
+            final bgColor = context.shellColors.background;
+            final darkness = picture.own
+                ? 0.0
+                : (outputName == null
+                      ? assignment.allDarkness
+                      : assignment.darknessForOutput(outputName));
+            final cacheKey = (
+              wallpaper,
+              picture.own,
+              picture.resource,
+              picture.alignment,
+              picture.zoom,
+              assignment,
+              settings.blurRadius,
+              settings.dimAmount,
+              0.0,
+              _LockDepthMaskCache.generation,
+              _LockDepthMaskCache.sigmaKey(normalSigma),
+              bgColor,
+            );
+            final fullKey = (
+              cacheKey,
+              size.width.round(),
+              size.height.round(),
+              (dpr * 100).round(),
+            );
+            _CachedDepthCutoutState.prebakeOffFrame(
+              fullKey: fullKey,
+              size: size,
+              dpr: dpr,
+              resource: picture.resource,
+              alignment: picture.alignment,
+              zoom: picture.zoom,
+              backgroundColor: bgColor,
+              wallpaperDarkness: darkness,
+              blurRadius: settings.blurRadius,
+              dimAmount: settings.dimAmount,
+              mask: normalMask,
+              cover: cover,
+              maskTx: -shown.left * cover,
+              maskTy: -shown.top * cover,
+            );
           }
           return const SizedBox.shrink();
         }
         if (mask == null) {
           return const SizedBox.shrink();
         }
-        final tx = (size.width - source.width * cover) * (alignment.x + 1) / 2;
-        final ty =
-            (size.height - source.height * cover) * (alignment.y + 1) / 2;
-        return IgnorePointer(
-          child: RepaintBoundary(
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: _shaderCallbackFor(mask, cover, tx, ty),
-              child: const _LockBackdrop(),
-            ),
+        final shaderMask = ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: _shaderCallbackFor(
+            mask,
+            cover,
+            -shown.left * cover,
+            -shown.top * cover,
           ),
+          child: const _LockBackdrop(stillOnly: true),
+        );
+        final cut = wallpaperState.outgoing == null
+            ? _CachedDepthCutout(
+                cacheKey: (
+                  wallpaper,
+                  picture.own,
+                  picture.resource,
+                  picture.alignment,
+                  picture.zoom,
+                  assignment,
+                  settings.blurRadius,
+                  settings.dimAmount,
+                  widget.spread,
+                  _LockDepthMaskCache.generation,
+                  _LockDepthMaskCache.sigmaKey(sigma),
+                  context.shellColors.background,
+                ),
+                liveChild: shaderMask,
+              )
+            : RepaintBoundary(child: shaderMask);
+        return IgnorePointer(
+          child: client
+              ? FadeTransition(opacity: widget.ambient, child: cut)
+              : cut,
         );
       },
     );
   }
 }
 
-/// The playing media and the phone's notifications under the clock, as many
-/// as fit, newest first. Settings that hide notification content leave the
-/// media card with its player's name and controls only. They slide with the
-/// face and let drags through to the swipe; a tap asks for the PIN, then
-/// opens. The media card's controls work while locked.
-class _LockNotifications extends ConsumerWidget {
+/// Caches the depth-masked foreground cutout as a single [ui.Image] so unlock
+/// and ambient transitions draw one direct-draw texture quad instead of
+/// falling back out of direct-draw on [BlendMode.dstIn] and allocating a
+/// full-screen slice texture on every animated frame.
+class _CachedDepthCutout extends StatefulWidget {
+  const _CachedDepthCutout({required this.cacheKey, required this.liveChild});
+
+  final Object cacheKey;
+  final Widget liveChild;
+
+  @override
+  State<_CachedDepthCutout> createState() => _CachedDepthCutoutState();
+}
+
+class _CachedDepthCutoutState extends State<_CachedDepthCutout> {
+  static const int _maxCached = 2;
+  static const int _maxRetries = 10;
+  static const Duration _settleDelay = Duration(milliseconds: 120);
+  static const Duration _retryDelay = Duration(milliseconds: 60);
+  static final Map<Object, ui.Image> _cache = <Object, ui.Image>{};
+  static final Set<Object> _baking = <Object>{};
+  static final Set<VoidCallback> _listeners = <VoidCallback>{};
+  static int _epoch = 0;
+
+  final GlobalKey _boundaryKey = GlobalKey();
+  Timer? _timer;
+  Object? _activeFullKey;
+  bool _postFrameScheduled = false;
+  int _retries = 0;
+
+  static void invalidateAll() {
+    _epoch += 1;
+    final stale = _cache.values.toList(growable: false);
+    _cache.clear();
+    _baking.clear();
+    if (stale.isNotEmpty) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        for (final image in stale) {
+          image.dispose();
+        }
+      });
+    }
+    _notify();
+  }
+
+  static void _notify() {
+    for (final listener in List<VoidCallback>.of(_listeners)) {
+      listener();
+    }
+  }
+
+  static void _disposeLater(ui.Image image) {
+    SchedulerBinding.instance.addPostFrameCallback((_) => image.dispose());
+  }
+
+  /// Pre-bakes the lock-screen depth cutout off-frame during idle unlocked
+  /// startup so the very first lock draws a cached direct-draw [RawImage]
+  /// instead of hitting Impeller's [BlendMode.dstIn] slice fallback.
+  static void prebakeOffFrame({
+    required Object fullKey,
+    required Size size,
+    required double dpr,
+    required WallpaperResource resource,
+    required Alignment alignment,
+    required double zoom,
+    required Color backgroundColor,
+    required double wallpaperDarkness,
+    required double blurRadius,
+    required double dimAmount,
+    required ui.Image mask,
+    required double cover,
+    required double maskTx,
+    required double maskTy,
+  }) {
+    if (_cache.containsKey(fullKey) || _baking.contains(fullKey)) return;
+    final pw = (size.width * dpr).round();
+    final ph = (size.height * dpr).round();
+    if (pw <= 0 || ph <= 0) return;
+    final epoch = _epoch;
+    _baking.add(fullKey);
+    final provider = wallpaperImageProvider(
+      resource,
+      targetPixelSize: Size(pw.toDouble(), ph.toDouble()),
+    );
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        stream.removeListener(listener);
+        unawaited(() async {
+          try {
+            if (epoch != _epoch || _cache.containsKey(fullKey)) return;
+            final wp = info.image;
+            final bounds = Offset.zero & size;
+            final recorder = ui.PictureRecorder();
+            final canvas = Canvas(recorder);
+            canvas.scale(pw / size.width, ph / size.height);
+            canvas.saveLayer(bounds, Paint());
+            canvas.drawRect(bounds, Paint()..color = backgroundColor);
+            if (blurRadius > 0.0) {
+              canvas.saveLayer(
+                bounds,
+                Paint()
+                  ..imageFilter = ImageFilter.blur(
+                    sigmaX: blurRadius,
+                    sigmaY: blurRadius,
+                    tileMode: TileMode.clamp,
+                  ),
+              );
+            }
+            final src = wallpaperSourceRect(
+              imageSize: Size(wp.width.toDouble(), wp.height.toDouble()),
+              screenSize: size,
+              alignment: alignment,
+              zoom: zoom,
+            );
+            canvas.drawImageRect(
+              wp,
+              src,
+              bounds,
+              Paint()..filterQuality = FilterQuality.low,
+            );
+            if (wallpaperDarkness > 0.0) {
+              canvas.drawRect(
+                bounds,
+                Paint()
+                  ..color = ShellMediaColors.darkness.withValues(
+                    alpha: wallpaperDarkness,
+                  ),
+              );
+            }
+            if (blurRadius > 0.0) {
+              canvas.restore();
+            }
+            if (dimAmount > 0.0) {
+              canvas.drawRect(
+                bounds,
+                Paint()
+                  ..color = ShellMediaColors.darkness.withValues(
+                    alpha: dimAmount,
+                  ),
+              );
+            }
+            final matrix = Matrix4.diagonal3Values(cover, cover, 1.0)
+              ..setTranslationRaw(maskTx, maskTy, 0.0);
+            canvas.drawRect(
+              bounds,
+              Paint()
+                ..blendMode = BlendMode.dstIn
+                ..shader = ImageShader(
+                  mask,
+                  TileMode.clamp,
+                  TileMode.clamp,
+                  matrix.storage,
+                  filterQuality: FilterQuality.medium,
+                ),
+            );
+            canvas.restore();
+            final picture = recorder.endRecording();
+            final ui.Image baked;
+            try {
+              baked = await picture.toImage(pw, ph);
+            } finally {
+              picture.dispose();
+            }
+            if (epoch != _epoch || _cache.containsKey(fullKey)) {
+              baked.dispose();
+              return;
+            }
+            if (_cache.length >= _maxCached) {
+              final oldestKey = _cache.keys.first;
+              final oldest = _cache.remove(oldestKey);
+              if (oldest != null) _disposeLater(oldest);
+            }
+            _cache[fullKey] = baked;
+            _notify();
+          } on Object {
+            // Fall back to live ShaderMask if off-frame bake fails.
+          } finally {
+            info.dispose();
+            _baking.remove(fullKey);
+          }
+        }());
+      },
+      onError: (_, _) {
+        stream.removeListener(listener);
+        _baking.remove(fullKey);
+      },
+    );
+    stream.addListener(listener);
+  }
+
+  void _onCacheChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listeners.add(_onCacheChanged);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _listeners.remove(_onCacheChanged);
+    super.dispose();
+  }
+
+  void _scheduleBake(Object fullKey, double dpr, {required bool immediate}) {
+    if (_activeFullKey != fullKey) {
+      _retries = 0;
+    }
+    _activeFullKey = fullKey;
+    if (_cache.containsKey(fullKey) || _baking.contains(fullKey)) return;
+    _timer?.cancel();
+    if (immediate) {
+      if (_postFrameScheduled) return;
+      _postFrameScheduled = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _postFrameScheduled = false;
+        if (!mounted || _activeFullKey != fullKey) return;
+        unawaited(_bake(fullKey, dpr));
+      });
+      return;
+    }
+    _timer = Timer(_settleDelay, () => unawaited(_bake(fullKey, dpr)));
+  }
+
+  void _scheduleRetry(Object fullKey, double dpr) {
+    if (_retries >= _maxRetries ||
+        _cache.containsKey(fullKey) ||
+        _baking.contains(fullKey)) {
+      return;
+    }
+    _retries += 1;
+    _timer?.cancel();
+    _timer = Timer(_retryDelay, () => unawaited(_bake(fullKey, dpr)));
+  }
+
+  Future<void> _bake(Object fullKey, double dpr) async {
+    _timer = null;
+    if (!mounted ||
+        _activeFullKey != fullKey ||
+        _cache.containsKey(fullKey) ||
+        _baking.contains(fullKey)) {
+      return;
+    }
+    final renderObject = _boundaryKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderRepaintBoundary ||
+        !renderObject.attached ||
+        !renderObject.hasSize ||
+        renderObject.size.isEmpty ||
+        renderObject.debugNeedsPaint ||
+        _CachedBlurredBackdropState._countLoadedImages(renderObject) < 1) {
+      _scheduleRetry(fullKey, dpr);
+      return;
+    }
+    final epoch = _epoch;
+    _baking.add(fullKey);
+    try {
+      final image = await renderObject.toImage(pixelRatio: dpr);
+      if (epoch != _epoch || _cache.containsKey(fullKey)) {
+        image.dispose();
+        return;
+      }
+      if (_cache.length >= _maxCached) {
+        final oldestKey = _cache.keys.first;
+        final oldest = _cache.remove(oldestKey);
+        if (oldest != null) _disposeLater(oldest);
+      }
+      _cache[fullKey] = image;
+      _notify();
+    } catch (_) {
+      // Leave live ShaderMask active if offscreen capture fails.
+    } finally {
+      _baking.remove(fullKey);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        if (size.isEmpty) return const SizedBox.shrink();
+        final fullKey = (
+          widget.cacheKey,
+          size.width.round(),
+          size.height.round(),
+          (dpr * 100).round(),
+        );
+        final cached = _cache[fullKey];
+        if (cached != null) {
+          _activeFullKey = fullKey;
+          _timer?.cancel();
+          return RawImage(
+            image: cached,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.low,
+          );
+        }
+        final isFirstKey = _activeFullKey == null;
+        if (_activeFullKey != fullKey ||
+            (_timer == null && !_postFrameScheduled && _retries == 0)) {
+          _scheduleBake(fullKey, dpr, immediate: isFirstKey);
+        }
+        return RepaintBoundary(key: _boundaryKey, child: widget.liveChild);
+      },
+    );
+  }
+}
+
+/// The playing media and the phone's notifications under the clock, newest
+/// first; those that do not fit scroll. Settings that hide notification
+/// content leave the media card with its player's name and controls only. They
+/// slide with the face and let other drags through to the swipe; a tap asks
+/// for the PIN, then opens. The media card's controls work while locked.
+class _LockNotifications extends ConsumerStatefulWidget {
   const _LockNotifications({
     required this.face,
+    required this.scroll,
     required this.fade,
     required this.onOpen,
   });
@@ -1107,16 +1865,41 @@ class _LockNotifications extends ConsumerWidget {
   /// Where they go: [_MobileFace.notifications].
   final _MobileFace face;
 
+  /// At rest it shows the card next to the clock.
+  final ScrollController scroll;
+
   /// Out as the always-on picture comes, back as the screen lights.
   final Animation<double> fade;
 
   /// The tapped group's key, or [mediaPlayerOpenKey].
   final ValueChanged<String> onOpen;
 
-  static const int _shown = 3;
+  @override
+  ConsumerState<_LockNotifications> createState() => _LockNotificationsState();
+}
+
+class _LockNotificationsState extends ConsumerState<_LockNotifications>
+    with TickerProviderStateMixin {
+  static const double _clockGap = 24;
+
+  late final _gaps = NotificationGaps(
+    vsync: this,
+    onChanged: () => setState(() {}),
+  );
+
+  /// Another card coming or going moves them, as a swipe aside does.
+  final _motion = NotificationMotion();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _gaps.dispose();
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _LockNotifications(:face, :scroll, :fade, :onOpen) = widget;
     final state = ref.watch(desktopNotificationsProvider);
     final notifications = ref.read(desktopNotificationsProvider.notifier);
     final hidden = state.lockPreview == NotificationPreviewMode.hidden;
@@ -1127,88 +1910,187 @@ class _LockNotifications extends ConsumerWidget {
     );
     // The shade's history: a notification stays after its popup is gone.
     // A stacked group is one card with its app and count.
-    final groups = hidden
-        ? const <DesktopNotificationGroup>[]
-        : state.groups.take(_shown).toList(growable: false);
+    final groups = hidden ? const <DesktopNotificationGroup>[] : state.groups;
     if (groups.isEmpty && !media) {
       return const SizedBox.shrink();
     }
     final metrics = MobileUiMetrics.of(context);
     final (rect, above) = face.notifications(
       MediaQuery.sizeOf(context),
-      gap: metrics.visual(24),
+      gap: metrics.visual(_clockGap),
       padding: MediaQuery.viewPaddingOf(context),
     );
+    final margin = metrics.visual(MobileNotificationCard.horizontalMargin);
+    // The media card sits next to the clock.
+    final first = media ? 1 : 0;
+    final items = _gaps.among(groups);
+    final indices = <Object, int>{
+      if (media) mediaPlayerOpenKey: 0,
+      for (final (i, item) in items.indexed)
+        if (item is DesktopNotificationGroup) item.key: first + i,
+    };
+    // The cards leave in the gap to the clock, and in as much at the far end.
+    final room = metrics.visual(_clockGap);
     return Positioned.fromRect(
-      rect: rect,
-      child: ClipRect(
-        child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          // Above the clock, the newest card sits next to it.
-          reverse: above,
-          child: BackdropGroup(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // The media card sits next to the clock.
-                if (media && !above)
-                  _LockMediaCard(
-                    showDetails: !hidden,
-                    fade: fade,
-                    onOpen: () => onOpen(mediaPlayerOpenKey),
-                  ),
-                for (final group in above ? groups.reversed : groups)
-                  Padding(
-                    key: ValueKey(group.key),
-                    padding: EdgeInsets.fromLTRB(
-                      metrics.visual(MobileNotificationCard.horizontalMargin),
-                      0,
-                      metrics.visual(MobileNotificationCard.horizontalMargin),
-                      metrics.visual(MobileNotificationMetrics.rowSpacing),
-                    ),
-                    // Swiped aside, it leaves the history; a swipe up still
-                    // opens the phone.
-                    child: Dismissible(
-                      key: ValueKey(group.key),
-                      direction: group.clearable
-                          ? MobileUiMetrics.notificationDismissDirection(
-                              context,
-                            )
-                          : DismissDirection.none,
-                      confirmDismiss: (_) async {
-                        // The controller drops the rows when it can.
-                        notifications.dismissGroupFromHistory(group.key);
-                        return false;
-                      },
-                      child: _LockNotificationPress(
-                        onTap: () {
-                          ref.read(hapticsServiceProvider).pulse();
-                          onOpen(group.key);
+      rect: Rect.fromLTRB(
+        rect.left,
+        rect.top - room,
+        rect.right,
+        rect.bottom + room,
+      ),
+      child: RawGestureDetector(
+        gestures: {
+          _LockCardsDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<_LockCardsDragRecognizer>(
+                () => _LockCardsDragRecognizer(scroll),
+                (recognizer) => recognizer
+                  ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+                  ..left = margin
+                  ..right = rect.width - margin,
+              ),
+        },
+        // A scrollbar's thumb would take the swipe to the PIN.
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: WindowBackdropMotion(
+            motion: _motion,
+            child: LockCardList(
+              controller: scroll,
+              room: room,
+              onCardsMoved: _motion.moved,
+              // The recognizer drives it.
+              physics: const NeverScrollableScrollPhysics(
+                parent: ClampingScrollPhysics(),
+              ),
+              // Above the clock, the first card sits next to it too.
+              reverse: above,
+              delegate: SliverChildBuilderDelegate(
+                addAutomaticKeepAlives: false,
+                addRepaintBoundaries: false,
+                addSemanticIndexes: false,
+                childCount: first + items.length,
+                findChildIndexCallback: (key) =>
+                    key is ValueKey ? indices[key.value] : null,
+                (context, index) {
+                  if (index < first) {
+                    return LockCard(
+                      key: const ValueKey<Object>(mediaPlayerOpenKey),
+                      builder: (context, shown) => _LockMediaCard(
+                        showDetails: !hidden,
+                        fade: AnimationMin(fade, shown),
+                        onOpen: () => onOpen(mediaPlayerOpenKey),
+                      ),
+                    );
+                  }
+                  final item = items[index - first];
+                  if (item is NotificationGap) {
+                    return NotificationGapSpace(item);
+                  }
+                  final group = item as DesktopNotificationGroup;
+                  return LockCard(
+                    key: ValueKey<Object>(group.key),
+                    builder: (context, shown) => Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        margin,
+                        0,
+                        margin,
+                        metrics.visual(MobileNotificationMetrics.rowSpacing),
+                      ),
+                      // Swiped aside, it leaves the history; a swipe up still
+                      // opens the phone.
+                      child: Dismissible(
+                        key: ValueKey(group.key),
+                        direction: group.clearable
+                            ? MobileUiMetrics.notificationDismissDirection(
+                                context,
+                              )
+                            : DismissDirection.none,
+                        onUpdate: (_) => _motion.moved(),
+                        confirmDismiss: (_) async {
+                          // The controller drops the rows when it can.
+                          final height = context.size!.height;
+                          notifications.dismissGroupFromHistory(group.key);
+                          if (!ref
+                              .read(desktopNotificationsProvider)
+                              .hasGroup(group.key)) {
+                            _gaps.open(groups.indexOf(group), height);
+                          }
+                          return false;
                         },
-                        child: MobileNotificationCard(
-                          notification: group.newest.notification,
-                          group: group,
-                          interactive: false,
-                          previewMode: state.lockPreview,
-                          groupedBackdrop: true,
-                          fade: fade,
+                        child: _LockNotificationPress(
+                          onTap: () {
+                            ref.read(hapticsServiceProvider).pulse();
+                            onOpen(group.key);
+                          },
+                          child: MobileNotificationCard(
+                            notification: group.newest.notification,
+                            group: group,
+                            interactive: false,
+                            previewMode: state.lockPreview,
+                            groupedBackdrop: true,
+                            cachedBackdrop: true,
+                            fade: AnimationMin(fade, shown),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                if (media && above)
-                  _LockMediaCard(
-                    showDetails: !hidden,
-                    fade: fade,
-                    onOpen: () => onOpen(mediaPlayerOpenKey),
-                  ),
-              ],
+                  );
+                },
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Scrolls the lock screen's cards. It takes a drag only while there is more to
+/// show that way: any other drag is the face's, and opens the PIN. One it took
+/// stays a scroll to its end.
+class _LockCardsDragRecognizer extends VerticalDragGestureRecognizer {
+  _LockCardsDragRecognizer(this._scroll) {
+    onDown = (_) => _hold = _scroll.position.hold(() => _hold = null);
+    onStart = (details) =>
+        _drag = _scroll.position.drag(details, () => _drag = null);
+    onUpdate = (details) => _drag?.update(details);
+    onEnd = (details) => _drag?.end(details);
+    onCancel = () {
+      _hold?.cancel();
+      _drag?.cancel();
+    };
+  }
+
+  final ScrollController _scroll;
+  ScrollHoldController? _hold;
+  Drag? _drag;
+
+  /// The cards' sides: a drag that starts beside them is the face's.
+  double left = 0.0;
+  double right = 0.0;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      _scroll.position.maxScrollExtent > 0.0 &&
+      event.localPosition.dx >= left &&
+      event.localPosition.dx <= right &&
+      super.isPointerAllowed(event);
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    final position = _scroll.position;
+    final forward = axisDirectionIsReversed(position.axisDirection)
+        ? globalDistanceMoved > 0.0
+        : globalDistanceMoved < 0.0;
+    // Less than a pixel left is the end.
+    return (forward ? position.extentAfter : position.extentBefore) >= 1.0 &&
+        super.hasSufficientGlobalDistanceToAccept(
+          pointerDeviceKind,
+          deviceTouchSlop,
+        );
   }
 }
 
@@ -1249,6 +2131,7 @@ class _LockMediaCard extends ConsumerWidget {
           playback: playback,
           showDetails: showDetails,
           groupedBackdrop: true,
+          cachedBackdrop: true,
           fade: fade,
         ),
       ),
@@ -1318,7 +2201,10 @@ class _LockNotificationPressState extends State<_LockNotificationPress>
                   },
               ),
         },
-        child: ScaleTransition(scale: _scale, child: widget.child),
+        child: ScaleTransition(
+          scale: _scale,
+          child: WindowBackdropMotion(motion: _scale, child: widget.child),
+        ),
       ),
     );
   }

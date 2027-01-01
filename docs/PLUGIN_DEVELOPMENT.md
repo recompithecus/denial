@@ -401,6 +401,21 @@ copy of the application's widget tree. The reference desktop keeps current
 workspace and minimized surfaces presentation-visible. Custom shells must also
 publish visibility for any native surfaces they show.
 
+A window minimizes into its button, and comes back out of it, when the plugin
+wraps that button in `ShellMinimizeTarget(windowIds: ids, child: ...)`. The
+button is measured when a window goes or comes back, so it may move, resize or
+animate freely and costs nothing meanwhile. A plugin that paints its buttons
+itself calls `services.addMinimizeTarget(id, () => rect)` instead, with a
+rectangle in the scene's coordinates, and calls the returned release once the
+button is gone. Users who keep minimized windows on the desktop see them go into
+the button and then appear on the desktop; those come back from there.
+
+`moveWindowToWorkspace(id, workspaceId: n)` sends a window to another workspace,
+on its own monitor or on `monitorId`. The user stays where they are unless you
+pass `follow: true`. Workspaces are numbered from 1 to the `count` of
+`services.workspace(monitorId)`; while `services.workspacesEnabled` is false the
+call does nothing. A minimized window is restored on the workspace it goes to.
+
 For a temporary preview hover effect, call
 `services.emphasizeWindow(windowId, monitorId: monitorId)`
 and retain its returned release callback. The reference desktop fades other
@@ -548,6 +563,28 @@ for the details.
   layer instead of the scene behind it. A plain `Transform.scale` or
   translation keeps them live; fade those leaves individually.
 
+## Start a program
+
+Start anything that opens a window through the compositor, not with
+`Process.start`:
+
+```dart
+import 'package:denial_flutter_sdk/state.dart';
+
+ref.read(denialBridgeProvider).launchApplication(['gnome-network-displays']);
+```
+
+The program then gets the environment an application started from the launcher
+gets: the Wayland and X11 displays, the cursor size and the variables the user
+set for applications. It outlives the plugin. The call returns false when the
+command could not be sent; a program that does not exist is reported in
+Denial's log. For an application in the catalog use
+`services.launchApplication(id)`, described above.
+
+The shell runs inside the compositor, so `Process.start` hands a program the
+compositor's own environment, which names no display. Keep it for helpers that
+open no window and whose output the plugin reads.
+
 ## Access lower-level platform capabilities
 
 The SDK is the only Denial platform API. Do not depend on `denial_dart_shell`,
@@ -677,23 +714,58 @@ them all:
 Anyone can read the lock screen: show nothing private there. A status mark
 shows there too unless its state says `private`.
 
-A quick tile with more than on and off also implements `ShellQuickTileDetail`
-(`quick_tile_detail.dart`). A long press on the tile then opens a panel that
-the shell draws as it draws Wi-Fi's: the title, a switch that does what a tap
-does, and the rows `watchDetail` returns. Choosing a row calls
-`activateDetailRow` with its id. A panel that names a `ShellSettingsPage` in
-`settingsPageId` ends with More settings, which closes quick settings and
-opens that page in Settings:
+### Open a panel from a quick settings tile
+
+A tile whose class also implements `ShellQuickTilePanel` opens a panel of its
+own on a long press. The shell draws the panel around the content, with the
+title on top, moves and closes it as its own panels and scrolls it when it is
+too tall. Declare only `ShellQuickTile` in `@Provides` and in `pubspec.yaml`.
 
 ```dart
 @Provides(ShellQuickTile)
-final class VpnTile implements ShellQuickTile, ShellQuickTileDetail {
-  // id, watch and activate as for any tile.
+final class VpnTile implements ShellQuickTile, ShellQuickTilePanel {
+  const VpnTile();
+
+  @override
+  String get id => 'example_plugin.vpn';
+  @override
+  QuickTileState? watch(BuildContext context, WidgetRef ref) => QuickTileState(
+    icon: Icons.vpn_lock_rounded,
+    title: 'VPN',
+    active: ref.watch(vpnProvider).connected,
+  );
+  @override
+  void activate(WidgetRef ref) => ref.read(vpnProvider.notifier).toggle();
+
+  @override
+  String panelTitle(BuildContext context) => 'VPN';
+  @override
+  Widget buildPanel(BuildContext context, {required VoidCallback close}) =>
+      ExitNodeList(onChosen: close);
+}
+```
+
+The content is as wide as the panel and as tall as it wants, so it brings no
+vertical scroll view of its own. Without `ShellQuickTilePanel` a long press on
+the tile does nothing. The shade, and the panel with it, also opens over the
+lock screen.
+
+A tile with more than on and off can leave the drawing to the shell: it mixes
+in `ShellQuickTileDetail` (`quick_tile_detail.dart`), which is a
+`ShellQuickTilePanel` already. Its panel looks as Wi-Fi's does: the title, a
+switch that does what a tap does, and the rows `watchDetail` returns. Choosing
+a row calls `activateDetailRow` with its id. A panel that names a
+`ShellSettingsPage` in `settingsPageId` ends with More settings, which closes
+quick settings and opens that page in Settings:
+
+```dart
+@Provides(ShellQuickTile)
+final class VpnTile with ShellQuickTileDetail implements ShellQuickTile {
+  // id, watch, activate and panelTitle as above.
 
   @override
   QuickTileDetail watchDetail(BuildContext context, WidgetRef ref) =>
       QuickTileDetail(
-        title: 'VPN',
         settingsPageId: 'vpn.settings',
         sections: [
           QuickTileDetailSection(
@@ -746,6 +818,31 @@ final seconds = showSeconds.watch(ref);
 
 `SliderOption`, `ChoiceOption` and `TextOption` work the same way. All of them
 are in `plugin_settings.dart`.
+
+`ColorOption` is a color the user picks on a wheel, or black, or white. Until they
+do its value is null and the plugin uses a color of its own, which the row names:
+
+```dart
+const tint = ColorOption('example_plugin.tint');
+
+SettingsRow(tint, label: 'Color', noColor: 'Accent color')
+
+// In a ConsumerWidget:
+final color = tint.watch(ref) ?? context.shellTheme.accent;
+```
+
+`SettingsSubpage` is a row that opens a page of its own, for options that belong
+together. Give it an `on` when they are about something that can be turned off:
+that switch comes first on the page, and the others show while it is on.
+
+```dart
+SettingsSubpage(
+  'example_plugin.seconds',
+  label: 'Seconds',
+  on: showSeconds,
+  rows: [SettingsRow(smallSeconds, label: 'Small')],
+)
+```
 
 ## Choose where new windows open
 
@@ -918,6 +1015,194 @@ plugin can be selected at a time; without one the desktop draws its own border.
   Corners are square: the content is not clipped to a rounded frame.
 
 `denial_window_frames` in the plugin collection is a complete example.
+
+## Change how the shell looks
+
+The shell asks a theme engine how some of its parts look and move, so a plugin
+can restyle them without replacing the shell. `theme_engine.dart` has the three
+things involved:
+
+- A **part** is something named in the shell that Denial has its own version of.
+  Some are pieces, which are drawn. `ShellPieces` lists them: `appIcon`,
+  `mediaSeekBar`, `levelOverlay` (volume and brightness), `battery`,
+  `lockClock` and `topOverlay`. Others are motions. `ShellMotions` lists them: `apps`, `unlock`
+  and `homeArrival`.
+- A **component** is another version of one part, under a name the user can
+  pick.
+- The **theme engine** decides which version each part gets. One can be selected
+  at a time.
+
+Mix (`denial_mix`) is the engine Denial comes with. It lists the components for
+each part on its page in Settings. Most plugins only add components to it.
+
+### Add a component
+
+```dart
+@Provides(ShellComponent)
+final class DimSeekBar implements ShellComponent {
+  const DimSeekBar();
+
+  @override
+  String get id => 'example_plugin.dim';
+
+  @override
+  String name(BuildContext context) => 'Dim';
+
+  @override
+  ShellChange get change => ShellPieces.mediaSeekBar.draw(_build);
+
+  Widget _build(
+    BuildContext context,
+    ShellPieceContext<MediaSeekBarFacts> piece,
+  ) => Opacity(
+    opacity: piece.facts.playing ? 1 : 0.5,
+    child: piece.original,
+  );
+}
+```
+
+Declare it in `pubspec.yaml` as
+`package:denial_flutter_sdk/theme_engine.dart#ShellComponent`. One package may
+provide as many as it likes.
+
+- `piece.facts` is what to show. The builder runs again when it changes.
+- `piece.original` is Denial's drawing. Put it inside something to add to it, or
+  leave it out to replace it.
+- The shell keeps the input, the timing and the data: a new seek bar still seeks,
+  and a new volume overlay still comes and goes on its own.
+- When a drawing throws while it builds, Denial's comes back until the shell
+  starts again.
+- Animate only while something moves, and not when `liquidMotionReducedOf`
+  says so. The lock clock is also the always-on picture: use light colors, few
+  lit pixels and no animation.
+
+- `appIcon` shows many times at once, and moves and fades: draw one image that
+  is made once, never layers, clips or filters. `facts.app` says whose icon it
+  is, so a component can give a single application a picture of its own, and
+  `AppIconImage(iconPath: ...)` shows another file the way Denial does.
+
+`topOverlay` is what comes up at the top of a phone's or tablet's screen. Denial's
+is the banner of a notification. A drawing covers the whole screen, over the
+status bar, and can show anything at any time:
+
+- `facts.statusBar` and `facts.room` are where the bar's line is and how much of
+  it is free between the clock and the marks. `facts.statusBarShown` is false
+  while an application fills the screen.
+- The icons of waiting notifications are in that room, after the clock. Say with
+  `facts.takeRoom` which part of the screen the drawing takes there, and they stay
+  clear of it; say null when it takes none, and when it is disposed.
+- `facts.banner` is the notification that comes in, `facts.player` the media
+  player in use. Each has a `card`, Denial's own without a background, with its
+  buttons and swipes, to put into a shape of your own.
+- Everything else comes from the public state, such as `batteryProvider`,
+  `flashlightProvider` or `screenRecordingProvider`.
+- `frontCameraProvider` says where the front camera is in the screen, on a phone
+  that says it ([FRONT_CAMERA.md](hardware/FRONT_CAMERA.md)), and
+  `screenCornersProvider` how round the screen's corners are
+  ([SCREEN_CORNERS.md](hardware/SCREEN_CORNERS.md)).
+- Put a `ShellInputRegion` around what takes touches. Everything outside it goes
+  to what is below. `HitTestBehavior.translucent` lets a pull down on the status
+  bar still open the shade.
+- Draw nothing while there is nothing to show, and use few frames for what stays
+  for long.
+- The shell takes it away for the shade and the lock screen, hides a banner when
+  its time is up, and moves the drawing now and then so it does not burn in.
+
+Mix's island (`island.dart`) is an example with all of it.
+
+`plugins/denial_mix/lib/src` has a component for each part.
+
+### Change a motion
+
+A motion is a class with Denial's own movement in it. Extend it and override
+what should differ:
+
+```dart
+class SpinMotion extends HomeArrivalMotion {
+  const SpinMotion();
+
+  @override
+  Duration get duration => const Duration(milliseconds: 700);
+
+  @override
+  ShellPose tile(HomeTile tile, double time) {
+    final left = 1 - Curves.easeOutCubic.transform(time);
+    return ShellPose(scale: 1 - left, turn: 3 * left);
+  }
+}
+
+@Provides(ShellComponent)
+final class Spin implements ShellComponent {
+  const Spin();
+
+  @override
+  String get id => 'example_plugin.spin';
+
+  @override
+  String name(BuildContext context) => 'Spin';
+
+  @override
+  ShellChange get change => ShellMotions.homeArrival.change(const SpinMotion());
+}
+```
+
+| Part | Class | What it decides |
+| --- | --- | --- |
+| `ShellMotions.apps` | `AppMotion` | The springs an app opens and closes with, where it comes from and goes to, and the card it is on the way |
+| `ShellMotions.unlock` | `UnlockMotion` | How the lock screen leaves, and where what is behind it is meanwhile |
+| `ShellMotions.homeArrival` | `HomeArrivalMotion` | How each icon and widget comes to its place on home after an unlock |
+
+The methods are asked on every frame, so they only calculate: they give a place,
+a size, a turn and an opacity for a moment, and keep no state. The shell does the
+rest:
+
+- It moves on a spring, or on a clock that runs from 0 to 1, and follows the
+  user's animation speed.
+- An app can be caught, turned round or opened again at any moment. It goes on
+  from where it is, whatever path the motion takes, and always gets to the screen
+  or to its place on home.
+- Home takes touches as soon as the lock screen is gone. A touch ends what is
+  still on its way, and locking puts everything back.
+- Nothing moves on its own when the user asked for less motion.
+- When a motion throws, or answers with something that cannot be drawn, Denial's
+  own takes over until the shell starts again.
+
+These motions belong to phones and tablets. A desktop keeps Denial's.
+
+### Write a theme engine
+
+```dart
+const calm = SwitchOption('example_engine.calm', initial: true);
+
+@Provides(ShellThemeEngine)
+final class ExampleEngine extends ShellThemeEngine {
+  const ExampleEngine();
+
+  @override
+  ShellLook look(Ref ref) {
+    if (!ref.watch(shellSettingsProvider.select(calm.read))) {
+      return ShellLook.denial;
+    }
+    return ShellLook(changes: [ShellPieces.battery.draw(_battery)]);
+  }
+
+  static Widget _battery(
+    BuildContext context,
+    ShellPieceContext<BatteryFacts> piece,
+  ) => Text('${piece.facts.status.capacity ?? '?'}');
+}
+```
+
+`look` runs again when something it watches changes. Parts it leaves out stay
+Denial's.
+
+Everything else is the engine's to decide: what the user can choose, where those
+settings are and which plugins it works with. It can take the standard components
+through a `List<ShellComponent>` in its constructor, as Mix does, declare an
+extension point of its own for components only it understands, or take none.
+
+To use another engine, turn Mix off first: Plugins refuses two at once. Mix has
+nothing an outside engine lacks; its source is a complete example.
 
 ## Make an action available to shortcuts
 

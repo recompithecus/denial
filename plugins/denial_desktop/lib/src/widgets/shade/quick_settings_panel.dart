@@ -3,13 +3,13 @@ import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:denial_flutter_sdk/popups.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:denial_flutter_sdk/dashboard.dart' show ShellQuickTilePanel;
 import 'package:denial_flutter_sdk/localization.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:denial_flutter_sdk/settings.dart';
@@ -50,12 +50,14 @@ import '../mobile_ui_metrics.dart';
 import 'display_detail_surface.dart';
 import 'flashlight_detail_surface.dart';
 import 'liquid_range_bar.dart';
-import 'plugin_quick_tile_detail.dart';
+import 'plugin_tile_panel_surface.dart';
 import 'quick_settings_media_tile.dart';
 import 'quick_settings_tiles.dart';
+import 'volume_detail_surface.dart';
 
 import 'mobile_notification_history.dart';
 import 'shade_backdrop_scene.dart';
+import 'shade_dialog_motion.dart';
 import 'shade_dismiss_gesture.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_live_scope.dart';
@@ -86,6 +88,7 @@ class QuickSettingsShade extends ConsumerStatefulWidget {
     this.active = true,
     this.closed = false,
     this.live,
+    this.warmAllPages = false,
     this.page = ShadePage.quickSettings,
     this.onPageChanged,
     this.sheet,
@@ -101,6 +104,10 @@ class QuickSettingsShade extends ConsumerStatefulWidget {
   /// re-inflate every tile and slider. Defaults to `active || !closed`, so a
   /// non-interactive preview with `active: false, closed: false` still renders.
   final bool? live;
+
+  /// When true during a one-frame offstage warm-up pass, inflates both shade
+  /// pages into their frozen subtrees so the first pull-down is already warm.
+  final bool warmAllPages;
   final ShadePage page;
   final ValueChanged<ShadePage>? onPageChanged;
 
@@ -115,6 +122,8 @@ class QuickSettingsShade extends ConsumerStatefulWidget {
 }
 
 class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
+  final BackdropKey _shadeBackdropKey = BackdropKey();
+  final BackdropKey _chromeBackdropKey = BackdropKey();
   Widget? _frozen;
 
   @override
@@ -156,6 +165,7 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
         dimProgress: progress,
         cached: sheet == null && _frostedShadeBackdrop(context) != null,
         child: BackdropGroup(
+          backdropKey: _shadeBackdropKey,
           // A drag on the contents continues from where the shade is.
           child: ShadeDragProgress(
             progress: progress,
@@ -171,12 +181,12 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
                   _FullScreenShade(
                     progress: contents,
                     slide: sheet == null ? null : progress,
-                    // Notifications scroll over the status row, so it stays
-                    // beneath them on the notifications page; on quick
-                    // settings nothing overlaps the header, so painting it
-                    // above keeps its sliding glyphs out of the tiles'
-                    // BackdropGroup frost hash during shade motion.
-                    headerAboveChild: page == ShadePage.quickSettings,
+                    // On the shade that fades, notifications exit over the
+                    // header as it closes. Nothing else overlaps it, so
+                    // painting it above keeps its glyphs out of the tiles' and
+                    // cards' shared BackdropGroup frost chain.
+                    headerAboveChild:
+                        page == ShadePage.quickSettings || sheet != null,
                     // These siblings swap paint order when a swipe settles.
                     // Keep the pager, its entrance animations and covers.
                     header: ShadeHeaderStatusLayer(
@@ -211,10 +221,13 @@ class _QuickSettingsShadeState extends ConsumerState<QuickSettingsShade> {
                             // glass and backing tint without overlapping each
                             // other, so they share one frosted backdrop here.
                             child: BackdropGroup(
+                              backdropKey: _chromeBackdropKey,
                               child: _ShadeChrome(
                                 progress: contents,
+                                openProgress: progress,
                                 closed: closed,
                                 active: active,
+                                warmAllPages: widget.warmAllPages,
                                 editing: editing,
                                 page: page,
                                 onPageChanged: onPageChanged,
@@ -273,6 +286,9 @@ class _FullScreenShade extends StatefulWidget {
 
 class _FullScreenShadeState extends State<_FullScreenShade> {
   final _offset = ValueNotifier(Offset.zero);
+  late final _settled = ValueNotifier<bool>(
+    widget.slide == null || widget.slide!.value >= 1.0,
+  );
   double _height = 0;
 
   @override
@@ -295,11 +311,16 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
   void dispose() {
     widget.slide?.removeListener(_slid);
     _offset.dispose();
+    _settled.dispose();
     super.dispose();
   }
 
   void _slid() {
     final slide = widget.slide;
+    final settled = slide == null || slide.value >= 1.0;
+    if (_settled.value != settled) {
+      _settled.value = settled;
+    }
     _offset.value = slide == null
         ? Offset.zero
         : Offset(0, -(1 - unit(slide.value)) * _height);
@@ -356,17 +377,27 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
             context.shellColors.panelBackground,
             context.shellColors.panelBackgroundBottom,
           );
+    final sheetRadius = offset != null
+        ? BorderRadius.vertical(bottom: Radius.circular(theme.panelRadius))
+        : BorderRadius.zero;
     // Scale the fill's own alpha instead of wrapping a full-screen
     // RepaintBoundary in FadeTransition: avoids pushing a 1080x2400
     // OpacityLayer slice fallback during shade motion and lets Stagecraft fold
-    // the solid glass backing directly into glass_flat.frag.
+    // the solid glass backing directly into Glass.overlay / glass_flat.frag.
+    final radiusListenable = offset != null
+        ? Listenable.merge([progress, _settled])
+        : progress;
     final background = AnimatedBuilder(
-      animation: progress,
+      animation: radiusListenable,
       builder: (context, _) {
         final opacity = ColorOsShadeMotion.blurFraction(progress.value);
         if (opacity <= 0) return const SizedBox.shrink();
+        final activeRadius = _settled.value ? BorderRadius.zero : sheetRadius;
         return DecoratedBox(
           decoration: BoxDecoration(
+            borderRadius: activeRadius == BorderRadius.zero
+                ? null
+                : activeRadius,
             color: backing == null
                 ? null
                 : opacity >= 1
@@ -443,17 +474,18 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
       );
     }
     Widget glass(Widget composedShade, BorderRadius radius) => AnimatedBuilder(
-      animation: progress,
+      animation: radius == BorderRadius.zero ? progress : radiusListenable,
       child: composedShade,
       builder: (context, composedShade) {
         final blur = ColorOsShadeMotion.blurFraction(progress.value);
+        final activeRadius = _settled.value ? BorderRadius.zero : radius;
         return ShellBackdropBlur(
           grouped: true,
           blur:
               !ShadeBackdropScene.sharesBlur(context) &&
               theme.effectivePanelOpacity < 1.0,
           strength: blur,
-          borderRadius: radius,
+          borderRadius: activeRadius,
           child: composedShade!,
         );
       },
@@ -461,9 +493,6 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
     if (offset != null) {
       // One sheet: its glass, rounded at the bottom like a panel, the
       // header and the contents move together over the status row.
-      final radius = BorderRadius.vertical(
-        bottom: Radius.circular(theme.panelRadius),
-      );
       return RepaintBoundary(
         child: _slide(
           context,
@@ -476,10 +505,15 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ShadeBackdropRegion(
-                  occludesNotifications: false,
-                  borderRadius: radius,
-                  child: glass(background, radius),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _settled,
+                  child: glass(background, sheetRadius),
+                  builder: (context, settled, sheetGlass) =>
+                      ShadeBackdropRegion(
+                        occludesNotifications: false,
+                        borderRadius: settled ? BorderRadius.zero : sheetRadius,
+                        child: sheetGlass!,
+                      ),
                 ),
                 if (!widget.headerAboveChild) header,
                 child,
@@ -514,16 +548,20 @@ class _FullScreenShadeState extends State<_FullScreenShade> {
 class _ShadeChrome extends StatelessWidget {
   const _ShadeChrome({
     required this.progress,
+    required this.openProgress,
     required this.closed,
     required this.active,
+    required this.warmAllPages,
     required this.editing,
     required this.page,
     required this.onPageChanged,
   });
 
   final Animation<double> progress;
+  final Animation<double> openProgress;
   final bool closed;
   final bool active;
+  final bool warmAllPages;
   final bool editing;
   final ShadePage page;
   final ValueChanged<ShadePage>? onPageChanged;
@@ -541,8 +579,10 @@ class _ShadeChrome extends StatelessWidget {
           top: contentTop,
           child: _ShadePager(
             progress: progress,
+            openProgress: openProgress,
             closed: closed,
             active: active,
+            warmAllPages: warmAllPages,
             editing: editing,
             page: page,
             onPageChanged: onPageChanged,
@@ -556,16 +596,23 @@ class _ShadeChrome extends StatelessWidget {
 class _ShadePager extends StatefulWidget {
   const _ShadePager({
     required this.progress,
+    required this.openProgress,
     required this.closed,
     required this.active,
+    required this.warmAllPages,
     required this.editing,
     required this.page,
     required this.onPageChanged,
   });
 
   final Animation<double> progress;
+
+  /// The real 0..1 shade expansion progress (distinct from [progress], which
+  /// jumps straight to 1 on Frame 0 for sheet-mode shades).
+  final Animation<double> openProgress;
   final bool closed;
   final bool active;
+  final bool warmAllPages;
   final bool editing;
   final ShadePage page;
   final ValueChanged<ShadePage>? onPageChanged;
@@ -589,6 +636,37 @@ class _ShadePagerState extends State<_ShadePager>
   late final _pageMotion = Listenable.merge(_pageTranslations);
   double _width = 0;
   int _currentIndex = 0;
+  bool _neighborWarm = false;
+  bool _neighborWarmScheduled = false;
+
+  /// Warms the hidden neighbor page once the shade finishes opening so
+  /// starting a horizontal page swipe never flips ShadeLiveScope on Frame 0.
+  void _observeProgress() {
+    if (!widget.active || widget.openProgress.value <= 0) {
+      if (_neighborWarm && mounted) {
+        setState(() => _neighborWarm = false);
+      } else {
+        _neighborWarm = false;
+      }
+      return;
+    }
+    if (_neighborWarm ||
+        _neighborWarmScheduled ||
+        widget.openProgress.value < 0.99) {
+      return;
+    }
+    _neighborWarmScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _neighborWarmScheduled = false;
+      if (!mounted ||
+          !widget.active ||
+          _neighborWarm ||
+          widget.openProgress.value < 0.99) {
+        return;
+      }
+      setState(() => _neighborWarm = true);
+    });
+  }
 
   /// Moves the pages to [fraction]. Rebuilds only when the neighbor page
   /// starts or stops being painted.
@@ -616,25 +694,34 @@ class _ShadePagerState extends State<_ShadePager>
         final animation = _settleValue;
         if (animation != null) _setDragFraction(animation.value);
       });
+    widget.openProgress.addListener(_observeProgress);
+    _observeProgress();
   }
 
   @override
   void didUpdateWidget(covariant _ShadePager oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.openProgress != widget.openProgress) {
+      oldWidget.openProgress.removeListener(_observeProgress);
+      widget.openProgress.addListener(_observeProgress);
+    }
     if (oldWidget.active && !widget.active) {
       _settle.stop();
       _settleValue = null;
       _dragFraction = 0;
       _dragging = false;
+      _neighborWarm = false;
       return;
     }
     if (oldWidget.page != widget.page && !_settle.isAnimating) {
       _dragFraction = 0;
     }
+    _observeProgress();
   }
 
   @override
   void dispose() {
+    widget.openProgress.removeListener(_observeProgress);
     _settle.dispose();
     for (final translation in _pageTranslations) {
       translation.dispose();
@@ -653,7 +740,7 @@ class _ShadePagerState extends State<_ShadePager>
       : (index == 0 ? ShadePage.quickSettings : ShadePage.notifications);
 
   void _startHorizontalDrag(DragStartDetails _) {
-    if (widget.editing || widget.progress.value < 0.98) return;
+    if (widget.editing || widget.openProgress.value < 0.98) return;
     // A finger that lands while the pages settle catches them where they
     // are; the page they were heading for changes only when one settles.
     _settle.stop();
@@ -716,11 +803,11 @@ class _ShadePagerState extends State<_ShadePager>
       });
   }
 
-  /// A landscape shade shows both pages at once, notifications at the start
-  /// and the controls at the end, each one and a half phones wide.
+  /// A landscape or tablet shade shows both pages at once, notifications at
+  /// the start and the controls at the end, each one and a half phones wide.
   Widget _buildSideBySide(double width) {
     final column = math.min(
-      colorOsReferenceShortSide * ShadeReferenceGeometry.landscapeGrowth,
+      colorOsReferenceShortSide * ShadeReferenceGeometry.columnGrowth,
       width / 2,
     );
     return ShadeDismissGesture(
@@ -756,11 +843,11 @@ class _ShadePagerState extends State<_ShadePager>
   @override
   Widget build(BuildContext context) {
     final direction = Directionality.of(context);
-    final view = MediaQuery.sizeOf(context);
+    final columns = ShadeReferenceGeometry.columnsOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        if (view.width > view.height) return _buildSideBySide(width);
+        if (columns) return _buildSideBySide(width);
         final currentIndex = _index(widget.page, direction);
         _width = width;
         _currentIndex = currentIndex;
@@ -771,7 +858,8 @@ class _ShadePagerState extends State<_ShadePager>
           final index = _index(page, direction);
           final isCurrent = index == currentIndex;
           final offstage = !isCurrent && _dragFraction == 0;
-          final pageLive = outerLive && !offstage;
+          final pageLive =
+              outerLive && (!offstage || _neighborWarm || widget.warmAllPages);
           return Positioned.fill(
             child: CompositedTranslation(
               translation: _pageTranslations[index],
@@ -824,20 +912,36 @@ class _ShadePagerState extends State<_ShadePager>
               fit: StackFit.expand,
               children: [
                 // Zero-draw anchor captures the shared BackdropGroup frost before either page paints.
+                // Start below the expanded header clock so it never overlaps
+                // notifications' clock glyphs when headerAboveChild is false,
+                // and extend down above the bottom sheet corner radius so it
+                // stays on screen throughout sheet slides and live drags.
                 if (context.shellTheme.effectivePanelOpacity < 1)
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    width: 1,
-                    height: 1,
-                    child: IgnorePointer(
-                      child: ShellBackdropBlur(
-                        grouped: true,
-                        blur: true,
-                        blendMode: BlendMode.dst,
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
+                  Builder(
+                    builder: (context) {
+                      final anchorTop =
+                          ShadeHeaderClock.blockHeight *
+                              ShadeReferenceGeometry.inverseScaleOf(context) +
+                          16;
+                      final anchorHeight = math.max(
+                        1.0,
+                        constraints.maxHeight - anchorTop - 48.0,
+                      );
+                      return Positioned(
+                        left: 24,
+                        top: anchorTop,
+                        width: 1,
+                        height: anchorHeight,
+                        child: IgnorePointer(
+                          child: ShellBackdropBlur(
+                            grouped: true,
+                            blur: true,
+                            blendMode: BlendMode.dst,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 buildPage(ShadePage.quickSettings),
                 buildPage(ShadePage.notifications),
@@ -865,11 +969,20 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
   List<String> _editAvailableIds = const <String>[];
   Set<String> _registeredIds = MobileQuickTileIds.all;
   Widget? _frozen;
+  Object? _frozenKey;
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _handleTilesCataloged(
+    List<String> editAvailableIds,
+    Set<String> registeredIds,
+  ) {
+    _editAvailableIds = editAvailableIds;
+    _registeredIds = registeredIds;
   }
 
   void _handleStartEdit() {
@@ -897,6 +1010,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
       mobileQuickTileEditProvider.select((state) => state.editing),
     );
     final padding = MediaQuery.paddingOf(context);
+    final inverseScale = ShadeReferenceGeometry.inverseScaleOf(context);
+    final hasLiquidSheet =
+        context.dependOnInheritedWidgetOfExactType<LiquidSheet>() != null;
+    final key = (
+      widget.progress,
+      editing,
+      padding,
+      inverseScale,
+      hasLiquidSheet,
+    );
+    final cached = _frozen;
+    if (cached != null && _frozenKey == key) {
+      return cached;
+    }
+    _frozenKey = key;
     return _frozen = ShadeDismissGesture(
       progress: widget.progress,
       enabled: !editing,
@@ -906,9 +1034,7 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
           children: [
             // The status bar draws the grown clock and date in this block.
             SizedBox(
-              height:
-                  ShadeHeaderClock.blockHeight *
-                  ShadeReferenceGeometry.inverseScaleOf(context),
+              height: ShadeHeaderClock.blockHeight * inverseScale,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),
                 child: Align(
@@ -934,16 +1060,21 @@ class _ControlCenterPageState extends ConsumerState<_ControlCenterPage> {
               child: SingleChildScrollView(
                 controller: _scrollController,
                 primary: false,
-                padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
-                child: RepaintBoundary(
-                  child: _QuickSettingsTilesSection(
-                    progress: widget.progress,
-                    active: widget.active,
-                    scrollController: _scrollController,
-                    onTilesCataloged: (editAvailableIds, registeredIds) {
-                      _editAvailableIds = editAvailableIds;
-                      _registeredIds = registeredIds;
-                    },
+                child: ShadeDismissGesture(
+                  progress: widget.progress,
+                  enabled: !editing,
+                  canDrag: (distance) =>
+                      shadeDragPastList(_scrollController, distance),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
+                    child: RepaintBoundary(
+                      child: _QuickSettingsTilesSection(
+                        progress: widget.progress,
+                        active: true,
+                        scrollController: _scrollController,
+                        onTilesCataloged: _handleTilesCataloged,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1145,6 +1276,13 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
         child: _DndQuickTile(),
       ),
     );
+    addItem(
+      const QuickSettingsGridItem(
+        id: MobileQuickTileIds.silent,
+        span: QuickTileSpan.square,
+        child: _SilentQuickTile(),
+      ),
+    );
     const triggerItem = QuickSettingsGridItem(
       id: MobileQuickTileIds.triggerPoints,
       span: QuickTileSpan.square,
@@ -1189,6 +1327,13 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
     );
     addItem(
       const QuickSettingsGridItem(
+        id: MobileQuickTileIds.stayAwake,
+        span: QuickTileSpan.square,
+        child: _StayAwakeQuickTile(),
+      ),
+    );
+    addItem(
+      const QuickSettingsGridItem(
         id: MobileQuickTileIds.airplaneMode,
         span: QuickTileSpan.square,
         child: _AirplaneModeQuickTile(),
@@ -1209,7 +1354,35 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
           QuickSettingsGridItem(
             id: tile.id,
             span: QuickTileSpan.square,
-            child: pluginQuickTile(tile, state, ref),
+            // The panel comes out of the tile this context belongs to.
+            child: Builder(
+              key: ValueKey(tile.id),
+              builder: (context) => QuickTile(
+                icon: state.icon,
+                title: state.title,
+                subtitle: state.subtitle,
+                active: state.active,
+                enabled: state.enabled,
+                busy: state.busy,
+                onTap: () => tile.activate(ref),
+                onLongPress: switch (tile) {
+                  final ShellQuickTilePanel panel => () {
+                    ref.read(hapticsServiceProvider).heavyClick();
+                    showShadeDialog(
+                      ref,
+                      context,
+                      keyName: 'plugin-tile-panel:${tile.id}',
+                      debugLabel: 'Panel of ${tile.id}',
+                      builder: (_, handle) => PluginTilePanelSurface(
+                        panel: panel,
+                        onClose: handle.close,
+                      ),
+                    );
+                  },
+                  _ => null,
+                },
+              ),
+            ),
           ),
         );
       }
@@ -1245,13 +1418,10 @@ class _QuickSettingsTilesSection extends LiveGatedConsumerWidget {
     final visibleItems = [for (final id in resolved.visible) ?itemsById[id]];
     final hiddenItems = [for (final id in resolved.hidden) ?itemsById[id]];
 
-    final view = MediaQuery.sizeOf(context);
     return QuickSettingsTiles(
       expansionProgress: progress,
-      // The wider landscape columns get tiles taller in proportion.
-      heightFactor: view.width > view.height
-          ? ShadeReferenceGeometry.landscapeGrowth
-          : 1,
+      // The wider columns get tiles taller in proportion.
+      heightFactor: ShadeReferenceGeometry.growthOf(context),
       visibleTiles: visibleItems,
       hiddenTiles: hiddenItems,
       editing: editing,
@@ -1310,14 +1480,14 @@ class _WifiQuickTile extends LiveGatedConsumerWidget {
       onTap: networkController.toggleWireless,
       onLongPress: () => ConnectionSettingsPage.wifi.open(ref),
       onDetails: () {
-        ref
-            .read(shellPopupControllerProvider.notifier)
-            .show(
-              keyName: 'wifi-details',
-              debugLabel: 'Wi-Fi details',
-              builder: (_, handle) =>
-                  WifiDetailSurface(onClose: handle.close, quickSettings: true),
-            );
+        showShadeDialog(
+          ref,
+          context,
+          keyName: 'wifi-details',
+          debugLabel: 'Wi-Fi details',
+          builder: (_, handle) =>
+              WifiDetailSurface(onClose: handle.close, quickSettings: true),
+        );
       },
       wide: true,
     );
@@ -1368,14 +1538,13 @@ class _BluetoothQuickTile extends LiveGatedConsumerWidget {
       onTap: bluetoothController.togglePower,
       onLongPress: () => ConnectionSettingsPage.bluetooth.open(ref),
       onDetails: () {
-        ref
-            .read(shellPopupControllerProvider.notifier)
-            .show(
-              keyName: 'bluetooth-details',
-              debugLabel: 'Bluetooth details',
-              builder: (_, handle) =>
-                  BluetoothDetailSurface(onClose: handle.close),
-            );
+        showShadeDialog(
+          ref,
+          context,
+          keyName: 'bluetooth-details',
+          debugLabel: 'Bluetooth details',
+          builder: (_, handle) => BluetoothDetailSurface(onClose: handle.close),
+        );
       },
       wide: true,
     );
@@ -1422,14 +1591,45 @@ class _DndQuickTile extends LiveGatedConsumerWidget {
     );
     final l10n = context.l10n;
     return QuickTile(
-      icon: Icons.notifications_off_rounded,
-      title: l10n.quickSettingsSilent,
+      // Not a moon: night light has it.
+      icon: Icons.do_not_disturb_on_rounded,
+      title: l10n.quickSettingsDoNotDisturb,
       subtitle: loaded
-          ? (doNotDisturb ? l10n.commonOn : l10n.quickSettingsNormal)
+          ? (doNotDisturb ? l10n.commonOn : l10n.commonOff)
           : l10n.commonLoading,
       active: doNotDisturb,
       enabled: loaded,
       onTap: notificationController.toggleDoNotDisturb,
+    );
+  }
+}
+
+/// Calls and notifications vibrate and make no sound. Held, it opens Settings
+/// on the sound page.
+class _SilentQuickTile extends LiveGatedConsumerWidget {
+  const _SilentQuickTile();
+
+  @override
+  Widget buildLive(BuildContext context, WidgetRef ref) {
+    final silent = ref.watch(
+      shellSettingsProvider.select((settings) => settings.sound.silent),
+    );
+    final loaded = ref.watch(
+      shellSettingsSyncStatusProvider.select(
+        (status) => status.phase == ShellSettingsSyncPhase.ready,
+      ),
+    );
+    final l10n = context.l10n;
+    return QuickTile(
+      icon: Icons.notifications_off_rounded,
+      title: l10n.quickSettingsSilent,
+      subtitle: loaded
+          ? (silent ? l10n.commonOn : l10n.commonOff)
+          : l10n.commonLoading,
+      active: silent,
+      enabled: loaded,
+      onTap: () => ref.read(shellSettingsProvider.notifier).setSilent(!silent),
+      onLongPress: () => openDenialSettingsPage(ref, 'sound'),
     );
   }
 }
@@ -1472,6 +1672,30 @@ class _NightLightQuickTile extends LiveGatedConsumerWidget {
           .read(shellSettingsProvider.notifier)
           .setNightLight(!nightLight.enabled),
       onLongPress: () => openDenialSettingsPage(ref, 'display'),
+    );
+  }
+}
+
+/// Keeps the screen on, unlocked and the system awake until tapped again or
+/// the session locks. deniald holds it; the tile shows what deniald says. A
+/// locked session takes no hold.
+class _StayAwakeQuickTile extends LiveGatedConsumerWidget {
+  const _StayAwakeQuickTile();
+
+  @override
+  Widget buildLive(BuildContext context, WidgetRef ref) {
+    final awake = ref.watch(stayAwakeProvider);
+    final locked = ref.watch(
+      referenceShellProvider.select((state) => state.lockLayerVisible),
+    );
+    final l10n = context.l10n;
+    return QuickTile(
+      icon: awake ? Icons.coffee_rounded : Icons.coffee_outlined,
+      title: l10n.quickSettingsStayAwake,
+      subtitle: awake ? l10n.quickSettingsStayAwakeOn : l10n.commonOff,
+      active: awake,
+      enabled: !locked,
+      onTap: () => ref.read(stayAwakeProvider.notifier).toggle(),
     );
   }
 }
@@ -1632,13 +1856,13 @@ class _FlashlightQuickTile extends LiveGatedConsumerWidget {
       },
       onLongPress: () {
         ref.read(hapticsServiceProvider).heavyClick();
-        ref
-            .read(shellPopupControllerProvider.notifier)
-            .show(
-              keyName: 'flashlight-details',
-              debugLabel: 'Flashlight details',
-              builder: (_, _) => const FlashlightDetailSurface(),
-            );
+        showShadeDialog(
+          ref,
+          context,
+          keyName: 'flashlight-details',
+          debugLabel: 'Flashlight details',
+          builder: (_, _) => const FlashlightDetailSurface(),
+        );
       },
     );
   }
@@ -1755,14 +1979,14 @@ class _BrightnessRangeBar extends LiveGatedConsumerWidget {
     return LiquidRangeBar(
       onLongPress: () {
         ref.read(hapticsServiceProvider).heavyClick();
-        ref
-            .read(shellPopupControllerProvider.notifier)
-            .show(
-              keyName: 'display-details',
-              debugLabel: 'Display details',
-              builder: (_, handle) =>
-                  DisplayDetailSurface(part: part, onClose: handle.close),
-            );
+        showShadeDialog(
+          ref,
+          context,
+          keyName: 'display-details',
+          debugLabel: 'Display details',
+          builder: (_, handle) =>
+              DisplayDetailSurface(part: part, onClose: handle.close),
+        );
       },
       iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
       icon: Icons.brightness_6_rounded,
@@ -1793,6 +2017,16 @@ class _VolumeRangeBar extends LiveGatedConsumerWidget {
     );
     final controller = ref.read(quickSettingsProvider.notifier);
     return LiquidRangeBar(
+      onLongPress: () {
+        ref.read(hapticsServiceProvider).heavyClick();
+        showShadeDialog(
+          ref,
+          context,
+          keyName: 'volume-details',
+          debugLabel: 'Sound details',
+          builder: (_, handle) => VolumeDetailSurface(onClose: handle.close),
+        );
+      },
       iconScale: ShadeReferenceGeometry.tileIconScaleOf(context),
       icon: Icons.volume_up_rounded,
       value: volume,

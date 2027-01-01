@@ -1,37 +1,39 @@
-/// A detail panel behind a plugin's quick tile, opened by a long press.
+/// A detail panel behind a plugin's quick tile, which the shell draws.
 library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 
-/// A quick tile that has more than on and off. A `ShellQuickTile` that also
-/// implements this opens a panel on a long press, as Wi-Fi and Bluetooth do.
-/// A tile without it keeps a long press for nothing, as before.
+import 'dashboard.dart';
+
+/// A [ShellQuickTilePanel] whose content the host draws, for a tile that has
+/// more than on and off. The tile's class mixes it in.
 ///
-/// The host draws the panel the way it draws its own: [QuickTileDetail.title]
-/// with a switch that does what a tap on the tile does, then the rows in
-/// their sections. The panel stays open after a row is chosen and follows
-/// what [watchDetail] returns.
-abstract interface class ShellQuickTileDetail {
+/// The host draws it the way it draws Wi-Fi's and Bluetooth's:
+/// [ShellQuickTilePanel.panelTitle] with a switch that does what a tap on the
+/// tile does, then the rows in their sections. The panel stays open after a
+/// row is chosen and follows what [watchDetail] returns.
+mixin ShellQuickTileDetail implements ShellQuickTile, ShellQuickTilePanel {
   /// What the panel shows now, from the providers it watches through [ref].
   QuickTileDetail watchDetail(BuildContext context, WidgetRef ref);
 
   /// The user chose the row whose [QuickTileDetailRow.id] is [row].
   void activateDetailRow(WidgetRef ref, String row);
+
+  /// Nothing: the host draws [watchDetail] instead.
+  @override
+  Widget buildPanel(BuildContext context, {required VoidCallback close}) =>
+      const SizedBox.shrink();
 }
 
 @immutable
 final class QuickTileDetail {
   const QuickTileDetail({
-    required this.title,
     this.sections = const [],
     this.message,
     this.loading = false,
     this.settingsPageId,
   });
-
-  /// The panel's heading, usually the tile's title.
-  final String title;
 
   final List<QuickTileDetailSection> sections;
 

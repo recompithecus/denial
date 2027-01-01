@@ -15,6 +15,7 @@ class RetainedAnimatedPositioned extends ImplicitlyAnimatedWidget {
     required this.rect,
     required this.child,
     this.layoutRect,
+    this.origin,
     this.originShift,
     this.translation,
     this.globalClipRect,
@@ -28,6 +29,10 @@ class RetainedAnimatedPositioned extends ImplicitlyAnimatedWidget {
   final Rect rect;
   final Widget child;
   final Rect? layoutRect;
+
+  /// A new one replaces the rectangle shown now, and [rect] is animated to
+  /// from there.
+  final Rect? origin;
 
   /// Moves the rectangle shown now, and animates to [rect] from there.
   ///
@@ -61,8 +66,11 @@ class _RetainedAnimatedPositionedState
 
   @override
   void didUpdateWidget(covariant RetainedAnimatedPositioned oldWidget) {
+    final origin = widget.origin;
     final shift = widget.originShift;
-    if (shift != null && shift != oldWidget.originShift) {
+    if (origin != null && origin != oldWidget.origin) {
+      _rect = RectTween(begin: origin, end: origin);
+    } else if (shift != null && shift != oldWidget.originShift) {
       // Make the presentation origin the tween's current value. This also
       // starts a return animation when the authoritative destination equals
       // the pre-drag rectangle.
@@ -246,11 +254,18 @@ class _RenderRetainedTransformBox extends RenderProxyBox {
 
   Rect _visualRect;
 
+  bool get _hasEmptyVisualRect =>
+      !(_visualRect.width > 0 && _visualRect.height > 0);
+
   set visualRect(Rect value) {
     if (_visualRect == value) {
       return;
     }
+    final wasEmpty = _hasEmptyVisualRect;
     _visualRect = value;
+    if (wasEmpty != _hasEmptyVisualRect) {
+      markNeedsPaint();
+    }
     _transformChanged();
   }
 
@@ -297,6 +312,9 @@ class _RenderRetainedTransformBox extends RenderProxyBox {
   }) => (oldLayer ?? TransformLayer())..transform = _visualTransform;
 
   Matrix4 get _visualTransform {
+    if (_hasEmptyVisualRect) {
+      return Matrix4.identity();
+    }
     final scaleX = _retainedSize.width > 0
         ? _visualRect.width / _retainedSize.width
         : 1.0;
@@ -318,7 +336,7 @@ class _RenderRetainedTransformBox extends RenderProxyBox {
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
     final child = this.child;
-    if (child == null) {
+    if (child == null || _hasEmptyVisualRect) {
       return false;
     }
     return result.addWithPaintTransform(
@@ -331,7 +349,7 @@ class _RenderRetainedTransformBox extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child == null) {
+    if (child == null || _hasEmptyVisualRect) {
       return;
     }
     // The composited TransformLayer applies _visualTransform.
