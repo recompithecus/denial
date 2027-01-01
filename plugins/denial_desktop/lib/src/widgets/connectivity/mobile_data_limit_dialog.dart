@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/system_services.dart';
 
@@ -54,7 +55,12 @@ class MobileDataLimitDialog extends ConsumerWidget {
           VoidCallback onTap, {
           bool emphasized = false,
         }) => SizedBox(
-          height: grid.capsule,
+          height: QuickTile.wideHeight(
+            context,
+            least: grid.capsule,
+            subtitle: detail != null,
+            details: false,
+          ),
           child: QuickTile(
             wide: true,
             isAction: true,
@@ -122,10 +128,10 @@ class MobileDataLimitDialog extends ConsumerWidget {
         Row(
           spacing: 8,
           children: [
-            Icon(
+            ShellIcon(
               Icons.signal_cellular_off_rounded,
               size: 26,
-              color: context.shellTheme.accent,
+              color: context.shellTheme.tint,
             ),
             Expanded(
               child: Semantics(

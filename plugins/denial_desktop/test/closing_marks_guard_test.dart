@@ -29,6 +29,10 @@ const _left = <String, (int, String)>{
   'lib/src/widgets/lock/lock_screen_editor.dart': (2, 'Cancel'),
   'lib/src/widgets/phone_trigger_points_layer.dart': (1, 'Cancel'),
   'lib/src/widgets/connectivity/connection_prompt.dart': (1, 'decline'),
+  'lib/src/widgets/connectivity/mobile_data_limit_dialog.dart': (
+    1,
+    'Leave off',
+  ),
   'lib/src/widgets/connectivity/bluetooth_detail_controls.dart': (
     1,
     'inline error',

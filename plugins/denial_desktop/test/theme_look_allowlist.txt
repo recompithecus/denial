@@ -125,6 +125,7 @@ lib/src/widgets/shade/liquid_range_bar_painter.dart colour 1
 lib/src/widgets/shade/notification_shade_list.dart curve 1
 lib/src/widgets/shade/quick_settings_media_tile.dart colour 11
 lib/src/widgets/shade/quick_settings_media_tile.dart shadow 2
+lib/src/widgets/shade/quick_tile_meter.dart colour 2
 lib/src/widgets/shade/recording_pill.dart colour 1
 lib/src/widgets/shade/recording_pill.dart curve 2
 lib/src/widgets/shade/recording_pill.dart fixed 1
