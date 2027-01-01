@@ -19,6 +19,7 @@ Future<void> _show(
   required List<ShellOskKeyIntent> sent,
   bool shortcuts = false,
   VoidCallback? onSettings,
+  ValueChanged<bool>? onShift,
 }) async {
   tester.view.physicalSize = _asama * _ratio;
   tester.view.devicePixelRatio = _ratio;
@@ -41,6 +42,7 @@ Future<void> _show(
                 ReferenceShellMetrics.oskHandleHeight,
             child: ShellOskPanel(
               onKey: sent.add,
+              onShiftChanged: onShift,
               predictions: const Stream.empty(),
               inputMethodPanels: const Stream.empty(),
               shortcuts: shortcuts,
@@ -78,6 +80,22 @@ void main() {
     expect(mic.left, 0);
     expect(mic.width, 56);
     expect(mic.bottom, lessThan(tester.getRect(find.text('q')).top));
+  });
+
+  testWidgets('a phrase lets go of a Shift held for the arrows', (tester) async {
+    final speech = FakeSpeech();
+    final sent = <ShellOskKeyIntent>[];
+    final shift = <bool>[];
+    await _show(tester, speech: speech, sent: sent, onShift: shift.add);
+    await tester.tap(_button('Dictation'));
+    await tester.pumpAndSettle();
+    await tester.tap(_button('Shift'));
+    await tester.pumpAndSettle();
+    expect(shift, [true]);
+    speech.send(const SpeechFinal(1, 0, 'hello'));
+    await tester.pumpAndSettle();
+    expect(sent.single.text, 'hello');
+    expect(shift, [true, false]);
   });
 
   testWidgets('dictation shows the words heard, then types the phrase', (

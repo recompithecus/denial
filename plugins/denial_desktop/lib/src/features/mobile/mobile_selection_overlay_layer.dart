@@ -19,6 +19,7 @@ import '../../state/osk_shape.dart';
 import '../../state/osk_strip_halves.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
+import '../../state/status_bar_height.dart';
 import '../../widgets/lock/lock_screen_layer.dart'
     show userVerificationVisibleProvider;
 import '../../widgets/shade/shade_progress.dart' show shadeProgressProvider;
@@ -413,8 +414,7 @@ class _MobileSelectionOverlayLayerState
     final haptics = ref.read(hapticsServiceProvider);
     final l10n = context.l10n;
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    final topSafe =
-        viewPadding.top + ReferenceShellMetrics.statusBarHeight + 10;
+    final topSafe = viewPadding.top + statusBarHeightOf(context, ref) + 10;
 
     return Positioned.fill(
       child: LayoutBuilder(

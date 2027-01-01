@@ -170,6 +170,39 @@ void main() {
     expect(sent.last.alt, isTrue);
   });
 
+  testWidgets('a held arrow repeats, but acts once with a Shift for one key', (
+    tester,
+  ) async {
+    final sent = <ShellOskKeyIntent>[];
+    await _show(tester, sent: sent);
+    Future<void> hold() async {
+      final finger = await tester.startGesture(
+        tester.getCenter(_rowKey('Left')),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var step = 0; step < 20; step++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+    }
+
+    await hold();
+    expect(sent.length, greaterThan(3));
+    sent.clear();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.button == true &&
+            widget.properties.label == 'Shift',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await hold();
+    expect([for (final intent in sent) intent.key], ['Left']);
+  });
+
   testWidgets('the row scrolls to the last keys', (tester) async {
     final sent = <ShellOskKeyIntent>[];
     await _show(tester, sent: sent);
