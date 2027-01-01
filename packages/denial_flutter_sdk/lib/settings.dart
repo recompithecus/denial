@@ -89,6 +89,7 @@ export 'src/settings/shell_settings.dart'
         ShellMobileDataSettings,
         ShellNightLightSchedule,
         ShellNightLightSettings,
+        ShellOskLandscapeStrip,
         ShellOskSettings,
         ShellOverlaySettings,
         ShellOverlaySurface,

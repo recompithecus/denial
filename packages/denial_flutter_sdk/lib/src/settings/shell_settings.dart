@@ -1932,6 +1932,16 @@ class ShellSoundSettings {
   );
 }
 
+/// Where a split keyboard's suggestions stand.
+enum ShellOskLandscapeStrip {
+  /// Between the halves, over the shortcut keys.
+  between,
+
+  /// Along the keyboard's top edge, each word over a half, under a thumb;
+  /// the keyboard grows by the strip.
+  halves,
+}
+
 @immutable
 class ShellOskSettings {
   const ShellOskSettings({
@@ -1942,6 +1952,7 @@ class ShellOskSettings {
     this.activePredictionLanguage,
     this.resizeApps = false,
     this.split = true,
+    this.landscapeStrip = ShellOskLandscapeStrip.between,
     this.height = 1.0,
   });
 
@@ -1958,6 +1969,9 @@ class ShellOskSettings {
   /// A keyboard on a view wide enough for it parts in two halves, one under
   /// each thumb. Off, it stays one board across the view.
   final bool split;
+
+  /// Where the split keyboard's suggestions stand.
+  final ShellOskLandscapeStrip landscapeStrip;
 
   /// The height of the keys against the tuned one.
   final double height;
@@ -2013,6 +2027,7 @@ class ShellOskSettings {
     bool clearActivePredictionLanguage = false,
     bool? resizeApps,
     bool? split,
+    ShellOskLandscapeStrip? landscapeStrip,
     double? height,
   }) {
     return ShellOskSettings(
@@ -2025,6 +2040,7 @@ class ShellOskSettings {
           : activePredictionLanguage ?? this.activePredictionLanguage,
       resizeApps: resizeApps ?? this.resizeApps,
       split: split ?? this.split,
+      landscapeStrip: landscapeStrip ?? this.landscapeStrip,
       height: height ?? this.height,
     );
   }
@@ -2037,6 +2053,7 @@ class ShellOskSettings {
     'activePredictionLanguage': activePredictionLanguage,
     'resizeApps': resizeApps,
     'split': split,
+    'landscapeStrip': landscapeStrip.name,
     'height': height,
   };
 
@@ -2084,6 +2101,11 @@ class ShellOskSettings {
           ? json['resizeApps'] as bool
           : defaults.resizeApps,
       split: json['split'] is bool ? json['split'] as bool : defaults.split,
+      landscapeStrip: _enumValue(
+        ShellOskLandscapeStrip.values,
+        json['landscapeStrip'],
+        defaults.landscapeStrip,
+      ),
       height: _number(
         json['height'],
         defaults.height,
@@ -2103,6 +2125,7 @@ class ShellOskSettings {
         other.activePredictionLanguage == activePredictionLanguage &&
         other.resizeApps == resizeApps &&
         other.split == split &&
+        other.landscapeStrip == landscapeStrip &&
         other.height == height;
   }
 
@@ -2115,6 +2138,7 @@ class ShellOskSettings {
     activePredictionLanguage,
     resizeApps,
     split,
+    landscapeStrip,
     height,
   );
 }

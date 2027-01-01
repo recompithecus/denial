@@ -132,6 +132,11 @@ class ReferenceShellMetrics {
   /// the app.
   static const double oskSplitKeysMaxHeight = 250.0;
 
+  /// Layout C (`osk.landscapeStrip: "halves"`): the split keyboard's
+  /// suggestions run along its top edge, this tall, and the keyboard grows
+  /// by it; its keys keep their size.
+  static const double oskHalvesStripHeight = 40.0;
+
   /// The keyboard is at least this share of the view's shorter side tall.
   /// The caps above are a phone's: a tablet's keys grow with its screen,
   /// the same in both orientations.
@@ -149,10 +154,13 @@ class ReferenceShellMetrics {
 
   /// [shortcuts]: a portrait keyboard shows its row of shortcut keys. Only the
   /// keys follow the [shape]'s height; handle, strip and shortcut row stay.
+  /// [stripOverHalves]: a split keyboard has its suggestions along its top
+  /// edge, over the halves (layout C).
   static double edgePanelHeight(
     Size viewSize, {
     required bool shortcuts,
     required OskShape shape,
+    bool stripOverHalves = false,
   }) {
     if (viewSize.height <= 0.0) {
       return 0.0;
@@ -168,7 +176,8 @@ class ReferenceShellMetrics {
     if (oskSplit(viewSize, split: shape.split)) {
       body =
           math.min(keys + oskSuggestionStripHeight, oskSplitKeysMaxHeight) *
-          shape.height;
+              shape.height +
+          (stripOverHalves ? oskHalvesStripHeight : 0.0);
     } else {
       final row = shortcuts && !landscape ? oskShortcutRowExtent : 0.0;
       body = keys * shape.height + row + oskSuggestionStripHeight;
@@ -187,9 +196,15 @@ class ReferenceShellMetrics {
     double progress, {
     required bool shortcuts,
     required OskShape shape,
+    bool stripOverHalves = false,
   }) {
     final height =
-        edgePanelHeight(viewSize, shortcuts: shortcuts, shape: shape) *
+        edgePanelHeight(
+          viewSize,
+          shortcuts: shortcuts,
+          shape: shape,
+          stripOverHalves: stripOverHalves,
+        ) *
         progress.clamp(0.0, 1.0);
     return Rect.fromLTWH(0, viewSize.height - height, viewSize.width, height);
   }
@@ -198,12 +213,14 @@ class ReferenceShellMetrics {
     Size viewSize, {
     required bool shortcuts,
     required OskShape shape,
+    bool stripOverHalves = false,
   }) {
     final width = edgePanelScrollStripWidth.clamp(0.0, viewSize.width);
     final panelHeight = edgePanelHeight(
       viewSize,
       shortcuts: shortcuts,
       shape: shape,
+      stripOverHalves: stripOverHalves,
     );
     return Rect.fromLTWH(
       viewSize.width - width,
@@ -219,6 +236,7 @@ class ReferenceShellMetrics {
     required bool scrollStripVisible,
     required bool shortcuts,
     required OskShape shape,
+    bool stripOverHalves = false,
     double bar = 0,
   }) {
     final panel = edgePanelRect(
@@ -226,6 +244,7 @@ class ReferenceShellMetrics {
       progress,
       shortcuts: shortcuts,
       shape: shape,
+      stripOverHalves: stripOverHalves,
     );
     return <Rect>[
       // The opening swipe belongs to the keyboard too: keep the current
@@ -237,7 +256,12 @@ class ReferenceShellMetrics {
         ).intersect(Offset.zero & viewSize),
       if (panel.height > 0.0) panel,
       if (scrollStripVisible)
-        edgePanelScrollStripRect(viewSize, shortcuts: shortcuts, shape: shape),
+        edgePanelScrollStripRect(
+          viewSize,
+          shortcuts: shortcuts,
+          shape: shape,
+          stripOverHalves: stripOverHalves,
+        ),
     ];
   }
 
@@ -283,6 +307,7 @@ class ReferenceShellMetrics {
     Size viewSize,
     Size surface,
     double keyboardProgress, {
+    bool stripOverHalves = false,
     required double statusBar,
     required bool shortcuts,
     required OskShape shape,
@@ -290,6 +315,7 @@ class ReferenceShellMetrics {
     final bottom = edgePanelRect(
       viewSize,
       keyboardProgress,
+      stripOverHalves: stripOverHalves,
       shortcuts: shortcuts,
       shape: shape,
     ).top;
