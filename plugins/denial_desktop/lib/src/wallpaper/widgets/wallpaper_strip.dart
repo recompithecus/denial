@@ -1,3 +1,4 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:denial_flutter_sdk/localization.dart';
@@ -103,7 +104,7 @@ class WallpaperTilePlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: context.shellColors.surfaceContainerHigh,
-      child: Icon(icon, color: context.shellColors.textTertiary),
+      child: ShellIcon(icon, color: context.shellColors.textTertiary),
     );
   }
 }
@@ -122,7 +123,7 @@ class WallpaperDownloadOverlay extends StatelessWidget {
           dimension: 42,
           child: CircularProgressIndicator(
             value: progress > 0.0 ? progress : null,
-            color: ShellTheme.of(context).accentPalette.primary,
+            color: context.shellTheme.tint,
             backgroundColor: context.shellColors.surfaceContainerHighest,
             strokeWidth: 4,
           ),

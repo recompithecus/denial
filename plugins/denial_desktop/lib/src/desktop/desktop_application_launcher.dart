@@ -1,3 +1,5 @@
+import 'package:denial_flutter_sdk/shell_icons.dart';
+
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/launcher.dart';
 import 'package:denial_flutter_sdk/localization.dart';
@@ -145,10 +147,10 @@ class _DesktopApplicationLauncherHostState
         child: AppIconSlot(
           path: null,
           symbol: app.icon,
-          original: Icon(
+          original: ShellIcon(
             app.icon,
             size: 46,
-            color: context.shellTheme.accentPalette.primary,
+            color: context.shellTheme.tint,
           ),
         ),
       );

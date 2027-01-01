@@ -236,7 +236,6 @@ class _DesktopWorkspaceOverviewDeckState
   }) {
     final theme = context.shellTheme;
     final colors = context.shellColors;
-    final accent = theme.accent;
     final radius =
         theme.windowRadius * card.scale +
         DesktopWorkspaceOverviewLayout.cardInset;
@@ -271,9 +270,11 @@ class _DesktopWorkspaceOverviewDeckState
                       child: Text(
                         '${card.workspaceId}',
                         style: theme.text.systemBarCaption.copyWith(
-                          color: active ? accent : colors.textSecondary,
+                          color: active
+                              ? theme.chosenInk
+                              : colors.textSecondary,
                           fontWeight: active
-                              ? FontWeight.w700
+                              ? context.nameWeight(FontWeight.w700)
                               : FontWeight.w500,
                           decoration: TextDecoration.none,
                         ),
@@ -653,7 +654,6 @@ class _DropSlotState extends State<_DropSlot> {
     if (rect == null) {
       return const SizedBox.shrink();
     }
-    final accent = context.shellTheme.accent;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return _ArrangedRect(
       key: ValueKey<int>(_generation),
@@ -673,10 +673,14 @@ class _DropSlotState extends State<_DropSlot> {
             curve: Motion.standard,
             builder: (context, opacity, _) => DecoratedBox(
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.16 * opacity),
+                color: context.shellTheme.focusLine.withValues(
+                  alpha: 0.16 * opacity,
+                ),
                 borderRadius: BorderRadius.circular(widget.radius),
                 border: Border.all(
-                  color: accent.withValues(alpha: 0.72 * opacity),
+                  color: context.shellTheme.focusLine.withValues(
+                    alpha: 0.72 * opacity,
+                  ),
                   width: 2.0,
                 ),
               ),
@@ -731,10 +735,11 @@ class _WorkspaceOverviewCardSurfaceState
     final viewportRect = widget.viewportRect;
     final opacity = widget.opacity;
     final decoration = BoxDecoration(
-      color: colors.surfaceContainer.withValues(alpha: _hovered ? 0.56 : 0.38),
+      color: theme.veiled(colors.surfaceContainer, _hovered ? 0.56 : 0.38),
       borderRadius: BorderRadius.circular(widget.radius),
-      border: Border.all(
-        color: widget.active ? theme.accent : colors.hairline,
+      border: theme.flowBorder(
+        focused: widget.active,
+        own: colors.hairline,
         width: widget.active ? 2.0 : 1.0,
       ),
     );
@@ -775,7 +780,7 @@ class _WorkspaceOverviewCardSurfaceState
                         borderRadius: BorderRadius.circular(
                           widget.viewportRadius,
                         ),
-                        border: Border.all(color: colors.hairlineSoft),
+                        border: context.shellTheme.flowBorder(),
                       ),
                     ),
                   ),

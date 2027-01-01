@@ -5,9 +5,6 @@ part of 'lock_screen_layer.dart';
 double _keyFill(double alpha) => math.min(alpha, 0.25);
 double _pressedFill(double alpha) => math.min(alpha, 0.5);
 
-/// A press fades within this, so its fill never stays under a label.
-const Duration _longestRelease = Duration(seconds: 1);
-
 /// Responds on touch-down, like a dial pad: the highlight appears at once and
 /// fades after release. Only the key's own layer repaints.
 class _PinKeyPress extends StatefulWidget {
@@ -41,11 +38,7 @@ class _PinKeyPressState extends State<_PinKeyPress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _press.duration = Motion.scaled(
-      context.shellTokens.lock.keyRelease < _longestRelease
-          ? context.shellTokens.lock.keyRelease
-          : _longestRelease,
-    );
+    _press.duration = Motion.scaled(context.shellTokens.lock.shownKeyRelease);
   }
 
   @override
@@ -119,9 +112,32 @@ class _PinDigitKey extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = context.shellTokens.lock;
     final foreground = _PinInk.of(context);
+    final theme = context.shellTheme;
+    final rest = glass
+        ? foreground.withValues(alpha: 0)
+        : _PinInk.fill(
+            context,
+            _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
+          );
+    final pressed = _PinInk.fill(
+      context,
+      _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
+    );
+    final surface = _PinInk.surfaceOf(context);
+    final grounds = [
+      Color.alphaBlend(rest, surface),
+      if (enabled) Color.alphaBlend(pressed, surface),
+    ];
+    // A key that takes no digit now is fainter than one may be that does.
+    final least = enabled ? 3.0 : 1.8;
     final ink = enabled
         ? foreground
-        : foreground.withValues(alpha: math.max(look.keyDisabledInk, 0.25));
+        : theme.fadedInk(
+            foreground,
+            math.max(look.keyDisabledInk, 0.25),
+            grounds,
+            least: least,
+          );
     final digitShare = look.digitShare.clamp(0.3, 0.9).toDouble();
     return _PinKeyPress(
       size: size,
@@ -129,17 +145,7 @@ class _PinDigitKey extends StatelessWidget {
       label: '$digit',
       onPressed: onPressed,
       builder: (context, press) => CustomPaint(
-        painter: _PinKeyFillPainter(
-          press: press,
-          rest: foreground.withValues(
-            alpha: glass
-                ? 0
-                : _keyFill(enabled ? look.keyRest : look.keyRestDisabled),
-          ),
-          pressed: foreground.withValues(
-            alpha: _pressedFill(glass ? look.keyPressedGlass : look.keyPressed),
-          ),
-        ),
+        painter: _PinKeyFillPainter(press: press, rest: rest, pressed: pressed),
         // Its label stays inside the key, the digit the larger part of it.
         child: Center(
           child: FittedBox(
@@ -164,8 +170,11 @@ class _PinDigitKey extends StatelessWidget {
                       : Text(
                           letters,
                           style: ShellText.base.copyWith(
-                            color: ink.withValues(
-                              alpha: ink.a * look.lettersInk,
+                            color: theme.fadedInk(
+                              ink,
+                              look.lettersInk,
+                              grounds,
+                              least: least,
                             ),
                             fontSize: size * math.min(look.lettersShare, 0.25),
                             height: 1.25,
@@ -213,10 +222,10 @@ class _PinIconKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
+          pressed: _PinInk.fill(context, _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
-          child: Icon(
+          child: ShellBuiltInIcon(
             icon,
             size: size * look.keyGlyphShare.clamp(0.25, 0.8),
             color: ink,
@@ -251,7 +260,7 @@ class _PinTextKey extends StatelessWidget {
         painter: _PinKeyFillPainter(
           press: press,
           rest: ink.withValues(alpha: 0),
-          pressed: ink.withValues(alpha: _pressedFill(look.plainKeyPressed)),
+          pressed: _PinInk.fill(context, _pressedFill(look.plainKeyPressed)),
         ),
         child: Center(
           child: Text(

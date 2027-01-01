@@ -203,7 +203,7 @@ class _DesktopOverviewPreviewInteractionState
                   IgnorePointer(
                     child: _OverviewSelectionRing(
                       selected: widget.selected,
-                      color: context.shellTheme.accent,
+                      color: context.shellTheme.focusLine,
                       width:
                           _selectionRingWidth /
                           widget.previewScale.clamp(0.05, 4.0),

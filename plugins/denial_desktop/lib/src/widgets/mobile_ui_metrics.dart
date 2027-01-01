@@ -1,6 +1,5 @@
 import 'package:denial_flutter_sdk/glass_configuration.dart'
     show ShellTransparencyMode;
-import 'package:denial_flutter_sdk/shell_color_scheme.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
 import 'package:flutter/widgets.dart';
@@ -30,7 +29,7 @@ final class MobileUiMetrics {
         theme.effectivePanelOpacity < 1.0;
     return blurred
         ? ShellMediaColors.darkness.withValues(alpha: sheetDarkness)
-        : ShellColorScheme.dark.panelBackground.withValues(alpha: 1);
+        : theme.tokens.colors.dark.panelBackground.withValues(alpha: 1);
   }
 
   const MobileUiMetrics._(this._visualScale);

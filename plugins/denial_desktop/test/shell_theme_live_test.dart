@@ -8,7 +8,9 @@ import 'package:denial_desktop/src/core/shell_themes.dart';
 import 'package:denial_flutter_sdk/environment.dart';
 import 'package:denial_flutter_sdk/settings.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
+import 'package:denial_flutter_sdk/motion.dart';
 import 'package:denial_flutter_sdk/tokens.dart';
+import 'package:denial_flutter_sdk/wallpaper.dart' show shellAccentProvider;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +32,11 @@ class _Themed extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AnimatedShellTheme(
-    data: ShellThemeData(tokens: watchShellDesignTokens(ref)),
+    data: ShellThemeData(
+      tokens: watchShellDesignTokens(ref),
+      colors: watchShellDesignTokens(ref).colors.dark,
+      accent: ref.watch(shellAccentProvider).color,
+    ),
     duration: Duration.zero,
     child: const _Panel(),
   );
@@ -41,10 +47,14 @@ class _Panel extends StatelessWidget {
   const _Panel();
 
   static final List<double> drawn = [];
+  static late ShellThemeData theme;
+  static late BuildContext context;
 
   @override
   Widget build(BuildContext context) {
-    drawn.add(context.shellTheme.panelRadius);
+    theme = context.shellTheme;
+    _Panel.context = context;
+    drawn.add(theme.panelRadius);
     return const SizedBox();
   }
 }
@@ -134,6 +144,131 @@ void main() {
     }
   }
 
+  testWidgets('every part of the look changes with the file', (tester) async {
+    addTearDown(() => Motion.useCurves(ShellCurveScale.denial));
+    final settings = await mount(tester);
+    void look(
+      Map<String, Object?> shell, {
+      Map<String, Object?>? suggests,
+      String? surfaces,
+    }) {
+      final target = file('look')..parent.createSync(recursive: true);
+      File('${target.path}.tmp')
+        ..writeAsStringSync(
+          jsonEncode({
+            'format': 1,
+            'id': 'look',
+            'surfaces': ?surfaces,
+            'suggests': ?suggests,
+            'shell': shell,
+          }),
+        )
+        ..renameSync(target.path);
+    }
+
+    Future<void> until(String what, bool Function() seen) async {
+      for (var tries = 0; tries < 500; tries++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        if (seen()) return;
+      }
+      fail('never seen: $what');
+    }
+
+    const denial = ShellThemeData();
+    look({});
+    settings.pick('look');
+    await settle(tester);
+    ShellThemeData theme() => _Panel.theme;
+    expect(theme().colors, denial.colors);
+
+    look({
+      'colors': {
+        'light': <String, Object?>{},
+        'dark': {'panelBackground': '#201018'},
+      },
+    });
+    await until(
+      'colors',
+      () => theme().colors.panelBackground == const Color(0xff201018),
+    );
+    look({}, surfaces: 'opaque');
+    await until('surfaces', () => theme().effectivePanelOpacity == 1);
+    expect(theme().colors, denial.colors);
+    look({}, surfaces: 'glass');
+    await until('glass', () => theme().windowGlassShading != null);
+    look({
+      'elevation': {
+        'hairline': {'width': 3, 'alpha': 1},
+        'shadow': {'blur': 34, 'alpha': 0.42},
+      },
+    });
+    await until(
+      'elevation',
+      () => (_Panel.context.floatingBorder as Border?)?.top.width == 3,
+    );
+    expect(_Panel.context.floatingShadow().single.blurRadius, 34);
+    look({
+      'states': {
+        'highlightInset': {'touch': 7, 'pointer': 3},
+      },
+    });
+    await until(
+      'highlightInset',
+      () => theme().highlightInset(ShellDensity.touch) == 7,
+    );
+    expect(_Panel.context.floatingShadow(), isEmpty);
+    look({
+      'motion': {
+        'curves': {
+          'standard': [0.9, 0, 1, 0.1],
+        },
+      },
+    });
+    await until('curves', () => Motion.standard.transform(0.5) < 0.2);
+
+    // The accent is the user's until the user takes the theme's.
+    look({}, suggests: {'accent': '#a9bfd8'});
+    await until('curves gone', () => Motion.standard.transform(0.5) > 0.8);
+    await settle(tester);
+    final own = const ShellSettings().appearance.customAccentColor;
+    expect(theme().accentSeed, own);
+    settings.use((now) => now.copyWith(accentSource: ShellAccentSource.theme));
+    await until(
+      'suggested accent',
+      () => theme().accentSeed == const Color(0xffa9bfd8),
+    );
+    look({}, suggests: {'accent': '#a9c8a2'});
+    await until(
+      'another accent',
+      () => theme().accentSeed == const Color(0xffa9c8a2),
+    );
+    look({});
+    await until('no suggestion', () => theme().accentSeed == own);
+
+    // As a package, with its font.
+    final package = Directory('${data.path}/denial/themes/look/fonts')
+      ..createSync(recursive: true);
+    File(
+      '../../packages/denial_flutter_sdk/assets/fonts/JetBrainsMono-Regular.ttf',
+    ).copySync('${package.path}/mono.ttf');
+    File('${package.parent.path}/theme.json').writeAsStringSync(
+      jsonEncode({
+        'format': 1,
+        'id': 'look',
+        'shell': {'fontFamily': 'JetBrains Mono'},
+      }),
+    );
+    await until(
+      'the package and its font',
+      () => theme().effectiveFontFamily.startsWith('theme-font-'),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
   testWidgets('the shell follows the setting and the file', (tester) async {
     final print = debugPrint;
     debugPrint = (message, {wrapWidth}) => log.add(message ?? '');
@@ -159,7 +294,14 @@ void main() {
     write('quiet', 13);
     await becomes(tester, 13);
     write('quiet', -1);
-    await settle(tester);
+    // Until it has been read, however long the file system takes.
+    for (var tries = 0; tries < 500 && log.isEmpty; tries++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(log, hasLength(1));
     expect(_Panel.drawn.last, 13);
     write('quiet', 14);
     await becomes(tester, 14);
@@ -187,7 +329,9 @@ void main() {
     expect(log, hasLength(1));
     expect(log.single, contains('refused'));
     settings.pick('nobody');
-    await settle(tester);
+    for (var tries = 0; tries < 25 && log.length < 2; tries++) {
+      await settle(tester);
+    }
     expect(_Panel.drawn.last, ShellRadii.panel);
     expect(log, hasLength(2));
     expect(log.last, contains('"nobody"'));

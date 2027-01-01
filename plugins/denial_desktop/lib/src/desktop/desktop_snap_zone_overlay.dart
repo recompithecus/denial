@@ -196,7 +196,7 @@ class _DesktopSnapZoneOverlayState extends ConsumerState<DesktopSnapZoneOverlay>
               rectForFrame: _currentRect,
               visibility: _visibility,
               entering: () => _entering,
-              accent: theme.accent,
+              accent: theme.focusLine,
               surface: colors.surfaceContainer,
               windowRadius: theme.windowRadius,
               shellScale: () => _shellScale,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:denial_flutter_sdk/applications.dart';
 import 'package:denial_flutter_sdk/localization.dart';
+import 'package:denial_flutter_sdk/shell_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -118,7 +119,8 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-/// Uninstall asks for a second click, in red.
+/// Uninstall asks for a second click, in red, and in no font of a theme
+/// package.
 class _UninstallRow extends StatefulWidget {
   const _UninstallRow({super.key, required this.onUninstall});
 
@@ -132,13 +134,15 @@ class _UninstallRowState extends State<_UninstallRow> {
   bool _armed = false;
 
   @override
-  Widget build(BuildContext context) => _MenuRow(
-    (l10n) =>
-        _armed ? l10n.homeAppMenuClickToUninstall : l10n.homeAppMenuUninstall,
-    destructive: _armed,
-    closes: _armed,
-    onPressed: _armed
-        ? widget.onUninstall
-        : (_) => setState(() => _armed = true),
+  Widget build(BuildContext context) => ShellTrustedControls(
+    child: _MenuRow(
+      (l10n) =>
+          _armed ? l10n.homeAppMenuClickToUninstall : l10n.homeAppMenuUninstall,
+      destructive: _armed,
+      closes: _armed,
+      onPressed: _armed
+          ? widget.onUninstall
+          : (_) => setState(() => _armed = true),
+    ),
   );
 }

@@ -293,7 +293,7 @@ class LiquidPill extends StatelessWidget {
         painter: _LiquidPillPainter(
           liquid,
           body: body ?? context.shellColors.gesturePill,
-          accent: theme.accent,
+          accent: theme.tint,
         ),
       ),
     );

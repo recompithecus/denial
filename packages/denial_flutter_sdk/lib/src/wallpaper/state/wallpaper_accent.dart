@@ -13,6 +13,7 @@ import '../../launcher/launcher_providers.dart';
 import '../../launcher/runtime_paths.dart';
 import '../../models/display_layout.dart';
 import '../../settings/settings_controller.dart';
+import '../../state/shell_theme_file.dart';
 import '../../settings/shell_settings.dart';
 import '../../state/display_layout.dart';
 import '../../state/notifier_lifecycle.dart';
@@ -83,6 +84,12 @@ final shellAccentProvider = Provider<WallpaperAccent>((ref) {
   );
   if (appearance.accentSource == ShellAccentSource.custom) {
     return WallpaperAccent(appearance.customAccentColor);
+  }
+  if (appearance.accentSource == ShellAccentSource.theme) {
+    return WallpaperAccent(
+      ref.watch(shellThemeFileProvider.select((theme) => theme.accent)) ??
+          appearance.customAccentColor,
+    );
   }
   final accent = ref.watch(wallpaperAccentProvider);
   final picked = appearance.wallpaperAccentColor;

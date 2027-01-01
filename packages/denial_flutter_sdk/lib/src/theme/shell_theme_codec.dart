@@ -2,7 +2,13 @@ import 'package:flutter/widgets.dart';
 
 import 'shell_accent_rule.dart';
 import 'shell_closing_tokens.dart';
+import 'shell_color_scheme.dart';
+import 'shell_color_tokens.dart';
+import 'shell_component_tokens.dart';
+import 'shell_curve_scale.dart';
+import 'shell_density.dart';
 import 'shell_design_tokens.dart';
+import 'shell_elevation_tokens.dart';
 import 'shell_home_tokens.dart';
 import 'shell_lock_tokens.dart';
 import 'shell_motion_scale.dart';
@@ -15,6 +21,7 @@ import 'shell_state_style.dart';
 import 'shell_theme_fields.dart';
 import 'shell_type_scale.dart';
 
+part 'shell_theme_codec_colors.dart';
 part 'shell_theme_codec_home.dart';
 part 'shell_theme_codec_lock.dart';
 part 'shell_theme_codec_values.dart';
@@ -24,17 +31,24 @@ part 'shell_theme_codec_values.dart';
 /// Every function here lists one token class's fields, by their own names.
 /// A field added to a token class is added here too; the test
 /// shell_theme_codec_test.dart fails until it is.
+///
+/// [surfaces] is not the section's: the theme file has one for the shell and
+/// the apps.
 ShellDesignTokens shellDesignTokens(
   ShellThemeFields f,
   ShellDesignTokens d, {
   required String id,
+  required ShellSurfaces? surfaces,
 }) => ShellDesignTokens(
   id: id,
   fontFamily: f.field('fontFamily', d.fontFamily, As.family),
+  colors: f.object('colors', d.colors, _colorTokens),
   type: f.object('type', d.type, _typeScale),
   space: f.object('space', d.space, _spaceScale),
   radii: f.object('radii', d.radii, _radiusScale),
+  surfaces: surfaces,
   states: f.object('states', d.states, _stateStyle),
+  elevation: f.object('elevation', d.elevation, _elevationTokens),
   motion: f.object('motion', d.motion, _motionScale),
   shade: f.object('shade', d.shade, _shadeTokens),
   accent: f.object('accent', d.accent, _accentRule),
@@ -47,6 +61,7 @@ ShellDesignTokens shellDesignTokens(
     _notificationTokens,
   ),
   recents: f.object('recents', d.recents, _recentsTokens),
+  components: f.object('components', d.components, _componentTokens),
 );
 
 ShellTypeScale _typeScale(ShellThemeFields f, ShellTypeScale d) =>
@@ -108,6 +123,7 @@ ShellMotionScale _motionScale(ShellThemeFields f, ShellMotionScale d) {
     quick: f.field('quick', tuned.quick, As.duration),
     settle: f.field('settle', tuned.settle, As.duration),
     structural: f.field('structural', tuned.structural, As.duration),
+    curves: f.object('curves', d.curves, _curveScale),
     spring: f.object('spring', d.spring, _spring),
     liquid: f.field('liquid', d.liquid, As.flag),
   );
@@ -134,6 +150,11 @@ ShellStateStyle _stateStyle(ShellThemeFields f, ShellStateStyle d) =>
       opaqueTiers: f.field('opaqueTiers', d.opaqueTiers, As.flag),
       inFlowOutlines: f.field('inFlowOutlines', d.inFlowOutlines, As.flag),
       highlightShare: f.field('highlightShare', d.highlightShare, As.share),
+      highlightInset: f.field(
+        'highlightInset',
+        d.highlightInset,
+        const Optional(ByInput(As.length)),
+      ),
       accentFills: f.field('accentFills', d.accentFills, As.flag),
       pressTier: f.field('pressTier', d.pressTier, As.flag),
       stateEchoes: f.field('stateEchoes', d.stateEchoes, As.flag),

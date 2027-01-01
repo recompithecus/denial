@@ -28,16 +28,21 @@ class OskBalloonShape {
   );
 }
 
-/// The balloon over [key], in a panel [panelWidth] wide. A key's own
+/// The balloon over [key], in a panel [panelWidth] wide, whose letters are
+/// [letterSize] where a key has the room. A key's own
 /// character gets a head a little wider than the key; [choices] gives
 /// the cells of the accents a long press offered, where the panel picks
 /// them.
 OskBalloonShape oskBalloonShape(
   Rect key, {
   required double panelWidth,
+  required double letterSize,
   ({double left, double width})? choices,
 }) {
-  final glyph = (OskLook.letterFor(key.size) * 1.55).clamp(26.0, 42.0);
+  final glyph = (OskLook.letterFor(key.size, letterSize) * 1.55).clamp(
+    26.0,
+    42.0,
+  );
   final headHeight = glyph * 1.3;
   final top = key.top - 4 - headHeight;
   if (choices != null) {
@@ -120,17 +125,20 @@ Path oskBalloonPath(Rect key, Rect head, double rk, double rh) {
 }
 
 /// Paints the balloon of [shape], moved by [origin], in [color] over a
-/// soft shadow.
+/// soft shadow. Its foot has the key's corners, [radius], and its head
+/// rounder ones, as far as their sizes allow.
 class OskBalloonPainter extends CustomPainter {
   const OskBalloonPainter({
     required this.shape,
     required this.origin,
     required this.color,
+    required this.radius,
   });
 
   final OskBalloonShape shape;
   final Offset origin;
   final Color color;
+  final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -139,8 +147,8 @@ class OskBalloonPainter extends CustomPainter {
     final path = oskBalloonPath(
       key,
       head,
-      math.min(OskLook.radius, key.height / 4),
-      math.min(OskLook.radius * 1.7, head.height / 3),
+      math.min(radius, math.min(key.height / 4, key.width / 2)),
+      math.min(radius * 1.7, head.height / 3),
     );
     canvas.drawPath(
       path.shift(const Offset(0, 2)),
@@ -156,7 +164,8 @@ class OskBalloonPainter extends CustomPainter {
       oldDelegate.shape.key != shape.key ||
       oldDelegate.shape.head != shape.head ||
       oldDelegate.origin != origin ||
-      oldDelegate.color != color;
+      oldDelegate.color != color ||
+      oldDelegate.radius != radius;
 }
 
 /// Shows the balloon from [top] down while it rises; the shadow spills

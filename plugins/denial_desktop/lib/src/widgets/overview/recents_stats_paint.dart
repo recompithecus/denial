@@ -165,15 +165,16 @@ List<Shadow> _subtleTextShadows(
 ];
 
 TextStyle _metricStyle(
-  ShellColorScheme colors, {
+  BuildContext context, {
   Color? color,
   double fontSize = 10.5,
   double opacity = 1.0,
 }) {
+  final colors = context.shellColors;
   return TextStyle(
     color: _fade(color ?? colors.textPrimary, opacity),
     fontSize: fontSize,
-    fontWeight: FontWeight.w600,
+    fontWeight: context.textWeight(FontWeight.w600),
     height: 1,
     decoration: TextDecoration.none,
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],

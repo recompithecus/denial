@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../theme/shell_surface_shadow.dart';
+
 /// A window keeps its full-size layout while its composited rectangle moves.
 /// Animation ticks update only paint; app layout and texture fitting stay fixed.
 class RetainedWindowMotion extends SingleChildRenderObjectWidget {
@@ -208,12 +210,7 @@ class _RenderWindowMotion extends RenderProxyBox {
     final rect = _rectAt(t);
     final radius = lerpDouble(beginRadius, endRadius, t)!;
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    for (final shadow in shadows) {
-      context.canvas.drawRRect(
-        shape.shift(offset + shadow.offset).inflate(shadow.spreadRadius),
-        shadow.toPaint(),
-      );
-    }
+    paintSurfaceShadows(context.canvas, shape.shift(offset), shadows);
     _clip.layer = context.pushClipRRect(needsCompositing, offset, rect, shape, (
       context,
       offset,

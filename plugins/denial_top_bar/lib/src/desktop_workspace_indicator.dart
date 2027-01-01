@@ -245,7 +245,7 @@ class _WorkspaceIndicatorButton extends StatelessWidget {
     final captionColor = accent.captionColor(theme);
     final textStyle = active
         ? theme.text.systemBarValue.copyWith(
-            color: theme.accent,
+            color: context.shellTheme.chosenInk,
             fontSize: theme.text.systemBarValue.fontSize! + 1,
           )
         : theme.text.systemBarCaption.copyWith(
@@ -269,11 +269,11 @@ class _WorkspaceIndicatorButton extends StatelessWidget {
             splashFactory: NoSplash.splashFactory,
             overlayColor: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.focused)) {
-                return theme.accent.withValues(alpha: 0.12);
+                return context.shellTheme.tint.withValues(alpha: 0.12);
               }
               if (states.contains(WidgetState.hovered) ||
                   states.contains(WidgetState.pressed)) {
-                return theme.accent.withValues(alpha: 0.08);
+                return context.shellTheme.tint.withValues(alpha: 0.08);
               }
               return Colors.transparent;
             }),
