@@ -299,9 +299,7 @@ class ReferenceShellMetrics {
     final under = fillsScreen
         ? 0.0
         : systemOverlayGestureStrip * keyboardProgress.clamp(0.0, 1.0);
-    final top = fillsScreen
-        ? 0.0
-        : statusBar.clamp(0.0, bottom).toDouble();
+    final top = fillsScreen ? 0.0 : statusBar.clamp(0.0, bottom).toDouble();
     return Rect.fromLTWH(
       (viewSize.width - surface.width) / 2.0,
       (bottom + under - surface.height).clamp(top, double.infinity).toDouble(),
