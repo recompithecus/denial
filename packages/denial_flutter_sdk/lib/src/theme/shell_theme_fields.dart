@@ -35,6 +35,10 @@ abstract interface class ShellThemeFields {
     T Function(ShellThemeFields fields, T? current) read,
   );
 
+  /// The value of a field the format no longer writes, or null: [key] has its
+  /// new place, and an older file still says it here.
+  T? retired<T extends Object>(String key, ShellThemeValue<T> kind);
+
   /// Whether the file has [key]; a theme being written gives everything.
   bool gives(String key);
 
@@ -150,6 +154,10 @@ class ShellThemeReader implements ShellThemeFields {
   }
 
   @override
+  T? retired<T extends Object>(String key, ShellThemeValue<T> kind) =>
+      gives(key) ? field(key, null, kind) : null;
+
+  @override
   bool gives(String key) => _json.containsKey(key);
 
   @override
@@ -195,6 +203,9 @@ class ShellThemeWriter implements ShellThemeFields {
   }
 
   @override
+  T? retired<T extends Object>(String key, ShellThemeValue<T> kind) => null;
+
+  @override
   bool gives(String key) => true;
 
   @override
@@ -221,6 +232,12 @@ abstract final class As {
 
   /// The width of a line round a surface, which grows inward over it.
   static const outline = _Number('a width from 0 to 8', 0, 8);
+
+  /// The desktop's bar as a line: a part that is hit, the room round one, and
+  /// a menu's least width. A bar of any other size would hold nothing.
+  static const barItem = _Number('a length from 12 to 64', 12, 64);
+  static const barGap = _Number('a length from 0 to 48', 0, 48);
+  static const barMenu = _Number('a length from 160 to 800', 160, 800);
   static const textSize = _Number('a text size from 1 to 200', 1, 200);
   static const signed = _Number('a number from -100 to 100', -100, 100);
   static const share = _Number('a share from 0 to 1', 0, 1);

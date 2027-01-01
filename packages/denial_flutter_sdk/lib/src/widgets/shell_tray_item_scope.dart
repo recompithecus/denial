@@ -35,6 +35,7 @@ class ShellTrayItemScope extends InheritedWidget {
     required this.builder,
     required this.menuAlignment,
     required this.menuOffset,
+    this.icon = 18,
     this.onActivated,
     required super.child,
     super.key,
@@ -45,6 +46,10 @@ class ShellTrayItemScope extends InheritedWidget {
   /// The corner of the item its menu hangs from, and how far from it.
   final AlignmentGeometry menuAlignment;
   final Offset menuOffset;
+
+  /// The size of an item's icon. [ShellTrayItemView.icon] is 4 larger, the
+  /// room for the dot of an app that asks for the user.
+  final double icon;
 
   /// An item, or an entry of its menu, was picked.
   final VoidCallback? onActivated;
@@ -57,5 +62,6 @@ class ShellTrayItemScope extends InheritedWidget {
       builder != oldWidget.builder ||
       menuAlignment != oldWidget.menuAlignment ||
       menuOffset != oldWidget.menuOffset ||
+      icon != oldWidget.icon ||
       onActivated != oldWidget.onActivated;
 }

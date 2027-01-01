@@ -2,6 +2,7 @@ import 'package:denial_desktop/src/desktop/desktop_panel_edges.dart';
 import 'package:denial_desktop/src/desktop/desktop_workspace.dart';
 import 'package:denial_flutter_sdk/input.dart';
 import 'package:denial_flutter_sdk/models.dart';
+import 'package:denial_flutter_sdk/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,14 +65,17 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              triggers(overWindows: false),
-              triggers(overWindows: true),
-            ],
+        child: ShellTheme(
+          data: const ShellThemeData(),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                triggers(overWindows: false),
+                triggers(overWindows: true),
+              ],
+            ),
           ),
         ),
       ),

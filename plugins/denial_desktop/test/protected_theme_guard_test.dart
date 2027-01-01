@@ -47,6 +47,9 @@ const _files = [
   'widgets/connectivity/wifi_detail_controls.dart',
   'widgets/connectivity/wifi_detail_surface.dart',
   'widgets/connectivity/wifi_network_list.dart',
+  'widgets/screenshot_preview/private_details_card.dart',
+  'widgets/screenshot_preview/screenshot_preview_parts.dart',
+  'widgets/screenshot_preview/screenshot_preview_surface.dart',
   'widgets/shade/shade_buttons.dart',
   'features/setup/first_user_setup_layer.dart',
   'launcher/widgets/home_app_menu_layer.dart',
@@ -142,7 +145,7 @@ void main() {
         protectedPhone,
         null,
       ),
-  }..removeWhere((name, _) => name.contains('strip'));
+  }..removeWhere((name, _) => name.contains('top bar'));
 
   for (final MapEntry(key: name, value: (scene, size, before))
       in surfaces.entries) {
