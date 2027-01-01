@@ -27,6 +27,7 @@ import 'reference_shell_metrics.dart';
 import 'reference_shell_profile.dart';
 import 'reference_input_layout_coordinator.dart';
 import 'osk_strip_halves.dart';
+import 'status_bar_height.dart';
 
 final referenceShellProvider =
     NotifierProvider<ReferenceShellController, ReferenceShellState>(
@@ -347,6 +348,13 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     _textInputStateSubscription = _bridge.textInputStates.listen((input) {
       if (isBuildGenerationActive(generation)) _handleTextInputState(input);
     });
+    cancelOnDispose(
+      _bridge.launchEnds.listen((end) {
+        if (isBuildGenerationActive(generation)) {
+          _launchEnded(end.requestId, failed: end.failed);
+        }
+      }),
+    );
     ref.onDispose(() {
       _deck.presenting.removeListener(_deckPresentingChanged);
       _automaticSoftwareKeyboardCloseTimer?.cancel();
@@ -482,6 +490,10 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   static const double _edgePanelFlickVelocity = 400.0;
   static const Duration _launchRequestTimeout = Duration(seconds: 15);
 
+  /// How long a launch whose program ended well waits for an instance that
+  /// ran before to open the window.
+  static const Duration _launchEndGrace = Duration(seconds: 3);
+
   /// How long a quick-switch order outlives its last switch, as on Android.
   static const Duration _appSwitchOrderHold = Duration(seconds: 5);
   static const Duration _automaticSoftwareKeyboardCloseGrace = Duration(
@@ -554,6 +566,10 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   double get gestureReleaseVelocity => _gestureReleaseVelocity;
   bool _edgePanelDragStartedOpen = false;
   bool _edgePanelDragMoved = false;
+
+  /// A finger moves the keyboard. It lets go when the keyboard closes under
+  /// it: what the finger still does then moves nothing.
+  bool _edgePanelDragHeld = false;
   int? _edgePanelDismissalSerial;
   DenialTextInputState? _lastTextInput;
   int _nextLaunchRequestId = 1;
@@ -622,6 +638,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     _quickSettingsDragMoved = false;
     _edgePanelDragStartedOpen = false;
     _edgePanelDragMoved = false;
+    _edgePanelDragHeld = false;
     _edgePanelDrag.value = 0.0;
     _edgePanelViewportScroll.value = 0.0;
     _nextLaunchRequestId = 1;
@@ -744,6 +761,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     _quickSettingsDragMoved = false;
     _edgePanelDragStartedOpen = false;
     _edgePanelDragMoved = false;
+    _edgePanelDragHeld = false;
     _edgePanelDrag.value = 0.0;
     _edgePanelViewportScroll.value = 0.0;
     _launchRequestTimer?.cancel();
@@ -960,13 +978,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
 
     _endFingerGesture();
     _releaseAppSwitchOrder();
-    _launchRequestTimer?.cancel();
-    final generation = _buildGeneration;
-    _launchRequestTimer = Timer(_launchRequestTimeout, () {
-      if (isBuildGenerationActive(generation)) {
-        failAppLaunch(requestId);
-      }
-    });
+    _limitLaunch(requestId, _launchRequestTimeout);
 
     state = state.copyWith(
       launchRequest: request,
@@ -992,6 +1004,28 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       _platform.focusWindow(targetWindow);
     }
     return requestId;
+  }
+
+  void _limitLaunch(int requestId, Duration limit) {
+    _launchRequestTimer?.cancel();
+    final generation = _buildGeneration;
+    _launchRequestTimer = Timer(limit, () {
+      if (isBuildGenerationActive(generation)) {
+        failAppLaunch(requestId);
+      }
+    });
+  }
+
+  /// The program of launch [requestId] ended: see [DenialBridge.launchEnds].
+  void _launchEnded(int requestId, {required bool failed}) {
+    if (state.launchRequest?.requestId != requestId) {
+      return;
+    }
+    if (failed) {
+      failAppLaunch(requestId);
+    } else {
+      _limitLaunch(requestId, _launchEndGrace);
+    }
   }
 
   void failAppLaunch(int requestId) {
@@ -1169,6 +1203,13 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
         dismissEdgePanel();
       case MobileBackTarget.systemOverlay:
         return dismissSystemOverlay();
+      case MobileBackTarget.launch:
+        if (state.launchingObjectId != null) {
+          // Its window is here already and would stay in front.
+          goHome();
+        } else if (state.launchRequest case final request?) {
+          failAppLaunch(request.requestId);
+        }
       case MobileBackTarget.shade:
         closeQuickSettings();
       case MobileBackTarget.overview:
@@ -2216,8 +2257,21 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
     }
   }
 
+  /// The lock screen has the keyboard only while its password is typed into
+  /// the field that asks for it, and a dark screen never.
+  bool get _keyboardAllowed =>
+      !_bridge.ambientDisplayActive &&
+      (!state.locked ||
+          ((_lastTextInput?.active ?? false) &&
+              (ref.read(authenticationProvider).prompt?.requiresResponse ??
+                  false)));
+
   void openEdgePanel() {
     if (!state.locked && ref.read(inputDeckProvider).activeOutput != null) {
+      return;
+    }
+    if (!_keyboardAllowed) {
+      closeEdgePanel();
       return;
     }
     if (state.edgePanelVisible &&
@@ -2272,6 +2326,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   }
 
   void closeEdgePanel() {
+    _edgePanelDragHeld = false;
     if (!state.edgePanelVisible &&
         !state.edgePanelDragged &&
         !state.edgePanelDragActive &&
@@ -2392,6 +2447,8 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   }
 
   void startEdgePanelDrag() {
+    if (!state.edgePanelEngaged && !_keyboardAllowed) return;
+    _edgePanelDragHeld = true;
     _edgePanelDismissalSerial = _lastTextInput?.active == true
         ? _lastTextInput!.activationSerial
         : null;
@@ -2407,7 +2464,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   }
 
   void updateEdgePanelDrag(Offset delta) {
-    if (delta == Offset.zero) {
+    if (delta == Offset.zero || !_edgePanelDragHeld) {
       return;
     }
 
@@ -2450,6 +2507,8 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
   }
 
   void endEdgePanelDrag(double velocity) {
+    if (!_edgePanelDragHeld) return;
+    _edgePanelDragHeld = false;
     final drag = state.edgePanelVisible && !_edgePanelDragMoved
         ? ReferenceShellMetrics.edgePanelDragDistance
         : _edgePanelDrag.value * ReferenceShellMetrics.edgePanelDragDistance;
@@ -2537,6 +2596,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       state: state,
       viewSize: viewSize,
       interactions: interactions,
+      statusBar: ref.read(statusBarHeightProvider).on(viewSize),
       edgePanelProgress: edgePanelProgress,
       edgePanelViewportScroll: _edgePanelViewportScroll.value,
       topInset: topInset,
@@ -2544,7 +2604,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       resizeApps: ref.read(shellSettingsProvider).osk.resizeApps,
       keyboardShape: ref.read(oskShapeProvider),
       stripOverHalves: ref.read(oskStripOverHalvesProvider),
-      overLockWindow: ref.read(overLockWindowProvider),
+      lockFrontWindow: ref.read(lockFrontWindowProvider),
       lockCameraWindow: ref.read(lockCameraWindowProvider),
       homeWidgetRegions: ref.read(homeWidgetRegionsProvider),
       sceneOrigin: split?.phoneRect.topLeft ?? Offset.zero,
