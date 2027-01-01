@@ -43,6 +43,7 @@ class ReferenceInputLayoutCoordinator {
     bool appsMoving = false,
     bool resizeApps = false,
     required OskShape keyboardShape,
+    bool stripOverHalves = false,
     DenialWindow? lockFrontWindow,
     DenialWindow? lockCameraWindow,
     HomeWidgetRegionsSnapshot homeWidgetRegions =
@@ -68,6 +69,7 @@ class ReferenceInputLayoutCoordinator {
       resolvedEdgePanelProgress,
       shortcuts: shortcuts,
       shape: keyboardShape,
+      stripOverHalves: stripOverHalves,
     );
     List<Rect> softwareKeyboardRegions({required bool scrollStripVisible}) =>
         <Rect>[
@@ -77,6 +79,7 @@ class ReferenceInputLayoutCoordinator {
             scrollStripVisible: scrollStripVisible,
             shortcuts: shortcuts,
             shape: keyboardShape,
+            stripOverHalves: stripOverHalves,
           ),
           for (final region in interactions.keepEditorFocusRegions)
             if (!region
@@ -141,6 +144,7 @@ class ReferenceInputLayoutCoordinator {
           viewSize,
           overlay.geometry!.size,
           resolvedEdgePanelProgress,
+          stripOverHalves: stripOverHalves,
           statusBar: statusBar,
           shortcuts: shortcuts,
           shape: keyboardShape,
@@ -150,6 +154,7 @@ class ReferenceInputLayoutCoordinator {
           resolvedEdgePanelProgress,
           shortcuts: shortcuts,
           shape: keyboardShape,
+          stripOverHalves: stripOverHalves,
         ).top,
       );
       _publishInputLayout(
@@ -237,6 +242,7 @@ class ReferenceInputLayoutCoordinator {
             viewSize,
             shortcuts: shortcuts,
             shape: keyboardShape,
+            stripOverHalves: stripOverHalves,
           ),
       ] else ...[
         if (!statusEdge) ReferenceShellMetrics.statusRect(viewSize, statusBar),

@@ -27,6 +27,7 @@ import 'phone_desk_input.dart';
 import 'reference_shell_metrics.dart';
 import 'reference_shell_profile.dart';
 import 'reference_input_layout_coordinator.dart';
+import 'osk_strip_halves.dart';
 import 'status_bar_height.dart';
 
 final referenceShellProvider =
@@ -2608,6 +2609,7 @@ class ReferenceShellController extends Notifier<ReferenceShellState>
       appsMoving: _deck.presenting.value,
       resizeApps: ref.read(shellSettingsProvider).osk.resizeApps,
       keyboardShape: ref.read(oskShapeProvider),
+      stripOverHalves: ref.read(oskStripOverHalvesProvider),
       lockFrontWindow: ref.read(lockFrontWindowProvider),
       lockCameraWindow: ref.read(lockCameraWindowProvider),
       homeWidgetRegions: ref.read(homeWidgetRegionsProvider),

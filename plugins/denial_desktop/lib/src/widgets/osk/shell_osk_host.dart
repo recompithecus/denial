@@ -194,6 +194,7 @@ class _ShellOskHostState extends ConsumerState<ShellOskHost> {
       touchpad: touchpadSettings == null
           ? null
           : InputDeckTouchpad(bridge: activeBridge, settings: touchpadSettings),
+      stripOverHalves: osk.landscapeStrip == ShellOskLandscapeStrip.halves,
       textInputState: activeBridge.currentTextInputState,
       textInputStates: activeBridge.textInputStates,
       predictions: activeBridge.textPredictions,
