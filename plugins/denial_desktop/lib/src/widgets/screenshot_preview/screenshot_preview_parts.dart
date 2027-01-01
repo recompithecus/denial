@@ -1,5 +1,3 @@
-import 'package:denial_flutter_sdk/shell_icons.dart';
-
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -183,7 +181,7 @@ class ScreenshotPreviewRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          ShellIcon(
+          ShellBuiltInIcon(
             icon,
             size: ScreenshotPreviewMetrics.rowIcon,
             color: colors.textSecondary,
