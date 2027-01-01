@@ -11,7 +11,6 @@ import 'package:flutter/widgets.dart';
 class LockCardList extends StatelessWidget {
   const LockCardList({
     required this.controller,
-    required this.place,
     required this.room,
     required this.delegate,
     this.physics,
@@ -21,9 +20,6 @@ class LockCardList extends StatelessWidget {
   });
 
   final ScrollController controller;
-
-  /// Where the list is, [room] at each end included.
-  final Rect place;
   final double room;
 
   /// Without repaint boundaries, keep-alives or semantic indexes: a card is the
@@ -36,11 +32,7 @@ class LockCardList extends StatelessWidget {
   final VoidCallback? onCardsMoved;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [Positioned.fromRect(rect: place, child: _list())],
-  );
-
-  Widget _list() => Scrollable(
+  Widget build(BuildContext context) => Scrollable(
     controller: controller,
     physics: physics,
     axisDirection: reverse ? AxisDirection.up : AxisDirection.down,

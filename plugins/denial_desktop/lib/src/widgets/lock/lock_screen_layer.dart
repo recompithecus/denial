@@ -104,6 +104,7 @@ part 'lock_screen_background.dart';
 part 'lock_depth_foreground.dart';
 part 'lock_mobile_face.dart';
 part 'lock_screen_live_parts.dart';
+part 'lock_cards_drag.dart';
 part 'lock_screen_pane.dart';
 part 'lock_shortcuts.dart';
 part 'user_verification_sheet.dart';
