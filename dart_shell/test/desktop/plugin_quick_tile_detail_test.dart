@@ -1,18 +1,17 @@
 import 'package:denial_desktop/src/widgets/shade/plugin_quick_tile_detail.dart';
+import 'package:denial_desktop/src/widgets/shade/plugin_tile_panel_surface.dart';
 import 'package:denial_desktop/src/widgets/shade/quick_settings_tiles.dart';
 import 'package:denial_flutter_sdk/dashboard.dart';
 import 'package:denial_flutter_sdk/localization.dart';
-import 'package:denial_flutter_sdk/popups.dart';
 import 'package:denial_flutter_sdk/quick_tile_detail.dart';
 import 'package:denial_flutter_sdk/settings_pages.dart';
 import 'package:denial_flutter_sdk/shell_theme.dart';
-import 'package:denial_flutter_sdk/system_services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // A plugin's tile reaches its panel only through the SDK contract: the
-// shell opens it on a long press and hands each choice back by id.
+// shell opens it as any tile panel and hands each choice back by id.
 
 class _Tunnel extends Notifier<({bool on, String route})> {
   @override
@@ -27,21 +26,7 @@ final _tunnel = NotifierProvider<_Tunnel, ({bool on, String route})>(
   _Tunnel.new,
 );
 
-class _PlainTile implements ShellQuickTile {
-  const _PlainTile();
-
-  @override
-  String get id => 'test.plain';
-
-  @override
-  QuickTileState watch(BuildContext context, WidgetRef ref) =>
-      const QuickTileState(icon: IconData(0xe1b0), title: 'Plain');
-
-  @override
-  void activate(WidgetRef ref) {}
-}
-
-class _TunnelTile implements ShellQuickTile, ShellQuickTileDetail {
+class _TunnelTile with ShellQuickTileDetail implements ShellQuickTile {
   const _TunnelTile({this.settingsPage});
 
   /// The settings page the panel names, if any.
@@ -65,10 +50,12 @@ class _TunnelTile implements ShellQuickTile, ShellQuickTileDetail {
   void activate(WidgetRef ref) => ref.read(_tunnel.notifier).toggle();
 
   @override
+  String panelTitle(BuildContext context) => 'Tunnel';
+
+  @override
   QuickTileDetail watchDetail(BuildContext context, WidgetRef ref) {
     final tunnel = ref.watch(_tunnel);
     return QuickTileDetail(
-      title: 'Tunnel',
       settingsPageId: settingsPage,
       sections: [
         QuickTileDetailSection(
@@ -92,16 +79,6 @@ class _TunnelTile implements ShellQuickTile, ShellQuickTileDetail {
       ref.read(_tunnel.notifier).use(row);
 }
 
-class _Haptics implements HapticsService {
-  int heavyClicks = 0;
-
-  @override
-  void heavyClick() => heavyClicks++;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
 Widget _host(ProviderContainer container, Widget child) =>
     UncontrolledProviderScope(
       container: container,
@@ -118,41 +95,7 @@ Widget _host(ProviderContainer container, Widget child) =>
       ),
     );
 
-/// The tile as quick settings builds it, at a tile's size.
-Widget _tile(ShellQuickTile tile) => Center(
-  child: SizedBox.square(
-    dimension: 96,
-    child: Consumer(
-      builder: (context, ref, _) =>
-          pluginQuickTile(tile, tile.watch(context, ref)!, ref),
-    ),
-  ),
-);
-
 void main() {
-  testWidgets('a long press opens the panel of a tile that has one', (
-    tester,
-  ) async {
-    final haptics = _Haptics();
-    final container = ProviderContainer(
-      overrides: [hapticsServiceProvider.overrideWithValue(haptics)],
-    );
-    addTearDown(container.dispose);
-
-    await tester.pumpWidget(_host(container, _tile(const _PlainTile())));
-    expect(tester.widget<QuickTile>(find.byType(QuickTile)).onLongPress, null);
-
-    await tester.pumpWidget(_host(container, _tile(const _TunnelTile())));
-    tester.widget<QuickTile>(find.byType(QuickTile)).onLongPress!();
-    tester.widget<QuickTile>(find.byType(QuickTile)).onLongPress!();
-    final popups = container.read(shellPopupControllerProvider);
-    expect(popups.map((popup) => popup.keyName), [
-      pluginQuickTileDetailKey(const _TunnelTile()),
-    ]);
-    expect(haptics.heavyClicks, 2);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('the panel marks the choice in use and hands choices back', (
     tester,
   ) async {
@@ -162,8 +105,8 @@ void main() {
     await tester.pumpWidget(
       _host(
         container,
-        PluginQuickTileDetailSurface(
-          tile: const _TunnelTile(),
+        PluginTilePanelSurface(
+          panel: const _TunnelTile(),
           onClose: () => closed++,
         ),
       ),

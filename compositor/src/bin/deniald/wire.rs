@@ -505,6 +505,8 @@ pub enum ShellAction {
     Dashboard,
     #[allow(dead_code)]
     Overview,
+    OpenOverview,
+    CloseOverview,
     #[allow(dead_code)]
     WindowSwitcherNext,
     #[allow(dead_code)]
@@ -547,6 +549,8 @@ impl ShellAction {
             Self::Applications => fb::ShellActionKind::Applications,
             Self::Dashboard => fb::ShellActionKind::Dashboard,
             Self::Overview => fb::ShellActionKind::Overview,
+            Self::OpenOverview => fb::ShellActionKind::OpenOverview,
+            Self::CloseOverview => fb::ShellActionKind::CloseOverview,
             Self::WindowSwitcherNext => fb::ShellActionKind::WindowSwitcherNext,
             Self::WindowSwitcherPrevious => fb::ShellActionKind::WindowSwitcherPrevious,
             Self::WindowSwitcherEnd => fb::ShellActionKind::WindowSwitcherEnd,
