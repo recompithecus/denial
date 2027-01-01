@@ -12,6 +12,7 @@ import '../../desktop/desktop_scene_layers.dart';
 import '../../widgets/back_gesture_layer.dart';
 import 'mobile_application_scene.dart' show mobileWallpaperGlassProvider;
 import '../../state/phone_desk.dart';
+import '../../state/status_bar_height.dart';
 
 /// Denial's own overlay, such as the authentication prompt, above the
 /// phone's shell and apps and below its keyboard, over a dimmed screen.
@@ -54,6 +55,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
       sceneDisplayLayoutProvider(ShellPart.of(context)),
     );
     final viewSize = MediaQuery.sizeOf(context);
+    final statusBar = statusBarHeightOf(context, ref);
     final theme = ShellTheme.of(context);
     final glass =
         theme.backdropBlurEnabled &&
@@ -85,6 +87,7 @@ class MobileSystemOverlayLayer extends ConsumerWidget {
                     overlay.geometry!.size,
                     keyboard,
                     stripOverHalves: stripOverHalves,
+                    statusBar: statusBar,
                     shortcuts: shortcuts,
                     shape: shape,
                   );
