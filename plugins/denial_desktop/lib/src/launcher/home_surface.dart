@@ -719,14 +719,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
     final current = _heldUnderMenu(app);
     if (current == null || current.inFolder) return;
     drag.abandon();
-    final place = gridController.placeOf(app.id);
-    if (place == null || gridController.removeFromHome(app.id) == null) return;
-    // Undo puts it back where it was in every orientation.
-    final name = app.app?.name ?? app.localApp?.title ?? app.id;
-    ref.read(appUndoProvider).value = AppUndo(
-      context.l10n.homeAppMenuRemoved(name),
-      onUndo: () => gridController.restoreToHome(place),
-    );
+    takeOffHome(app.id);
   }
 
   @override
