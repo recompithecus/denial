@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use denial_core::topology::{OutputId, OutputTransform, PixelRect, PixelSize, RenderViewId};
 use denial_core::volition::{self, CommitId, PlaneCommit, PlaneProperties, Submission, Volition};
-use smithay::backend::drm::DrmDevice;
+use smithay::backend::drm::{DrmDevice, DrmError};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::reexports::calloop::ping::Ping;
 use tracing::{debug, info, warn};
@@ -18,6 +18,7 @@ use super::flutter_runtime::{
 use super::frame_scheduler::{CaptureCursorDemand, FrameCursor, FrameTick, OutputFrameRequest};
 use super::kms_render::output_plane_state;
 use super::kms_state::{OutputSwapchains, Scanout, ScanoutAllocator, is_amdgpu};
+use super::orientation_sensor::OutputFrames;
 use super::{
     DPMS_WAKE_TOPOLOGY_GRACE, PresentedOutput, RuntimeState, cpu_scheduling, render_audit_enabled,
 };
@@ -91,12 +92,18 @@ const ADAPTIVE_LATCH_STEP_MARGIN: Duration = Duration::from_micros(750);
 /// zero on two clean hits.
 const ADAPTIVE_LATCH_MISS_WEIGHT: u8 = 2;
 const ADAPTIVE_LATCH_WIDEN_THRESHOLD: u8 = 4;
+/// Consecutive on-time presentations before stepping `extra` down toward zero
+/// so transient startup or post-idle misses do not inflate `submit_lead` for
+/// the entire session.
+const ADAPTIVE_LATCH_DECAY_STREAK: u32 = 120;
+const ADAPTIVE_LATCH_DECAY_STEP: Duration = Duration::from_micros(250);
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct AdaptiveSubmitLead {
     extra: Duration,
     miss_score: u8,
     max_missed_lead: Duration,
+    clean_streak: u32,
 }
 
 impl AdaptiveSubmitLead {
@@ -104,6 +111,7 @@ impl AdaptiveSubmitLead {
         self.extra = Duration::ZERO;
         self.miss_score = 0;
         self.max_missed_lead = Duration::ZERO;
+        self.clean_streak = 0;
     }
 
     fn effective(&self, blanking: Duration, period: Duration) -> Duration {
@@ -125,8 +133,16 @@ impl AdaptiveSubmitLead {
             if self.miss_score == 0 {
                 self.max_missed_lead = Duration::ZERO;
             }
+            if self.extra > Duration::ZERO {
+                self.clean_streak = self.clean_streak.saturating_add(1);
+                if self.clean_streak >= ADAPTIVE_LATCH_DECAY_STREAK {
+                    self.clean_streak = 0;
+                    self.extra = self.extra.saturating_sub(ADAPTIVE_LATCH_DECAY_STEP);
+                }
+            }
             return None;
         }
+        self.clean_streak = 0;
         let missed_lead = submit_to_pres - period;
         if missed_lead <= ADAPTIVE_LATCH_MISS_MARGIN || missed_lead > max_lead {
             return None;
@@ -188,6 +204,72 @@ fn next_achievable_submit_target(
     last_edge + Duration::from_nanos(u64::try_from(step_ns).unwrap_or(u64::MAX))
 }
 
+/// Minimum idle gap (in refresh periods since the last presentation) before a
+/// fixed-refresh output treats the next frame as waking from idle and submits
+/// immediately to KMS instead of waiting for a stale pre-idle vblank phase.
+///
+/// PSR and DRRS panels can shift their physical vblank phase across idle gaps
+/// (and take extra time to exit PSR/DRRS), so sleeping until an extrapolated
+/// pre-idle edge misses the real hardware vblank.
+const WAKE_FROM_IDLE_PERIODS: u32 = 3;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct SubmitSchedule {
+    submit_target: Instant,
+    submit_lead: Duration,
+    wake_from_idle: bool,
+}
+
+/// Resolves the KMS submission target and lead for a ready frame when no flip
+/// is in flight on the output.
+///
+/// On fixed-refresh outputs waking from idle (no presentation for at least
+/// `WAKE_FROM_IDLE_PERIODS` refresh periods, or no presentation observed yet),
+/// bypasses the stale pre-idle vblank phase wait so KMS latches the very next
+/// physical edge and re-anchors the output clock from its page-flip feedback.
+/// Steady-state fixed-refresh streams, seamless `MODE_ID` refresh switches,
+/// and VRR outputs keep their normal submission schedule.
+fn resolve_submit_schedule(
+    vrr: bool,
+    switching: bool,
+    presentation_target: Instant,
+    last_presented_edge: Option<Instant>,
+    effective_interval: Duration,
+    submit_lead: Duration,
+    now: Instant,
+) -> SubmitSchedule {
+    if vrr {
+        return SubmitSchedule {
+            submit_target: presentation_target,
+            submit_lead,
+            wake_from_idle: false,
+        };
+    }
+    let step = effective_interval.max(Duration::from_millis(1));
+    let wake_from_idle = !switching
+        && last_presented_edge.is_none_or(|last_edge| {
+            now.saturating_duration_since(last_edge) >= step.saturating_mul(WAKE_FROM_IDLE_PERIODS)
+        });
+    if wake_from_idle {
+        SubmitSchedule {
+            submit_target: now,
+            submit_lead: Duration::ZERO,
+            wake_from_idle: true,
+        }
+    } else {
+        SubmitSchedule {
+            submit_target: next_achievable_submit_target(
+                presentation_target,
+                last_presented_edge,
+                effective_interval,
+                now,
+            ),
+            submit_lead,
+            wake_from_idle: false,
+        }
+    }
+}
+
 fn next_ready_fence_token() -> u64 {
     loop {
         let token = NEXT_READY_FENCE_TOKEN.fetch_add(1, Ordering::Relaxed);
@@ -214,10 +296,13 @@ struct OutputFrame {
     /// the atomic ioctl entered KMS (or the commit carried none).
     in_fences_ready: bool,
     /// Submit lead requested from Volition for this commit (zero for DPMS wake
-    /// modesets).
+    /// modesets and immediate wake-from-idle submissions).
     used_submit_lead: Duration,
     /// True when this commit carried a seamless `MODE_ID` refresh switch.
     switched_mode: bool,
+    /// True when this commit woke an idle fixed-refresh output and bypassed the
+    /// stale pre-idle vblank phase wait to re-anchor on the hardware edge.
+    wake_from_idle: bool,
     feedback: Vec<crate::surface_feedback::SurfaceFeedback>,
     /// A direct frame: the cover on the primary plane, the output buffer's
     /// region above it on an overlay plane.
@@ -366,6 +451,7 @@ fn scheduled_supersedable(
     if vrr
         || waking
         || scheduled.frame.switched_mode
+        || scheduled.frame.wake_from_idle
         || scheduled.frame.direct.is_some()
         || ready.direct.is_some()
         || scheduled.frame.index == ready.index
@@ -436,12 +522,12 @@ impl OutputPipelineFrames {
         self.ready.is_none()
     }
 
-    fn ready_is_non_strip_direct(&self) -> bool {
+    fn ready_blocks_retained_replay(&self) -> bool {
         self.ready.as_ref().is_some_and(|frame| {
             frame
                 .direct
                 .as_ref()
-                .is_some_and(|hold| hold.direct.strip.is_none())
+                .is_some_and(|hold| !direct_uses_retained_replay(&hold.direct))
         })
     }
 
@@ -461,6 +547,7 @@ impl OutputPipelineFrames {
         render_fence: Option<Arc<OwnedFd>>,
         used_submit_lead: Duration,
         switched_mode: bool,
+        wake_from_idle: bool,
     ) -> Result<(), &'static str> {
         if self.in_flight.is_some() {
             return Err("an output generation is already in Volition or KMS");
@@ -475,6 +562,7 @@ impl OutputPipelineFrames {
         frame.render_fence = render_fence;
         frame.used_submit_lead = used_submit_lead;
         frame.switched_mode = switched_mode;
+        frame.wake_from_idle = wake_from_idle;
         let scheduled_at = queued_at.unwrap_or_else(Instant::now);
         self.in_flight = Some(InFlightFrame::Scheduled(ScheduledFrame {
             commit,
@@ -503,6 +591,7 @@ impl OutputPipelineFrames {
         replacement.render_fence = None;
         replacement.used_submit_lead = scheduled.frame.used_submit_lead;
         replacement.switched_mode = scheduled.frame.switched_mode;
+        replacement.wake_from_idle = scheduled.frame.wake_from_idle;
         scheduled.commit = commit;
         scheduled.scheduled_at = queued_at.unwrap_or_else(Instant::now);
         let replaced = std::mem::replace(&mut scheduled.frame, replacement);
@@ -573,6 +662,13 @@ impl OutputPipelineFrames {
         self.ready.take()
     }
 
+    /// The newest frame drawn that is not on screen yet.
+    fn newest(&self) -> Option<&OutputFrame> {
+        self.ready
+            .as_ref()
+            .or_else(|| self.in_flight.as_ref().map(InFlightFrame::frame))
+    }
+
     fn has_work(&self) -> bool {
         self.ready.is_some() || self.in_flight.is_some()
     }
@@ -586,13 +682,31 @@ pub(super) struct PresentationStall {
     pub(super) elapsed: Duration,
 }
 
-fn presentation_stall_age(submitted_at: Instant, now: Instant) -> Option<Duration> {
-    let elapsed = now.saturating_duration_since(submitted_at);
-    (elapsed >= PRESENTATION_STALL_TIMEOUT).then_some(elapsed)
+/// How long a commit may take to reach the screen. A modeset powers a panel
+/// or trains a link first, and may hold the other outputs' flips meanwhile.
+const fn presentation_stall_timeout(modeset_in_flight: bool) -> Duration {
+    if modeset_in_flight {
+        DPMS_WAKE_RECOVERY_TIMEOUT
+    } else {
+        PRESENTATION_STALL_TIMEOUT
+    }
 }
 
-fn presentation_watchdog_remaining(submitted_at: Instant, now: Instant) -> Duration {
-    PRESENTATION_STALL_TIMEOUT.saturating_sub(now.saturating_duration_since(submitted_at))
+fn presentation_stall_age(
+    submitted_at: Instant,
+    now: Instant,
+    timeout: Duration,
+) -> Option<Duration> {
+    let elapsed = now.saturating_duration_since(submitted_at);
+    (elapsed >= timeout).then_some(elapsed)
+}
+
+fn presentation_watchdog_remaining(
+    submitted_at: Instant,
+    now: Instant,
+    timeout: Duration,
+) -> Duration {
+    timeout.saturating_sub(now.saturating_duration_since(submitted_at))
 }
 
 #[derive(Debug, Default)]
@@ -882,6 +996,8 @@ struct OutputPipeline {
     scanning_cursor: FrameCursor,
     frames: OutputPipelineFrames,
     powering_off: bool,
+    /// Set once the commit that turns the output off went to KMS.
+    kms_power_off: Option<KmsPowerOff>,
     wake_modeset: Option<WakeModeset>,
     wake_frame_pending: bool,
     request: PlaneCommit,
@@ -896,6 +1012,10 @@ struct OutputPipeline {
     /// Variable refresh: the panel waits for each frame, so there is no
     /// fixed edge for a late frame to miss.
     vrr: bool,
+    /// Minimum refresh rate (Hz) used to keep an idle variable refresh output
+    /// in range across seamless refresh switches; `None` when VRR is off or
+    /// KMS permanently refused idle repeats.
+    vrr_min_hz: Option<u32>,
     /// On a variable refresh output, how long the panel may go without a new
     /// frame before Denial shows the current one again (`refresh_idle_vrr`).
     vrr_hold: Option<Duration>,
@@ -903,6 +1023,32 @@ struct OutputPipeline {
     vrr_retry_at: Option<Instant>,
     /// When KMS last showed a frame here: a presented frame or an idle refresh.
     last_scanout_at: Instant,
+    /// A gamma LUT the next flips carry (`CrtcLut`).
+    crtc_lut: CrtcLut,
+}
+
+/// A gamma LUT that changes with the flips instead of in a blocking ioctl of
+/// its own: night light's fade steps. Each flip carries the newest LUT until
+/// one that carries it reaches the screen. Never with a refresh switch: msm
+/// takes a color change with a new mode as a modeset.
+#[derive(Debug, Default)]
+struct CrtcLut {
+    /// `GAMMA_LUT` and the blob the CRTC should show.
+    wanted: Option<(smithay::reexports::drm::control::property::Handle, u64)>,
+    /// The blob the commit in flight carries.
+    in_flight: Option<u64>,
+}
+
+impl CrtcLut {
+    /// A flip reached the screen. The blob it carried, if any: `wanted` is
+    /// done when that was it.
+    fn presented(&mut self) -> Option<u64> {
+        let blob = self.in_flight.take()?;
+        if self.wanted.is_some_and(|(_, wanted)| wanted == blob) {
+            self.wanted = None;
+        }
+        Some(blob)
+    }
 }
 
 /// Summary of a `Direct` frame's overlay contract for pipeline-level bypass
@@ -998,6 +1144,12 @@ fn pipeline_direct_bypass_eligible(inputs: DirectBypassPipelineInputs) -> bool {
 }
 
 impl OutputPipeline {
+    /// Whether KMS is powering this output's panel up or down.
+    fn modeset_in_flight(&self) -> bool {
+        matches!(self.kms_power_off, Some(KmsPowerOff::InFlight(_)))
+            || (self.wake_frame_pending && self.frames.in_flight.is_some())
+    }
+
     /// Updates the unsignaled-commit latch (`ScanoutLatch`) to match `direct`.
     fn sync_latched(&mut self, direct: Option<&denial_stagecraft::plane_candidates::Direct>) {
         let latch = direct
@@ -1099,6 +1251,27 @@ impl OutputPipeline {
             None => due,
         })
     }
+
+    /// Recomputes `vrr_hold` after a seamless refresh switch (`switch.presented()`)
+    /// or wake modeset reset (`switch.reset()`) and clears any stale retry backoff.
+    fn update_vrr_hold_for_mode(&mut self, mode: &Mode) {
+        update_vrr_hold_fields(
+            self.vrr_min_hz,
+            mode,
+            &mut self.vrr_hold,
+            &mut self.vrr_retry_at,
+        );
+    }
+
+    /// Permanently disables idle VRR repeats after a non-transient KMS refusal
+    /// so later refresh switches do not re-enable them.
+    fn refuse_idle_vrr(&mut self) {
+        refuse_idle_vrr_fields(
+            &mut self.vrr_min_hz,
+            &mut self.vrr_hold,
+            &mut self.vrr_retry_at,
+        );
+    }
 }
 
 /// Room before the panel's longest wait, for the refresh to reach KMS.
@@ -1112,9 +1285,9 @@ const VRR_FALLBACK_MINIMUM_HZ: u32 = 60;
 /// driver's low frame rate compensation, which repeats frames on its own
 /// schedule; the first frames after the wait then miss a refresh. Showing
 /// the current frame again just inside the minimum keeps the panel in range.
-fn vrr_hold(scanout: &Scanout) -> Option<Duration> {
+fn vrr_hold_config(scanout: &Scanout) -> (Option<u32>, Option<Duration>) {
     if !scanout.output.vrr_enabled {
-        return None;
+        return (None, None);
     }
     let edid = crate::output_color::minimum_refresh(scanout.surface.device_fd(), scanout.output.id);
     let minimum = edid.unwrap_or(VRR_FALLBACK_MINIMUM_HZ);
@@ -1135,7 +1308,28 @@ fn vrr_hold(scanout: &Scanout) -> Option<Duration> {
             "variable refresh output keeps no idle repeat: its minimum is its mode's rate"
         ),
     }
-    hold
+    (Some(minimum), hold)
+}
+
+fn update_vrr_hold_fields(
+    vrr_min_hz: Option<u32>,
+    mode: &Mode,
+    vrr_hold: &mut Option<Duration>,
+    vrr_retry_at: &mut Option<Instant>,
+) {
+    let refresh = crate::presentation_clock::mode_timing(mode).refresh;
+    *vrr_hold = vrr_min_hz.and_then(|minimum| idle_vrr_hold(minimum, refresh));
+    *vrr_retry_at = None;
+}
+
+fn refuse_idle_vrr_fields(
+    vrr_min_hz: &mut Option<u32>,
+    vrr_hold: &mut Option<Duration>,
+    vrr_retry_at: &mut Option<Instant>,
+) {
+    *vrr_min_hz = None;
+    *vrr_hold = None;
+    *vrr_retry_at = None;
 }
 
 /// How long an idle variable refresh output shows one frame before it is
@@ -1179,6 +1373,40 @@ impl WakeModeset {
             first_failure,
             recovery_required: now.saturating_duration_since(failed_since)
                 >= DPMS_WAKE_RECOVERY_TIMEOUT,
+        }
+    }
+}
+
+/// How far KMS is with turning an output off. The output stays in the
+/// scheduler, and lit to the rest of Denial, until its panel is dark.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum KmsPowerOff {
+    /// KMS took the commit then; its page-flip event is still to come.
+    InFlight(Instant),
+    Dark,
+}
+
+impl KmsPowerOff {
+    /// Takes the CRTC's page-flip event, if it is the one that ends the
+    /// power-off: how long the panel took. No frame is in flight then, and
+    /// none may be retired by it.
+    fn completed(&mut self, now: Instant) -> Option<Duration> {
+        let Self::InFlight(since) = *self else {
+            return None;
+        };
+        *self = Self::Dark;
+        Some(now.saturating_duration_since(since))
+    }
+
+    /// Whether the panel is dark, or KMS had its time to say so: a dark
+    /// output has no frozen frame to recover, and a wake must not wait for
+    /// an event that never comes.
+    fn over(&self, now: Instant) -> bool {
+        match *self {
+            Self::InFlight(since) => {
+                presentation_stall_age(since, now, presentation_stall_timeout(true)).is_some()
+            }
+            Self::Dark => true,
         }
     }
 }
@@ -1514,6 +1742,7 @@ impl OutputSchedulerAudit {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn record_presentation(
         &mut self,
         output_index: usize,
@@ -1522,6 +1751,7 @@ impl OutputSchedulerAudit {
         tick: &FrameTick,
         sequence: Option<u64>,
         physical_timestamp: bool,
+        wake_from_idle: bool,
     ) {
         let render_deadline = tick.render_deadline;
         let presentation_target = tick.presentation_target;
@@ -1535,7 +1765,9 @@ impl OutputSchedulerAudit {
             }
         }
         if physical_timestamp {
-            self.record_lateness(output_index, buffer_index, observed_at, tick);
+            if !wake_from_idle {
+                self.record_lateness(output_index, buffer_index, observed_at, tick);
+            }
             self.physical_presentations += 1;
             self.presentation_delivery
                 .record(delivered_at.saturating_duration_since(observed_at));
@@ -1942,6 +2174,16 @@ pub(super) struct OutputScheduler {
     refresh_announced: bool,
     /// Last settled cursor-sync inputs, to skip `plane_cursors()` when idle.
     last_cursor_sync: Option<CursorSyncSignature>,
+    /// Gamma LUT blobs flips showed, for the gamma controller to let older
+    /// ones go (`take_presented_luts`).
+    presented_luts: Vec<(OutputId, u64)>,
+}
+
+/// Whether a `Direct` frame uses Stagecraft's retained scene replay path
+/// (inset backing strip or static hardware underlay with an active overlay)
+/// rather than zero-Stagecraft client direct-scanout bypass.
+fn direct_uses_retained_replay(direct: &plane_candidates::Direct) -> bool {
+    direct.overlay.is_some() && (direct.strip.is_some() || direct.underlay.is_some())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2166,8 +2408,7 @@ impl OutputScheduler {
                         %error,
                         "idle variable refresh repeat refused; the panel may fall below its range"
                     );
-                    pipeline.vrr_hold = None;
-                    pipeline.vrr_retry_at = None;
+                    pipeline.refuse_idle_vrr();
                 }
             }
         }
@@ -2276,6 +2517,7 @@ impl OutputScheduler {
                     pool.render_view_id.get(),
                     !is_amdgpu(scanout.surface.device_fd()),
                 );
+                let (vrr_min_hz, vrr_hold) = vrr_hold_config(scanout);
                 Ok(OutputPipeline {
                     cursor: HardwareCursor::discover(scanout),
                     planes: PlaneProbe::new(scanout),
@@ -2290,6 +2532,7 @@ impl OutputScheduler {
                     scanning_cursor: FrameCursor::Absent,
                     frames: OutputPipelineFrames::default(),
                     powering_off: false,
+                    kms_power_off: None,
                     wake_modeset: None,
                     wake_frame_pending: false,
                     request: plane_commit(scanout, pool.size)?,
@@ -2298,9 +2541,11 @@ impl OutputScheduler {
                     latch_lead: AdaptiveSubmitLead::default(),
                     last_presented_edge: None,
                     vrr: scanout.output.vrr_enabled,
-                    vrr_hold: vrr_hold(scanout),
+                    vrr_min_hz,
+                    vrr_hold,
                     vrr_retry_at: None,
                     last_scanout_at: Instant::now(),
+                    crtc_lut: CrtcLut::default(),
                 })
             })
             .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
@@ -2398,6 +2643,7 @@ impl OutputScheduler {
             refresh_changes: Vec::new(),
             refresh_announced: false,
             last_cursor_sync: None,
+            presented_luts: Vec::new(),
         })
     }
 
@@ -2538,6 +2784,7 @@ impl OutputScheduler {
                     !direct.kept
                         && direct.overlay.is_some()
                         && pipeline.overlay_takes_in_fence
+                        && (!direct.underlay_baked || pipeline.request.takes_in_fence())
                         && (pipeline.request.takes_in_fence()
                             || direct
                                 .buffer
@@ -2627,6 +2874,7 @@ impl OutputScheduler {
                     in_fences_ready: false,
                     used_submit_lead: Duration::ZERO,
                     switched_mode: false,
+                    wake_from_idle: false,
                     feedback,
                     direct: direct.map(|direct| DirectHold {
                         direct,
@@ -2689,9 +2937,10 @@ impl OutputScheduler {
     }
 
     /// Returns true when `output`'s pipeline is currently scanning out a
-    /// composed frame with a render slot available (immediately or via
-    /// fixed-refresh `DENIAL_RENDER_AHEAD` lookahead), unchanged cursor
-    /// placement mode, and no pending wake modeset or refresh switch.
+    /// composed, inset-strip direct, or static hardware underlay frame with a
+    /// render slot available (immediately or via fixed-refresh
+    /// `DENIAL_RENDER_AHEAD` lookahead), unchanged cursor placement mode, and
+    /// no pending wake modeset or refresh switch.
     pub(super) fn retained_replay_eligible(&self, output: OutputId, cursor: FrameCursor) -> bool {
         if self
             .pipelines
@@ -2719,14 +2968,14 @@ impl OutputScheduler {
                     pipeline
                         .scanning_direct
                         .as_ref()
-                        .is_some_and(|hold| hold.direct.strip.is_none()),
+                        .is_some_and(|hold| !direct_uses_retained_replay(&hold.direct)),
                     pipeline.frames.in_flight_since().is_some_and(|(frame, _)| {
                         frame
                             .direct
                             .as_ref()
-                            .is_some_and(|hold| hold.direct.strip.is_none())
+                            .is_some_and(|hold| !direct_uses_retained_replay(&hold.direct))
                     }),
-                    pipeline.frames.ready_is_non_strip_direct(),
+                    pipeline.frames.ready_blocks_retained_replay(),
                     pipeline.scanning_cursor == cursor,
                 )
             })
@@ -2855,6 +3104,7 @@ impl OutputScheduler {
                 in_fences_ready: false,
                 used_submit_lead: Duration::ZERO,
                 switched_mode: false,
+                wake_from_idle: false,
                 feedback,
                 direct: Some(DirectHold {
                     direct,
@@ -3052,6 +3302,7 @@ impl OutputScheduler {
                     let owns_output_slot = scheduled.frame.owns_output_slot;
                     let render_fence = scheduled.frame.render_fence.take();
                     drop(scheduled);
+                    p.crtc_lut.in_flight = None;
                     if let Some((_, switch)) = self
                         .refresh
                         .iter_mut()
@@ -3137,13 +3388,14 @@ impl OutputScheduler {
         );
         let mut directly_submitted = Vec::new();
         // A capture reads the output buffer, and a wake commits it: frames
-        // drawn meanwhile are composed whole.
+        // drawn meanwhile, and between a recording's captures, are composed
+        // whole.
         plane_candidates::block(
             plane_candidates::Block::Output,
             events
                 .wayland
                 .as_ref()
-                .is_some_and(|frontend| frontend.has_pending_screencopies())
+                .is_some_and(|frontend| frontend.captures_hold_composition())
                 || pipelines
                     .iter()
                     .any(|pipeline| pipeline.wake_modeset.is_some() || pipeline.wake_frame_pending),
@@ -3603,10 +3855,19 @@ impl OutputScheduler {
                     .ok_or("DPMS wake output lost its native buffer pool")?;
                 let state = output_plane_state(scanout, framebuffer, pool.size);
                 let queued_at = frame.delivery.is_some().then(Instant::now);
-                let transition = scanout
-                    .surface
-                    .test_state([state.clone()], true)
-                    .and_then(|()| scanout.surface.commit([state], true));
+                // Powering a panel up takes a quarter of a second or more,
+                // which a blocking commit would spend in this thread.
+                let transition = scanout.begin_power_on(&state).or_else(|reason| {
+                    debug!(
+                        output = scanout.output.name,
+                        %reason,
+                        "powering on the output with a blocking commit"
+                    );
+                    scanout
+                        .surface
+                        .test_state([state.clone()], true)
+                        .and_then(|()| scanout.surface.commit([state], true))
+                });
                 if let Err(error) = transition {
                     let wake = pipeline
                         .wake_modeset
@@ -3641,6 +3902,7 @@ impl OutputScheduler {
                     None,
                     Duration::ZERO,
                     false,
+                    !pipeline.vrr,
                 )?;
                 let submitted_frame = pipeline
                     .frames
@@ -3648,7 +3910,7 @@ impl OutputScheduler {
                 debug_assert_eq!(submitted_frame, frame_index);
                 pipeline.wake_modeset = None;
                 pipeline.latch_lead.reset();
-                // Smithay's commit set the user's mode.
+                // The commit set the user's mode.
                 if let Some(mode) = refresh
                     .iter_mut()
                     .find(|(id, _)| *id == pipeline.output_id)
@@ -3656,6 +3918,7 @@ impl OutputScheduler {
                 {
                     pipeline.blanking =
                         crate::presentation_clock::mode_timing(&mode).blanking_limit;
+                    pipeline.update_vrr_hold_for_mode(&mode);
                     refresh_changes.push((pipeline.output_id, mode));
                 }
                 ready_fence.release_user()?;
@@ -3783,6 +4046,14 @@ impl OutputScheduler {
             } else {
                 submit_lead
             };
+            let lut = pipeline.crtc_lut.wanted.filter(|_| !switching);
+            if let Some((property, blob)) = lut {
+                request = Some(request.as_ref().unwrap_or(&base).with_crtc_property(
+                    scanout.output.crtc.into(),
+                    property,
+                    blob,
+                ));
+            }
             // A cover latched before its producer finished it, or a composed
             // frame whose GPU fence has not signaled yet: pass the fence on the
             // primary plane's IN_FENCE_FD so KMS waits right up to hardware latch.
@@ -3801,22 +4072,21 @@ impl OutputScheduler {
                         .with_in_fence(Arc::clone(fence)),
                 );
             }
-            let submit_target = if pipeline.vrr {
-                presentation_target
-            } else {
-                next_achievable_submit_target(
-                    presentation_target,
-                    pipeline.last_presented_edge,
-                    period,
-                    Instant::now(),
-                )
-            };
+            let schedule = resolve_submit_schedule(
+                pipeline.vrr,
+                switching,
+                presentation_target,
+                pipeline.last_presented_edge,
+                period,
+                submit_lead,
+                Instant::now(),
+            );
             let submission = presentation.submit_for_target_with_lead(
                 commit,
                 request.as_ref().unwrap_or(&base),
                 direct.as_ref().map_or(framebuffer, |direct| direct.client),
-                submit_target,
-                submit_lead,
+                schedule.submit_target,
+                schedule.submit_lead,
             );
             drop(request);
             let submission = match submission {
@@ -3837,6 +4107,7 @@ impl OutputScheduler {
                 if switching && let Some(switch) = switch {
                     switch.queued();
                 }
+                pipeline.crtc_lut.in_flight = lut.map(|(_, blob)| blob);
                 let mut any_overlay_updated = false;
                 let mut any_overlay_on = false;
                 for (slot, next_on) in overlay_on_next.into_iter().enumerate() {
@@ -3854,10 +4125,11 @@ impl OutputScheduler {
                 pipeline.frames.schedule_ready(
                     commit,
                     queued_at,
-                    submit_target,
+                    schedule.submit_target,
                     composed_render_fence,
-                    submit_lead,
+                    schedule.submit_lead,
                     switching,
+                    schedule.wake_from_idle,
                 )?;
                 if owns_output_slot {
                     ready_fence.release_user()?;
@@ -3870,6 +4142,9 @@ impl OutputScheduler {
             {
                 ready_fence.fence = Arc::into_inner(fence);
             }
+        }
+        if !directly_submitted.is_empty() {
+            self.volition.note_modeset(true);
         }
         if let Some(frontend) = events.wayland.as_mut()
             && !directly_submitted.is_empty()
@@ -3980,6 +4255,7 @@ impl OutputScheduler {
         }
         let mut processing_error = None;
         let mut feedback_delivered = false;
+        let mut modeset_ended = false;
         // Process only the completions present when this pass began. A
         // completion deferred behind Volition's independent Submitted queue
         // must remain queued for the next calloop dispatch instead of being
@@ -3996,6 +4272,19 @@ impl OutputScheduler {
                 continue;
             };
             let pipeline = &mut self.pipelines[pipeline_index];
+            if let Some(took) = pipeline
+                .kms_power_off
+                .as_mut()
+                .and_then(|power_off| power_off.completed(Instant::now()))
+            {
+                modeset_ended = true;
+                info!(
+                    output = scanouts[pipeline.scanout_index].output.name,
+                    took_ms = took.as_millis(),
+                    "KMS finished powering off the output"
+                );
+                continue;
+            }
             let presented = match pipeline.frames.retire_completion() {
                 CompletionRetirement::Retired(frame) => frame,
                 CompletionRetirement::Deferred => {
@@ -4007,6 +4296,9 @@ impl OutputScheduler {
             };
             events.pending.remove(&completion.crtc);
             let output_id = pipeline.output_id;
+            if let Some(blob) = pipeline.crtc_lut.presented() {
+                self.presented_luts.push((output_id, blob));
+            }
             let mut switched_blanking = None;
             if let Some(mode) = self
                 .refresh
@@ -4016,6 +4308,7 @@ impl OutputScheduler {
             {
                 switched_blanking =
                     Some(crate::presentation_clock::mode_timing(&mode).blanking_limit);
+                pipeline.update_vrr_hold_for_mode(&mode);
                 self.refresh_changes.push((output_id, mode));
             }
             let previous = pipeline.scanning;
@@ -4065,7 +4358,14 @@ impl OutputScheduler {
                 frontend
                     .screencopy_output_presented(pipeline.output_id, presented.capture_revision);
             }
-            pipeline.wake_frame_pending = false;
+            if std::mem::take(&mut pipeline.wake_frame_pending) {
+                modeset_ended = true;
+                info!(
+                    output = scanouts[pipeline.scanout_index].output.name,
+                    took_ms = presented.submitted_at.elapsed().as_millis(),
+                    "KMS finished powering on the output"
+                );
+            }
 
             // A missed edge can leave the already-rendered successor targeting
             // the edge which just completed. Submitting that generation now
@@ -4086,6 +4386,7 @@ impl OutputScheduler {
                 pipeline.latch_lead.reset();
             } else if !pipeline.vrr
                 && !presented.switched_mode
+                && !presented.wake_from_idle
                 && completion.presented_at.is_some()
                 && presented.in_fences_ready
                 && presented.used_submit_lead > Duration::ZERO
@@ -4095,24 +4396,34 @@ impl OutputScheduler {
                     .tick
                     .effective_interval
                     .max(Duration::from_millis(1));
-                let submit_to_pres = completion
-                    .observed_at
-                    .saturating_duration_since(presented.submitted_at);
-                let base_lead = kms_submit_lead(pipeline.blanking, period);
-                if let Some(new_lead) = pipeline.latch_lead.observe(
-                    submit_to_pres,
-                    period,
-                    base_lead,
-                    presented.used_submit_lead,
-                ) {
-                    info!(
-                        output = scanouts[pipeline.scanout_index].output.name,
-                        submit_lead_us = new_lead.as_micros(),
-                        base_lead_us = base_lead.as_micros(),
-                        submit_to_pres_us = submit_to_pres.as_micros(),
-                        period_us = period.as_micros(),
-                        "output scheduler widened KMS submit lead after GPU-ready latch misses"
-                    );
+                // Do not let the first frame after an idle pause (whose phase
+                // has not yet re-locked to the panel crystal) widen submit_lead.
+                let from_idle = pipeline.last_presented_edge.is_none_or(|last| {
+                    presented
+                        .submitted_at
+                        .saturating_duration_since(last)
+                        > period * 4
+                });
+                if !from_idle {
+                    let submit_to_pres = completion
+                        .observed_at
+                        .saturating_duration_since(presented.submitted_at);
+                    let base_lead = kms_submit_lead(pipeline.blanking, period);
+                    if let Some(new_lead) = pipeline.latch_lead.observe(
+                        submit_to_pres,
+                        period,
+                        base_lead,
+                        presented.used_submit_lead,
+                    ) {
+                        info!(
+                            output = scanouts[pipeline.scanout_index].output.name,
+                            submit_lead_us = new_lead.as_micros(),
+                            base_lead_us = base_lead.as_micros(),
+                            submit_to_pres_us = submit_to_pres.as_micros(),
+                            period_us = period.as_micros(),
+                            "output scheduler widened KMS submit lead after GPU-ready latch misses"
+                        );
+                    }
                 }
             }
             pipeline.last_presented_edge = Some(completion.observed_at);
@@ -4165,7 +4476,10 @@ impl OutputScheduler {
             events
                 .fingerprint
                 .presented(pipeline.output_id, presented.request.fingerprint_epoch);
-            let budget = (presented.used_submit_lead > Duration::ZERO && !pipeline.vrr).then(|| {
+            let budget = (!presented.wake_from_idle
+                && presented.used_submit_lead > Duration::ZERO
+                && !pipeline.vrr)
+                .then(|| {
                 let period = presented.request.tick.effective_interval;
                 let deadline = presented.request.tick.render_deadline;
                 let cpu_work = presented.published_at.saturating_duration_since(deadline);
@@ -4197,6 +4511,7 @@ impl OutputScheduler {
                 sequence: completion.sequence,
                 timeline_target: presented.request.tick.presentation_target,
                 budget,
+                wake_from_idle: presented.wake_from_idle,
             };
             if let Some(audit) = self.audit.as_mut() {
                 let buffer_index = self
@@ -4211,6 +4526,7 @@ impl OutputScheduler {
                     &presented.request.tick,
                     completion.sequence,
                     completion.presented_at.is_some(),
+                    presented.wake_from_idle,
                 );
             }
             feedback_delivered |= events
@@ -4227,6 +4543,9 @@ impl OutputScheduler {
             }
             self.presented_outputs.push(presentation);
             self.presented_frames = self.presented_frames.saturating_add(1);
+        }
+        if modeset_ended {
+            self.volition.note_modeset(self.modeset_in_flight());
         }
         if feedback_delivered {
             events.frontend_mut().display_handle.flush_clients()?;
@@ -4325,9 +4644,10 @@ impl OutputScheduler {
     /// let its supervisor start a fresh graphics stack instead of displaying
     /// one frozen frame.
     pub(super) fn presentation_stall(&self, now: Instant) -> Option<PresentationStall> {
+        let timeout = presentation_stall_timeout(self.modeset_in_flight());
         self.pipelines.iter().find_map(|pipeline| {
             let (frame, since) = pipeline.frames.in_flight_since()?;
-            let elapsed = presentation_stall_age(since, now)?;
+            let elapsed = presentation_stall_age(since, now, timeout)?;
             Some(PresentationStall {
                 scanout_index: pipeline.scanout_index,
                 framebuffer_index: frame.index,
@@ -4345,11 +4665,21 @@ impl OutputScheduler {
         now: Instant,
         timeout: Duration,
     ) -> Duration {
+        let stall = presentation_stall_timeout(self.modeset_in_flight());
         self.pipelines
             .iter()
-            .filter_map(|pipeline| pipeline.frames.in_flight_since())
-            .map(|(_, since)| presentation_watchdog_remaining(since, now))
+            .filter_map(|pipeline| match pipeline.kms_power_off {
+                Some(KmsPowerOff::InFlight(since)) => Some(since),
+                _ => pipeline.frames.in_flight_since().map(|(_, since)| since),
+            })
+            .map(|since| presentation_watchdog_remaining(since, now, stall))
             .fold(timeout, Duration::min)
+    }
+
+    /// Whether KMS is powering an output up or down. A blocking commit would
+    /// wait for it then.
+    pub(super) fn modeset_in_flight(&self) -> bool {
+        self.pipelines.iter().any(OutputPipeline::modeset_in_flight)
     }
 
     pub(super) fn shutdown_volition(&mut self) {
@@ -4359,7 +4689,7 @@ impl OutputScheduler {
     pub(super) fn has_pending_scanout_work(&self) -> bool {
         self.pipelines
             .iter()
-            .any(|pipeline| pipeline.frames.has_work())
+            .any(|pipeline| pipeline.frames.has_work() || pipeline.kms_power_off.is_some())
     }
 
     pub(super) fn begin_power_off(
@@ -4397,6 +4727,63 @@ impl OutputScheduler {
         }
         let submitted = pipeline.frames.in_flight.is_some();
         Ok(submitted)
+    }
+
+    /// Turns `output` off in KMS, once `begin_power_off` found it idle. The
+    /// panel takes a quarter of a second or more, so the commit does not wait
+    /// for it; `powered_off_output` names the output once it is dark.
+    pub(super) fn submit_power_off(
+        &mut self,
+        output: OutputId,
+        scanouts: &[Scanout],
+    ) -> Result<(), DrmError> {
+        let Some(pipeline) = self
+            .pipelines
+            .iter_mut()
+            .find(|pipeline| pipeline.output_id == output)
+        else {
+            return Ok(());
+        };
+        let scanout = &scanouts[pipeline.scanout_index];
+        pipeline.kms_power_off = Some(if pipeline.wake_modeset.is_some() {
+            // The frame that was to light it never reached KMS.
+            KmsPowerOff::Dark
+        } else {
+            let cursor = pipeline.cursor.as_ref().map(HardwareCursor::plane);
+            match scanout.begin_power_off(cursor) {
+                Ok(()) => KmsPowerOff::InFlight(Instant::now()),
+                Err(reason) => {
+                    debug!(
+                        output = scanout.output.name,
+                        %reason,
+                        "powering off the output with a blocking commit"
+                    );
+                    scanout.power_off()?;
+                    KmsPowerOff::Dark
+                }
+            }
+        });
+        self.volition.note_modeset(self.modeset_in_flight());
+        Ok(())
+    }
+
+    /// Whether an output's panel is on its way up or down, or dark and still
+    /// to be taken by `powered_off_output`. Whatever decides about display
+    /// power waits meanwhile: it only ever meets outputs that are lit or dark.
+    pub(super) fn switching_power(&self) -> bool {
+        self.modeset_in_flight()
+            || self
+                .pipelines
+                .iter()
+                .any(|pipeline| pipeline.kms_power_off.is_some())
+    }
+
+    /// An output KMS turned off, for the caller to hand to `power_off`.
+    pub(super) fn powered_off_output(&self, now: Instant) -> Option<OutputId> {
+        self.pipelines
+            .iter()
+            .find(|pipeline| pipeline.kms_power_off.is_some_and(|off| off.over(now)))
+            .map(|pipeline| pipeline.output_id)
     }
 
     pub(super) fn cancel_power_off(&mut self, output: OutputId, scanouts: &[Scanout]) {
@@ -4492,6 +4879,13 @@ impl OutputScheduler {
         }
 
         let mut pipeline = self.pipelines.remove(index);
+        if matches!(pipeline.kms_power_off, Some(KmsPowerOff::InFlight(_))) {
+            warn!(
+                output = scanouts[pipeline.scanout_index].output.name,
+                "KMS never said that the output it powered off is dark"
+            );
+            self.volition.note_modeset(self.modeset_in_flight());
+        }
         if let Some(ready) = pipeline.frames.take_ready() {
             let fences = self
                 .ready_fences
@@ -4514,6 +4908,48 @@ impl OutputScheduler {
         Ok(())
     }
 
+    /// Shows `blob` in output `output`'s `GAMMA_LUT` with its next flips.
+    /// False when the output presents nothing to carry it.
+    pub(super) fn queue_crtc_lut(
+        &mut self,
+        output: OutputId,
+        property: smithay::reexports::drm::control::property::Handle,
+        blob: u64,
+    ) -> bool {
+        let Some(pipeline) = self
+            .pipelines
+            .iter_mut()
+            .find(|pipeline| pipeline.output_id == output && !pipeline.powering_off)
+        else {
+            return false;
+        };
+        pipeline.crtc_lut.wanted = Some((property, blob));
+        true
+    }
+
+    /// The LUT blobs flips showed since the last call, per output.
+    pub(super) fn take_presented_luts(&mut self) -> Vec<(OutputId, u64)> {
+        std::mem::take(&mut self.presented_luts)
+    }
+
+    /// Whether output `output`'s flips still carry a LUT to the screen.
+    pub(super) fn crtc_lut_pending(&self, output: OutputId) -> bool {
+        self.pipelines
+            .iter()
+            .any(|pipeline| pipeline.output_id == output && pipeline.crtc_lut.wanted.is_some())
+    }
+
+    /// The LUT went in by other means: the flips stop carrying one.
+    pub(super) fn clear_crtc_lut(&mut self, output: OutputId) {
+        for pipeline in self
+            .pipelines
+            .iter_mut()
+            .filter(|pipeline| pipeline.output_id == output)
+        {
+            pipeline.crtc_lut = CrtcLut::default();
+        }
+    }
+
     /// Outputs that are on, whose frames a capture can wait for.
     pub(super) fn screen_outputs(&self) -> impl Iterator<Item = OutputId> + '_ {
         self.pipelines
@@ -4534,6 +4970,38 @@ impl OutputScheduler {
             })
     }
 
+    /// Whether `output` rests on a direct frame: its screen shows a client's
+    /// buffer, which no capture can read, and nothing newer is on its way.
+    pub(super) fn rests_on_direct_frame(&self, output: OutputId) -> bool {
+        self.pipelines.iter().any(|pipeline| {
+            pipeline.output_id == output
+                && !pipeline.powering_off
+                && pipeline.scanning_direct.is_some()
+                && !pipeline.frames.has_work()
+        })
+    }
+
+    /// How far `output` is with its frames, `drawing` while the renderer
+    /// draws one. An output that is off has none.
+    pub(super) fn output_frames(&self, output: OutputId, drawing: bool) -> OutputFrames {
+        let pipeline = self
+            .pipelines
+            .iter()
+            .find(|pipeline| pipeline.output_id == output);
+        OutputFrames {
+            drawing,
+            queued: pipeline.is_some_and(|pipeline| pipeline.frames.has_work()),
+            direct: pipeline.is_some_and(|pipeline| {
+                !pipeline.powering_off
+                    && pipeline
+                        .frames
+                        .newest()
+                        .map_or(&pipeline.scanning_direct, |frame| &frame.direct)
+                        .is_some()
+            }),
+        }
+    }
+
     pub(super) fn stable_framebuffer_index(&self, output: OutputId) -> Option<usize> {
         self.pipelines
             .iter()
@@ -4544,17 +5012,6 @@ impl OutputScheduler {
                     .iter()
                     .find_map(|(candidate, index)| (*candidate == output).then_some(*index))
             })
-    }
-
-    pub(super) fn scanning_framebuffer_index(
-        &self,
-        output: OutputId,
-        scanouts: &[Scanout],
-    ) -> Option<usize> {
-        self.pipelines
-            .iter()
-            .find(|pipeline| scanouts[pipeline.scanout_index].output.id == output)
-            .map(|pipeline| pipeline.scanning)
     }
 
     pub(super) fn power_on(
@@ -4594,6 +5051,7 @@ impl OutputScheduler {
             pool.render_view_id.get(),
             !is_amdgpu(output.surface.device_fd()),
         );
+        let (vrr_min_hz, vrr_hold) = vrr_hold_config(output);
         self.pipelines.push(OutputPipeline {
             cursor: HardwareCursor::discover(output),
             planes: PlaneProbe::new(output),
@@ -4608,6 +5066,7 @@ impl OutputScheduler {
             scanning_cursor: FrameCursor::Absent,
             frames: OutputPipelineFrames::default(),
             powering_off: false,
+            kms_power_off: None,
             wake_modeset: Some(WakeModeset::new(Instant::now())),
             wake_frame_pending: true,
             request: plane_commit(output, pool.size)?,
@@ -4615,9 +5074,11 @@ impl OutputScheduler {
             latch_lead: AdaptiveSubmitLead::default(),
             last_presented_edge: None,
             vrr: output.output.vrr_enabled,
-            vrr_hold: vrr_hold(output),
+            vrr_min_hz,
+            vrr_hold,
             vrr_retry_at: None,
             last_scanout_at: Instant::now(),
+            crtc_lut: CrtcLut::default(),
         });
         self.last_cursor_sync = None;
         let _ = runtime;
@@ -4715,11 +5176,12 @@ mod feedback_audit_tests {
             &tick(now - Duration::from_millis(5), now),
             Some(42),
             true,
+            false,
         );
         assert_eq!(audit.physical_presentations, 1);
         assert_eq!(audit.submit_to_presentation.samples, 1);
         audit.submitted_at[0] = Some(now);
-        audit.record_presentation(0, None, now, &tick(now, now), None, false);
+        audit.record_presentation(0, None, now, &tick(now, now), None, false, false);
         assert_eq!(audit.estimated_presentations, 1);
         assert_eq!(audit.physical_presentations, 1);
         assert_eq!(audit.submit_to_presentation.samples, 1);
@@ -4734,6 +5196,7 @@ mod feedback_audit_tests {
             &tick(now, now),
             Some(1000),
             true,
+            false,
         );
         assert_eq!(audit.sequence_samples, 0);
         // Two refreshes after its own target, not a gap bridged from the
@@ -4747,10 +5210,10 @@ mod feedback_audit_tests {
     fn idle_refreshes_between_frames_are_not_missed() {
         let start = Instant::now();
         let mut audit = OutputSchedulerAudit::new(3, vec![OutputId(1)]);
-        audit.record_presentation(0, None, start, &tick(start, start), Some(10), true);
+        audit.record_presentation(0, None, start, &tick(start, start), Some(10), true, false);
         // Two seconds of a still screen at 4 ms, then a frame on its target.
         let later = start + Duration::from_secs(2);
-        audit.record_presentation(0, None, later, &tick(later, later), Some(510), true);
+        audit.record_presentation(0, None, later, &tick(later, later), Some(510), true, false);
         assert_eq!(audit.sequence_delta_max, 500);
         assert_eq!(audit.missed_vblanks, 0);
         // A frame two refreshes after its target missed two.
@@ -4762,6 +5225,7 @@ mod feedback_audit_tests {
             &tick(target, target),
             Some(513),
             true,
+            false,
         );
         assert_eq!(audit.missed_vblanks, 2);
         assert_eq!(audit.missed_vblanks_by_output[0], 2);
@@ -4774,7 +5238,15 @@ mod feedback_audit_tests {
         let mut audit = OutputSchedulerAudit::new(3, vec![OutputId(1)]);
 
         // On time: no record.
-        audit.record_presentation(0, Some(1), target, &tick(deadline, target), Some(1), true);
+        audit.record_presentation(
+            0,
+            Some(1),
+            target,
+            &tick(deadline, target),
+            Some(1),
+            true,
+            false,
+        );
         assert_eq!(audit.late_frames_by_output[0], 0);
 
         // Flutter handed the frame over after its render deadline.
@@ -4788,6 +5260,7 @@ mod feedback_audit_tests {
             &tick(deadline, target),
             Some(2),
             true,
+            false,
         );
         let worst = audit.worst_late_frame_by_output[0].expect("late frame recorded");
         assert_eq!(audit.late_frames_by_output[0], 1);
@@ -4809,6 +5282,56 @@ mod feedback_audit_tests {
             ..frame
         };
         assert_eq!(frame.slow_stage(), "gpu");
+    }
+
+    #[test]
+    fn wake_from_idle_reanchoring_flip_does_not_count_as_missed_vblank() {
+        let interval = Duration::from_micros(16_658);
+        let stale_deadline = Instant::now();
+        let stale_target = stale_deadline + interval;
+        let wake_tick = FrameTick {
+            output: OutputId(1),
+            sequence: 120,
+            nominal_interval: interval,
+            effective_interval: interval,
+            interval,
+            render_deadline: stale_deadline,
+            presentation_target: stale_target,
+        };
+        let mut audit = OutputSchedulerAudit::new(3, vec![OutputId(1)]);
+        audit.submitted_at[0] = Some(stale_deadline + Duration::from_millis(1));
+
+        // Even if the panel exits PSR/DRRS past the stale pre-idle target, the
+        // re-anchoring wake flip must not count as a bogus missed vblank.
+        let wake_edge = stale_target + Duration::from_millis(10);
+        audit.record_presentation(0, Some(0), wake_edge, &wake_tick, Some(200), true, true);
+        assert_eq!(audit.physical_presentations, 1);
+        assert_eq!(audit.missed_vblanks, 0);
+        assert_eq!(audit.missed_vblanks_by_output[0], 0);
+        assert_eq!(audit.late_frames_by_output[0], 0);
+        assert_eq!(audit.submit_to_presentation.samples, 1);
+        assert_eq!(audit.last_presented_at[0], Some(wake_edge));
+        assert_eq!(audit.last_sequences[0], Some(200));
+
+        // Frame 2 (steady-state) is judged normally against its re-anchored target.
+        let frame2_target = wake_edge + interval;
+        let frame2_tick = FrameTick {
+            sequence: 121,
+            render_deadline: wake_edge,
+            presentation_target: frame2_target,
+            ..wake_tick
+        };
+        audit.record_presentation(
+            0,
+            Some(1),
+            frame2_target + interval,
+            &frame2_tick,
+            Some(202),
+            true,
+            false,
+        );
+        assert_eq!(audit.missed_vblanks, 1);
+        assert_eq!(audit.late_frames_by_output[0], 1);
     }
 }
 
@@ -4844,6 +5367,7 @@ mod submit_lead_tests {
             in_fences_ready: false,
             used_submit_lead: Duration::ZERO,
             switched_mode: false,
+            wake_from_idle: false,
             feedback: Vec::new(),
             direct: None,
             render_fence: None,
@@ -4948,6 +5472,163 @@ mod submit_lead_tests {
     }
 
     #[test]
+    fn wake_from_idle_submits_immediately_and_preserves_steady_state_vrr_and_switches() {
+        let period_60 = Duration::from_micros(16_658);
+        let lead_60 = kms_submit_lead(Duration::from_micros(500), period_60);
+        let t0 = Instant::now();
+
+        // First flip with no anchored edge yet submits immediately.
+        let target = t0 + period_60;
+        assert_eq!(
+            resolve_submit_schedule(false, false, target, None, period_60, lead_60, t0),
+            SubmitSchedule {
+                submit_target: t0,
+                submit_lead: Duration::ZERO,
+                wake_from_idle: true,
+            }
+        );
+
+        // Idle gap of 2 seconds (~120 periods on PSR/DRRS 60.033 Hz eDP-1)
+        // bypasses the stale pre-idle target and submits immediately.
+        let wake_2s = t0 + Duration::from_secs(2);
+        let stale_target = wake_2s + Duration::from_millis(12);
+        assert_eq!(
+            resolve_submit_schedule(
+                false,
+                false,
+                stale_target,
+                Some(t0),
+                period_60,
+                lead_60,
+                wake_2s,
+            ),
+            SubmitSchedule {
+                submit_target: wake_2s,
+                submit_lead: Duration::ZERO,
+                wake_from_idle: true,
+            }
+        );
+
+        // Exact 3-period boundary triggers wake-from-idle immediate submission.
+        let at_threshold = t0 + period_60 * WAKE_FROM_IDLE_PERIODS;
+        let threshold_target = at_threshold + Duration::from_millis(10);
+        assert_eq!(
+            resolve_submit_schedule(
+                false,
+                false,
+                threshold_target,
+                Some(t0),
+                period_60,
+                lead_60,
+                at_threshold,
+            ),
+            SubmitSchedule {
+                submit_target: at_threshold,
+                submit_lead: Duration::ZERO,
+                wake_from_idle: true,
+            }
+        );
+
+        // Just below 3 periods (including steady-state 60 Hz, 30 fps, and
+        // 24 fps 3:2 pulldown where submission occurs ~2.x periods after t0)
+        // preserves normal pre-vblank pacing.
+        for elapsed in [
+            Duration::from_millis(2),
+            period_60 + Duration::from_millis(2),
+            period_60 * 2 + Duration::from_millis(5),
+            period_60 * WAKE_FROM_IDLE_PERIODS - Duration::from_micros(1),
+        ] {
+            let now = t0 + elapsed;
+            let future_target = now + Duration::from_millis(10);
+            assert_eq!(
+                resolve_submit_schedule(
+                    false,
+                    false,
+                    future_target,
+                    Some(t0),
+                    period_60,
+                    lead_60,
+                    now,
+                ),
+                SubmitSchedule {
+                    submit_target: future_target,
+                    submit_lead: lead_60,
+                    wake_from_idle: false,
+                }
+            );
+        }
+
+        // Steady-state 120 Hz one-frame-behind catch-up still anchors to the
+        // next achievable edge instead of submitting immediately after last_edge.
+        let period_120 = Duration::from_nanos(8_333_333);
+        let lead_120 = kms_submit_lead(Duration::from_micros(300), period_120);
+        let t1 = t0 + period_120;
+        let catchup_now = t1 + Duration::from_micros(250);
+        assert_eq!(
+            resolve_submit_schedule(
+                false,
+                false,
+                t1,
+                Some(t1),
+                period_120,
+                lead_120,
+                catchup_now,
+            ),
+            SubmitSchedule {
+                submit_target: t1 + period_120,
+                submit_lead: lead_120,
+                wake_from_idle: false,
+            }
+        );
+
+        // Seamless MODE_ID refresh switch keeps its half-period submit lead
+        // even after an idle pause.
+        let switch_lead = switch_submit_lead(period_120);
+        assert_eq!(
+            resolve_submit_schedule(
+                false,
+                true,
+                stale_target,
+                Some(t0),
+                period_120,
+                switch_lead,
+                wake_2s,
+            ),
+            SubmitSchedule {
+                submit_target: stale_target,
+                submit_lead: switch_lead,
+                wake_from_idle: false,
+            }
+        );
+
+        // VRR outputs never take the fixed-refresh wake-from-idle bypass.
+        assert_eq!(
+            resolve_submit_schedule(
+                true,
+                false,
+                stale_target,
+                Some(t0),
+                period_60,
+                lead_60,
+                wake_2s,
+            ),
+            SubmitSchedule {
+                submit_target: stale_target,
+                submit_lead: lead_60,
+                wake_from_idle: false,
+            }
+        );
+        assert_eq!(
+            resolve_submit_schedule(true, false, target, None, period_60, lead_60, t0),
+            SubmitSchedule {
+                submit_target: target,
+                submit_lead: lead_60,
+                wake_from_idle: false,
+            }
+        );
+    }
+
+    #[test]
     fn adaptive_submit_lead_widens_only_after_repeated_gpu_ready_latch_misses() {
         let period = Duration::from_nanos(8_118_400);
         let blanking = Duration::from_micros(109);
@@ -4998,6 +5679,18 @@ mod submit_lead_tests {
         assert_eq!(lead.effective(blanking, period), widened);
         assert!(widened > Duration::from_micros(1_500));
 
+        // Sustained clean presentations gradually decay extra lead back down.
+        for _ in 0..ADAPTIVE_LATCH_DECAY_STREAK {
+            assert_eq!(
+                lead.observe(Duration::from_micros(1_100), period, base_lead, widened),
+                None
+            );
+        }
+        assert_eq!(
+            lead.effective(blanking, period),
+            widened - ADAPTIVE_LATCH_DECAY_STEP
+        );
+
         // Further misses widen again, capped at half the physical period.
         for _ in 0..10 {
             let current = lead.effective(blanking, period);
@@ -5025,6 +5718,7 @@ mod submit_lead_tests {
                 None,
                 Duration::from_millis(1),
                 false,
+                false,
             )
             .expect("schedule ready");
 
@@ -5033,12 +5727,51 @@ mod submit_lead_tests {
             .expect("scheduled frame must be visible to watchdog");
         assert_eq!(frame.index, 0);
         assert_eq!(since, t0);
-        assert!(presentation_stall_age(since, t0 + Duration::from_secs(1)).is_none());
+        let timeout = presentation_stall_timeout(false);
+        assert!(presentation_stall_age(since, t0 + Duration::from_secs(1), timeout).is_none());
         assert_eq!(
-            presentation_watchdog_remaining(since, t0 + Duration::from_millis(500)),
+            presentation_watchdog_remaining(since, t0 + Duration::from_millis(500), timeout),
             Duration::from_millis(1_500)
         );
-        assert!(presentation_stall_age(since, t0 + PRESENTATION_STALL_TIMEOUT).is_some());
+        assert!(presentation_stall_age(since, t0 + timeout, timeout).is_some());
+    }
+
+    #[test]
+    fn a_slow_panel_is_no_presentation_stall() {
+        let t0 = Instant::now();
+        let slow = t0 + Duration::from_secs(3);
+        assert!(presentation_stall_age(t0, slow, presentation_stall_timeout(false)).is_some());
+        assert!(presentation_stall_age(t0, slow, presentation_stall_timeout(true)).is_none());
+        assert!(
+            presentation_stall_age(
+                t0,
+                t0 + DPMS_WAKE_RECOVERY_TIMEOUT,
+                presentation_stall_timeout(true)
+            )
+            .is_some()
+        );
+    }
+
+    #[test]
+    fn a_power_off_ends_with_its_own_page_flip_event() {
+        let t0 = Instant::now();
+        let dark = t0 + Duration::from_millis(300);
+        let mut off = KmsPowerOff::InFlight(t0);
+        // The loop goes on meanwhile, and the output still counts as lit.
+        assert!(!off.over(t0 + Duration::from_millis(299)));
+        assert_eq!(off.completed(dark), Some(Duration::from_millis(300)));
+        assert!(off.over(dark));
+        // A later event on the CRTC is a frame's.
+        assert_eq!(off.completed(dark), None);
+    }
+
+    #[test]
+    fn a_power_off_without_an_event_does_not_hold_the_next_wake() {
+        let t0 = Instant::now();
+        let off = KmsPowerOff::InFlight(t0);
+        let limit = t0 + DPMS_WAKE_RECOVERY_TIMEOUT;
+        assert!(!off.over(limit - Duration::from_millis(1)));
+        assert!(off.over(limit));
     }
 
     #[test]
@@ -5355,6 +6088,7 @@ mod direct_bypass_tests {
                 in_fences_ready: false,
                 used_submit_lead: Duration::ZERO,
                 switched_mode: false,
+                wake_from_idle: false,
                 feedback: Vec::new(),
                 direct: None,
                 render_fence: None,
@@ -5368,6 +6102,7 @@ mod direct_bypass_tests {
                 now + Duration::from_millis(8),
                 None,
                 Duration::from_millis(1),
+                false,
                 false,
             )
             .unwrap();
@@ -5415,13 +6150,341 @@ mod direct_bypass_tests {
             true, true, true, false, false, false, false, true
         ));
     }
+
+    fn test_direct(
+        overlay: Option<[i32; 4]>,
+        strip: Option<[i32; 4]>,
+        underlay: Option<(usize, u64)>,
+    ) -> plane_candidates::Direct {
+        use smithay::backend::allocator::dmabuf::{Dmabuf, DmabufFlags};
+        use smithay::backend::allocator::{Fourcc, Modifier};
+        let mut builder = Dmabuf::builder(
+            (256, 256),
+            Fourcc::Xrgb8888,
+            Modifier::Linear,
+            DmabufFlags::empty(),
+        );
+        let fd: OwnedFd = std::fs::File::open("/dev/null").unwrap().into();
+        assert!(builder.add_plane(fd, 0, 256 * 4));
+        let cover = plane_candidates::Cover::Buffer {
+            buffer: plane_candidates::PlaneBuffer {
+                dmabuf: builder.build().unwrap(),
+                guard: None,
+                source: [0.0, 0.0, 256.0, 256.0],
+                target: [0, 0, 256, 256],
+                ycbcr: None,
+            },
+            above: 1,
+            overlay: Some([0, 0, 256, 256]),
+            overlay_extra: None,
+            strip: None,
+            cover_layer: None,
+            cover_over_material: false,
+            underlay: Some((1, 0x1)),
+            glass: 0,
+            reads: [0; 4],
+            cursor: false,
+            held: false,
+        };
+        let mut direct = cover
+            .direct((256, 256), true, true)
+            .expect("base direct template");
+        direct.overlay = overlay;
+        direct.strip = strip;
+        direct.underlay = underlay;
+        direct.transparent = overlay.is_some();
+        direct
+    }
+
+    fn test_direct_hold(
+        overlay: Option<[i32; 4]>,
+        strip: Option<[i32; 4]>,
+        underlay: Option<(usize, u64)>,
+    ) -> DirectHold {
+        DirectHold {
+            direct: test_direct(overlay, strip, underlay),
+            framebuffer: None,
+            colour: Vec::new(),
+            acquire_watched: false,
+        }
+    }
+
+    fn test_output_frame_with_direct(direct: Option<DirectHold>) -> OutputFrame {
+        let now = Instant::now();
+        let interval = Duration::from_millis(8);
+        OutputFrame {
+            delivery: None,
+            index: 0,
+            owns_output_slot: true,
+            capture_revision: 1,
+            request: OutputFrameRequest {
+                tick: FrameTick {
+                    output: OutputId(1),
+                    sequence: 1,
+                    nominal_interval: interval,
+                    effective_interval: interval,
+                    interval,
+                    render_deadline: now,
+                    presentation_target: now + interval,
+                },
+                dirty_serial: 1,
+                lock_frame_token: 0,
+                fingerprint_epoch: 0,
+                cursor: FrameCursor::Absent,
+                must_present: false,
+            },
+            published_at: now,
+            fence_signaled_at: Some(now),
+            submitted_at: now,
+            in_fences_ready: false,
+            used_submit_lead: Duration::ZERO,
+            switched_mode: false,
+            wake_from_idle: false,
+            feedback: Vec::new(),
+            direct,
+            render_fence: None,
+        }
+    }
+
+    #[test]
+    fn direct_uses_retained_replay_distinguishes_bypass_strip_and_underlay() {
+        let whole = [0, 0, 256, 256];
+        let strip_rect = [0, 224, 256, 256];
+
+        // Bare client direct and client+overlay direct belong to Track 3A bypass.
+        assert!(!direct_uses_retained_replay(&test_direct(None, None, None)));
+        assert!(!direct_uses_retained_replay(&test_direct(
+            Some(strip_rect),
+            None,
+            None
+        )));
+
+        // Strip+overlay and underlay+overlay use Stagecraft retained replay.
+        assert!(direct_uses_retained_replay(&test_direct(
+            Some(strip_rect),
+            Some(strip_rect),
+            None
+        )));
+        assert!(direct_uses_retained_replay(&test_direct(
+            Some(whole),
+            None,
+            Some((1, 0xCAFE))
+        )));
+
+        // Malformed underlay or strip without an overlay plane blocks replay.
+        assert!(!direct_uses_retained_replay(&test_direct(
+            None,
+            None,
+            Some((1, 0xCAFE))
+        )));
+        assert!(!direct_uses_retained_replay(&test_direct(
+            None,
+            Some(strip_rect),
+            None
+        )));
+    }
+
+    #[test]
+    fn the_newest_frame_is_the_one_a_flip_shows_last() {
+        let mut frames = OutputPipelineFrames::default();
+        assert!(frames.newest().is_none());
+        frames.in_flight = Some(InFlightFrame::Submitted(test_output_frame_with_direct(
+            None,
+        )));
+        assert!(frames.newest().is_some_and(|frame| frame.direct.is_none()));
+        frames
+            .install_ready(test_output_frame_with_direct(Some(test_direct_hold(
+                None, None, None,
+            ))))
+            .expect("the ready slot is free");
+        assert!(frames.newest().is_some_and(|frame| frame.direct.is_some()));
+    }
+
+    #[test]
+    fn retained_replay_eligibility_supports_underlay_direct_holds() {
+        let whole = [0, 0, 256, 256];
+        let strip_rect = [0, 224, 256, 256];
+
+        // Ready slot inspection distinguishes underlay/strip direct holds from client bypass holds.
+        let mut frames = OutputPipelineFrames::default();
+        assert!(!frames.ready_blocks_retained_replay());
+
+        frames
+            .install_ready(test_output_frame_with_direct(Some(test_direct_hold(
+                Some(whole),
+                None,
+                Some((1, 0xABCD)),
+            ))))
+            .expect("install underlay ready");
+        assert!(!frames.ready_blocks_retained_replay());
+        let _ = frames.take_ready();
+
+        frames
+            .install_ready(test_output_frame_with_direct(Some(test_direct_hold(
+                Some(strip_rect),
+                Some(strip_rect),
+                None,
+            ))))
+            .expect("install strip ready");
+        assert!(!frames.ready_blocks_retained_replay());
+        let _ = frames.take_ready();
+
+        frames
+            .install_ready(test_output_frame_with_direct(Some(test_direct_hold(
+                None, None, None,
+            ))))
+            .expect("install client direct ready");
+        assert!(frames.ready_blocks_retained_replay());
+        let _ = frames.take_ready();
+
+        frames
+            .install_ready(test_output_frame_with_direct(Some(test_direct_hold(
+                Some(strip_rect),
+                None,
+                None,
+            ))))
+            .expect("install client+overlay ready");
+        assert!(frames.ready_blocks_retained_replay());
+        let _ = frames.take_ready();
+
+        // Pipeline eligibility with underlay direct holds across scanning, in-flight, and ready.
+        let underlay_hold = test_direct_hold(Some(whole), None, Some((1, 0xABCD)));
+        let client_hold = test_direct_hold(Some(strip_rect), None, None);
+        let blocks = |hold: Option<&DirectHold>| {
+            hold.is_some_and(|h| !direct_uses_retained_replay(&h.direct))
+        };
+
+        // Underlay scanning + empty Ready -> eligible.
+        assert!(pipeline_retained_replay_eligible(
+            false,
+            true,
+            false,
+            false,
+            blocks(Some(&underlay_hold)),
+            false,
+            false,
+            true,
+        ));
+        // Underlay scanning + underlay in-flight + empty Ready -> eligible.
+        assert!(pipeline_retained_replay_eligible(
+            false,
+            true,
+            false,
+            false,
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            false,
+            true,
+        ));
+        // Underlay scanning + underlay in-flight + underlay Ready under fixed-refresh render_ahead -> eligible.
+        assert!(pipeline_retained_replay_eligible(
+            false,
+            false,
+            true,
+            false,
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            true,
+        ));
+        // Occupied underlay Ready still blocks when render_ahead is off or on VRR.
+        assert!(!pipeline_retained_replay_eligible(
+            false,
+            false,
+            false,
+            false,
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            true,
+        ));
+        assert!(!pipeline_retained_replay_eligible(
+            false,
+            false,
+            true,
+            true,
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            true,
+        ));
+        // Client direct hold on scanning, in-flight, or ready blocks retained replay.
+        assert!(!pipeline_retained_replay_eligible(
+            false,
+            true,
+            true,
+            false,
+            blocks(Some(&client_hold)),
+            blocks(Some(&underlay_hold)),
+            false,
+            true,
+        ));
+        assert!(!pipeline_retained_replay_eligible(
+            false,
+            true,
+            true,
+            false,
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&client_hold)),
+            false,
+            true,
+        ));
+        assert!(!pipeline_retained_replay_eligible(
+            false,
+            false,
+            true,
+            false,
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&underlay_hold)),
+            blocks(Some(&client_hold)),
+            true,
+        ));
+        // Cursor mode change or power-off blocks underlay retained replay.
+        assert!(!pipeline_retained_replay_eligible(
+            false,
+            true,
+            false,
+            false,
+            blocks(Some(&underlay_hold)),
+            false,
+            false,
+            false,
+        ));
+        assert!(!pipeline_retained_replay_eligible(
+            true,
+            true,
+            false,
+            false,
+            blocks(Some(&underlay_hold)),
+            false,
+            false,
+            true,
+        ));
+    }
 }
 
 #[cfg(test)]
 mod idle_vrr_hold_tests {
     use super::*;
 
+    const ONE_TWENTY_HZ: Duration = Duration::from_nanos(8_333_333);
     const SIXTY_HZ: Duration = Duration::from_nanos(16_666_667);
+    const FORTY_EIGHT_HZ: Duration = Duration::from_nanos(20_833_333);
+    const THIRTY_HZ: Duration = Duration::from_nanos(33_333_333);
+
+    fn pudding_mode(vfp: u16) -> Mode {
+        let mut raw = drm_ffi::drm_mode_modeinfo::default();
+        raw.clock = 452_424;
+        raw.hdisplay = 1220;
+        raw.hsync_start = 1220 + 62;
+        raw.hsync_end = 1220 + 62 + 16;
+        raw.htotal = 1220 + 62 + 16 + 80;
+        raw.vdisplay = 2656;
+        raw.vsync_start = 2656 + vfp;
+        raw.vsync_end = 2656 + vfp + 2;
+        raw.vtotal = 2656 + vfp + 2 + 25;
+        Mode::from(raw)
+    }
 
     #[test]
     fn a_panel_whose_minimum_is_its_mode_rate_keeps_no_idle_repeat() {
@@ -5429,6 +6492,7 @@ mod idle_vrr_hold_tests {
         // would land before each refresh (#388).
         assert_eq!(idle_vrr_hold(60, Some(SIXTY_HZ)), None);
         assert_eq!(idle_vrr_hold(90, Some(SIXTY_HZ)), None);
+        assert_eq!(idle_vrr_hold(30, Some(THIRTY_HZ)), None);
     }
 
     #[test]
@@ -5437,7 +6501,79 @@ mod idle_vrr_hold_tests {
         assert!(hold > SIXTY_HZ && hold < Duration::from_millis(19));
         let hold = idle_vrr_hold(60, Some(Duration::from_nanos(6_944_444))).unwrap();
         assert!(hold > Duration::from_millis(14) && hold < Duration::from_millis(15));
+        for period in [ONE_TWENTY_HZ, SIXTY_HZ, FORTY_EIGHT_HZ] {
+            let hold = idle_vrr_hold(30, Some(period)).unwrap();
+            assert!(hold > Duration::from_millis(31) && hold < Duration::from_millis(32));
+        }
         assert!(idle_vrr_hold(48, None).is_some());
+    }
+
+    #[test]
+    fn refresh_switch_recomputes_vrr_hold_and_clears_retry_backoff() {
+        let mode_120 = pudding_mode(53);
+        let mode_60 = pudding_mode(2789);
+        let mode_48 = pudding_mode(4157);
+        let mode_30 = pudding_mode(8261);
+
+        let vrr_min_hz = Some(30);
+        let mut vrr_hold = None;
+        let mut vrr_retry_at = Some(Instant::now() + VRR_REFRESH_RETRY_BACKOFF);
+
+        // Initial 120 Hz mode: ~31.33 ms idle hold.
+        update_vrr_hold_fields(vrr_min_hz, &mode_120, &mut vrr_hold, &mut vrr_retry_at);
+        let hold_120 = vrr_hold.expect("120 Hz has room down to 30 Hz");
+        assert!(hold_120 > Duration::from_millis(31) && hold_120 < Duration::from_millis(32));
+        assert_eq!(vrr_retry_at, None);
+
+        // Switch presented at 30 Hz: hold must drop to None so idle repeats do
+        // not fire before each 33.33 ms frame finishes, and retry backoff clears.
+        vrr_retry_at = Some(Instant::now() + VRR_REFRESH_RETRY_BACKOFF);
+        update_vrr_hold_fields(vrr_min_hz, &mode_30, &mut vrr_hold, &mut vrr_retry_at);
+        assert_eq!(vrr_hold, None);
+        assert_eq!(vrr_retry_at, None);
+
+        // Switch presented at 48 Hz / 60 Hz restores the ~31.33 ms hold.
+        update_vrr_hold_fields(vrr_min_hz, &mode_48, &mut vrr_hold, &mut vrr_retry_at);
+        assert_eq!(vrr_hold, Some(hold_120));
+        update_vrr_hold_fields(vrr_min_hz, &mode_60, &mut vrr_hold, &mut vrr_retry_at);
+        assert_eq!(vrr_hold, Some(hold_120));
+
+        // Wake modeset reset back to 120 Hz from 30 Hz restores the hold and
+        // clears any pending retry backoff.
+        update_vrr_hold_fields(vrr_min_hz, &mode_30, &mut vrr_hold, &mut vrr_retry_at);
+        assert_eq!(vrr_hold, None);
+        vrr_retry_at = Some(Instant::now() + VRR_REFRESH_RETRY_BACKOFF);
+        update_vrr_hold_fields(vrr_min_hz, &mode_120, &mut vrr_hold, &mut vrr_retry_at);
+        assert_eq!(vrr_hold, Some(hold_120));
+        assert_eq!(vrr_retry_at, None);
+    }
+
+    #[test]
+    fn permanent_kms_refusal_clears_vrr_min_hz_across_subsequent_refresh_switches() {
+        let mode_120 = pudding_mode(53);
+        let mode_60 = pudding_mode(2789);
+        let mode_30 = pudding_mode(8261);
+
+        let mut vrr_min_hz = Some(30);
+        let mut vrr_hold = None;
+        let mut vrr_retry_at = Some(Instant::now() + VRR_REFRESH_RETRY_BACKOFF);
+
+        update_vrr_hold_fields(vrr_min_hz, &mode_120, &mut vrr_hold, &mut vrr_retry_at);
+        assert!(vrr_hold.is_some());
+
+        // Permanent KMS refusal clears minimum, hold, and retry backoff.
+        vrr_retry_at = Some(Instant::now() + VRR_REFRESH_RETRY_BACKOFF);
+        refuse_idle_vrr_fields(&mut vrr_min_hz, &mut vrr_hold, &mut vrr_retry_at);
+        assert_eq!(vrr_min_hz, None);
+        assert_eq!(vrr_hold, None);
+        assert_eq!(vrr_retry_at, None);
+
+        // Subsequent presented switches and wake resets must not re-enable idle repeats.
+        for mode in [&mode_30, &mode_60, &mode_120] {
+            update_vrr_hold_fields(vrr_min_hz, mode, &mut vrr_hold, &mut vrr_retry_at);
+            assert_eq!(vrr_hold, None);
+            assert_eq!(vrr_retry_at, None);
+        }
     }
 }
 
@@ -5486,6 +6622,7 @@ mod switch_submit_lead_tests {
             in_fences_ready: false,
             used_submit_lead: Duration::from_millis(1),
             switched_mode: false,
+            wake_from_idle: false,
             feedback: Vec::new(),
             direct: None,
             render_fence: None,
@@ -5509,9 +6646,23 @@ mod switch_submit_lead_tests {
             frame: make_frame(0, t0 + period),
         };
         assert!(scheduled_supersedable(false, false, false, &late, &next));
-        // VRR, wake modeset, or mode switch refuse superseding.
+        // VRR, wake modeset, wake-from-idle, or mode switch refuse superseding.
         assert!(!scheduled_supersedable(true, false, false, &late, &next));
         assert!(!scheduled_supersedable(false, true, false, &late, &next));
+        let mut waking_idle = ScheduledFrame {
+            commit: CommitId { stream: 0, frame: 0 },
+            scheduled_at: t0,
+            submit_target: t0 + period * 2,
+            frame: make_frame(0, t0 + period),
+        };
+        waking_idle.frame.wake_from_idle = true;
+        assert!(!scheduled_supersedable(
+            false,
+            false,
+            false,
+            &waking_idle,
+            &next
+        ));
         let mut switching = late;
         switching.frame.switched_mode = true;
         assert!(!scheduled_supersedable(false, false, false, &switching, &next));
@@ -5526,6 +6677,7 @@ mod switch_submit_lead_tests {
                 t0 + period * 2,
                 None,
                 Duration::from_millis(1),
+                false,
                 false,
             )
             .unwrap();

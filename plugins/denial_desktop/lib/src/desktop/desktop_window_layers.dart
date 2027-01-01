@@ -48,8 +48,11 @@ List<Widget> buildDesktopWindowLayers({
   Map<int, Rect> overviewEntryFrames = const <int, Rect>{},
   Map<int, Rect> overviewDepartingFrames = const <int, Rect>{},
   Map<int, List<DenialWindow>> heldLayers = const <int, List<DenialWindow>>{},
+  Widget? snapZoneOverlay,
+  int? snapZoneAnchorObjectId,
 }) {
   final layers = <Widget>[];
+  var insertedSnapZoneOverlay = false;
   for (final placement in placements) {
     final overview = desktop.isInOverview(placement.objectId);
     // Windows of other workspaces leave a closing workspace overview with the
@@ -83,6 +86,9 @@ List<Widget> buildDesktopWindowLayers({
         minimizedIdle && usesDesktopPlane && usesDesktopPlacement;
     final offscreenMinimized =
         minimizedIdle && usesDesktopPlane && !usesDesktopPlacement;
+    final absorbed =
+        (minimizingForeground || offscreenMinimized) &&
+        minimizeLayerHandoff.absorbs(placement.objectId);
     final placementEntering = minimizedPlacementTransition.entersDesktop(
       placement.objectId,
     );
@@ -99,6 +105,7 @@ List<Widget> buildDesktopWindowLayers({
         : Motion.desktopWindowWidgetEnter;
     final suppressPositionAnimation =
         desktopWidgetEntering ||
+        (offscreenMinimized && absorbed) ||
         (minimizedIdle &&
             minimizedPlacementTransition.commitsOffscreen(placement.objectId));
     if (usesDesktopPlane != desktopPlane) {
@@ -109,10 +116,11 @@ List<Widget> buildDesktopWindowLayers({
         : overview && overviewEntryFrames.containsKey(placement.objectId)
         ? overviewEntryFrames[placement.objectId]
         : minimizingForeground
-        ? DesktopHomeLayout.offscreenFrame(
-            bounds: minimizeOffscreenBounds,
-            source: placement.frame,
-          )
+        ? minimizeLayerHandoff.targetOf(placement.objectId) ??
+              DesktopHomeLayout.offscreenFrame(
+                bounds: minimizeOffscreenBounds,
+                source: placement.frame,
+              )
         : desktopWidgetExiting
         ? minimizedPlacementExitFrames[placement.objectId]
         : minimizedIdle
@@ -176,6 +184,14 @@ List<Widget> buildDesktopWindowLayers({
     final held = desktopWidget || departing
         ? const <DenialWindow>[]
         : heldLayers[placement.objectId] ?? const <DenialWindow>[];
+    // Place the stacking snap-zone highlight above resting windows and
+    // directly beneath the actively dragged (or just-released) window.
+    if (snapZoneOverlay != null &&
+        !insertedSnapZoneOverlay &&
+        placement.objectId == snapZoneAnchorObjectId) {
+      layers.add(snapZoneOverlay);
+      insertedSnapZoneOverlay = true;
+    }
     // A plugin's frame takes presses on a band around a resting window. It
     // lies under the window and over everything below it.
     final frameReach = placement.frameReach;
@@ -207,6 +223,8 @@ List<Widget> buildDesktopWindowLayers({
         minimized: !visible,
         desktopWidget: desktopWidget,
         offscreenMinimized: minimizingForeground || offscreenMinimized,
+        absorbed: absorbed,
+        origin: minimizeLayerHandoff.originOf(placement.objectId),
         desktopWidgetEntering: desktopWidgetEntering,
         desktopWidgetExiting: desktopWidgetExiting,
         desktopWidgetTransitionDuration: desktopWidgetTransitionDuration,
@@ -242,6 +260,7 @@ List<Widget> buildDesktopWindowLayers({
           unalignedFrameOrigin: arrangedFrame.topLeft,
           minimized: !visible,
           offscreenMinimized: minimizingForeground || offscreenMinimized,
+          absorbed: absorbed,
           overviewActive: desktop.overviewActive,
           overview: overview,
           switching: switching,
@@ -249,6 +268,9 @@ List<Widget> buildDesktopWindowLayers({
         ),
       );
     }
+  }
+  if (snapZoneOverlay != null && !insertedSnapZoneOverlay) {
+    layers.add(snapZoneOverlay);
   }
   return layers;
 }

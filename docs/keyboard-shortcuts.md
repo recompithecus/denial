@@ -1,3 +1,51 @@
+# Mouse buttons and the wheel
+
+A shortcut can end in a mouse button or a wheel direction, as it can in a key:
+
+| Name | Input | Also accepted |
+| --- | --- | --- |
+| `WheelUp`, `WheelDown`, `WheelLeft`, `WheelRight` | One step of the wheel | `WheelScrollUp` and so on |
+| `MouseMiddle` | Middle button | `MouseButton3` |
+| `MouseBack`, `MouseForward` | The two side buttons | `MouseButton4`, `MouseButton5` |
+| `MouseButton6` to `MouseButton8` | Further buttons | |
+
+The wheel and the middle button need a modifier, so plain scrolling and pasting
+always reach the app. The left and right buttons cannot be used: `Super` with
+them moves and resizes windows. A touchpad's scrolling is no wheel; its
+gestures have their own names.
+
+`Super+WheelUp` and `Super+WheelDown` are `scrollLayoutUp` and
+`scrollLayoutDown` by default: they scroll the scrolling layout by as much as
+the wheel turns, with the speed and direction of the wheel settings, and reach
+the app in the other layouts. Assigned to a key, each press scrolls one step.
+Any other action happens once per step, also on wheels that report finer
+movement. To change workspace with the wheel, assign `Super+WheelUp` to
+`previousWorkspace` and `Super+WheelDown` to `nextWorkspace`.
+
+Schema version 14 adds the two defaults to older configurations, except where
+the chord is already in use. An app that holds the keyboard shortcuts receives
+these too, and nothing here acts on the lock screen.
+
+# Overview and swipes
+
+| Default shortcut | Action | Effect |
+| --- | --- | --- |
+| `Super+A`, `ThreeFingerSwipeUp` | `toggleOverview` | Open the overview. In an open one, go to the selected window |
+| Unbound | `openOverview` | Open the overview. Nothing if it is open |
+| Unbound | `closeOverview` | Close the overview and stay where you were, as `Escape` does. Nothing if it is closed |
+
+Three- and four-finger swipes are named `ThreeFingerSwipeUp`,
+`FourFingerSwipeLeft` and so on, for each of the four directions. All have a
+default action but `ThreeFingerSwipeDown`. To open the overview with three
+fingers up and close it with three fingers down, assign `openOverview` to
+`ThreeFingerSwipeUp` and `closeOverview` to `ThreeFingerSwipeDown`. On a
+touchscreen an open overview takes the touches itself, so swipes on it run no
+shortcut there.
+
+Up to schema version 14 `openOverview` was the name of `toggleOverview`.
+Version 15 renames it in older configurations, so every binding keeps doing
+what it did.
+
 # Keyboard window resizing
 
 These native shortcuts resize the focused window in stacking, dwindle, and
@@ -104,4 +152,3 @@ introduced.
 Maximized or fullscreen clients, locked shell geometry, mobile sessions, and
 windows undergoing an interactive grab are not resized. Local Flutter windows
 use their normal native placement path; shell fullscreen remains protected.
-Preset cycling is outside this version of the feature.

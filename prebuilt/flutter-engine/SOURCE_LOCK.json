@@ -3,7 +3,7 @@
   "flutter": {
     "repository": "https://github.com/denialwm/flutter.git",
     "branch": "denial/3.50.3",
-    "revision": "166b273c3001a6a4debfdb305c083b7a1e9a0732",
+    "revision": "d427f684692103d52943240a392c0d009e91987c",
     "upstream_revision": "493b58a7f990b9f69491a0116208c713946ece77"
   },
   "skia": {

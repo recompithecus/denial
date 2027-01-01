@@ -16,31 +16,62 @@ abstract interface class ShellSettingsPage {
 
   String title(BuildContext context);
 
-  List<SettingsRow> rows(BuildContext context);
+  List<SettingsEntry> rows(BuildContext context);
 }
 
-/// One option on a [ShellSettingsPage], in the user's language.
+/// One row on a [ShellSettingsPage], in the user's language.
 @immutable
-final class SettingsRow {
-  const SettingsRow(
-    this.option, {
-    required this.label,
-    this.description = '',
-    this.choices = const {},
-  });
+sealed class SettingsEntry {
+  const SettingsEntry({required this.label, this.description = ''});
 
-  final PluginOption<Object> option;
   final String label;
   final String description;
+}
+
+/// A row that opens a page of its own, for options that belong together.
+final class SettingsSubpage extends SettingsEntry {
+  const SettingsSubpage(
+    this.id, {
+    required super.label,
+    super.description,
+    this.on,
+    required this.rows,
+  });
+
+  /// Unique, package-qualified identity, as [ShellSettingsPage.id].
+  final String id;
+
+  /// Turns what the page is about on and off. It comes first on the page, the
+  /// row that opens the page says how it is, and [rows] show while it is on.
+  final SwitchOption? on;
+
+  final List<SettingsRow> rows;
+}
+
+/// A row with one option.
+final class SettingsRow extends SettingsEntry {
+  const SettingsRow(
+    this.option, {
+    required super.label,
+    super.description,
+    this.choices = const {},
+    this.noColor = '',
+  });
+
+  final PluginOption<Object?> option;
 
   /// A [ChoiceOption]'s values, in order, each with what Settings calls it.
   final Map<String, String> choices;
+
+  /// What Settings calls a [ColorOption] without a color, such as "Accent
+  /// color". The user can go back to it.
+  final String noColor;
 }
 
 /// A value the user can change. Declare it once as a constant and read it
 /// where it is used.
 @immutable
-sealed class PluginOption<T extends Object> {
+sealed class PluginOption<T extends Object?> {
   const PluginOption(this.id, {required this.initial});
 
   /// Unique, package-qualified identity, e.g. `my_plugin.showSeconds`.
@@ -59,7 +90,10 @@ sealed class PluginOption<T extends Object> {
   T watch(WidgetRef ref) => ref.watch(shellSettingsProvider.select(read));
 
   void save(WidgetRef ref, T value) =>
-      ref.read(shellSettingsProvider.notifier).setPluginOption(id, value);
+      ref.read(shellSettingsProvider.notifier).setPluginOption(id, keep(value));
+
+  /// [value] as the settings document has it.
+  Object keep(T value) => value!;
 }
 
 final class SwitchOption extends PluginOption<bool> {
@@ -105,4 +139,23 @@ final class TextOption extends PluginOption<String> {
 
   @override
   String? accept(Object? value) => value is String ? value : null;
+}
+
+/// A color the user picks on a wheel, or black, or white; null while they have
+/// picked none. The plugin then uses one of its own, and names it in
+/// [SettingsRow.noColor].
+final class ColorOption extends PluginOption<Color?> {
+  const ColorOption(super.id) : super(initial: null);
+
+  static final RegExp _hex = RegExp(r'^#[0-9a-fA-F]{6}$');
+
+  @override
+  Color? accept(Object? value) => value is String && _hex.hasMatch(value)
+      ? Color(0xFF000000 | int.parse(value.substring(1), radix: 16))
+      : null;
+
+  @override
+  Object keep(Color? value) => value == null
+      ? ''
+      : '#${(value.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 }

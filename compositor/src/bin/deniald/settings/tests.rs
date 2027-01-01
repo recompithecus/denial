@@ -950,6 +950,43 @@ fn resize_apps_above_keyboard_is_off_until_set_and_persists() {
 }
 
 #[test]
+fn the_phone_screen_stays_on_beside_a_monitor_until_set_off() {
+    let temporary = TemporaryDirectory::new("settings-phone-screen-with-monitor");
+    let path = temporary.settings_path();
+    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert!(manager.phone_screen_with_monitor());
+    for kept_on in [false, true] {
+        let update = manager
+            .prepare_shell_update(
+                manager.revision(),
+                &shell_document(serde_json::json!({
+                    "appearance": {"colorSchemePreference": "preferDark"},
+                    "power": {"phoneScreenWithMonitor": kept_on}
+                })),
+            )
+            .unwrap();
+        manager.commit(update).unwrap();
+        assert_eq!(manager.phone_screen_with_monitor(), kept_on);
+        assert_eq!(
+            SettingsManager::load_path(path.clone())
+                .unwrap()
+                .phone_screen_with_monitor(),
+            kept_on
+        );
+    }
+    for invalid in [Value::Null, Value::from(0), Value::from("false")] {
+        let document = shell_document(serde_json::json!({
+            "appearance": {"colorSchemePreference": "preferDark"},
+            "power": {"phoneScreenWithMonitor": invalid}
+        }));
+        assert!(matches!(
+            manager.prepare_shell_update(manager.revision(), &document),
+            Err(SettingsError::Document(_))
+        ));
+    }
+}
+
+#[test]
 fn automation_protocols_are_off_until_set_and_persist() {
     let temporary = TemporaryDirectory::new("settings-automation-protocols");
     let path = temporary.settings_path();
@@ -1163,6 +1200,31 @@ fn rotation_lock_captures_applied_orientation_and_survives_restart() {
 }
 
 #[test]
+fn a_locked_rotation_moves_without_unlocking() {
+    let directory = TemporaryDirectory::new("rotation-lock-moves");
+    let path = directory.settings_path();
+    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert_eq!(
+        manager.locked_sensor_rotation(),
+        Some(OutputTransform::Normal)
+    );
+    let prepared = manager
+        .prepare_locked_rotation(OutputTransform::Rotate90)
+        .unwrap();
+    manager.commit(prepared).unwrap();
+    assert_eq!(
+        manager.locked_sensor_rotation(),
+        Some(OutputTransform::Rotate90)
+    );
+    assert_eq!(
+        SettingsManager::load_path(path)
+            .unwrap()
+            .locked_sensor_rotation(),
+        Some(OutputTransform::Rotate90)
+    );
+}
+
+#[test]
 fn rotation_lock_invalid_settings_and_revision_conflicts_are_safe() {
     let directory = TemporaryDirectory::new("rotation-lock-invalid");
     let mut manager = SettingsManager::load_path(directory.settings_path()).unwrap();
@@ -1272,6 +1334,7 @@ fn new_documents_seed_mobile_quick_tiles_without_changing_existing_users() {
                     "builtin:brightness",
                     "builtin:volume",
                     "builtin:dnd",
+                    "builtin:silent",
                     "builtin:auto_rotate",
                     "builtin:screen_recording",
                     "builtin:airplane_mode",
@@ -1332,6 +1395,122 @@ fn always_on_display_settings_default_on_and_follow_the_document() {
     let manager = SettingsManager::load_path(path).unwrap();
     assert!(!manager.always_on_display());
     assert!(!manager.fingerprint_while_dark());
+}
+
+#[test]
+fn always_on_picture_follows_the_document_and_only_lets_its_app_through() {
+    let temporary = TemporaryDirectory::new("settings-always-on-picture");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let read = |lock_screen: &str| {
+        fs::write(
+            &path,
+            format!(r#"{{"version":30,"lockScreen":{lock_screen}}}"#),
+        )
+        .unwrap();
+        SettingsManager::load_path(path.clone())
+            .unwrap()
+            .always_on_picture()
+    };
+
+    // Not chosen, or a value from a later version: any app, as before the
+    // choice existed.
+    assert_eq!(read("{}"), AlwaysOnPicture::Newest);
+    assert_eq!(
+        read(r#"{"alwaysOnApp":"org.example.Pet"}"#),
+        AlwaysOnPicture::Newest
+    );
+    assert_eq!(
+        read(r#"{"alwaysOnContent":"hologram"}"#),
+        AlwaysOnPicture::Newest
+    );
+    assert!(AlwaysOnPicture::Newest.allows("anything"));
+
+    for content in ["wallpaper", "clock"] {
+        let chosen = read(&format!(
+            r#"{{"alwaysOnContent":"{content}","alwaysOnApp":"org.example.Pet"}}"#
+        ));
+        assert_eq!(chosen, AlwaysOnPicture::Shell);
+        assert!(!chosen.allows("org.example.Pet"));
+    }
+
+    let chosen = read(r#"{"alwaysOnContent":"app","alwaysOnApp":"org.example.Pet"}"#);
+    assert!(chosen.allows("org.example.Pet"));
+    assert!(!chosen.allows("org.example.Other"));
+    assert!(!chosen.allows(""));
+
+    // An app content without an app names nobody, a nameless surface included.
+    let nobody = read(r#"{"alwaysOnContent":"app"}"#);
+    assert!(!nobody.allows(""));
+    assert!(!nobody.allows("org.example.Pet"));
+}
+
+#[test]
+fn always_on_brightness_setting_and_capability_metadata() {
+    let temporary = TemporaryDirectory::new("settings-always-on-brightness");
+    let path = temporary.settings_path();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, br#"{"version":29}"#).unwrap();
+
+    // Unsupported by default: advertised as false, default omitted, setting unset.
+    let mut manager = SettingsManager::load_path(path.clone()).unwrap();
+    assert_eq!(manager.always_on_brightness(), None);
+    let doc = effective(&manager);
+    assert_eq!(doc["alwaysOnBrightnessSupported"], false);
+    assert!(doc.get("alwaysOnBrightnessDefault").is_none());
+
+    // Supported display advertises capability + normalized default without
+    // persisting either runtime metadata key on disk.
+    manager.always_on_brightness_default = Some(0.1618);
+    let doc = effective(&manager);
+    assert_eq!(doc["alwaysOnBrightnessSupported"], true);
+    assert_eq!(doc["alwaysOnBrightnessDefault"], 0.1618);
+
+    // Echoing document_json() back with lockScreen.alwaysOnBrightness set
+    // persists the user preference and strips the runtime metadata fields.
+    let mut update = doc.as_object().unwrap().clone();
+    update.insert(
+        "lockScreen".to_owned(),
+        serde_json::json!({"alwaysOnBrightness": 0.42}),
+    );
+    let prepared = manager
+        .prepare_shell_update(manager.revision(), &serde_json::to_string(&update).unwrap())
+        .unwrap();
+    manager.commit(prepared).unwrap();
+    assert_eq!(manager.always_on_brightness(), Some(0.42));
+    let saved = on_disk(&manager);
+    assert_eq!(saved["lockScreen"]["alwaysOnBrightness"], 0.42);
+    assert!(saved.get("alwaysOnBrightnessSupported").is_none());
+    assert!(saved.get("alwaysOnBrightnessDefault").is_none());
+
+    // Clamping and invalid values on load (including legacy schema 29).
+    for (raw, expected) in [
+        (r#"{"version":29,"lockScreen":{"alwaysOnBrightness":0.0}}"#, Some(0.0)),
+        (r#"{"version":30,"lockScreen":{"alwaysOnBrightness":1.0}}"#, Some(1.0)),
+        (r#"{"version":30,"lockScreen":{"alwaysOnBrightness":-0.5}}"#, Some(0.0)),
+        (r#"{"version":30,"lockScreen":{"alwaysOnBrightness":2.5}}"#, Some(1.0)),
+        (r#"{"version":30,"lockScreen":{"alwaysOnBrightness":null}}"#, None),
+        (r#"{"version":30,"lockScreen":{"alwaysOnBrightness":"bright"}}"#, None),
+    ] {
+        fs::write(&path, raw).unwrap();
+        let loaded = SettingsManager::load_path(path.clone()).unwrap();
+        assert_eq!(loaded.always_on_brightness(), expected, "{raw}");
+    }
+
+    // System defaults cannot forge runtime capability metadata.
+    let defaults_dir = TemporaryDirectory::new("settings-aod-brightness-defaults");
+    let (defaults_mgr, _) = defaults_manager(
+        &defaults_dir,
+        serde_json::json!({
+            "version": SETTINGS_SCHEMA_VERSION,
+            "alwaysOnBrightnessSupported": true,
+            "alwaysOnBrightnessDefault": 0.9,
+        }),
+        None,
+    );
+    let defaults_doc = effective(&defaults_mgr);
+    assert_eq!(defaults_doc["alwaysOnBrightnessSupported"], false);
+    assert!(defaults_doc.get("alwaysOnBrightnessDefault").is_none());
 }
 
 #[test]
@@ -1655,6 +1834,31 @@ fn the_user_file_holds_only_what_differs_from_the_defaults() {
 }
 
 #[test]
+fn the_lock_screens_camera_app_is_the_setting_or_ours() {
+    for (value, app) in [
+        (serde_json::json!({}), "org.denialwm.Camera"),
+        (serde_json::json!({"cameraApp": ""}), "org.denialwm.Camera"),
+        (serde_json::json!({"cameraApp": 3}), "org.denialwm.Camera"),
+        (
+            serde_json::json!({"cameraApp": "org.example.Cam"}),
+            "org.example.Cam",
+        ),
+        (
+            serde_json::json!({"cameraApp": "org.example.Cam.desktop"}),
+            "org.example.Cam",
+        ),
+    ] {
+        let temporary = TemporaryDirectory::new("settings-lock-camera");
+        let (manager, _) = defaults_manager(
+            &temporary,
+            serde_json::json!({"version": SETTINGS_SCHEMA_VERSION}),
+            Some(serde_json::json!({"version": SETTINGS_SCHEMA_VERSION, "lockScreen": value})),
+        );
+        assert_eq!(manager.camera_app(), app);
+    }
+}
+
+#[test]
 fn defaults_and_the_user_file_reload_live() {
     let temporary = TemporaryDirectory::new("settings-defaults-reload");
     let (mut manager, defaults_path) = defaults_manager(
@@ -1866,4 +2070,138 @@ fn an_old_spelling_in_the_user_file_wins_over_a_default() {
     let document = effective(&manager);
     assert_eq!(document["power"]["idleLockTimeoutSeconds"], 300);
     assert!(document["power"].get("idleLockTimeoutMinutes").is_none());
+}
+
+#[test]
+fn tones_survive_shell_updates_native_saves_and_a_restart() {
+    let temporary = TemporaryDirectory::new("settings-tones");
+    let (mut manager, _) = defaults_manager(&temporary, serde_json::json!({}), None);
+    assert_eq!(manager.notification_tone(), "");
+    assert!((manager.notification_volume() - 0.6).abs() < 1e-6);
+    assert!(!manager.do_not_disturb());
+    assert!(!manager.silent());
+    assert!((manager.notification_vibration() - 1.0).abs() < 1e-6);
+
+    let tones = serde_json::json!({
+        "ringtone": "/tones/Aurora.wav",
+        "messageTone": "none",
+        "notificationTone": "/tones/Bloom.wav",
+        "alarmTone": "/tones/Horizon.wav",
+        "notificationVolume": 0.25,
+        "notificationVibration": 0.4,
+        "silent": true,
+        "vibrateForCalls": false
+    });
+    let document = shell_document(serde_json::json!({
+        "appearance": {"colorSchemePreference": "preferDark"},
+        "notifications": {"doNotDisturb": true},
+        "sound": tones
+    }));
+    let update = manager
+        .prepare_shell_update(manager.revision(), &document)
+        .unwrap();
+    manager.commit(update).unwrap();
+    // The volume keys write the same section on their own.
+    manager.set_ringing_volume(Ringing::Call, 0.5).unwrap();
+    drop(manager);
+
+    let manager = SettingsManager::load_path(temporary.settings_path()).unwrap();
+    assert_eq!(manager.notification_tone(), "/tones/Bloom.wav");
+    assert!((manager.notification_volume() - 0.25).abs() < 1e-6);
+    assert!(manager.do_not_disturb());
+    assert!(manager.silent());
+    assert!((manager.notification_vibration() - 0.4).abs() < 1e-6);
+    assert!((manager.ringing_volume(Ringing::Call) - 0.5).abs() < 1e-6);
+    for source in [
+        serde_json::from_str::<Value>(&manager.document_json().unwrap()).unwrap(),
+        runtime_copy(&temporary),
+    ] {
+        for (key, value) in tones.as_object().unwrap() {
+            assert_eq!(&source["sound"][key], value, "{key}");
+        }
+    }
+}
+
+#[test]
+fn ring_volume_defaults_clamps_and_publishes_runtime_immediately() {
+    let temporary = TemporaryDirectory::new("settings-ring-volume");
+    let (mut manager, _) = defaults_manager(&temporary, serde_json::json!({}), None);
+    manager.enable_background_persist(Duration::from_secs(10));
+    assert!((manager.ringing_volume(Ringing::Call) - 0.8).abs() < 1e-6);
+
+    let (prev, next) = manager.set_ringing_volume(Ringing::Call, 0.354).unwrap();
+    assert!((prev - 0.8).abs() < 1e-6);
+    assert!((next - 0.35).abs() < 1e-6);
+    assert!((manager.ringing_volume(Ringing::Call) - 0.35).abs() < 1e-6);
+
+    // The runtime copy must reflect the new ring volume before the 10 s disk
+    // debounce elapses so live ringtone adjustments react immediately.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        if runtime_copy(&temporary)["sound"]["ringVolume"] == serde_json::json!(0.35) {
+            break;
+        }
+        assert!(Instant::now() < deadline, "runtime settings did not update");
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let (_, clamped_low) = manager.set_ringing_volume(Ringing::Call, -0.2).unwrap();
+    assert_eq!(clamped_low, 0.0);
+    let (_, clamped_high) = manager.set_ringing_volume(Ringing::Call, 1.5).unwrap();
+    assert_eq!(clamped_high, 1.0);
+
+    // An alarm has its own, and is never silent.
+    assert_eq!(manager.ringing_volume(Ringing::Alarm), 0.8);
+    let (_, lowest) = manager.set_ringing_volume(Ringing::Alarm, 0.0).unwrap();
+    assert_eq!(lowest, 0.15);
+    assert_eq!(manager.ringing_volume(Ringing::Alarm), 0.15);
+    assert_eq!(manager.ringing_volume(Ringing::Call), 1.0);
+}
+
+#[test]
+fn off_workspace_frame_rate_defaults_clamps_disables_and_paces_cleanly() {
+    let temporary = TemporaryDirectory::new("settings-off-workspace-rate");
+    let (manager, _) = defaults_manager(&temporary, serde_json::json!({}), None);
+    assert_eq!(
+        manager.off_workspace_frame_rate(),
+        Some(DEFAULT_OFF_WORKSPACE_FRAME_RATE)
+    );
+
+    let (disabled, _) = defaults_manager(
+        &temporary,
+        serde_json::json!({ "layout": { "offWorkspaceFrameRate": 0 } }),
+        None,
+    );
+    assert_eq!(disabled.off_workspace_frame_rate(), None);
+
+    let (clamped, _) = defaults_manager(
+        &temporary,
+        serde_json::json!({ "layout": { "offWorkspaceFrameRate": 999 } }),
+        None,
+    );
+    assert_eq!(clamped.off_workspace_frame_rate(), Some(240));
+
+    let (custom, _) = defaults_manager(
+        &temporary,
+        serde_json::json!({ "layout": { "offWorkspaceFrameRate": 15 } }),
+        None,
+    );
+    assert_eq!(custom.off_workspace_frame_rate(), Some(15));
+
+    // Disabled or output slower/equal to target does not throttle.
+    let hz60 = Duration::from_nanos(1_000_000_000 / 60);
+    let hz240 = Duration::from_nanos(1_000_000_000 / 240);
+    let hz30 = Duration::from_nanos(1_000_000_000 / 30);
+    assert_eq!(off_workspace_frame_interval(None, hz240), None);
+    assert_eq!(off_workspace_frame_interval(Some(30), hz30), None);
+
+    // 30 Hz on 60 Hz skips tick 1 (16.7 ms) and fires on tick 2 (33.3 ms).
+    let interval60 = off_workspace_frame_interval(Some(30), hz60).unwrap();
+    assert!(hz60 < interval60);
+    assert!(hz60 * 2 >= interval60);
+
+    // 30 Hz on 240 Hz skips ticks 1..7 and fires on tick 8 (33.3 ms).
+    let interval240 = off_workspace_frame_interval(Some(30), hz240).unwrap();
+    assert!(hz240 * 7 < interval240);
+    assert!(hz240 * 8 >= interval240);
 }

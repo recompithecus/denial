@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/startup_environment.dart';
+import '../models/denial_split_divider.dart';
 import '../models/denial_window.dart';
 import '../models/denial_window_snapshot.dart';
 import '../platform/denial_bridge.dart';
@@ -65,9 +67,16 @@ class ShellController extends Notifier<ShellState>
       unawaited(_refreshWindows(generation));
     });
     return ShellState.initial(
-      locked: ref.watch(startupEnvironmentProvider).flag('DENIAL_START_LOCKED'),
+      locked:
+          ref.watch(startupEnvironmentProvider).flag('DENIAL_START_LOCKED') &&
+          !File(_unlockedRecord).existsSync(),
     );
   }
+
+  /// deniald keeps this file while a session that logged in by itself is
+  /// unlocked (`lock_record.rs`), so every shell that starts begins as the
+  /// session is.
+  static const String _unlockedRecord = '/run/denial/unlocked';
 
   void lock() => _authentication.lock();
   void requestUnlock() => _authentication.begin();
@@ -86,6 +95,20 @@ class ShellController extends Notifier<ShellState>
   void closeWindow(DenialWindow window) => _bridge.closeWindow(window);
 
   void navigateBack(DenialWindow window) => _bridge.navigateBack(window);
+
+  void joinSplitGroup(
+    DenialWindow window,
+    DenialWindow target, {
+    DenialSplitDirection? direction,
+  }) => _bridge.joinSplitGroup(window, target, direction: direction);
+
+  void leaveSplitGroup(DenialWindow window) => _bridge.leaveSplitGroup(window);
+
+  void resizeSplitDivider({
+    required int groupId,
+    required int path,
+    required double ratio,
+  }) => _bridge.resizeSplitDivider(groupId: groupId, path: path, ratio: ratio);
 
   void focusWindow(DenialWindow window) {
     if (!window.isUserApp) return;
@@ -153,6 +176,7 @@ class ShellController extends Notifier<ShellState>
     if (_hasLoadedWindowSnapshot &&
         _sameWindows(state.windows, windows) &&
         _sameWindows(state.layerSurfaces, layerSurfaces) &&
+        _sameSplitDividers(state.splitDividers, snapshot.splitDividers) &&
         state.ambientSurface == ambientSurface) {
       if (snapshot.sequence > state.windowSnapshotSequence) {
         state = state.copyWith(windowSnapshotSequence: snapshot.sequence);
@@ -169,6 +193,7 @@ class ShellController extends Notifier<ShellState>
     state = state.copyWith(
       windows: windows,
       layerSurfaces: layerSurfaces,
+      splitDividers: snapshot.splitDividers,
       ambientSurface: ambientSurface,
       clearAmbientSurface: ambientSurface == null,
       windowSnapshotSequence: snapshot.sequence,
@@ -180,6 +205,18 @@ class ShellController extends Notifier<ShellState>
 }
 
 bool _sameWindows(List<DenialWindow> a, List<DenialWindow> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var index = 0; index < a.length; index++) {
+    if (a[index] != b[index]) return false;
+  }
+  return true;
+}
+
+bool _sameSplitDividers(
+  List<DenialSplitDivider> a,
+  List<DenialSplitDivider> b,
+) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
   for (var index = 0; index < a.length; index++) {
