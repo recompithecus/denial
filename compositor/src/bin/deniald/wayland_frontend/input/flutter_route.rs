@@ -165,6 +165,42 @@ pub(in super::super) fn cancel_captured_touch_routes(
     cancel_non_widget_client || !widget_slots.is_empty()
 }
 
+/// Hands a finger a client holds to `grab`, the move or resize the client
+/// asked for. The client's touch is cancelled; from here on the finger drives
+/// the grab as one on the shell's own title bar does.
+pub(super) fn start_client_touch_grab<G>(state: &mut RuntimeState, press: ClientTouchPress, grab: G)
+where
+    G: PointerGrab<RuntimeState> + 'static,
+{
+    // A window gesture that was still watching the finger lets go of it.
+    let gesture = state
+        .frontend_mut()
+        .touch_gestures
+        .cancel_at(press.slot, InputTime::now().micros());
+    apply_touch_gesture_update(state, gesture);
+    cancel_captured_touch_routes(state, &[press.slot]);
+    state.frontend_mut().shell_touch_grab_slot = Some(press.slot);
+    let pointer = state
+        .frontend()
+        .seat
+        .get_pointer()
+        .expect("seat has no pointer");
+    let serial = SERIAL_COUNTER.next_serial();
+    // The grab goes in before its press: it clears the pointer's focus, and
+    // the window the mouse rests on must not see a click.
+    pointer.set_grab(state, grab, serial, Focus::Clear);
+    pointer.button(
+        state,
+        &ButtonEvent {
+            button: BTN_LEFT,
+            state: ButtonState::Pressed,
+            serial,
+            time: press.time,
+        },
+    );
+    pointer.frame(state);
+}
+
 /// Moves the window grab a contact drives to where the contact is now.
 fn move_shell_touch_grab(
     state: &mut RuntimeState,
@@ -503,13 +539,6 @@ pub(super) fn process_flutter_input_event(
                     // screen: a touch does not activate the window.
                     let scene_changed =
                         !secure_locked && activate_client_route(state, &route, serial);
-                    if let Some(widget_id) = route.widget_id {
-                        state.frontend_mut().widgets.note_input_serial(
-                            widget_id,
-                            serial,
-                            std::time::Instant::now(),
-                        );
-                    }
                     state.frontend_mut().text_input.note_client_touch();
                     let (focus, location) = route.touch_at(position);
                     touch.down(
@@ -529,6 +558,15 @@ pub(super) fn process_flutter_input_event(
                     let scale = {
                         let frontend = state.frontend_mut();
                         frontend.client_touch_routes.insert(slot, route);
+                        frontend.client_touch_presses.insert(
+                            slot,
+                            ClientTouchPress {
+                                slot,
+                                serial,
+                                time: touch_event.time(),
+                                location: position,
+                            },
+                        );
                         frontend.client_touch_frame_pending = true;
                         let candidate = frontend.input_layout.as_ref().and_then(|layout| {
                             super::edge_swipe::EdgeSwipeCandidate::at(
@@ -1536,6 +1574,9 @@ pub(super) fn begin_local_super_pointer_grab(
     if !super::super::window_management::activate_local_flutter_window(state, region.window_id) {
         return false;
     }
+    if matches!(action, SuperPointerAction::Move) {
+        state.frontend_mut().queue_drag_position(position);
+    }
     super::super::window_management::queue_local_flutter_window_placement(
         state,
         region.window_id,
@@ -1593,7 +1634,10 @@ pub(super) fn begin_super_pointer_grab(
     if route.region.geometry_locked() {
         return false;
     }
-    release_client_geometry_for_shell_grab(state, &window);
+    let layout_managed = state.frontend().window_is_layout_managed(&window);
+    if layout_managed || matches!(action, SuperPointerAction::Resize) {
+        release_client_geometry_for_shell_grab(state, &window);
+    }
     let layout_managed = state.frontend().window_is_layout_managed(&window);
     if layout_managed {
         let (position, geometry) = {
@@ -1673,16 +1717,26 @@ pub(super) fn begin_super_pointer_grab(
         .expect("seat has no pointer");
     match action {
         SuperPointerAction::Move => {
-            super::super::queue_window_placement(
-                state,
-                &window,
-                geometry,
-                WindowPlacementPhase::Begin,
-                WindowPlacementChange::Move,
-            );
+            let pending_restore =
+                super::super::window_management::deferred_move_restore(state.frontend(), &window);
+            if pending_restore.is_none() {
+                state.frontend_mut().queue_drag_position(position);
+                super::super::queue_window_placement(
+                    state,
+                    &window,
+                    geometry,
+                    WindowPlacementPhase::Begin,
+                    WindowPlacementChange::Move,
+                );
+            }
             pointer.set_grab(
                 state,
-                MoveSurfaceGrab::new_compositor(start_data, window, initial_location),
+                MoveSurfaceGrab::new_compositor(
+                    start_data,
+                    window,
+                    initial_location,
+                    pending_restore,
+                ),
                 serial,
                 Focus::Clear,
             );
@@ -1838,7 +1892,10 @@ pub(in super::super) fn begin_shell_window_grab(
                 return false;
             }
         }
-        release_client_geometry_for_shell_grab(state, &window);
+        let layout_managed = state.frontend().window_is_layout_managed(&window);
+        if layout_managed || edges.is_some() {
+            release_client_geometry_for_shell_grab(state, &window);
+        }
         let frontend = state.frontend();
         let geometry = frontend.window_geometry_target(&window);
         if frontend.window_is_layout_managed(&window) {
@@ -1891,6 +1948,9 @@ pub(in super::super) fn begin_shell_window_grab(
     }
     match target {
         Target::Local(geometry) => {
+            if edges.is_none() {
+                state.frontend_mut().queue_drag_position(press.location);
+            }
             super::super::window_management::queue_local_flutter_window_placement(
                 state,
                 window_id,
@@ -1939,21 +1999,42 @@ pub(in super::super) fn begin_shell_window_grab(
             state
                 .frontend_mut()
                 .set_compositor_pointer_grab_active(true);
-            super::super::queue_window_placement(
-                state,
-                &window,
-                geometry,
-                WindowPlacementPhase::Begin,
-                change,
-            );
             match edges {
-                None => pointer.set_grab(
-                    state,
-                    MoveSurfaceGrab::new_compositor(start_data, window, location),
-                    serial,
-                    Focus::Clear,
-                ),
+                None => {
+                    let pending_restore = super::super::window_management::deferred_move_restore(
+                        state.frontend(),
+                        &window,
+                    );
+                    if pending_restore.is_none() {
+                        state.frontend_mut().queue_drag_position(press.location);
+                        super::super::queue_window_placement(
+                            state,
+                            &window,
+                            geometry,
+                            WindowPlacementPhase::Begin,
+                            change,
+                        );
+                    }
+                    pointer.set_grab(
+                        state,
+                        MoveSurfaceGrab::new_compositor(
+                            start_data,
+                            window,
+                            location,
+                            pending_restore,
+                        ),
+                        serial,
+                        Focus::Clear,
+                    );
+                }
                 Some(edges) => {
+                    super::super::queue_window_placement(
+                        state,
+                        &window,
+                        geometry,
+                        WindowPlacementPhase::Begin,
+                        change,
+                    );
                     state.frontend().prepare_window_interactive_resize(
                         &window,
                         geometry.size,
@@ -2184,13 +2265,6 @@ pub(in super::super) fn route_pointer_button(
                 && let InputTarget::Client(route) = &target
             {
                 let frontend = state.frontend_mut();
-                if let Some(widget_id) = route.widget_id {
-                    frontend.widgets.note_input_serial(
-                        widget_id,
-                        serial,
-                        std::time::Instant::now(),
-                    );
-                }
                 frontend.remember_client_pointer_press(route, serial, button_code);
                 if !pointer_grabbed {
                     frontend.client_pointer_capture = Some(route.clone());

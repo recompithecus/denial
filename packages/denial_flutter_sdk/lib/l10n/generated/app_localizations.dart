@@ -131,6 +131,54 @@ abstract class AppLocalizations {
   /// **'Keep each window’s width when swapping single-window columns on the same workspace and display. On vertical strips, keep height instead. Split columns keep their existing sizes.'**
   String get settingsScrollingLayoutPreserveSwapSizesDescription;
 
+  /// Part of the shell a theme can change: how applications open from home and close again.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps opening and closing'**
+  String get shellMotionApps;
+
+  /// Part of the shell a theme can change: how icons and widgets come to their places on home after an unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Home after unlocking'**
+  String get shellMotionHomeArrival;
+
+  /// Part of the shell a theme can change: how the lock screen moves away after an unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen leaving'**
+  String get shellMotionUnlock;
+
+  /// Part of the shell a theme can draw: the icons of applications.
+  ///
+  /// In en, this message translates to:
+  /// **'App icons'**
+  String get shellPieceAppIcons;
+
+  /// Part of the shell a theme can draw: the overlay a volume or brightness key shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume and brightness'**
+  String get shellPieceLevelOverlay;
+
+  /// Part of the shell a theme can draw: the clock on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen clock'**
+  String get shellPieceLockClock;
+
+  /// Part of the shell a theme can draw: the position bar on the media card.
+  ///
+  /// In en, this message translates to:
+  /// **'Media seek bar'**
+  String get shellPieceMediaSeekBar;
+
+  /// Part of the shell a theme can draw: what comes up at the top of a phone, such as the banner of a notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Top of the screen'**
+  String get shellPieceTopOverlay;
+
   /// Desktop presentation toggle in the mobile Quick Settings panel. This changes the widget layout, not native session policy.
   ///
   /// In en, this message translates to:
@@ -2487,12 +2535,6 @@ abstract class AppLocalizations {
   /// **'Saved networks'**
   String get quickSettingsSavedNetworks;
 
-  /// English UI text for quickSettingsNormal.
-  ///
-  /// In en, this message translates to:
-  /// **'Normal'**
-  String get quickSettingsNormal;
-
   /// English UI text for quickSettingsNotificationsCount.
   ///
   /// In en, this message translates to:
@@ -2541,7 +2583,25 @@ abstract class AppLocalizations {
   /// **'Sunset to sunrise'**
   String get quickSettingsNightLightSun;
 
-  /// English UI text for quickSettingsSilent.
+  /// Title of the quick settings tile that keeps the screen on until it is tapped again or the device locks.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay awake'**
+  String get quickSettingsStayAwake;
+
+  /// Stay awake tile subtitle while it keeps the screen on: it ends when the device locks.
+  ///
+  /// In en, this message translates to:
+  /// **'Until locked'**
+  String get quickSettingsStayAwakeOn;
+
+  /// Quick-settings tile: notifications stay out of sight and make no sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not disturb'**
+  String get quickSettingsDoNotDisturb;
+
+  /// Quick-settings tile: calls and notifications vibrate and make no sound.
   ///
   /// In en, this message translates to:
   /// **'Silent'**
@@ -5162,6 +5222,396 @@ abstract class AppLocalizations {
   /// **'Vertical'**
   String get settingsWorkspaceSwitchingVertical;
 
+  /// Setting for the colors of application icons.
+  ///
+  /// In en, this message translates to:
+  /// **'App icon colors'**
+  String get themeAppIconColors;
+
+  /// Setting: the color that sets application icons off, apart from the accent color of the desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight color'**
+  String get themeAppIconHighlight;
+
+  /// Under that setting: it changes application icons and nothing else.
+  ///
+  /// In en, this message translates to:
+  /// **'For app icons only.'**
+  String get themeAppIconHighlightDescription;
+
+  /// Setting for the icon theme application icons come from.
+  ///
+  /// In en, this message translates to:
+  /// **'App icon pack'**
+  String get themeAppIconPack;
+
+  /// Choice for the colors of application icons: a white symbol on a see-through plate.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass'**
+  String get themeColorsGlass;
+
+  /// Choice for the colors of application icons: shades of gray.
+  ///
+  /// In en, this message translates to:
+  /// **'Gray'**
+  String get themeColorsGray;
+
+  /// Choice for the colors of application icons: a symbol and its plate in the highlight color.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight'**
+  String get themeColorsHighlight;
+
+  /// Choice for the colors and the pack of application icons that keeps the icons as their applications made them.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get themeColorsOriginal;
+
+  /// Choice for the colors of application icons: shades of the highlight color.
+  ///
+  /// In en, this message translates to:
+  /// **'Tinted'**
+  String get themeColorsTinted;
+
+  /// Setting: whether the icons of Denial's own applications are light or dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Denial\'\'s app icons'**
+  String get themeDenialIcons;
+
+  /// Choice for the icons of Denial's own applications: white symbols on a dark tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDenialIconsDark;
+
+  /// Setting: the purple in the icons of Denial's own applications becomes the highlight color.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight Denial\'\'s apps'**
+  String get themeDenialIconsHighlight;
+
+  /// Under that setting: it counts only while the setting for the colors of application icons is on the choice Original.
+  ///
+  /// In en, this message translates to:
+  /// **'While app icon colors are original.'**
+  String get themeDenialIconsHighlightDescription;
+
+  /// Choice for the icons of Denial's own applications: dark symbols on a white tile, also in the dark theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeDenialIconsLight;
+
+  /// What the setting for the highlight color of application icons shows until the user picks a color: the accent color of the desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent color'**
+  String get themeHighlightAccent;
+
+  /// Name of a black shape around the camera at the top of the screen that grows into what is going on, and of the settings page for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Island'**
+  String get themeIsland;
+
+  /// Setting: how far down the island is moved so that it sits around the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get themeIslandDown;
+
+  /// Description of the island position setting. A ring shows on the island while the user changes it. It does not apply while the phone is held on its side.
+  ///
+  /// In en, this message translates to:
+  /// **'Move it until the ring sits around the camera. Upright only.'**
+  String get themeIslandDownDescription;
+
+  /// Setting: whether the island is also glass while it is a small pill, instead of black. For phones whose camera is hidden under the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass when small too'**
+  String get themeIslandGlass;
+
+  /// Description of the setting that makes the small island glass. Glass is one of the shell's transparent materials.
+  ///
+  /// In en, this message translates to:
+  /// **'For a camera hidden under the screen. Only when the transparent material is glass.'**
+  String get themeIslandGlassDescription;
+
+  /// Setting: whether the island shows the playing media.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get themeIslandMusic;
+
+  /// Setting: whether notifications come up in the island instead of as banners.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get themeIslandNotifications;
+
+  /// Setting: whether the island shows a running call, a screen recording and the flashlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls, recording and flashlight'**
+  String get themeIslandOngoing;
+
+  /// Setting: whether the island shows for a moment that the phone charges or was unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Charging and unlocking'**
+  String get themeIslandPower;
+
+  /// Setting: the size of the island.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get themeIslandSize;
+
+  /// Button on the island that stops the screen recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get themeIslandStopRecording;
+
+  /// Button on the island that turns the flashlight off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get themeIslandTurnOff;
+
+  /// What a screen reader says for the open lock on the island after an unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked'**
+  String get themeIslandUnlocked;
+
+  /// Name of a motion a theme can use: apps open and close along an arc.
+  ///
+  /// In en, this message translates to:
+  /// **'Arc'**
+  String get themeMotionArc;
+
+  /// Name of a motion a theme can use: apps open and close with a bounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Bouncy'**
+  String get themeMotionBouncy;
+
+  /// Name of a motion a theme can use: home icons fly out of the middle of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Burst'**
+  String get themeMotionBurst;
+
+  /// Name of a motion a theme can use: apps open and close slowly.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get themeMotionCalm;
+
+  /// Name of a motion a theme can use: the lock screen goes up and home stays behind it.
+  ///
+  /// In en, this message translates to:
+  /// **'Curtain'**
+  String get themeMotionCurtain;
+
+  /// Name of a motion a theme can use: home icons are dealt like playing cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Deal'**
+  String get themeMotionDeal;
+
+  /// Name of a motion a theme can use: the lock screen leaves downwards.
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get themeMotionDown;
+
+  /// Name of a motion a theme can use: the lock screen tips over and drops.
+  ///
+  /// In en, this message translates to:
+  /// **'Fall'**
+  String get themeMotionFall;
+
+  /// Name of a motion a theme can use: home icons turn over in their places.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip'**
+  String get themeMotionFlip;
+
+  /// Name of a motion a theme can use: apps come up from under the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'From below'**
+  String get themeMotionFromBelow;
+
+  /// Name of a motion a theme can use: apps come forward in the middle of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'From the middle'**
+  String get themeMotionFromMiddle;
+
+  /// Name of a motion a theme can use: home icons come together from all over the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Gather'**
+  String get themeMotionGather;
+
+  /// Name of a motion a theme can use: the lock screen fades as it grows.
+  ///
+  /// In en, this message translates to:
+  /// **'Grow'**
+  String get themeMotionGrow;
+
+  /// Name of a motion a theme can use: the lock screen leaves to the left.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get themeMotionLeft;
+
+  /// Name of a motion a theme can use: home icons grow out of their places.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop'**
+  String get themeMotionPop;
+
+  /// Name of a motion a theme can use: apps open and close fast.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick'**
+  String get themeMotionQuick;
+
+  /// Name of a motion a theme can use: home icons drop from above and bounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get themeMotionRain;
+
+  /// Name of a motion a theme can use: the lock screen leaves to the right.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get themeMotionRight;
+
+  /// Name of a motion a theme can use: home icons come up from below.
+  ///
+  /// In en, this message translates to:
+  /// **'Rise'**
+  String get themeMotionRise;
+
+  /// Name of a motion a theme can use: the lock screen fades as it shrinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Shrink'**
+  String get themeMotionShrink;
+
+  /// Name of a motion a theme can use: home icons come in from both sides.
+  ///
+  /// In en, this message translates to:
+  /// **'From the sides'**
+  String get themeMotionSides;
+
+  /// Name of a motion a theme can use: home icons circle in from outside.
+  ///
+  /// In en, this message translates to:
+  /// **'Whirl'**
+  String get themeMotionWhirl;
+
+  /// Under theme settings that change nothing on a desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'On phones and tablets.'**
+  String get themeOnHandhelds;
+
+  /// Choice in Settings that keeps the drawing Denial comes with for a part of the shell.
+  ///
+  /// In en, this message translates to:
+  /// **'Denial'**
+  String get themeOriginal;
+
+  /// Choice for the shape of application icons.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle'**
+  String get themeShapeCircle;
+
+  /// Choice for the shape of application icons: a circle with a wavy edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Cookie'**
+  String get themeShapeCookie;
+
+  /// Choice for the shape of application icons: eight round petals.
+  ///
+  /// In en, this message translates to:
+  /// **'Flower'**
+  String get themeShapeFlower;
+
+  /// Choice for the shape of application icons.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexagon'**
+  String get themeShapeHexagon;
+
+  /// Choice for the shape of application icons.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounded square'**
+  String get themeShapeRounded;
+
+  /// Choice for the shape of application icons.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get themeShapeSquare;
+
+  /// Choice for the shape of application icons: between a square and a circle.
+  ///
+  /// In en, this message translates to:
+  /// **'Squircle'**
+  String get themeShapeSquircle;
+
+  /// Choice for the shape of application icons: a circle with one corner.
+  ///
+  /// In en, this message translates to:
+  /// **'Teardrop'**
+  String get themeShapeTeardrop;
+
+  /// Name of a drawing the user can pick for a part of the shell: a lock screen clock with hands.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial'**
+  String get themeStyleDial;
+
+  /// Name of a drawing the user can pick for a part of the shell: a media seek bar that glows.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get themeStyleGlow;
+
+  /// Name of a drawing the user can pick for a part of the shell: the battery as a ring.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring'**
+  String get themeStyleRing;
+
+  /// Name of a drawing the user can pick for a part of the shell: a thin bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Slim'**
+  String get themeStyleSlim;
+
+  /// Name of a drawing the user can pick for a part of the shell: a media seek bar drawn as a wave.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave'**
+  String get themeStyleWave;
+
   /// Accessible and visible label for a numbered workspace.
   ///
   /// In en, this message translates to:
@@ -6566,6 +7016,54 @@ abstract class AppLocalizations {
   /// **'In-call volume'**
   String get callVolumeTitle;
 
+  /// Volume of alarms and timers, shown when the volume buttons adjust it.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm volume'**
+  String get alarmVolumeTitle;
+
+  /// Incoming-call ringtone volume, shown when the volume buttons adjust it.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring volume'**
+  String get ringVolumeTitle;
+
+  /// Title of the quick-settings sound detail dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get quickSettingsSound;
+
+  /// Label of the call volume bar in the quick-settings sound dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get quickSettingsCall;
+
+  /// Label of the media volume bar in the quick-settings sound dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Media'**
+  String get quickSettingsMedia;
+
+  /// Label of the notification volume bar in the quick-settings sound dialog. It has the width of a bar: a short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get quickSettingsNotificationVolume;
+
+  /// Label of the alarm volume bar in the quick-settings sound dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm'**
+  String get quickSettingsAlarm;
+
+  /// Label of the ringtone volume bar in the quick-settings sound dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone'**
+  String get quickSettingsRing;
+
   /// English UI text for volumeTitle.
   ///
   /// In en, this message translates to:
@@ -6775,6 +7273,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Horizontal'**
   String get wallpaperMobileHorizontalPosition;
+
+  /// Accessibility label of the choice between home, the lock screen and both for a picked mobile wallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Set on'**
+  String get wallpaperMobilePlace;
+
+  /// Sets a picked mobile wallpaper on the home screen and the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get wallpaperMobilePlaceBoth;
+
+  /// Sets a picked mobile wallpaper on the home screen alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get wallpaperMobilePlaceHome;
+
+  /// Sets a picked mobile wallpaper on the lock screen alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen'**
+  String get wallpaperMobilePlaceLock;
 
   /// Action and title for precise mobile wallpaper positioning.
   ///
@@ -7465,6 +7987,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlock SIM'**
   String get simPinTitle;
+
+  /// Title of the SIM keypad while the phone uses two SIMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock SIM {slot}'**
+  String simPinTitleSlot(int slot);
 
   /// Mobile connectivity and SIM authentication UI.
   ///
@@ -9175,6 +9703,12 @@ abstract class AppLocalizations {
   /// **'PIN required after restart'**
   String get lockPinAfterRestart;
 
+  /// Lock screen banner, and hint under its PIN entry: fingerprint unlock waits for the PIN or password after five wrong fingers.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many failed fingerprint attempts'**
+  String get lockPinAfterFingerprints;
+
   /// Title above the lock screen PIN entry.
   ///
   /// In en, this message translates to:
@@ -9186,6 +9720,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter PIN to open {applicationName}'**
   String lockEnterPinToOpen(String applicationName);
+
+  /// Screen reader label for the flashlight button on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashlight'**
+  String get lockShortcutFlashlight;
+
+  /// Screen reader label for the camera button on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get lockShortcutCamera;
+
+  /// Screen reader label for the pill that closes the camera shown over the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the lock screen'**
+  String get lockCameraLeave;
 
   /// Screen reader label for the lock screen PIN dots.
   ///
@@ -9865,6 +10417,12 @@ abstract class AppLocalizations {
   /// **'I wrote it down'**
   String get setupRecoveryDone;
 
+  /// First-boot setup: button under the recovery key while the screen has not shown all its digits; scrolls to the others.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the rest'**
+  String get setupRecoveryRest;
+
   /// First-boot setup: under the encryption question; reason is the helper's message.
   ///
   /// In en, this message translates to:
@@ -10009,6 +10567,12 @@ abstract class AppLocalizations {
   /// **'Off, new apps wait in the drawer'**
   String get homeEditorNewAppsDetail;
 
+  /// Home menu: under New apps on home while the app drawer is off, when every app is on home anyway and the switch does nothing. Short: one line on a tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs the app drawer'**
+  String get homeEditorNewAppsNeedsDrawer;
+
   /// Home page editor: switch that keeps the bottom row of icons the same on every page.
   ///
   /// In en, this message translates to:
@@ -10020,6 +10584,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The bottom row stays put when you change page'**
   String get homeEditorSharedRowDetail;
+
+  /// Home menu: how many icons share a row on the home screen, picked from a row of numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Icons per row'**
+  String get homeEditorIconsPerRow;
+
+  /// Home menu: the first choice for icons per row, which lets the screen's width decide. One short word on a small key.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get homeEditorIconsPerRowAuto;
+
+  /// Home menu: slider for the size of the app icons on the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon size'**
+  String get homeEditorIconSize;
+
+  /// Home menu: slider for the text size of the app names under the icons on the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Name size'**
+  String get homeEditorNameSize;
 
   /// Home page editor: button that closes the editor.
   ///
@@ -10050,6 +10638,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from folder'**
   String get homeAppMenuRemoveFromFolder;
+
+  /// Button above the page dots of home for a few seconds after an app was taken off home: puts it back where it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get homeUndoRemove;
 
   /// Power action that starts Denial again in the same session, closing open apps.
   ///
@@ -10165,17 +10759,95 @@ abstract class AppLocalizations {
   /// **'Widgets'**
   String get homeWidgetPickerTitle;
 
-  /// Shown in the widget picker when no widget providers have installed widgets.
-  ///
-  /// In en, this message translates to:
-  /// **'No widgets available'**
-  String get homeWidgetPickerEmpty;
-
   /// Accessible label for the refresh button in the widget picker.
   ///
   /// In en, this message translates to:
   /// **'Refresh widgets'**
   String get homeWidgetPickerRefresh;
+
+  /// Heading over the shell's own clocks in the home screen widget picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock'**
+  String get homeClocks;
+
+  /// Name of the clock widget the home screen starts with.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get homeClockClassic;
+
+  /// What the Classic clock widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Time, date and battery'**
+  String get homeClockClassicDetail;
+
+  /// Name of the one-line clock widget with the weather.
+  ///
+  /// In en, this message translates to:
+  /// **'Glance'**
+  String get homeClockGlance;
+
+  /// What the Glance clock widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Time, date and weather in one line'**
+  String get homeClockGlanceDetail;
+
+  /// Name of the clock widget with the date, weather, time and next alarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get homeClockToday;
+
+  /// What the Today clock widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Date, weather, time and next alarm'**
+  String get homeClockTodayDetail;
+
+  /// Name of the clock widget with hands.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial'**
+  String get homeClockDial;
+
+  /// What the Dial clock widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Hands, date and next alarm'**
+  String get homeClockDialDetail;
+
+  /// Name of the clock widget with large hours over minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack'**
+  String get homeClockStack;
+
+  /// What the Stack clock widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Large hours over minutes'**
+  String get homeClockStackDetail;
+
+  /// Name of the clock widget that shows the weather first.
+  ///
+  /// In en, this message translates to:
+  /// **'Sky'**
+  String get homeClockSky;
+
+  /// What the Sky clock widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather and time'**
+  String get homeClockSkyDetail;
+
+  /// Accessible label for the next alarm on a clock widget, where time may start with a short weekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Next alarm {time}'**
+  String homeClockNextAlarm(String time);
 
   /// Action button on the widget resize frame that removes the widget from home.
   ///

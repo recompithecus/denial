@@ -125,8 +125,8 @@ impl PreparedFlutterRenderer {
         self.configuration.validate(expected)?;
         // No engine or callback can own this handler yet. Assign the generation
         // only at handoff, before it becomes visible to Flutter's threads.
-        let handler = Arc::get_mut(&mut self.handler)
-            .ok_or("prepared Flutter renderer is already shared")?;
+        let handler =
+            Arc::get_mut(&mut self.handler).ok_or("prepared Flutter renderer is already shared")?;
         handler.assign_generation(generation);
         handler.assign_scan_vm_service_uri(scan_vm_service_uri);
         *lock(&self.handler.completion_owner) = Arc::downgrade(&self.handler);
@@ -221,8 +221,15 @@ impl FlutterRuntime {
         let handler = prepared.into_handler(
             &expected,
             generation,
-            factory.project.runtime != DartRuntimeMode::Aot,
+            factory.project.runtime.exposes_vm_service(),
         )?;
+        // The engine before this one is gone, and with it the last frame of any
+        // output that left.
+        crate::client_visibility::retain_views(|view_id| {
+            runtime_render_outputs
+                .iter()
+                .any(|output| output.render_view_id.get() == view_id)
+        });
         // The output pools are already built: an HDR output among them makes
         // the scene extended, and Impeller must keep its range.
         let project = EngineProject {
@@ -317,6 +324,10 @@ impl FlutterRuntime {
             published_weather_revision: 0,
             published_rotation_offer: 0,
             accepted_rotation_offer: None,
+            lock_camera_request: None,
+            published_lock_camera: crate::lock_camera::CLOSED_PACKET,
+            pending_stay_awake: None,
+            published_stay_awake: false,
             system_commands: system_command::SystemCommandHandler::new(
                 wayland_display,
                 x11_display,
@@ -344,9 +355,9 @@ impl FlutterRuntime {
             scheduled_tasks: BinaryHeap::with_capacity(INITIAL_PLATFORM_TASK_BATCH_CAPACITY),
             platform_task_scratch: Vec::with_capacity(INITIAL_PLATFORM_TASK_BATCH_CAPACITY),
             next_platform_task_order: 0,
-            registered_external_textures: HashSet::new(),
-            scene_texture_ids: HashSet::new(),
-            cursor_texture_ids: HashSet::new(),
+            registered_external_textures: HashSet::default(),
+            scene_texture_ids: HashSet::default(),
+            cursor_texture_ids: HashSet::default(),
             retired_cursor_texture_ids: BTreeMap::new(),
             cursor_epoch: 0,
             cursor_scene: cursor_scene::CursorScene::new(project.assets.clone()),
@@ -355,7 +366,7 @@ impl FlutterRuntime {
             render_output_configuration: render_outputs,
             output_rotation: None,
             render_output_ffi_scratch: RenderOutputFfiScratch::with_capacity(render_output_count),
-            texture_output_membership: HashMap::new(),
+            texture_output_membership: HashMap::default(),
             pending_output_updates: BTreeMap::new(),
             changed_texture_scratch: Vec::new(),
             render_view_scratch: Vec::with_capacity(render_output_count),
@@ -365,7 +376,7 @@ impl FlutterRuntime {
             screenshot_texture_id: None,
             scene_texture_id_scratch: Vec::new(),
             window_close_texture_leases: WindowCloseTextureLeases::default(),
-            retiring_native_textures: HashMap::new(),
+            retiring_native_textures: HashMap::default(),
             pending_frame_texture_ids: Vec::new(),
             pointer_event_scratch: Vec::with_capacity(64),
             key_event_scratch: Vec::with_capacity(160),

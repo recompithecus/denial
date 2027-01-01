@@ -55,11 +55,23 @@ class _ShellSettingsPagesBindingState
     _bridge.publishSettingsPages(pages);
   }
 
-  static Map<String, Object> _describe(SettingsRow row) => {
+  static Map<String, Object> _describe(SettingsEntry entry) => switch (entry) {
+    SettingsRow() => _describeRow(entry),
+    SettingsSubpage(:final on) => {
+      'kind': 'page',
+      'id': entry.id,
+      'label': entry.label,
+      'description': entry.description,
+      if (on != null) 'on': {'id': on.id, 'initial': on.initial},
+      'rows': [for (final row in entry.rows) _describeRow(row)],
+    },
+  };
+
+  static Map<String, Object> _describeRow(SettingsRow row) => {
     'id': row.option.id,
     'label': row.label,
     'description': row.description,
-    'initial': row.option.initial,
+    'initial': ?row.option.initial,
     ...switch (row.option) {
       SwitchOption() => {'kind': 'switch'},
       SliderOption(:final min, :final max, :final step, :final unit) => {
@@ -77,6 +89,7 @@ class _ShellSettingsPagesBindingState
         ],
       },
       TextOption() => {'kind': 'text'},
+      ColorOption() => {'kind': 'color', 'none': row.noColor},
     },
   };
 

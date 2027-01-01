@@ -62,6 +62,7 @@ impl WaylandFrontend {
         let presentation = presentation::PresentationTracker::new(&display_handle);
         let frame_timeline = frame_timeline::FrameTimelineManager::new(&display_handle);
         insets::init(&display_handle);
+        orientation_lock::init(&display_handle);
         exact_placement::init(&display_handle);
         pet::init(&display_handle);
         widget::init(&display_handle);
@@ -213,6 +214,7 @@ impl WaylandFrontend {
                 output,
                 global,
                 logical_geometry: output_logical_bounds(spec),
+                status_inset: status_bar::height_on(spec),
                 capture_source: Rectangle::from_size(
                     (
                         i32::try_from(capture.pixel_size.width)?,
@@ -306,6 +308,7 @@ impl WaylandFrontend {
             shm_snapshot_bytes: 0,
             shm_snapshot_budget_bytes,
             next_shm_revision: 1,
+            covered_shm_surfaces: Vec::new(),
             committed_surfaces_scratch: Vec::new(),
             published_surface_ids_scratch: Vec::new(),
             scene_windows_scratch: Vec::new(),
@@ -379,9 +382,11 @@ impl WaylandFrontend {
             cursor_output: None,
             cursor_output_scale: None,
             pending_cursor_position: None,
+            pending_drag_position: None,
             flutter_touch_slots: HashSet::new(),
             flutter_observed_touch_slots: HashMap::new(),
             client_touch_routes: HashMap::new(),
+            client_touch_presses: HashMap::new(),
             edge_swipe_candidates: HashMap::new(),
             client_touch_frame_pending: false,
             touch_gestures: touch_gestures::TouchGestureState::default(),
@@ -403,7 +408,6 @@ impl WaylandFrontend {
                 .iter()
                 .map(|output| (output.id, 1))
                 .collect(),
-            workspace_focus_history: HashMap::new(),
             window_placements,
             window_rules: Vec::new(),
             _output_manager_state: output_manager_state,
@@ -433,6 +437,8 @@ impl WaylandFrontend {
                 == Ok("mobile"),
             mobile_splits: Default::default(),
             last_press_output: None,
+            last_phone_press_at: None,
+            recent_presses: Default::default(),
             dark_panels: Vec::new(),
             idle_inhibitors,
             idle_inhibition_dirty: true,
@@ -440,6 +446,7 @@ impl WaylandFrontend {
             idle_inhibition_cached: false,
             idle_notified: false,
             portal_idle_inhibit: false,
+            stay_awake: false,
             idle_notifier,
             output_power,
             shortcuts_inhibit,
@@ -453,6 +460,7 @@ impl WaylandFrontend {
             text_input,
             keyboard_insets: Default::default(),
             system_insets: Default::default(),
+            orientation_locks: Default::default(),
             input_method,
             outputs,
             scrolling_layout_axes,
@@ -467,6 +475,7 @@ impl WaylandFrontend {
             pointer_location,
             pointer_frame_has_relative: false,
             cursor_status: CursorImageStatus::default_named(),
+            pen_cursor: None,
             atlas_origin,
             atlas_scale,
         };

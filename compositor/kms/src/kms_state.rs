@@ -198,11 +198,110 @@ impl Scanout {
                 .all(|overlay| overlay.plane.takes_in_fence())
     }
 
-    /// Turns the output off. Smithay turns off only the planes it commits,
-    /// so the overlay goes after the CRTC: turned off first, it takes the
-    /// shell off a lit screen, and a panel that keeps its last picture (the
-    /// always-on display) keeps the frame without it.
+    /// Hands KMS the commit that turns the output off and returns: the panel
+    /// powers down on the driver's own time, and a page-flip event says when
+    /// it is dark. Every plane goes in the one commit, with the `cursor`
+    /// plane: a commit of its own would wait for the panel.
+    ///
+    /// Smithay still takes the output for lit, as it last configured it.
+    /// `begin_power_on` returns to that state, and `power_off` corrects it.
+    pub fn begin_power_off(&self, cursor: Option<plane::Handle>) -> Result<(), Box<dyn Error>> {
+        let drm = self.nonblocking_modesets()?;
+        let mut request = AtomicModeReq::new();
+        for connector in self.surface.current_connectors() {
+            set_named_properties(&mut request, drm, connector, &[("CRTC_ID", 0)], &[])?;
+        }
+        set_named_properties(
+            &mut request,
+            drm,
+            self.surface.crtc(),
+            &[("ACTIVE", 0), ("MODE_ID", 0)],
+            &[("VRR_ENABLED", 0)],
+        )?;
+        let overlays = || {
+            self.overlays
+                .iter()
+                .filter_map(OnceCell::get)
+                .filter(|overlay| overlay.on.get())
+        };
+        for plane in std::iter::once(self.surface.plane())
+            .chain(overlays().map(|overlay| overlay.plane.object))
+            .chain(cursor)
+        {
+            let off = [("FB_ID", 0), ("CRTC_ID", 0)];
+            set_named_properties(&mut request, drm, plane, &off, &[])?;
+        }
+        drm.atomic_commit(NONBLOCKING_MODESET, request)?;
+        overlays().for_each(|overlay| overlay.on.set(false));
+        Ok(())
+    }
+
+    /// Lights an output `begin_power_off` turned off, with `state` on its
+    /// primary plane, and returns: a page-flip event says when the panel
+    /// shows it. Refused when Smithay has something new to configure, which
+    /// only its own commit does.
+    pub fn begin_power_on(&self, state: &PlaneState<'_>) -> Result<(), Box<dyn Error>> {
+        let drm = self.nonblocking_modesets()?;
+        if self.surface.commit_pending() {
+            return Err("the output's configuration changed while it was off".into());
+        }
+        let crtc = self.surface.crtc();
+        let plane = lit_plane_properties(crtc, state)
+            .ok_or("the output's frame needs more than its primary plane as it is")?;
+        let mut request = AtomicModeReq::new();
+        let on = [("CRTC_ID", u64::from(u32::from(crtc)))];
+        for connector in self.surface.pending_connectors() {
+            set_named_properties(&mut request, drm, connector, &on, &[])?;
+        }
+        set_named_properties(
+            &mut request,
+            drm,
+            state.handle,
+            &plane.required,
+            &plane.optional,
+        )?;
+        let mode = drm
+            .create_property_blob(&self.surface.pending_mode())?
+            .as_blob()
+            .ok_or("mode blob has the wrong type")?;
+        let committed = set_named_properties(
+            &mut request,
+            drm,
+            crtc,
+            &[("ACTIVE", 1), ("MODE_ID", mode)],
+            &[("VRR_ENABLED", u64::from(self.surface.vrr_enabled()))],
+        )
+        .and_then(|()| Ok(drm.atomic_commit(NONBLOCKING_MODESET, request)?));
+        // The committed CRTC state holds its own reference to the blob.
+        let _ = drm.destroy_property_blob(mode);
+        committed
+    }
+
+    /// The device, when its driver takes a modeset that does not block.
+    /// amdgpu is left out: Smithay keeps its own modesets blocking for the
+    /// flips that driver is reported to lose after one, and its check waits
+    /// for every CRTC anyway.
+    fn nonblocking_modesets(&self) -> Result<&DrmDeviceFd, Box<dyn Error>> {
+        let drm = self.surface.device_fd();
+        if !self.surface.is_active() {
+            return Err("the DRM device is paused".into());
+        }
+        if is_amdgpu(drm) {
+            return Err("amdgpu modesets block".into());
+        }
+        Ok(drm)
+    }
+
+    /// Turns the output off, waiting for the panel. Smithay turns off only
+    /// the planes it commits, so the overlay goes after the CRTC: turned off
+    /// first, it takes the shell off a lit screen, and a panel that keeps its
+    /// last picture (the always-on display) keeps the frame without it.
     pub fn power_off(&self) -> Result<(), DrmError> {
+        if !self.powered {
+            // `begin_power_off` went past Smithay, which would take back
+            // connectors another CRTC may show by now.
+            self.surface.reset_state()?;
+        }
         self.surface.clear()?;
         for overlay in &self.overlays {
             if let Some(overlay) = overlay.get().filter(|overlay| overlay.on.get()) {
@@ -220,6 +319,85 @@ impl Scanout {
         }
         Ok(())
     }
+}
+
+/// A modeset the ioctl only checks and queues. Its page-flip event comes when
+/// the panel shows the new state, or, for a CRTC turned off, when it is dark.
+/// Meanwhile the CRTC refuses other nonblocking commits with `EBUSY`, and a
+/// blocking one waits for the panel.
+const NONBLOCKING_MODESET: AtomicCommitFlags = AtomicCommitFlags::ALLOW_MODESET
+    .union(AtomicCommitFlags::NONBLOCK)
+    .union(AtomicCommitFlags::PAGE_FLIP_EVENT);
+
+/// Adds `object`'s properties to `request` by name: each of `required`, and
+/// those of `optional` the driver has.
+fn set_named_properties<H>(
+    request: &mut AtomicModeReq,
+    drm: &DrmDeviceFd,
+    object: H,
+    required: &[(&str, u64)],
+    optional: &[(&str, u64)],
+) -> Result<(), Box<dyn Error>>
+where
+    H: ResourceHandle + Copy + fmt::Debug,
+{
+    let mut missing = required.len();
+    for (handle, _) in drm.get_properties(object)? {
+        let info = drm.get_property(handle)?;
+        let named = |set: &[(&str, u64)]| {
+            set.iter()
+                .find(|(name, _)| info.name().to_str() == Ok(*name))
+                .map(|(_, value)| *value)
+        };
+        let value = named(required).inspect(|_| missing -= 1);
+        if let Some(value) = value.or_else(|| named(optional)) {
+            request.add_raw_property(object.into(), handle, value);
+        }
+    }
+    if missing > 0 {
+        return Err(format!("{object:?} lacks one of the atomic properties {required:?}").into());
+    }
+    Ok(())
+}
+
+/// What a primary plane shows, by property name.
+#[derive(Debug, PartialEq)]
+struct LitPlaneProperties {
+    required: [(&'static str, u64); 10],
+    optional: [(&'static str, u64); 4],
+}
+
+/// The properties Smithay commits for `state`, which carries neither damage
+/// nor a fence nor a rotation. None when it does.
+fn lit_plane_properties(crtc: crtc::Handle, state: &PlaneState<'_>) -> Option<LitPlaneProperties> {
+    let config = state.config.as_ref().filter(|config| {
+        config.transform == Transform::Normal
+            && config.damage_clips.is_none()
+            && config.fence.is_none()
+    })?;
+    let fixed = |value: f64| (value * f64::from(1 << 16)).round() as u64;
+    let pixels = |value: i32| i64::from(value) as u64;
+    let alpha = (config.alpha * f32::from(u16::MAX)).round() as u64;
+    Some(LitPlaneProperties {
+        required: [
+            ("CRTC_ID", u64::from(u32::from(crtc))),
+            ("FB_ID", u64::from(u32::from(config.fb))),
+            ("SRC_X", fixed(config.src.loc.x)),
+            ("SRC_Y", fixed(config.src.loc.y)),
+            ("SRC_W", fixed(config.src.size.w)),
+            ("SRC_H", fixed(config.src.size.h)),
+            ("CRTC_X", pixels(config.dst.loc.x)),
+            ("CRTC_Y", pixels(config.dst.loc.y)),
+            ("CRTC_W", pixels(config.dst.size.w)),
+            ("CRTC_H", pixels(config.dst.size.h)),
+        ],
+        optional: [
+            ("rotation", drm_rotation(OutputTransform::Normal)),
+            ("alpha", alpha),
+            ("FB_DAMAGE_CLIPS", 0),
+            ("IN_FENCE_FD", pixels(-1)),
+        ],
+    })
 }
 
 pub struct PreviousScanoutState {
@@ -1410,6 +1588,10 @@ pub struct OutputSwapchain {
     /// The CRTC stages that show a grade without a table instead of a copy
     /// (`output_color::look_would_copy`).
     pub crtc: denial_color::output_color::CrtcStages,
+    /// Row-major linear SDR gamut correction matrix shown by the CRTC
+    /// (`DEGAMMA_LUT` + `CTM` + `GAMMA_LUT`) when no desktop look is active,
+    /// avoiding a scene copy blit.
+    pub crtc_gamut: Option<[f32; 9]>,
     /// Deferred AR24 overlay allocation parameters; consumed on first demand
     /// when direct+overlay composition is actually needed on this output.
     overlay_plan: Option<OverlayAllocationPlan>,
@@ -1541,24 +1723,28 @@ impl OutputSwapchains {
             if let Some(pipeline) = &mut plane_color {
                 pipeline.set_shows(hdr.is_none() && !offscreen_blit);
             }
-            // An output that copies for nothing else can show a grade
-            // without a table in its CRTC instead.
-            let crtc = if !offscreen_blit
-                && display_color.correction.is_none()
-                && hdr.is_none()
-                && !plane_color
-                    .as_ref()
-                    .is_some_and(denial_color::plane_color::PlaneColor::shows)
-            {
+            let plane_colored = plane_color
+                .as_ref()
+                .is_some_and(denial_color::plane_color::PlaneColor::shows);
+            // Probe CRTC color stages whenever the output is SDR without a
+            // plane color pipeline or forced offscreen blit:
+            // - Without display gamut correction, CTM/GAMMA_LUT can show a
+            //   table-less desktop grade directly.
+            // - With display gamut correction and no active desktop look,
+            //   DEGAMMA_LUT + CTM + GAMMA_LUT can show linear gamut correction
+            //   directly in hardware without copying the scene through GLES.
+            let raw_crtc = if !offscreen_blit && hdr.is_none() && !plane_colored {
                 crtc_stages(&allocator_guard.0.drm_fd, scanout.output.crtc)
+            } else {
+                denial_color::output_color::CrtcStages::default()
+            };
+            let crtc = if display_color.correction.is_none() {
+                raw_crtc
             } else {
                 denial_color::output_color::CrtcStages::default()
             };
             let desktop_look = desktop_look
                 && denial_color::output_color::look_would_copy(scanout.output.id, crtc);
-            let plane_colored = plane_color
-                .as_ref()
-                .is_some_and(denial_color::plane_color::PlaneColor::shows);
 
             let is_amdgpu = is_amdgpu(scanout.surface.device_fd());
             let planes_on =
@@ -1570,9 +1756,23 @@ impl OutputSwapchains {
             let allocate_pool = |allocator: &mut ScanoutAllocator,
                                  hdr: Option<denial_color::output_color::HdrOutput>,
                                  formats: &[AtlasFormat]| {
+                let crtc_gamut = (hdr.is_none()
+                    && !offscreen_blit
+                    && !plane_colored
+                    && !desktop_look
+                    && raw_crtc.can_correct_gamut()
+                    && !denial_color::output_color::crtc_gamut_refused(scanout.output.id))
+                .then(|| {
+                    display_color
+                        .correction
+                        .map(denial_color::output_color::OutputColor::row_major_matrix)
+                })
+                .flatten();
                 let color = hdr
                     .map(|hdr| hdr.output_color())
-                    .or(display_color.correction.filter(|_| !plane_colored));
+                    .or(display_color
+                        .correction
+                        .filter(|_| !plane_colored && crtc_gamut.is_none()));
                 let scene_target = if offscreen_blit {
                     SceneTarget::Required
                 } else if color.is_some() || (desktop_look && !plane_colored) {
@@ -1606,11 +1806,13 @@ impl OutputSwapchains {
                                 hdr = hdr.is_some(),
                                 desktop_look,
                                 plane_colored,
+                                crtc_degamma = raw_crtc.degamma,
                                 crtc_matrix = crtc.matrix,
                                 crtc_curves = crtc.curves,
+                                crtc_gamut = crtc_gamut.is_some(),
                                 "allocated output pool"
                             );
-                            return Ok((pool, color, scene_target));
+                            return Ok((pool, color, crtc_gamut, scene_target));
                         }
                         Err(error) if index + 1 < ordered.len() => {
                             warn!(output = %scanout.output.name, format = ?format.code, %error, "output pool format failed; trying the next");
@@ -1628,7 +1830,7 @@ impl OutputSwapchains {
                 }
                 result => result,
             };
-            let (buffers, mut color, scene_target) = match allocated {
+            let (buffers, mut color, mut crtc_gamut, scene_target) = match allocated {
                 Ok(result) => result,
                 Err(error) if !used_destination_formats && allocator_guard.0.transfer.is_some() => {
                     let dest_formats = compatible_scanout_formats(
@@ -1675,6 +1877,7 @@ impl OutputSwapchains {
             {
                 warn!(output = %scanout.output.name, %error, "the display did not take the HDR signal; showing SDR");
                 if hdr.take().is_some() {
+                    crtc_gamut = None;
                     color = display_color.correction.filter(|_| !plane_colored);
                 }
             }
@@ -1782,6 +1985,7 @@ impl OutputSwapchains {
                 current: 0,
                 copies_for_look,
                 crtc,
+                crtc_gamut,
                 color,
                 plane_color,
                 overlay_plan,
@@ -2066,23 +2270,50 @@ pub struct AtlasFormat {
 
 /// Return, in the order of `fourccs`, each format that every plane can scan
 /// out and EGL can render into, with its usable modifiers.
-/// The color stages `crtc` offers a grade without a table.
+/// The color stages `crtc` offers a grade without a table, or SDR gamut
+/// correction (`DEGAMMA_LUT + CTM + GAMMA_LUT`).
 fn crtc_stages(
     drm: &impl ControlDevice,
     crtc: crtc::Handle,
 ) -> denial_color::output_color::CrtcStages {
+    const MAX_LUT_ENTRIES: u64 = 65_536;
     let mut stages = denial_color::output_color::CrtcStages::default();
     let Ok(properties) = drm.get_properties(crtc) else {
         return stages;
     };
-    let (handles, _) = properties.as_props_and_values();
-    for info in handles.iter().filter_map(|handle| drm.get_property(*handle).ok()) {
+    let mut has_degamma_lut = false;
+    let mut degamma_size_ok = false;
+    let (handles, values) = properties.as_props_and_values();
+    for (&handle, &value) in handles.iter().zip(values.iter()) {
+        let Ok(info) = drm.get_property(handle) else {
+            continue;
+        };
         match info.name().to_bytes() {
-            b"CTM" => stages.matrix = true,
-            b"GAMMA_LUT" => stages.curves = true,
+            b"DEGAMMA_LUT" if matches!(info.value_type(), property::ValueType::Blob) => {
+                has_degamma_lut = true;
+            }
+            b"DEGAMMA_LUT_SIZE"
+                if matches!(info.value_type(), property::ValueType::UnsignedRange(_, _)) =>
+            {
+                let min = u64::from(denial_color::output_color::MIN_CRTC_DEGAMMA_LUT_SIZE);
+                degamma_size_ok = (min..=MAX_LUT_ENTRIES).contains(&value);
+            }
+            b"CTM" if matches!(info.value_type(), property::ValueType::Blob) => {
+                stages.matrix = true;
+            }
+            b"GAMMA_LUT" if matches!(info.value_type(), property::ValueType::Blob) => {
+                stages.curves = true;
+            }
+            b"GAMMA_LUT_SIZE"
+                if matches!(info.value_type(), property::ValueType::UnsignedRange(_, _)) =>
+            {
+                let min = u64::from(denial_color::output_color::MIN_CRTC_GAMMA_LUT_SIZE_FOR_GAMUT);
+                stages.curves_precise = (min..=MAX_LUT_ENTRIES).contains(&value);
+            }
             _ => {}
         }
     }
+    stages.degamma = has_degamma_lut && degamma_size_ok;
     stages
 }
 

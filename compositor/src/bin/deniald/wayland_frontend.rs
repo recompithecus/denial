@@ -111,12 +111,13 @@ use tracing::{error, info, warn};
 use super::PendingWindowEvent;
 use super::RuntimeState;
 use super::flutter_runtime::{
-    BufferDamage, ExternalTextureFrame, ShmSnapshotPool,
+    BufferDamage, ExternalTextureFrame, FrameVisibility, ShmSnapshotPool,
 };
 use super::frame_scheduler::FrameTick;
 use super::local_windows::{LocalFlutterWindows, LocalWindowError};
 use super::native_shortcut::ShortcutManager;
 use super::settings::SettingsManager;
+use super::status_bar;
 #[cfg(feature = "xwayland")]
 use super::window_grab::pointer_grab_drives_window;
 use super::window_grab::{
@@ -139,6 +140,8 @@ mod app_scale;
 mod app_specific;
 #[path = "wayland_frontend/attention.rs"]
 mod attention;
+#[path = "wayland_frontend/client_input.rs"]
+mod client_input;
 #[path = "wayland_frontend/own_dialogs.rs"]
 mod own_dialogs;
 #[path = "wayland_frontend/clipboard.rs"]
@@ -180,10 +183,12 @@ pub(super) mod input_method;
 mod exact_placement;
 #[path = "wayland_frontend/insets.rs"]
 mod insets;
+#[path = "wayland_frontend/orientation_lock.rs"]
+mod orientation_lock;
 #[path = "wayland_frontend/managed_window.rs"]
 mod managed_window;
 pub(super) use focus::{restore_shell_keyboard_focus, suspend_keyboard_focus_for_shell};
-pub(super) use input::{dispatch_shell_keyboard, reconcile_flutter_pointer_route};
+pub(super) use input::{dispatch_shell_keyboard, phone_screen_on, reconcile_flutter_pointer_route};
 pub(super) use input::eis::command as eis_command;
 #[path = "wayland_frontend/ambient.rs"]
 mod ambient;
@@ -215,6 +220,8 @@ mod security_context;
 #[path = "wayland_frontend/startup.rs"]
 mod startup;
 pub(crate) use startup::FrontendConfig;
+#[path = "wayland_frontend/subsurface_position.rs"]
+mod subsurface_position;
 #[path = "wayland_frontend/surface_pipeline.rs"]
 mod surface_pipeline;
 pub(crate) use screencopy::{
@@ -281,7 +288,7 @@ use focus::{ClientSurface, KeyboardFocusTarget};
 use handlers::{MAX_WAYLAND_CLIENTS, WaylandClientBudget};
 use idle_inhibit::IdleInhibitors;
 use input::{ClientInputRoute, RoutedPointerTarget};
-pub(super) use input::{init_libinput, reset_all_input_devices};
+pub(super) use input::{cancel_darkened_touches, init_libinput, reset_all_input_devices};
 pub(super) use input::{
     install_keyboard_settings, install_mouse_settings, install_touchpad_settings,
 };
@@ -301,18 +308,24 @@ use topology::{
     centered_transient_geometry, choose_popup_output, clamp_window_geometry, configure_output,
     output_logical_bounds, saturating_point_sub,
 };
-use window_management::{ShellFrame, ShellFrames};
+pub(super) use window_management::ShellFrame;
+use window_management::{ShellFrames, shell_content_geometry};
 pub(super) use window_management::{
     apply_window_commands, finalize_topology_window_reconciliation, finish_desk_window_drag,
-    queue_local_flutter_window_placement, queue_transient_window_placement, queue_window_placement,
-    refuse_window_commands, synchronize_over_lock_window,
+    leave_lock_camera, queue_local_flutter_window_placement, queue_transient_window_placement, queue_window_placement,
+    refuse_window_commands, release_window_for_move_drag, rest_window_below_top_edge,
+    shell_frame_geometry,
+    synchronize_over_lock_window, window_accepts_deferred_move_grab,
 };
-use window_management::{shell_content_geometry, shell_frame_geometry};
 use window_registry::{WindowId, WindowRegistry};
 pub(crate) use window_rules::WindowRule;
 
 const MAX_PENDING_DMABUF_IMPORTS: usize = 128;
 const XDG_ACTIVATION_TOKEN_LIFETIME: Duration = Duration::from_secs(10);
+/// On a phone there is no taskbar to flash when an already-open app asks for
+/// attention. An activation request arriving right after a user press on the
+/// phone still brings that window to the front.
+const MOBILE_ACTIVATION_GRACE: Duration = Duration::from_secs(3);
 /// How often a window or layer surface the composer hides gets its frame
 /// callbacks: once a second, a little early so a client timing them lands
 /// within it.
@@ -566,6 +579,8 @@ pub(super) struct WaylandFrontend {
     shm_snapshot_bytes: usize,
     shm_snapshot_budget_bytes: usize,
     next_shm_revision: u64,
+    /// Surfaces whose SHM snapshot is out of date under an opaque child.
+    covered_shm_surfaces: Vec<WlSurface>,
     committed_surfaces_scratch: Vec<WlSurface>,
     published_surface_ids_scratch: Vec<u64>,
     scene_windows_scratch: Vec<WindowDescription>,
@@ -621,9 +636,9 @@ pub(super) struct WaylandFrontend {
     /// The latest contact the shell holds: what a move or resize started from
     /// the shell's chrome by touch takes over.
     flutter_touch_press: Option<FlutterTouchPress>,
-    /// The contact that drives a shell-started move or resize. Its motion
-    /// moves the pointer grab and its lift releases it; the shell's own view
-    /// of the contact was cancelled when the grab began.
+    /// The contact that drives a move or resize the shell or a client started.
+    /// Its motion moves the pointer grab and its lift releases it; whoever
+    /// held the contact saw it cancelled when the grab began.
     shell_touch_grab_slot: Option<i32>,
     /// The frames the shell draws around decorated windows.
     shell_frames: ShellFrames,
@@ -666,11 +681,17 @@ pub(super) struct WaylandFrontend {
     ///
     /// This bypasses Flutter hit testing while a Wayland client owns input.
     pending_cursor_position: Option<(f64, f64)>,
+    /// Scene-space pointer or contact position queued by an active floating
+    /// window move grab so the shell can evaluate per-monitor snap zones.
+    pending_drag_position: Option<(f64, f64)>,
     flutter_touch_slots: HashSet<i32>,
     /// Touch slots delivered to a shared widget surface while simultaneously
     /// observed by Flutter's gesture arena (`slot -> widget_id`).
     flutter_observed_touch_slots: HashMap<i32, u64>,
     client_touch_routes: HashMap<i32, ClientInputRoute>,
+    /// Where each finger on a client went down. An entry counts only while its
+    /// slot has a route in `client_touch_routes`.
+    client_touch_presses: HashMap<i32, ClientTouchPress>,
     /// Client contacts that started in a shell edge-swipe region and may
     /// still be claimed by Flutter.
     edge_swipe_candidates: HashMap<i32, input::edge_swipe::EdgeSwipeCandidate>,
@@ -692,7 +713,6 @@ pub(super) struct WaylandFrontend {
     workspaces_enabled: bool,
     workspace_count: u8,
     active_workspaces: HashMap<OutputId, u8>,
-    workspace_focus_history: HashMap<(OutputId, u8), u64>,
     window_placements: WindowPlacementStore,
     window_rules: Vec<window_rules::WindowRule>,
     pub _output_manager_state: OutputManagerState,
@@ -725,6 +745,10 @@ pub(super) struct WaylandFrontend {
     dark_panels: Vec<String>,
     /// The output under the last touch down or button press.
     last_press_output: Option<OutputId>,
+    /// When the user last pressed on the phone's screen (or a key while the
+    /// phone had focus), for mobile activation grace.
+    last_phone_press_at: Option<std::time::Instant>,
+    recent_presses: client_input::RecentPresses,
     idle_inhibitors: IdleInhibitors,
     idle_inhibition_dirty: bool,
     /// Windows were shown, hidden, opened or closed since bypass charging
@@ -736,6 +760,8 @@ pub(super) struct WaylandFrontend {
     /// An app holds idling off through the ScreenSaver or Inhibit portal
     /// interfaces, which name no window.
     portal_idle_inhibit: bool,
+    /// The user holds idling off with the "stay awake" quick tile.
+    stay_awake: bool,
     idle_notifier: smithay::wayland::idle_notify::IdleNotifierState<RuntimeState>,
     output_power: OutputPowerManager,
     shortcuts_inhibit: shortcuts_inhibit::ShortcutsInhibit,
@@ -749,6 +775,7 @@ pub(super) struct WaylandFrontend {
     text_input: TextInputManager,
     keyboard_insets: insets::KeyboardInsets,
     system_insets: insets::SystemInsets,
+    orientation_locks: orientation_lock::OrientationLocks,
     input_method: InputMethodManager,
     outputs: Vec<WaylandOutput>,
     scrolling_layout_axes: BTreeMap<String, ScrollingLayoutAxis>,
@@ -764,6 +791,8 @@ pub(super) struct WaylandFrontend {
     /// The pointer's focus got relative motion in the frame being sent.
     pointer_frame_has_relative: bool,
     cursor_status: CursorImageStatus,
+    /// The pen's cursor, while the pen has the cursor.
+    pen_cursor: Option<cursor_state::PenCursor>,
     atlas_origin: Point<f64, Logical>,
     atlas_scale: f64,
 }
@@ -784,6 +813,15 @@ struct FlutterTouchPress {
     location: Point<f64, Logical>,
 }
 
+/// A finger a client was given, where it went down.
+#[derive(Clone, Copy, Debug)]
+struct ClientTouchPress {
+    slot: i32,
+    serial: Serial,
+    time: InputTime,
+    location: Point<f64, Logical>,
+}
+
 struct WaylandOutput {
     id: OutputId,
     connector: String,
@@ -791,6 +829,8 @@ struct WaylandOutput {
     output: Output,
     global: GlobalId,
     logical_geometry: Rectangle<i32, Logical>,
+    /// The mobile status bar's height here, in the output's logical pixels.
+    status_inset: i32,
     capture_source: Rectangle<i32, Physical>,
     capture_size: Size<i32, Physical>,
     powered: bool,
@@ -831,8 +871,10 @@ fn initial_xdg_placement_policy(
 struct PendingClientSizedPlacement {
     requested_location: Point<i32, Logical>,
     output_id: OutputId,
-    /// Where a window rule puts it instead, from -1 to 1 across the work area.
+    /// Where a window rule or PiP default puts it instead, from -1 to 1 across the work area.
     position: Option<(f64, f64)>,
+    /// Logical inset inside the work area when aligning with `position`.
+    margin: i32,
 }
 
 #[derive(Clone, Copy)]
@@ -1258,6 +1300,7 @@ impl WaylandFrontend {
             client_state.peer_uid = Some(credentials.uid);
         }
         client_state.chromium_browser = app_specific::is_chromium_browser(client_state.peer_pid);
+        client_state.gecko_browser = app_specific::is_gecko_browser(client_state.peer_pid);
         client_state.own_dialog =
             security_context.is_none() && own_dialogs::is_dialog_program(client_state.peer_pid);
         client_state.security_context = security_context;

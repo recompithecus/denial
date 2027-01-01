@@ -14,9 +14,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
-import '../../state/osk_split.dart';
+import '../../state/osk_shape.dart';
 import '../../state/reference_shell_controller.dart';
 import '../../state/reference_shell_metrics.dart';
+import '../../state/status_bar_height.dart';
 import '../../widgets/lock/lock_screen_layer.dart'
     show userVerificationVisibleProvider;
 import '../../widgets/shade/shade_progress.dart' show shadeProgressProvider;
@@ -385,7 +386,7 @@ class _MobileSelectionOverlayLayerState
         shell.suppressed ||
         ref.watch(firstUserHelperProvider) != null ||
         ref.watch(userVerificationVisibleProvider);
-    final split = ref.watch(oskSplitProvider);
+    final shape = ref.watch(oskShapeProvider);
     final clipboard = ref.watch(clipboardHistoryProvider);
     final snapshot = clipboard.snapshot;
     final canPaste =
@@ -409,8 +410,7 @@ class _MobileSelectionOverlayLayerState
     final haptics = ref.read(hapticsServiceProvider);
     final l10n = context.l10n;
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    final topSafe =
-        viewPadding.top + ReferenceShellMetrics.statusBarHeight + 10;
+    final topSafe = viewPadding.top + statusBarHeightOf(context, ref) + 10;
 
     return Positioned.fill(
       child: LayoutBuilder(
@@ -419,7 +419,7 @@ class _MobileSelectionOverlayLayerState
           final panelHeight = ReferenceShellMetrics.edgePanelHeight(
             viewSize,
             shortcuts: shell.oskShortcuts,
-            split: split,
+            shape: shape,
           );
           final overlayBox = layoutContext.findRenderObject() as RenderBox?;
           return ListenableBuilder(

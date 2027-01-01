@@ -30,7 +30,15 @@ enum GestureDragPhase {
 
 /// The target of the mobile system Back action. See
 /// [ReferenceShellState.backTarget].
-enum MobileBackTarget { none, keyboard, systemOverlay, shade, overview, app }
+enum MobileBackTarget {
+  none,
+  keyboard,
+  systemOverlay,
+  launch,
+  shade,
+  overview,
+  app,
+}
 
 /// Reference UI state over the shared SDK snapshot. Gesture updates reuse its
 /// native indexes; presentation focus may differ while home or recents is shown.
@@ -48,6 +56,7 @@ class ReferenceShellState {
     required this.edgePanelDragActive,
     required this.edgePanelScrollActive,
     required this.oskShortcuts,
+    required this.keyboardFieldRides,
     required this.gesturePillsRevealed,
     required this.statusBarRevealed,
     required this.lockLayerVisible,
@@ -74,6 +83,7 @@ class ReferenceShellState {
       edgePanelDragActive: false,
       edgePanelScrollActive: false,
       oskShortcuts: false,
+      keyboardFieldRides: false,
       gesturePillsRevealed: false,
       statusBarRevealed: false,
       lockLayerVisible: platform.locked,
@@ -158,6 +168,11 @@ class ReferenceShellState {
   /// a landscape one always has them at its sides.
   final bool oskShortcuts;
 
+  /// The field the keyboard types into rides above it, with its content laid
+  /// out around the keys, as the app drawer's search: nothing under the
+  /// keyboard needs the scroll strip.
+  final bool keyboardFieldRides;
+
   /// A swipe from the bottom edge brought the gesture pills back over a
   /// full-screen app, for a while: see [gesturePillsTucked].
   final bool gesturePillsRevealed;
@@ -198,6 +213,7 @@ class ReferenceShellState {
     bool? edgePanelDragActive,
     bool? edgePanelScrollActive,
     bool? oskShortcuts,
+    bool? keyboardFieldRides,
     bool? gesturePillsRevealed,
     bool? statusBarRevealed,
     bool? lockLayerVisible,
@@ -239,6 +255,7 @@ class ReferenceShellState {
       edgePanelScrollActive:
           edgePanelScrollActive ?? this.edgePanelScrollActive,
       oskShortcuts: oskShortcuts ?? this.oskShortcuts,
+      keyboardFieldRides: keyboardFieldRides ?? this.keyboardFieldRides,
       gesturePillsRevealed: gesturePillsRevealed ?? this.gesturePillsRevealed,
       statusBarRevealed: statusBarRevealed ?? this.statusBarRevealed,
       lockLayerVisible: lockLayerVisible ?? this.lockLayerVisible,
@@ -310,6 +327,7 @@ class ReferenceShellState {
   /// it, so the strip, its thumb and its input region are not there.
   bool get keyboardScrollStripVisible =>
       edgePanelVisible &&
+      !keyboardFieldRides &&
       !(inputWindow != null &&
           primaryWindowHandlesKeyboard &&
           !quickSettingsEngaged);
@@ -348,10 +366,10 @@ class ReferenceShellState {
       statusBarHidden && !gesturePillsRevealed && !edgePanelEngaged;
 
   /// What the system Back action acts on, in Android's order: the keyboard
-  /// first, then Denial's own dialog, then the shade, then recents, then the
-  /// foreground app.
+  /// first, then Denial's own dialog, then an app still opening, then the
+  /// shade, then recents, then the foreground app.
   MobileBackTarget get backTarget {
-    if (locked || lockLayerVisible || launchTransitionActive) {
+    if (locked || lockLayerVisible) {
       return MobileBackTarget.none;
     }
     if (edgePanelVisible) {
@@ -359,6 +377,9 @@ class ReferenceShellState {
     }
     if (systemOverlay != null) {
       return MobileBackTarget.systemOverlay;
+    }
+    if (launchTransitionActive) {
+      return MobileBackTarget.launch;
     }
     if (quickSettingsEngaged) {
       return MobileBackTarget.shade;

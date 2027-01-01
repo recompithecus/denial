@@ -21,6 +21,7 @@ import '../features/default_shell/panel_composition.dart';
 import '../state/clipboard_tray.dart';
 import '../state/desktop_visibility.dart';
 import '../state/desktop_window_switcher.dart';
+import '../state/window_minimize_targets.dart';
 import '../wallpaper/widgets/wallpaper_selector_surface.dart';
 import '../widgets/clipboard_tray_layer.dart';
 import '../widgets/desktop_visibility_transition.dart';
@@ -35,6 +36,7 @@ import 'desktop_panel_edges.dart';
 import 'desktop_panel_overlay.dart';
 import 'desktop_pixel_alignment.dart';
 import 'desktop_scene_layers.dart';
+import 'desktop_snap_zone_overlay.dart';
 import 'desktop_window_frame.dart';
 import 'desktop_window_layers.dart';
 import 'desktop_window_switcher_bounds.dart';
@@ -298,6 +300,8 @@ class DesktopScene extends ConsumerStatefulWidget {
     required this.onPanelOpened,
     required this.onLaunchApp,
     required this.onLaunchLocalApp,
+    required this.onLaunchAppAction,
+    required this.onOpenAppInfo,
     required this.onActivateWindow,
     required this.onCloseWindow,
     required this.onOverviewBarrierTap,
@@ -336,6 +340,9 @@ class DesktopScene extends ConsumerStatefulWidget {
   final VoidCallback onPanelOpened;
   final ValueChanged<DesktopApp> onLaunchApp;
   final ValueChanged<LocalFlutterApplication> onLaunchLocalApp;
+  final void Function(DesktopApp app, DesktopAppAction action)
+  onLaunchAppAction;
+  final ValueChanged<DesktopApp> onOpenAppInfo;
   final ValueChanged<DenialWindow> onActivateWindow;
   final ValueChanged<DenialWindow> onCloseWindow;
   final ValueChanged<Offset> onOverviewBarrierTap;
@@ -387,6 +394,8 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
   // Overview and restore move minimized windows between sibling scene planes.
   // Retain the whole frame subtree so its position and opacity tweens survive.
   final Map<int, GlobalKey> _windowFrameKeys = <int, GlobalKey>{};
+  final GlobalKey _snapZoneOverlayKey = GlobalKey();
+  int? _snapZoneAnchorObjectId;
   final DesktopPanelEdgePointer _panelEdgePointer = DesktopPanelEdgePointer();
   final DesktopWindowRevealMountRegistry _windowRevealRegistry =
       DesktopWindowRevealMountRegistry();
@@ -445,6 +454,32 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
   List<DenialWindow>? _coveredOutputsSurfaces;
   DisplayLayout? _coveredOutputsLayout;
   Set<String> _coveredOutputs = const <String>{};
+
+  /// Where [placement]'s window goes when it minimizes, if a plugin says so.
+  Rect? _minimizeTargetFrame(DesktopWindowPlacement placement) {
+    final target = ref
+        .read(windowMinimizeTargetsProvider)
+        .of(placement.objectId);
+    return target == null || placement.frame.isEmpty
+        ? null
+        : DesktopHomeLayout.frameInTarget(
+            target: target,
+            source: placement.frame,
+          );
+  }
+
+  /// Whether the overview or the window switcher of [scene] shows a window,
+  /// minimized or not.
+  static bool _shows(DesktopScene scene, int objectId) =>
+      scene.desktop.isInOverview(objectId) ||
+      DesktopWindowSwitcherLayout.contains(scene.windowSwitcher, objectId);
+
+  /// Whether a window minimized in [scene] was out of sight, not on its way
+  /// there.
+  bool _restsOffscreen(DesktopScene scene, DesktopWindowPlacement placement) =>
+      scene.minimizedWindowPlacement == MinimizedWindowPlacement.offscreen &&
+      !_minimizeLayerHandoff.keepsOnForeground(placement.objectId) &&
+      !_shows(scene, placement.objectId);
 
   /// Outputs whose wallpaper a client's background surface covers.
   Set<String> _cachedCoveredOutputs(
@@ -604,19 +639,38 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
     _windowFrameKeys.removeWhere(
       (objectId, _) => !activeObjectIds.contains(objectId),
     );
+    for (final placement in widget.desktop.placements.values) {
+      if (placement.dragging && activeObjectIds.contains(placement.objectId)) {
+        _snapZoneAnchorObjectId = placement.objectId;
+        break;
+      }
+    }
+    if (_snapZoneAnchorObjectId != null &&
+        !activeObjectIds.contains(_snapZoneAnchorObjectId)) {
+      _snapZoneAnchorObjectId = null;
+    }
     _minimizeLayerHandoff.retainOnly(activeObjectIds);
     final animateMinimize = !MediaQuery.disableAnimationsOf(context);
     for (final placement in widget.desktop.placements.values) {
       final previous = oldWidget.desktop.placements[placement.objectId];
-      if (!placement.minimized) {
-        _minimizeLayerHandoff.cancel(placement.objectId);
-      } else if (previous?.minimized == false) {
+      if (previous?.minimized == true && !placement.minimized) {
+        _minimizeLayerHandoff.restore(
+          placement.objectId,
+          origin: animateMinimize && _restsOffscreen(oldWidget, placement)
+              ? _minimizeTargetFrame(placement)
+              : null,
+        );
+      } else if (previous?.minimized == false && placement.minimized) {
         _minimizeLayerHandoff.begin(
           placement.objectId,
           animate: animateMinimize,
+          target: animateMinimize ? _minimizeTargetFrame(placement) : null,
         );
+      } else if (!placement.minimized) {
+        _minimizeLayerHandoff.cancel(placement.objectId);
       }
     }
+    _minimizeLayerHandoff.reveal((objectId) => _shows(widget, objectId));
     final minimizedObjectIds = <int>{
       for (final placement in widget.desktop.placements.values)
         if (placement.minimized && activeObjectIds.contains(placement.objectId))
@@ -1004,6 +1058,11 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
         minimizedPlacementExitFrames: _minimizedPlacementExitFrames,
         windowRevealRegistry: _windowRevealRegistry,
         windowFrameKeys: _windowFrameKeys,
+        snapZoneOverlay: Positioned.fill(
+          key: _snapZoneOverlayKey,
+          child: const DesktopSnapZoneOverlay(),
+        ),
+        snapZoneAnchorObjectId: _snapZoneAnchorObjectId,
         onActivateWindow: onActivateWindow,
         onCloseWindow: onCloseWindow,
         onBeginOverviewDrag: onBeginOverviewDrag,
@@ -1277,6 +1336,11 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                         overviewEntryFrames: _overviewEntryFrames,
                         overviewDepartingFrames: _overviewDepartingFrames,
                         heldLayers: heldLayers,
+                        snapZoneOverlay: Positioned.fill(
+                          key: _snapZoneOverlayKey,
+                          child: const DesktopSnapZoneOverlay(),
+                        ),
+                        snapZoneAnchorObjectId: _snapZoneAnchorObjectId,
                       ),
                     ),
                   ),
@@ -1287,6 +1351,7 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                   key: ValueKey<String>('desktop-closing-window-${closing.id}'),
                   rect: closing.frame,
                   child: DesktopVisibilityTransition(
+                    separateSurfaceOpacity: true,
                     child: DesktopClosingWindowFrame(
                       closing: closing,
                       onCompleted: () => _completeCloseAnimation(closing.id),
@@ -1325,6 +1390,8 @@ class _DesktopSceneState extends ConsumerState<DesktopScene> {
                       onPanelOpened: widget.onPanelOpened,
                       onLaunchApp: onLaunchApp,
                       onLaunchLocalApp: onLaunchLocalApp,
+                      onLaunchAppAction: widget.onLaunchAppAction,
+                      onOpenAppInfo: widget.onOpenAppInfo,
                     ),
               ),
               // Input method popups come after the top and overlay layers.

@@ -333,7 +333,7 @@ impl WireBridge {
                 {
                     return Err(WireError::Payload);
                 }
-                let mut unique_ids = HashSet::with_capacity(monitor_ids.len());
+                let mut unique_ids = set_with_capacity(monitor_ids.len());
                 let mut outputs = Vec::with_capacity(monitor_ids.len());
                 for requested_monitor_id in monitor_ids {
                     if requested_monitor_id < 0 || !unique_ids.insert(requested_monitor_id) {
@@ -747,7 +747,7 @@ impl WireBridge {
             if monitor_ids.is_empty() || monitor_ids.len() > self.snapshot.outputs.len() {
                 return Err(WireError::Count);
             }
-            let mut unique_ids = HashSet::with_capacity(monitor_ids.len());
+            let mut unique_ids = set_with_capacity(monitor_ids.len());
             let mut outputs = Vec::with_capacity(monitor_ids.len());
             for requested_monitor_id in monitor_ids {
                 if requested_monitor_id < 0 || !unique_ids.insert(requested_monitor_id) {
@@ -1376,7 +1376,9 @@ fn shortcut_action_from_wire(action: fb::ShortcutActionKind) -> Result<ShortcutA
         fb::ShortcutActionKind::Shutdown => Ok(ShortcutAction::Shutdown),
         fb::ShortcutActionKind::OpenApplications => Ok(ShortcutAction::OpenApplications),
         fb::ShortcutActionKind::OpenDashboard => Ok(ShortcutAction::OpenDashboard),
+        fb::ShortcutActionKind::ToggleOverview => Ok(ShortcutAction::ToggleOverview),
         fb::ShortcutActionKind::OpenOverview => Ok(ShortcutAction::OpenOverview),
+        fb::ShortcutActionKind::CloseOverview => Ok(ShortcutAction::CloseOverview),
         fb::ShortcutActionKind::ResizeGrowWidth => Ok(ShortcutAction::ResizeGrowWidth),
         fb::ShortcutActionKind::ResizeShrinkWidth => Ok(ShortcutAction::ResizeShrinkWidth),
         fb::ShortcutActionKind::ResizeGrowHeight => Ok(ShortcutAction::ResizeGrowHeight),
@@ -1851,7 +1853,7 @@ fn decode_widget_request(request: fb::WidgetRequest<'_>) -> Result<WidgetCommand
                 if list.len() > MAX_WIDGETS {
                     return Err(WireError::Count);
                 }
-                let mut seen = HashSet::with_capacity(list.len());
+                let mut seen = set_with_capacity(list.len());
                 instances.reserve(list.len());
                 for item in list.iter() {
                     let spec = decode_widget_instance_spec(item)?;

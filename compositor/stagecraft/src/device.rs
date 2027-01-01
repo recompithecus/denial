@@ -8,6 +8,7 @@
 //! scene below it changed), one submit, one semaphore export. Imports,
 //! pipelines and descriptor sets are made once and reused.
 
+use ash::vk::Handle as _;
 use ash::{Entry, vk};
 use denial_kms::drm_vulkan::DrmInstance;
 use gpu_allocator::{
@@ -16,7 +17,6 @@ use gpu_allocator::{
 };
 use smithay::backend::allocator::{Buffer, Fourcc, Modifier, dmabuf::Dmabuf, format::FormatSet};
 use std::{
-    collections::HashMap,
     ffi::CStr,
     os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd},
     sync::{
@@ -25,10 +25,13 @@ use std::{
     },
 };
 
+use super::fast_map::{FastHashMap, crc32c_u64_u32};
+
 use super::material::{self, Frost};
 use super::memory_ledger::{self, MemoryLedger};
 use super::pipeline_store::{
     Builder as PipelineBuilder, ComputeWarmup, Entry as PipelineEntry, PipelineKey, PipelineStore,
+    listed_conversions,
 };
 use super::record::{
     ClipRecord, ColorGrade, Draw, FEATURES_ALL, FrostPlan, Glass, GradStop, Shape, TexQuad,
@@ -183,6 +186,11 @@ define_programs! {
     /// Zero-SSBO fast path for solid rect/rrect/circle/oval shapes with one
     /// axis-aligned ClipRect/ClipRRect passed in flat varyings.
     ShapeSimpleClipped => ("shape_simple_clipped.vert", "shape_simple_clipped.frag", TRIANGLE_STRIP, true),
+    /// Zero-SSBO, zero-clip fast path for unclipped 2-stop clamped linear-gradient shapes.
+    ShapeLinear => ("shape_linear.vert", "shape_linear.frag", TRIANGLE_STRIP, true),
+    /// Zero-SSBO fast path for 2-stop clamped linear-gradient shapes with one
+    /// axis-aligned ClipRect/ClipRRect passed in flat varyings.
+    ShapeLinearClipped => ("shape_linear_clipped.vert", "shape_linear_clipped.frag", TRIANGLE_STRIP, true),
     /// Zero-SSBO, zero-clip fast path for unclipped filled polygon paths.
     ShapePath => ("shape_path.vert", "shape_path.frag", TRIANGLE_STRIP, true),
     /// Zero-SSBO fast path for clipped filled polygon paths.
@@ -191,6 +199,8 @@ define_programs! {
     DirectTex => ("direct_tex.vert", "direct_tex.frag", TRIANGLE_STRIP, true),
     /// Zero-SSBO, zero-clip fast path for unclipped integer-aligned RGBA images.
     DirectTexImage => ("direct_tex_image.vert", "slice_simple_batch.frag", TRIANGLE_STRIP, true),
+    /// `DirectTexImage` with blending disabled for guaranteed-opaque images.
+    DirectTexImageOpaque => ("direct_tex_image.vert", "slice_simple_batch.frag", TRIANGLE_STRIP, false),
     /// Zero-SSBO, zero-clip fast path for unclipped crisp alpha/color glyphs.
     DirectTexGlyph => ("direct_tex_glyph.vert", "direct_tex_glyph.frag", TRIANGLE_STRIP, true),
     /// Dedicated 5x5 bilinearly-paired Gaussian shader for unclipped blurred text shadows.
@@ -201,6 +211,8 @@ define_programs! {
     DirectTexBindless => ("direct_tex.vert", "direct_tex_bindless.frag", TRIANGLE_STRIP, true),
     /// Vulkan 1.2 bindless multi-texture variant of `DirectTexImage`.
     DirectTexImageBindless => ("direct_tex_image_bindless.vert", "slice_simple_batch_bindless.frag", TRIANGLE_STRIP, true),
+    /// `DirectTexImageBindless` with blending disabled for guaranteed-opaque images.
+    DirectTexImageBindlessOpaque => ("direct_tex_image_bindless.vert", "slice_simple_batch_bindless.frag", TRIANGLE_STRIP, false),
     /// Vulkan 1.2 bindless multi-texture variant of `DirectTexGlyph`.
     DirectTexGlyphBindless => ("direct_tex_glyph_bindless.vert", "direct_tex_glyph_bindless.frag", TRIANGLE_STRIP, true),
     /// Vulkan 1.2 bindless multi-texture variant of `DirectTexBlur`.
@@ -233,9 +245,14 @@ impl Program {
     pub(super) fn feature_mask(self) -> u32 {
         use super::record::*;
         const CLIPS: u32 = FEATURE_CLIP | FEATURE_CLIPS | FEATURE_PATH | FEATURE_RRECT;
-        const GLASS: u32 = FEATURE_GLASS | FEATURE_DISPERSION | FEATURE_COLOR;
+        const GLASS: u32 = FEATURE_GLASS
+            | FEATURE_DISPERSION
+            | FEATURE_COLOR
+            | FEATURE_FROST_AFFINE
+            | FEATURE_WIDE_BEVEL
+            | FEATURE_SQUARE_BEVEL;
         match self {
-            Self::Compose | Self::ComposeSingle | Self::ComposeLayered => {
+            Self::Compose | Self::ComposeSingle => {
                 FEATURE_SLICE
                     | FEATURE_WINDOW
                     | CLIPS
@@ -243,9 +260,15 @@ impl Program {
                     | FEATURE_STRIP
                     | FEATURE_FRAME
             }
+            Self::ComposeLayered => {
+                Self::ComposeSingle.feature_mask() | FEATURE_LAYER_GRADE | FEATURE_LAYER_PLANES
+            }
             Self::Glass => CLIPS | GLASS | FEATURE_SHAPED | FEATURE_OVERLAY,
-            Self::WindowGlass | Self::WindowGlassOpaque | Self::WindowGlassLayered => {
+            Self::WindowGlass | Self::WindowGlassOpaque => {
                 CLIPS | FEATURE_GRADE | FEATURE_STRIP | FEATURE_FRAME | GLASS | FEATURE_BOUNDS
+            }
+            Self::WindowGlassLayered => {
+                Self::WindowGlass.feature_mask() | FEATURE_LAYER_GRADE | FEATURE_LAYER_PLANES
             }
             _ => 0,
         }
@@ -270,6 +293,7 @@ impl Program {
                 | Self::SliceSimpleBatchBindlessOpaque
                 | Self::DirectTexBindless
                 | Self::DirectTexImageBindless
+                | Self::DirectTexImageBindlessOpaque
                 | Self::DirectTexGlyphBindless
                 | Self::DirectTexBlurBindless
                 | Self::DirectTexBlurClippedBindless
@@ -290,6 +314,11 @@ const FROST_FUSED_SPV: &[u8] = include_bytes!("shaders/frost_fused.comp.spv");
 
 /// Embedded SPIR-V for the zero-apron compute downsample shader (`frost_downsample.comp`).
 const FROST_DOWNSAMPLE_SPV: &[u8] = include_bytes!("shaders/frost_downsample.comp.spv");
+
+/// Embedded SPIR-V for the subgroup-cooperative zero-apron compute downsample
+/// shader (`frost_downsample_subgroup.comp`).
+const FROST_DOWNSAMPLE_SUBGROUP_SPV: &[u8] =
+    include_bytes!("shaders/frost_downsample_subgroup.comp.spv");
 
 /// Embedded SPIR-V for the stacked frost chaining compute shader (`frost_chain.comp`).
 const FROST_CHAIN_SPV: &[u8] = include_bytes!("shaders/frost_chain.comp.spv");
@@ -316,6 +345,7 @@ fn shaders_spv_hash() -> u64 {
     }
     mix(FROST_FUSED_SPV);
     mix(FROST_DOWNSAMPLE_SPV);
+    mix(FROST_DOWNSAMPLE_SUBGROUP_SPV);
     mix(FROST_CHAIN_SPV);
     mix(BACKDROP_SAMPLE_SPV);
     h
@@ -400,10 +430,73 @@ pub(super) fn write_cache_file(path: &std::path::Path, data: &[u8]) -> bool {
     false
 }
 
+/// Flag-specialized compute pipeline slots for frost shaders that declare
+/// `layout(constant_id = 0) const uint kFrostFlags = 0xffffffffu`.
+struct FrostComputeVariants {
+    /// `kFrostFlags = 0` (plain target-source frost, no clamp/strip/opaque).
+    plain: Arc<Mutex<vk::Pipeline>>,
+    /// `kFrostFlags = 1` (`FROST_FLAG_CLAMP`).
+    clamp: Arc<Mutex<vk::Pipeline>>,
+    /// `kFrostFlags = 3` (`FROST_FLAG_CLAMP | FROST_FLAG_STRIP`).
+    clamp_strip: Arc<Mutex<vk::Pipeline>>,
+    /// `kFrostFlags = 5` (`FROST_FLAG_CLAMP | FROST_FLAG_FORCE_OPAQUE`).
+    clamp_opaque: Arc<Mutex<vk::Pipeline>>,
+    /// `kFrostFlags = 7` (`FROST_FLAG_CLAMP | FROST_FLAG_STRIP | FROST_FLAG_FORCE_OPAQUE`).
+    clamp_strip_opaque: Arc<Mutex<vk::Pipeline>>,
+    /// Unspecialized fallback (`kFrostFlags = 0xffffffff`, dynamic `pass.flags`).
+    dynamic: Arc<Mutex<vk::Pipeline>>,
+}
+
+impl FrostComputeVariants {
+    fn new() -> Self {
+        Self {
+            plain: Arc::new(Mutex::new(vk::Pipeline::null())),
+            clamp: Arc::new(Mutex::new(vk::Pipeline::null())),
+            clamp_strip: Arc::new(Mutex::new(vk::Pipeline::null())),
+            clamp_opaque: Arc::new(Mutex::new(vk::Pipeline::null())),
+            clamp_strip_opaque: Arc::new(Mutex::new(vk::Pipeline::null())),
+            dynamic: Arc::new(Mutex::new(vk::Pipeline::null())),
+        }
+    }
+
+    fn slot_for(&self, flags: u32) -> (&Mutex<vk::Pipeline>, Option<u32>) {
+        match flags {
+            0 => (&self.plain, Some(0)),
+            1 => (&self.clamp, Some(1)),
+            3 => (&self.clamp_strip, Some(3)),
+            5 => (&self.clamp_opaque, Some(5)),
+            7 => (&self.clamp_strip_opaque, Some(7)),
+            _ => (&self.dynamic, None),
+        }
+    }
+
+    /// Destroys every built pipeline handle in this variant set.
+    ///
+    /// # Safety
+    /// `device` is live and idle (no submissions reference these pipelines).
+    unsafe fn destroy(&self, device: &ash::Device) {
+        for slot in [
+            &self.plain,
+            &self.clamp,
+            &self.clamp_strip,
+            &self.clamp_opaque,
+            &self.clamp_strip_opaque,
+            &self.dynamic,
+        ] {
+            let pipeline = std::mem::replace(&mut *lock(slot), vk::Pipeline::null());
+            // SAFETY: upheld by caller; vkDestroyPipeline ignores VK_NULL_HANDLE.
+            unsafe { device.destroy_pipeline(pipeline, None) };
+        }
+    }
+}
+
 /// Returns the compute pipeline in `slot`, compiling it into `cache` on first
 /// use. Shared between `stagecraft-pso` startup precompilation and
 /// `flutter-raster` fallback calls so neither thread compiles the same compute
 /// pipeline twice.
+///
+/// When `specialization_flags` is `Some(flags)`, specialization constant 0
+/// (`kFrostFlags`) is bound to `flags` so unused branches fold away.
 ///
 /// Returns `(pipeline, true)` when this call compiled the pipeline, or
 /// `(pipeline, false)` when it was already built.
@@ -413,6 +506,7 @@ pub(super) fn get_or_build_compute_pipeline(
     slot: &Mutex<vk::Pipeline>,
     layout: vk::PipelineLayout,
     module: vk::ShaderModule,
+    specialization_flags: Option<u32>,
     label: &'static str,
 ) -> Result<(vk::Pipeline, bool)> {
     let mut guard = lock(slot);
@@ -424,10 +518,21 @@ pub(super) fn get_or_build_compute_pipeline(
             "Stagecraft {label}: compute shader module or layout is not initialized"
         ));
     }
-    let stage = vk::PipelineShaderStageCreateInfo::default()
+    let spec_entries = [vk::SpecializationMapEntry::default()
+        .constant_id(0)
+        .offset(0)
+        .size(std::mem::size_of::<u32>())];
+    let spec_data = specialization_flags.unwrap_or(0).to_ne_bytes();
+    let spec_info = vk::SpecializationInfo::default()
+        .map_entries(&spec_entries)
+        .data(&spec_data);
+    let mut stage = vk::PipelineShaderStageCreateInfo::default()
         .stage(vk::ShaderStageFlags::COMPUTE)
         .module(module)
         .name(c"main");
+    if specialization_flags.is_some() {
+        stage = stage.specialization_info(&spec_info);
+    }
     let create = vk::ComputePipelineCreateInfo::default()
         .stage(stage)
         .layout(layout);
@@ -655,6 +760,10 @@ pub(super) fn ycbcr_format(fourcc: Fourcc) -> Option<vk::Format> {
     }
 }
 
+/// How P010's planes are read apart: its ten bits lie at the top of each
+/// sample.
+const PLANE_FORMATS: [vk::Format; 2] = [vk::Format::R16_UNORM, vk::Format::R16G16_UNORM];
+
 /// Whether `fourcc` stores Cr before Cb so the YCbCr conversion must swap
 /// chroma channels (`Yvu420`, `Nv21`).
 pub(super) fn ycbcr_chroma_swapped(fourcc: Fourcc) -> bool {
@@ -662,16 +771,34 @@ pub(super) fn ycbcr_chroma_swapped(fourcc: Fourcc) -> bool {
 }
 
 /// How a YCbCr image's samples become RGB.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct YcbcrKey {
-    format: vk::Format,
-    model: vk::SamplerYcbcrModelConversion,
-    range: vk::SamplerYcbcrRange,
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(super) struct YcbcrKey {
+    pub(super) format: vk::Format,
+    pub(super) model: vk::SamplerYcbcrModelConversion,
+    pub(super) range: vk::SamplerYcbcrRange,
     /// The format stores Cr before Cb (YVU420).
-    swapped: bool,
-    x_offset: vk::ChromaLocation,
-    y_offset: vk::ChromaLocation,
-    filter: vk::Filter,
+    pub(super) swapped: bool,
+    pub(super) x_offset: vk::ChromaLocation,
+    pub(super) y_offset: vk::ChromaLocation,
+    pub(super) filter: vk::Filter,
+}
+
+impl YcbcrKey {
+    /// An image whose modifier has `features` can be sampled through it.
+    fn supported(&self, features: vk::FormatFeatureFlags) -> bool {
+        let mut needs = Usage::Sampled.features();
+        for offset in [self.x_offset, self.y_offset] {
+            needs |= if offset == vk::ChromaLocation::MIDPOINT {
+                vk::FormatFeatureFlags::MIDPOINT_CHROMA_SAMPLES
+            } else {
+                vk::FormatFeatureFlags::COSITED_CHROMA_SAMPLES
+            };
+        }
+        if self.filter == vk::Filter::LINEAR {
+            needs |= vk::FormatFeatureFlags::SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER;
+        }
+        features.contains(needs)
+    }
 }
 
 /// A conversion to RGB with the immutable sampler that applies it and the
@@ -686,26 +813,52 @@ pub(super) struct Ycbcr {
     pub(super) layout: vk::PipelineLayout,
 }
 
-/// The image set's bindings: the sampled image, with `immutable` as its
-/// sampler when given; a window's frost; the client's look; a layered
-/// window's further layers.
-fn image_bindings(immutable: Option<&[vk::Sampler]>) -> [vk::DescriptorSetLayoutBinding<'_>; 4] {
-    let sampled = |binding: u32| {
-        vk::DescriptorSetLayoutBinding::default()
+/// The layouts of a layered draw with a YCbCr image among its further
+/// layers: every layer's sampler is immutable, as one array binding holds
+/// them all.
+struct LayeredLayout {
+    /// The conversion samplers of the draw's own image and its further
+    /// layers; null where the image is RGB.
+    samplers: [vk::Sampler; 1 + LAYERS],
+    image_layout: vk::DescriptorSetLayout,
+    layout: vk::PipelineLayout,
+}
+
+/// The samplers an image set layout carries itself, rather than its
+/// descriptors.
+#[derive(Clone, Copy, Default)]
+struct ImmutableSamplers<'a> {
+    /// The sampled image's, one.
+    image: Option<&'a [vk::Sampler]>,
+    /// Those of a layered window's further layers, `LAYERS`.
+    layers: Option<&'a [vk::Sampler]>,
+}
+
+/// The image set's bindings: the sampled image; a window's frost; the
+/// client's look; a layered window's further layers.
+fn image_bindings(immutable: ImmutableSamplers<'_>) -> [vk::DescriptorSetLayoutBinding<'_>; 4] {
+    let sampled = |binding: u32, count: usize, immutable: Option<&'_ [vk::Sampler]>| {
+        let set = vk::DescriptorSetLayoutBinding::default()
             .binding(binding)
             .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-            .descriptor_count(1)
-            .stage_flags(vk::ShaderStageFlags::FRAGMENT)
-    };
-    let first = match immutable {
-        Some(samplers) => sampled(0).immutable_samplers(samplers),
-        None => sampled(0),
+            .descriptor_count(count as u32)
+            .stage_flags(vk::ShaderStageFlags::FRAGMENT);
+        match immutable {
+            Some(samplers) => {
+                assert_eq!(samplers.len(), count);
+                vk::DescriptorSetLayoutBinding {
+                    p_immutable_samplers: samplers.as_ptr(),
+                    ..set
+                }
+            }
+            None => set,
+        }
     };
     [
-        first,
-        sampled(1),
-        sampled(2),
-        sampled(3).descriptor_count(LAYERS as u32),
+        sampled(0, 1, immutable.image),
+        sampled(1, 1, None),
+        sampled(2, 1, None),
+        sampled(3, LAYERS, immutable.layers),
     ]
 }
 
@@ -866,7 +1019,7 @@ pub(super) fn sampled_client_formats(
         drm_node_version(instance, physical, device_number, &extensions).is_some()
     });
     let filtered = physical.map(|physical| {
-        let mut support: HashMap<vk::Format, Vec<ModifierSupport>> = HashMap::new();
+        let mut support: FastHashMap<vk::Format, Vec<ModifierSupport>> = FastHashMap::default();
         formats
             .iter()
             .filter(|format| {
@@ -958,11 +1111,29 @@ pub(super) fn with_async_upload_disabled<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+#[derive(Clone, Copy, Default)]
+struct BindlessBucket {
+    generation: u16,
+    slot: u16,
+}
+
 /// Flat per-frame table deduplicating `(ImageView, ImageLayout)` pairs into
 /// dense bindless slot indices (`0..capacity`).
-struct BindlessTable {
-    entries: Vec<(vk::ImageView, vk::ImageLayout)>,
+///
+/// Uses a 1-entry MRU hit cache followed by a generation-stamped open-address
+/// hash table (512 four-byte buckets = 2 KiB for default 256-slot capacity)
+/// so both deduplication and per-frame `clear()` run in O(1) with zero
+/// per-frame table memset.
+pub struct BindlessTable {
+    pub(super) entries: Vec<(vk::ImageView, vk::ImageLayout)>,
+    buckets: Box<[BindlessBucket]>,
+    mask: usize,
     capacity: usize,
+    generation: u16,
+    last_view: vk::ImageView,
+    last_layout: vk::ImageLayout,
+    last_slot: u32,
+    last_generation: u16,
 }
 
 impl Default for BindlessTable {
@@ -972,45 +1143,114 @@ impl Default for BindlessTable {
 }
 
 impl BindlessTable {
-    fn new(capacity: usize) -> Self {
+    pub fn new(capacity: usize) -> Self {
+        assert!(
+            capacity <= usize::from(u16::MAX) + 1,
+            "BindlessTable capacity {capacity} exceeds u16 slot limit"
+        );
+        let table_len = if capacity == 0 {
+            0
+        } else {
+            capacity.saturating_mul(2).next_power_of_two().max(16)
+        };
         Self {
-            entries: Vec::new(),
+            entries: Vec::with_capacity(capacity.min(BINDLESS_SLOTS as usize)),
+            buckets: vec![BindlessBucket::default(); table_len].into_boxed_slice(),
+            mask: table_len.saturating_sub(1),
             capacity,
+            generation: 1,
+            last_view: vk::ImageView::null(),
+            last_layout: vk::ImageLayout::UNDEFINED,
+            last_slot: 0,
+            last_generation: 0,
         }
     }
 
-    fn clear(&mut self) {
+    #[inline]
+    pub fn clear(&mut self) {
         self.entries.clear();
+        self.last_generation = 0;
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.buckets.fill(BindlessBucket::default());
+            self.generation = 1;
+        }
     }
 
-    fn is_empty(&self) -> bool {
+    #[inline]
+    pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    #[cfg(test)]
-    fn len(&self) -> usize {
+    #[inline]
+    pub fn len(&self) -> usize {
         self.entries.len()
+    }
+
+    #[inline]
+    pub fn entries(&self) -> &[(vk::ImageView, vk::ImageLayout)] {
+        &self.entries
     }
 
     /// Registers `(view, layout)` and returns its slot index, deduplicating
     /// within the frame. Returns `None` if the table is at capacity.
-    fn register(&mut self, view: vk::ImageView, layout: vk::ImageLayout) -> Option<u32> {
-        if let Some(pos) = self
-            .entries
-            .iter()
-            .position(|&(v, l)| v == view && l == layout)
+    #[inline]
+    pub fn register(&mut self, view: vk::ImageView, layout: vk::ImageLayout) -> Option<u32> {
+        if self.last_generation == self.generation
+            && self.last_view == view
+            && self.last_layout == layout
         {
-            return Some(pos as u32);
+            return Some(self.last_slot);
         }
-        if self.entries.len() >= self.capacity {
+        if self.capacity == 0 {
             return None;
         }
-        let slot = self.entries.len() as u32;
-        self.entries.push((view, layout));
-        Some(slot)
+        let hash = crc32c_u64_u32(view.as_raw(), layout.as_raw() as u32);
+        let mask = self.mask;
+        let generation = self.generation;
+        let mut idx = (hash as usize) & mask;
+        loop {
+            // SAFETY: `self.capacity > 0` guarantees `self.buckets.len()` is a
+            // non-zero power of two and `mask == self.buckets.len() - 1`, so
+            // `idx <= mask < self.buckets.len()`.
+            let bucket = unsafe { *self.buckets.get_unchecked(idx) };
+            if bucket.generation != generation {
+                if self.entries.len() >= self.capacity {
+                    return None;
+                }
+                let slot = self.entries.len() as u32;
+                self.entries.push((view, layout));
+                // SAFETY: `idx < self.buckets.len()` as guaranteed above.
+                unsafe {
+                    *self.buckets.get_unchecked_mut(idx) = BindlessBucket {
+                        generation,
+                        slot: slot as u16,
+                    };
+                }
+                self.last_view = view;
+                self.last_layout = layout;
+                self.last_slot = slot;
+                self.last_generation = generation;
+                return Some(slot);
+            }
+            let slot_idx = usize::from(bucket.slot);
+            // SAFETY: Every bucket matching `self.generation` was inserted in
+            // this generation with `slot < self.entries.len()`.
+            let &(v, l) = unsafe { self.entries.get_unchecked(slot_idx) };
+            if v == view && l == layout {
+                let slot = u32::from(bucket.slot);
+                self.last_view = view;
+                self.last_layout = layout;
+                self.last_slot = slot;
+                self.last_generation = generation;
+                return Some(slot);
+            }
+            idx = (idx + 1) & mask;
+        }
     }
 
-    fn pack_slot(slot: u32, nearest: bool) -> u32 {
+    #[inline]
+    pub fn pack_slot(slot: u32, nearest: bool) -> u32 {
         debug_assert!(slot < BINDLESS_NEAREST_BIT);
         slot | if nearest { BINDLESS_NEAREST_BIT } else { 0 }
     }
@@ -1071,6 +1311,85 @@ fn select_upload_queue_family(
         .map(|index| UploadQueueChoice::DedicatedFamily {
             family: index as u32,
         })
+}
+
+/// Device-level support for requesting a high global queue priority.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct GlobalPrioritySupport {
+    /// Extension to enable on `vkCreateDevice` (`VK_KHR_global_priority`
+    /// preferred over `VK_EXT_global_priority`).
+    extension: &'static CStr,
+    /// Whether `VkPhysicalDeviceGlobalPriorityQueryFeaturesKHR` and
+    /// `VkQueueFamilyGlobalPriorityPropertiesKHR` are supported to verify
+    /// queue-family priority levels before device creation.
+    query_extension: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GlobalPriorityOutcome {
+    HighGranted(&'static CStr),
+    FallbackNotPermitted(&'static CStr),
+    DefaultMedium,
+}
+
+impl GlobalPriorityOutcome {
+    fn label(self) -> &'static str {
+        match self {
+            Self::HighGranted(_) => "high",
+            Self::FallbackNotPermitted(_) | Self::DefaultMedium => "medium",
+        }
+    }
+}
+
+fn probe_global_priority_support(
+    extensions: &[vk::ExtensionProperties],
+) -> Option<GlobalPrioritySupport> {
+    let has_khr = has_extension(extensions, ash::khr::global_priority::NAME);
+    let has_ext = has_extension(extensions, ash::ext::global_priority::NAME);
+    let has_ext_query = has_extension(extensions, ash::ext::global_priority_query::NAME);
+    let extension = if has_khr {
+        ash::khr::global_priority::NAME
+    } else if has_ext {
+        ash::ext::global_priority::NAME
+    } else {
+        return None;
+    };
+    Some(GlobalPrioritySupport {
+        extension,
+        query_extension: has_khr || has_ext_query,
+    })
+}
+
+fn should_request_high_global_priority(
+    queried_priorities: Option<&[vk::QueueGlobalPriorityKHR]>,
+) -> bool {
+    match queried_priorities {
+        Some(priorities) => priorities.contains(&vk::QueueGlobalPriorityKHR::HIGH),
+        // Without query support, try HIGH and fall back cleanly if rejected.
+        None => true,
+    }
+}
+
+fn is_global_priority_not_permitted(result: vk::Result) -> bool {
+    result == vk::Result::ERROR_NOT_PERMITTED_KHR || result == vk::Result::ERROR_NOT_PERMITTED_EXT
+}
+
+fn create_device_with_global_priority_fallback<D>(
+    high_extension: Option<&'static CStr>,
+    mut create_fn: impl FnMut(Option<&'static CStr>) -> std::result::Result<D, vk::Result>,
+) -> std::result::Result<(D, GlobalPriorityOutcome), vk::Result> {
+    if let Some(ext) = high_extension {
+        match create_fn(Some(ext)) {
+            Ok(device) => return Ok((device, GlobalPriorityOutcome::HighGranted(ext))),
+            Err(err) if is_global_priority_not_permitted(err) => {
+                let device = create_fn(None)?;
+                return Ok((device, GlobalPriorityOutcome::FallbackNotPermitted(ext)));
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    let device = create_fn(None)?;
+    Ok((device, GlobalPriorityOutcome::DefaultMedium))
 }
 
 /// Monotonic timeline semaphore counter (values `1, 2, 3, ...`).
@@ -1139,6 +1458,8 @@ impl UploadQueue {
     }
 }
 
+type ExtentCache = FastHashMap<(vk::Format, u64, vk::ImageUsageFlags), Option<(u32, u32)>>;
+
 pub(super) struct GpuInner {
     vulkan: DrmInstance,
     physical: vk::PhysicalDevice,
@@ -1162,7 +1483,10 @@ pub(super) struct GpuInner {
     /// VideoCore), where splitting a resumed pass into a `DONT_CARE` interior
     /// plus `LOAD` border strips saves tile-load bandwidth. Disabled on
     /// immediate-mode desktop GPUs where 5 render passes add overhead.
+    #[cfg_attr(test, allow(dead_code))]
     tbdr: bool,
+    #[cfg(test)]
+    tbdr_override: std::sync::atomic::AtomicBool,
     /// Nanoseconds per timestamp tick, when `DENIAL_COMPOSER_GPU_TIMING`
     /// asks for GPU timing (a diagnostic; `gpu_timing`).
     timing: Option<f32>,
@@ -1195,11 +1519,16 @@ pub(super) struct GpuInner {
     /// Shader modules for compute frost shaders (also stored in `unique_modules`).
     frost_compute_module: vk::ShaderModule,
     frost_downsample_module: vk::ShaderModule,
+    frost_downsample_subgroup_module: vk::ShaderModule,
     frost_chain_module: vk::ShaderModule,
+    /// True when the device supports `VK_SUBGROUP_FEATURE_QUAD_BIT` in compute
+    /// shaders with a power-of-two subgroup size in `4..=256`.
+    pub(super) subgroup_quad: bool,
     /// Compute pipelines for compute frost shaders, precompiled on
     /// `stagecraft-pso` or created on first use if needed earlier.
-    frost_compute_pipeline: Arc<Mutex<vk::Pipeline>>,
-    frost_downsample_pipeline: Arc<Mutex<vk::Pipeline>>,
+    frost_compute_pipelines: FrostComputeVariants,
+    frost_downsample_pipelines: FrostComputeVariants,
+    frost_downsample_subgroup_pipelines: FrostComputeVariants,
     frost_chain_pipeline: Arc<Mutex<vk::Pipeline>>,
     /// Push-descriptor set layout and pipeline layout of the backdrop sample
     /// shader (`backdrop_sample.comp`): binding 0 sampled frost, binding 1
@@ -1224,14 +1553,22 @@ pub(super) struct GpuInner {
     pipeline_cache_path: Option<std::path::PathBuf>,
     /// Graphics pipelines, compute warmup, and the thread that compiles them.
     pipelines: PipelineStore,
+    /// Target formats whose core unspecialized desktop pipelines have already
+    /// been queued for startup warmup on `stagecraft-pso`.
+    warmed_formats: Mutex<Vec<vk::Format>>,
     /// The device samples YCbCr images through conversions.
     ycbcr_conversion: bool,
+    /// Samples P010 as its planes though it has a conversion for it.
+    #[cfg(test)]
+    pub(super) force_planes: std::sync::atomic::AtomicBool,
     /// Conversions made so far, kept for the device's life.
     ycbcr: Mutex<Vec<(YcbcrKey, Ycbcr)>>,
-    modifiers: Mutex<HashMap<vk::Format, Vec<ModifierSupport>>>,
+    /// Made on first use; as few as there are ways windows stack videos.
+    layered_layouts: Mutex<Vec<LayeredLayout>>,
+    modifiers: Mutex<FastHashMap<vk::Format, Vec<ModifierSupport>>>,
     /// Largest importable extent per format, modifier and usage; None when
     /// the combination cannot be imported.
-    extents: Mutex<HashMap<(vk::Format, u64, vk::ImageUsageFlags), Option<(u32, u32)>>>,
+    extents: Mutex<ExtentCache>,
     /// Memory of private images: blocks bound once, images placed in them.
     /// A dedicated allocation maps its memory through the kernel every
     /// time (a quarter millisecond for a frost on a Moto), and frosts and
@@ -1278,16 +1615,9 @@ impl Drop for GpuInner {
             for pipeline in self.pipelines.drain() {
                 self.device.destroy_pipeline(pipeline, None);
             }
-            let compute_pipeline = std::mem::replace(
-                &mut *lock(&self.frost_compute_pipeline),
-                vk::Pipeline::null(),
-            );
-            self.device.destroy_pipeline(compute_pipeline, None);
-            let downsample_pipeline = std::mem::replace(
-                &mut *lock(&self.frost_downsample_pipeline),
-                vk::Pipeline::null(),
-            );
-            self.device.destroy_pipeline(downsample_pipeline, None);
+            self.frost_compute_pipelines.destroy(&self.device);
+            self.frost_downsample_pipelines.destroy(&self.device);
+            self.frost_downsample_subgroup_pipelines.destroy(&self.device);
             let chain_pipeline = std::mem::replace(
                 &mut *lock(&self.frost_chain_pipeline),
                 vk::Pipeline::null(),
@@ -1297,6 +1627,11 @@ impl Drop for GpuInner {
                 std::mem::replace(&mut *lock(&self.sample_pipeline), vk::Pipeline::null());
             self.device.destroy_pipeline(sample_pipeline, None);
             self.device.destroy_pipeline_cache(self.pipeline_cache, None);
+            for layered in lock(&self.layered_layouts).drain(..) {
+                self.device.destroy_pipeline_layout(layered.layout, None);
+                self.device
+                    .destroy_descriptor_set_layout(layered.image_layout, None);
+            }
             for (_, ycbcr) in lock(&self.ycbcr).drain(..) {
                 self.device.destroy_pipeline_layout(ycbcr.layout, None);
                 self.device
@@ -1521,9 +1856,6 @@ impl Gpu {
         let Some((physical, family, families, extensions)) = matched else {
             return Err("Stagecraft found no Vulkan device for the render node".into());
         };
-        let mut features13 = vk::PhysicalDeviceVulkan13Features::default()
-            .dynamic_rendering(true)
-            .synchronization2(true);
         let mut device_extensions: Vec<&'static CStr> = required.to_vec();
         // Impeller enables what the hardware has of these and assumes the
         // embedder did the same.
@@ -1532,10 +1864,13 @@ impl Gpu {
         }
         device_extensions.push(ash::khr::swapchain::NAME);
         let reports = has_extension(&extensions, ash::ext::device_memory_report::NAME);
+        let global_priority = probe_global_priority_support(&extensions);
         let mut supported11 = vk::PhysicalDeviceVulkan11Features::default();
         let mut supported12 = vk::PhysicalDeviceVulkan12Features::default();
         let mut supported13 = vk::PhysicalDeviceVulkan13Features::default();
         let mut supported_reports = vk::PhysicalDeviceDeviceMemoryReportFeaturesEXT::default();
+        let mut supported_global_priority_query =
+            vk::PhysicalDeviceGlobalPriorityQueryFeaturesKHR::default();
         let mut supported = vk::PhysicalDeviceFeatures2::default()
             .push_next(&mut supported11)
             .push_next(&mut supported12)
@@ -1543,11 +1878,17 @@ impl Gpu {
         if reports {
             supported = supported.push_next(&mut supported_reports);
         }
+        if global_priority.is_some_and(|gp| gp.query_extension) {
+            supported = supported.push_next(&mut supported_global_priority_query);
+        }
         let mut props12 = vk::PhysicalDeviceVulkan12Properties::default();
+        let mut subgroup_props = vk::PhysicalDeviceSubgroupProperties::default();
         // SAFETY: queries on a Vulkan 1.3 device of this instance.
         let (memory, properties) = unsafe {
             instance.get_physical_device_features2(physical, &mut supported);
-            let mut props2 = vk::PhysicalDeviceProperties2::default().push_next(&mut props12);
+            let mut props2 = vk::PhysicalDeviceProperties2::default()
+                .push_next(&mut props12)
+                .push_next(&mut subgroup_props);
             instance.get_physical_device_properties2(physical, &mut props2);
             (
                 instance.get_physical_device_memory_properties(physical),
@@ -1555,10 +1896,47 @@ impl Gpu {
             )
         };
         let base = supported.features;
-        // Impeller's shaders demote fragments to helper invocations where
-        // the device can.
-        features13.shader_demote_to_helper_invocation =
-            supported13.shader_demote_to_helper_invocation;
+        let high_global_priority_ext = global_priority.and_then(|gp| {
+            let queried = if gp.query_extension
+                && supported_global_priority_query.global_priority_query == vk::TRUE
+            {
+                // SAFETY: Vulkan 1.3 device advertising globalPriorityQuery.
+                let count =
+                    unsafe { instance.get_physical_device_queue_family_properties2_len(physical) };
+                let mut priority_props =
+                    vec![vk::QueueFamilyGlobalPriorityPropertiesKHR::default(); count];
+                {
+                    let mut family_props2: Vec<vk::QueueFamilyProperties2<'_>> = priority_props
+                        .iter_mut()
+                        .map(|props| vk::QueueFamilyProperties2::default().push_next(props))
+                        .collect();
+                    // SAFETY: `family_props2.len() == count` matches `_len` above.
+                    unsafe {
+                        instance.get_physical_device_queue_family_properties2(
+                            physical,
+                            &mut family_props2,
+                        );
+                    }
+                }
+                priority_props.get(family as usize).map(|props| {
+                    let count = (props.priority_count as usize).min(props.priorities.len());
+                    props.priorities[..count].to_vec()
+                })
+            } else {
+                None
+            };
+            should_request_high_global_priority(queried.as_deref()).then_some(gp.extension)
+        });
+        let subgroup_quad = subgroup_props
+            .supported_stages
+            .contains(vk::ShaderStageFlags::COMPUTE)
+            && subgroup_props
+                .supported_operations
+                .contains(vk::SubgroupFeatureFlags::QUAD)
+            && subgroup_props.subgroup_size >= 4
+            && subgroup_props.subgroup_size <= 256
+            && subgroup_props.subgroup_size.is_power_of_two()
+            && (256 % subgroup_props.subgroup_size == 0);
         let bindless_supported = supported12.descriptor_binding_sampled_image_update_after_bind
             == vk::TRUE
             && supported12.descriptor_binding_partially_bound == vk::TRUE
@@ -1582,78 +1960,121 @@ impl Gpu {
         if ledger.is_some() {
             device_extensions.push(ash::ext::device_memory_report::NAME);
         }
-        let mut reports_feature =
-            vk::PhysicalDeviceDeviceMemoryReportFeaturesEXT::default().device_memory_report(true);
-        let mut reports_create = vk::DeviceDeviceMemoryReportCreateInfoEXT::default()
-            .pfn_user_callback(Some(memory_ledger::report))
-            .user_data(ledger.as_deref().map_or(std::ptr::null_mut(), |ledger| {
-                std::ptr::from_ref(ledger).cast_mut().cast()
-            }));
-        let mut features = vk::PhysicalDeviceFeatures2::default().features(
-            vk::PhysicalDeviceFeatures::default()
-                .fill_mode_non_solid(base.fill_mode_non_solid == vk::TRUE)
-                .sampler_anisotropy(base.sampler_anisotropy == vk::TRUE)
-                .shader_sampled_image_array_dynamic_indexing(
-                    base.shader_sampled_image_array_dynamic_indexing == vk::TRUE,
-                ),
-        );
         let ycbcr_conversion = supported11.sampler_ycbcr_conversion == vk::TRUE;
-        let mut features11 = vk::PhysicalDeviceVulkan11Features::default()
-            .uniform_and_storage_buffer16_bit_access(
-                supported11.uniform_and_storage_buffer16_bit_access == vk::TRUE,
+        let ((device, device_extensions), priority_outcome) =
+            create_device_with_global_priority_fallback(
+                high_global_priority_ext,
+                |priority_ext| {
+                    let mut attempt_extensions = device_extensions.clone();
+                    if let Some(ext) = priority_ext {
+                        attempt_extensions.push(ext);
+                    }
+                    // Impeller's shaders demote fragments to helper invocations
+                    // where the device can.
+                    let mut features13 = vk::PhysicalDeviceVulkan13Features::default()
+                        .dynamic_rendering(true)
+                        .synchronization2(true);
+                    features13.shader_demote_to_helper_invocation =
+                        supported13.shader_demote_to_helper_invocation;
+                    let mut features12 = vk::PhysicalDeviceVulkan12Features::default()
+                        .descriptor_binding_sampled_image_update_after_bind(bindless_supported)
+                        .descriptor_binding_partially_bound(bindless_supported)
+                        .runtime_descriptor_array(bindless_supported)
+                        .shader_sampled_image_array_non_uniform_indexing(bindless_supported)
+                        .timeline_semaphore(timeline_semaphores);
+                    let mut features11 = vk::PhysicalDeviceVulkan11Features::default()
+                        .uniform_and_storage_buffer16_bit_access(
+                            supported11.uniform_and_storage_buffer16_bit_access == vk::TRUE,
+                        )
+                        .sampler_ycbcr_conversion(ycbcr_conversion);
+                    let mut features = vk::PhysicalDeviceFeatures2::default().features(
+                        vk::PhysicalDeviceFeatures::default()
+                            .fill_mode_non_solid(base.fill_mode_non_solid == vk::TRUE)
+                            .sampler_anisotropy(base.sampler_anisotropy == vk::TRUE)
+                            .shader_sampled_image_array_dynamic_indexing(
+                                base.shader_sampled_image_array_dynamic_indexing == vk::TRUE,
+                            ),
+                    );
+                    let mut reports_feature =
+                        vk::PhysicalDeviceDeviceMemoryReportFeaturesEXT::default()
+                            .device_memory_report(true);
+                    let mut reports_create = vk::DeviceDeviceMemoryReportCreateInfoEXT::default()
+                        .pfn_user_callback(Some(memory_ledger::report))
+                        .user_data(ledger.as_deref().map_or(std::ptr::null_mut(), |ledger| {
+                            std::ptr::from_ref(ledger).cast_mut().cast()
+                        }));
+                    let one_priority = [1.0f32];
+                    let two_priorities = [1.0f32, 0.5f32];
+                    let upload_priority = [0.5f32];
+                    let mut global_priority_info =
+                        vk::DeviceQueueGlobalPriorityCreateInfoKHR::default()
+                            .global_priority(vk::QueueGlobalPriorityKHR::HIGH);
+                    let mut queue_infos = [vk::DeviceQueueCreateInfo::default(); 2];
+                    let queue_info_count = match upload_choice {
+                        Some(UploadQueueChoice::SameFamily { .. }) => {
+                            queue_infos[0] = vk::DeviceQueueCreateInfo::default()
+                                .queue_family_index(family)
+                                .queue_priorities(&two_priorities);
+                            1
+                        }
+                        Some(UploadQueueChoice::DedicatedFamily {
+                            family: upload_family,
+                        }) => {
+                            queue_infos[0] = vk::DeviceQueueCreateInfo::default()
+                                .queue_family_index(family)
+                                .queue_priorities(&one_priority);
+                            queue_infos[1] = vk::DeviceQueueCreateInfo::default()
+                                .queue_family_index(upload_family)
+                                .queue_priorities(&upload_priority);
+                            2
+                        }
+                        None => {
+                            queue_infos[0] = vk::DeviceQueueCreateInfo::default()
+                                .queue_family_index(family)
+                                .queue_priorities(&one_priority);
+                            1
+                        }
+                    };
+                    if priority_ext.is_some() {
+                        queue_infos[0] = queue_infos[0].push_next(&mut global_priority_info);
+                    }
+                    let names: Vec<_> =
+                        attempt_extensions.iter().map(|name| name.as_ptr()).collect();
+                    let mut create = vk::DeviceCreateInfo::default()
+                        .queue_create_infos(&queue_infos[..queue_info_count])
+                        .enabled_extension_names(&names)
+                        .push_next(&mut features13)
+                        .push_next(&mut features12)
+                        .push_next(&mut features11)
+                        .push_next(&mut features);
+                    if ledger.is_some() {
+                        create = create
+                            .push_next(&mut reports_feature)
+                            .push_next(&mut reports_create);
+                    }
+                    // SAFETY: extensions and features were checked above.
+                    let device = unsafe { instance.create_device(physical, &create, None) }?;
+                    Ok((device, attempt_extensions))
+                },
             )
-            .sampler_ycbcr_conversion(ycbcr_conversion);
-        let mut features12 = vk::PhysicalDeviceVulkan12Features::default()
-            .descriptor_binding_sampled_image_update_after_bind(bindless_supported)
-            .descriptor_binding_partially_bound(bindless_supported)
-            .runtime_descriptor_array(bindless_supported)
-            .shader_sampled_image_array_non_uniform_indexing(bindless_supported)
-            .timeline_semaphore(timeline_semaphores);
-        let one_priority = [1.0f32];
-        let two_priorities = [1.0f32, 0.5f32];
-        let upload_priority = [0.5f32];
-        let mut queue_infos = [vk::DeviceQueueCreateInfo::default(); 2];
-        let queue_info_count = match upload_choice {
-            Some(UploadQueueChoice::SameFamily { .. }) => {
-                queue_infos[0] = vk::DeviceQueueCreateInfo::default()
-                    .queue_family_index(family)
-                    .queue_priorities(&two_priorities);
-                1
-            }
-            Some(UploadQueueChoice::DedicatedFamily {
-                family: upload_family,
-            }) => {
-                queue_infos[0] = vk::DeviceQueueCreateInfo::default()
-                    .queue_family_index(family)
-                    .queue_priorities(&one_priority);
-                queue_infos[1] = vk::DeviceQueueCreateInfo::default()
-                    .queue_family_index(upload_family)
-                    .queue_priorities(&upload_priority);
-                2
-            }
-            None => {
-                queue_infos[0] = vk::DeviceQueueCreateInfo::default()
-                    .queue_family_index(family)
-                    .queue_priorities(&one_priority);
-                1
-            }
-        };
-        let names: Vec<_> = device_extensions.iter().map(|name| name.as_ptr()).collect();
-        let mut create = vk::DeviceCreateInfo::default()
-            .queue_create_infos(&queue_infos[..queue_info_count])
-            .enabled_extension_names(&names)
-            .push_next(&mut features13)
-            .push_next(&mut features12)
-            .push_next(&mut features11)
-            .push_next(&mut features);
-        if ledger.is_some() {
-            create = create
-                .push_next(&mut reports_feature)
-                .push_next(&mut reports_create);
-        }
-        // SAFETY: extensions and features were checked above.
-        let device = unsafe { instance.create_device(physical, &create, None) }
             .map_err(|e| vk_error("create device", e))?;
+        match priority_outcome {
+            GlobalPriorityOutcome::HighGranted(ext) => {
+                tracing::info!(
+                    extension = %ext.to_string_lossy(),
+                    family,
+                    "Stagecraft graphics queue using HIGH global priority"
+                );
+            }
+            GlobalPriorityOutcome::FallbackNotPermitted(ext) => {
+                tracing::warn!(
+                    extension = %ext.to_string_lossy(),
+                    family,
+                    "Stagecraft HIGH global priority not permitted; falling back to default MEDIUM priority"
+                );
+            }
+            GlobalPriorityOutcome::DefaultMedium => {}
+        }
         // SAFETY: queries with validated families and queue indices.
         let queue = unsafe { device.get_device_queue(family, 0) };
         let upload_queue_init = upload_choice.map(|choice| {
@@ -1691,6 +2112,8 @@ impl Gpu {
                 .min(limits.max_fragment_input_components)
                 >= LAYERED_COMPONENTS,
             tbdr: is_tbdr_vendor(properties.vendor_id),
+            #[cfg(test)]
+            tbdr_override: std::sync::atomic::AtomicBool::new(is_tbdr_vendor(properties.vendor_id)),
             timing: (std::env::var_os("DENIAL_COMPOSER_GPU_TIMING").is_some()
                 && limits.timestamp_compute_and_graphics == vk::TRUE)
                 .then_some(limits.timestamp_period),
@@ -1706,9 +2129,12 @@ impl Gpu {
             frost_compute_layout: vk::PipelineLayout::null(),
             frost_compute_module: vk::ShaderModule::null(),
             frost_downsample_module: vk::ShaderModule::null(),
+            frost_downsample_subgroup_module: vk::ShaderModule::null(),
             frost_chain_module: vk::ShaderModule::null(),
-            frost_compute_pipeline: Arc::new(Mutex::new(vk::Pipeline::null())),
-            frost_downsample_pipeline: Arc::new(Mutex::new(vk::Pipeline::null())),
+            subgroup_quad,
+            frost_compute_pipelines: FrostComputeVariants::new(),
+            frost_downsample_pipelines: FrostComputeVariants::new(),
+            frost_downsample_subgroup_pipelines: FrostComputeVariants::new(),
             frost_chain_pipeline: Arc::new(Mutex::new(vk::Pipeline::null())),
             sample_set_layout: vk::DescriptorSetLayout::null(),
             sample_layout: vk::PipelineLayout::null(),
@@ -1722,10 +2148,14 @@ impl Gpu {
             pipeline_cache: vk::PipelineCache::null(),
             pipeline_cache_path: pipeline_cache_path(&properties),
             pipelines: PipelineStore::new(),
+            warmed_formats: Mutex::new(Vec::new()),
             ycbcr_conversion,
+            #[cfg(test)]
+            force_planes: Default::default(),
             ycbcr: Mutex::new(Vec::new()),
-            modifiers: Mutex::new(HashMap::new()),
-            extents: Mutex::new(HashMap::new()),
+            layered_layouts: Mutex::new(Vec::new()),
+            modifiers: Mutex::new(FastHashMap::default()),
+            extents: Mutex::new(FastHashMap::default()),
             allocator: Mutex::new(None),
             last_shell_queue_gen: AtomicU64::new(shell_queue::generation()),
             transfer_pool: Mutex::new(Vec::new()),
@@ -1752,47 +2182,123 @@ impl Gpu {
                     .contains(needs)
             };
             let layouts = [inner.layout, inner.bindless_layout];
-            let compute_warmups = [
+            let mut compute_warmup_specs = vec![
                 (
-                    Arc::clone(&inner.frost_compute_pipeline),
+                    Arc::clone(&inner.frost_compute_pipelines.plain),
                     inner.frost_compute_layout,
                     inner.frost_compute_module,
-                    "frost compute pipeline",
+                    Some(0u32),
+                    "frost compute pipeline (plain)",
                 ),
                 (
-                    Arc::clone(&inner.frost_downsample_pipeline),
+                    Arc::clone(&inner.frost_compute_pipelines.clamp_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_compute_module,
+                    Some(5u32),
+                    "frost compute pipeline (clamp+opaque)",
+                ),
+                (
+                    Arc::clone(&inner.frost_compute_pipelines.dynamic),
+                    inner.frost_compute_layout,
+                    inner.frost_compute_module,
+                    None,
+                    "frost compute pipeline (dynamic)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.plain),
                     inner.frost_compute_layout,
                     inner.frost_downsample_module,
-                    "frost downsample compute pipeline",
+                    Some(0u32),
+                    "frost downsample compute pipeline (plain)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.clamp_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_module,
+                    Some(5u32),
+                    "frost downsample compute pipeline (clamp+opaque)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.clamp_strip_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_module,
+                    Some(7u32),
+                    "frost downsample compute pipeline (clamp+strip+opaque)",
+                ),
+                (
+                    Arc::clone(&inner.frost_downsample_pipelines.dynamic),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_module,
+                    None,
+                    "frost downsample compute pipeline (dynamic)",
                 ),
                 (
                     Arc::clone(&inner.frost_chain_pipeline),
                     inner.frost_compute_layout,
                     inner.frost_chain_module,
+                    None,
                     "frost chain compute pipeline",
                 ),
                 (
                     Arc::clone(&inner.sample_pipeline),
                     inner.sample_layout,
                     inner.sample_module,
+                    None,
                     "backdrop sample pipeline",
                 ),
-            ]
-            .into_iter()
-            .filter(|(_, layout, module, _)| {
-                *layout != vk::PipelineLayout::null() && *module != vk::ShaderModule::null()
-            })
-            .map(|(slot, layout, module, label)| ComputeWarmup {
-                slot,
-                layout,
-                module,
-                label,
-            })
-            .collect();
+            ];
+            if inner.subgroup_quad {
+                compute_warmup_specs.push((
+                    Arc::clone(&inner.frost_downsample_subgroup_pipelines.plain),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_subgroup_module,
+                    Some(0u32),
+                    "frost subgroup downsample pipeline (plain)",
+                ));
+                compute_warmup_specs.push((
+                    Arc::clone(&inner.frost_downsample_subgroup_pipelines.clamp_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_subgroup_module,
+                    Some(5u32),
+                    "frost subgroup downsample pipeline (clamp+opaque)",
+                ));
+                compute_warmup_specs.push((
+                    Arc::clone(&inner.frost_downsample_subgroup_pipelines.clamp_strip_opaque),
+                    inner.frost_compute_layout,
+                    inner.frost_downsample_subgroup_module,
+                    Some(7u32),
+                    "frost subgroup downsample pipeline (clamp+strip+opaque)",
+                ));
+            }
+            let compute_warmups = compute_warmup_specs
+                .into_iter()
+                .filter(|(_, layout, module, _, _)| {
+                    *layout != vk::PipelineLayout::null() && *module != vk::ShaderModule::null()
+                })
+                .map(|(slot, layout, module, specialization_flags, label)| ComputeWarmup {
+                    slot,
+                    layout,
+                    module,
+                    specialization_flags,
+                    label,
+                })
+                .collect();
+            // The conversions the list's pipelines sample through, those this
+            // GPU still has: the layouts below are theirs.
+            let list = pipeline_list_path(&properties);
+            for key in list.as_deref().map(listed_conversions).unwrap_or_default() {
+                let supported = inner.ycbcr_conversion
+                    && query_modifiers(instance, physical, key.format)
+                        .iter()
+                        .any(|modifier| key.supported(modifier.features));
+                if supported && let Err(error) = inner.ycbcr(key) {
+                    tracing::warn!(?key, %error, "Stagecraft could not make a listed conversion");
+                }
+            }
             inner.pipelines.start(
                 builder,
                 layouts,
-                pipeline_list_path(&properties),
+                list,
                 inner.pipeline_cache_path.clone(),
                 compute_warmups,
                 usable,
@@ -1819,10 +2325,13 @@ impl Gpu {
             drm_minor = libc::minor(device_number),
             family,
             bindless_slots = inner.bindless_slots,
+            subgroup_quad = inner.subgroup_quad,
+            subgroup_size = subgroup_props.subgroup_size,
             async_upload_queue = inner.upload_queue.is_some(),
             upload_family = inner.upload_queue.as_ref().map(|u| u.family),
             upload_cross_family = inner.upload_queue.as_ref().is_some_and(|u| u.cross_family),
             timeline_semaphores,
+            global_priority = priority_outcome.label(),
             "Stagecraft initialized; the shell renders with Vulkan"
         );
         Ok(Self(Arc::new(inner)))
@@ -1906,7 +2415,7 @@ impl GpuInner {
     /// `self.device` and `self.draws_layout` are live.
     unsafe fn create_image_pipeline_layout(
         &self,
-        immutable: Option<&[vk::Sampler]>,
+        immutable: ImmutableSamplers<'_>,
     ) -> std::result::Result<(vk::DescriptorSetLayout, vk::PipelineLayout), vk::Result> {
         let d = &self.device;
         let bindings = image_bindings(immutable);
@@ -1997,7 +2506,7 @@ impl GpuInner {
                 )
                 .map_err(|e| vk_error("draw set layout", e))?;
             let (image_layout, layout) = self
-                .create_image_pipeline_layout(None)
+                .create_image_pipeline_layout(ImmutableSamplers::default())
                 .map_err(|e| vk_error("pipeline layout", e))?;
             self.image_layout = image_layout;
             self.layout = layout;
@@ -2148,7 +2657,7 @@ impl GpuInner {
                     .map_err(|e| vk_error("bindless descriptor pool", e))?;
             }
             let unique = &mut self.unique_modules;
-            let mut by_name: HashMap<&'static str, vk::ShaderModule> = HashMap::new();
+            let mut by_name: FastHashMap<&'static str, vk::ShaderModule> = FastHashMap::default();
             let mut module = |name: &'static str, bytes: &'static [u8]| -> Result<vk::ShaderModule> {
                 if let Some(&existing) = by_name.get(name) {
                     return Ok(existing);
@@ -2174,6 +2683,12 @@ impl GpuInner {
             }
             self.frost_compute_module = module("frost_fused.comp", FROST_FUSED_SPV)?;
             self.frost_downsample_module = module("frost_downsample.comp", FROST_DOWNSAMPLE_SPV)?;
+            if self.subgroup_quad {
+                self.frost_downsample_subgroup_module = module(
+                    "frost_downsample_subgroup.comp",
+                    FROST_DOWNSAMPLE_SUBGROUP_SPV,
+                )?;
+            }
             self.frost_chain_module = module("frost_chain.comp", FROST_CHAIN_SPV)?;
             self.sample_module = module("backdrop_sample.comp", BACKDROP_SAMPLE_SPV)?;
             self.command_pool = d
@@ -2265,7 +2780,72 @@ impl GpuInner {
         })
     }
 
-    /// The pipeline of `program` specialized for draws that need
+    /// Queues core unspecialized (`FEATURES_ALL`) desktop graphics pipelines
+    /// for `format` onto `stagecraft-pso` once per output target format so
+    /// first app opens and glass surfaces do not stall `io.flutter.rast` on
+    /// cold sessions or after driver/shader updates.
+    pub(super) fn warm_target_format(&self, format: vk::Format) {
+        {
+            let mut warmed = lock(&self.warmed_formats);
+            if warmed.contains(&format) {
+                return;
+            }
+            warmed.push(format);
+        }
+        const CORE_SHARED: [Program; 17] = [
+            Program::SliceSimple,
+            Program::SliceSimpleOpaque,
+            Program::SliceSimpleBatch,
+            Program::ComposeSingle,
+            Program::ComposeLayered,
+            Program::Glass,
+            Program::GlassFlat,
+            Program::GlassFlatOpaque,
+            Program::WindowGlass,
+            Program::WindowGlassFlat,
+            Program::Shape,
+            Program::ShapeRect,
+            Program::ShapeRectOpaque,
+            Program::ShapeSimple,
+            Program::ShapeSimpleClipped,
+            Program::ShapeLinearClipped,
+            Program::ShapePath,
+        ];
+        const CORE_BINDLESS: [Program; 5] = [
+            Program::SliceSimpleBatchBindless,
+            Program::DirectTexBindless,
+            Program::DirectTexImageBindless,
+            Program::DirectTexImageBindlessOpaque,
+            Program::DirectTexGlyphBindless,
+        ];
+        const CORE_FALLBACK_TEX: [Program; 4] = [
+            Program::DirectTex,
+            Program::DirectTexImage,
+            Program::DirectTexImageOpaque,
+            Program::DirectTexGlyph,
+        ];
+        let mut keys = Vec::with_capacity(CORE_SHARED.len() + CORE_BINDLESS.len());
+        let extra: &[Program] = if self.bindless_slots > 0 {
+            &CORE_BINDLESS
+        } else {
+            &CORE_FALLBACK_TEX
+        };
+        for &program in CORE_SHARED.iter().chain(extra.iter()) {
+            let layout = self.program_layout(program);
+            if layout == vk::PipelineLayout::null() {
+                continue;
+            }
+            keys.push(PipelineKey {
+                program,
+                format,
+                layout,
+                features: FEATURES_ALL,
+            });
+        }
+        self.pipelines.warm_keys(keys);
+    }
+
+    /// The pipeline of `program` on `layout` specialized for draws that need
     /// `features` (`record::Draw::features`), when it is built. None means
     /// draw with the unspecialized pipeline, which draws them the same: the
     /// set compiles on the compile thread meanwhile, or nothing can be left
@@ -2274,6 +2854,7 @@ impl GpuInner {
         &self,
         program: Program,
         format: vk::Format,
+        layout: vk::PipelineLayout,
         features: u32,
     ) -> Option<vk::Pipeline> {
         let features = program.feature_set(features);
@@ -2283,7 +2864,7 @@ impl GpuInner {
         self.pipelines.ready(PipelineKey {
             program,
             format,
-            layout: self.program_layout(program),
+            layout,
             features,
         })
     }
@@ -2304,6 +2885,7 @@ impl GpuInner {
         slot: &Mutex<vk::Pipeline>,
         layout: vk::PipelineLayout,
         module: vk::ShaderModule,
+        specialization_flags: Option<u32>,
         label: &'static str,
     ) -> Result<vk::Pipeline> {
         let (pipeline, compiled) = get_or_build_compute_pipeline(
@@ -2312,6 +2894,7 @@ impl GpuInner {
             slot,
             layout,
             module,
+            specialization_flags,
             label,
         )?;
         if compiled {
@@ -2320,24 +2903,43 @@ impl GpuInner {
         Ok(pipeline)
     }
 
-    /// Compute pipeline for the fused LDS frost shader (`frost_fused.comp`).
-    pub(super) fn frost_compute_pipeline(&self) -> Result<vk::Pipeline> {
+    /// Compute pipeline for the fused LDS frost shader (`frost_fused.comp`),
+    /// specialized on `kFrostFlags` for hot flag combinations.
+    pub(super) fn frost_compute_pipeline(&self, flags: u32) -> Result<vk::Pipeline> {
+        let (slot, spec) = self.frost_compute_pipelines.slot_for(flags);
         self.get_or_create_compute_pipeline(
-            &self.frost_compute_pipeline,
+            slot,
             self.frost_compute_layout,
             self.frost_compute_module,
+            spec,
             "frost compute pipeline",
         )
     }
 
     /// Compute pipeline for the zero-apron compute downsample shader
-    /// (`frost_downsample.comp`).
-    pub(super) fn frost_downsample_pipeline(&self) -> Result<vk::Pipeline> {
+    /// (`frost_downsample.comp`), specialized on `kFrostFlags`.
+    pub(super) fn frost_downsample_pipeline(&self, flags: u32) -> Result<vk::Pipeline> {
+        let (slot, spec) = self.frost_downsample_pipelines.slot_for(flags);
         self.get_or_create_compute_pipeline(
-            &self.frost_downsample_pipeline,
+            slot,
             self.frost_compute_layout,
             self.frost_downsample_module,
+            spec,
             "frost downsample compute pipeline",
+        )
+    }
+
+    /// Compute pipeline for the subgroup-cooperative zero-apron compute
+    /// downsample shader (`frost_downsample_subgroup.comp`), specialized on
+    /// `kFrostFlags`. Caller must check `self.subgroup_quad`.
+    pub(super) fn frost_downsample_subgroup_pipeline(&self, flags: u32) -> Result<vk::Pipeline> {
+        let (slot, spec) = self.frost_downsample_subgroup_pipelines.slot_for(flags);
+        self.get_or_create_compute_pipeline(
+            slot,
+            self.frost_compute_layout,
+            self.frost_downsample_subgroup_module,
+            spec,
+            "frost subgroup downsample pipeline",
         )
     }
 
@@ -2347,6 +2949,7 @@ impl GpuInner {
             &self.frost_chain_pipeline,
             self.frost_compute_layout,
             self.frost_chain_module,
+            None,
             "frost chain compute pipeline",
         )
     }
@@ -2357,24 +2960,58 @@ impl GpuInner {
             &self.sample_pipeline,
             self.sample_layout,
             self.sample_module,
+            None,
             "backdrop sample pipeline",
         )
     }
 
-    /// The pipeline of `program` that samples `image` at binding 0: through
-    /// its YCbCr conversion when it has one.
-    pub(super) fn pipeline_for(
-        &self,
-        program: Program,
-        format: vk::Format,
-        image: &Image,
-    ) -> Result<vk::Pipeline> {
-        self.pipeline_in(program, format, self.layout_for(image))
-    }
-
-    /// The pipeline layout that samples `image` at binding 0.
+    /// The pipeline layout that samples `image` at binding 0: through its
+    /// YCbCr conversion when it has one.
     pub(super) fn layout_for(&self, image: &Image) -> vk::PipelineLayout {
         image.ycbcr.map_or(self.layout, |ycbcr| ycbcr.layout)
+    }
+
+    /// `layout_for` a draw that samples `layers` beside `image`, each YCbCr
+    /// one through its own conversion.
+    fn layered_layout(&self, image: &Image, layers: &Layers) -> Result<vk::PipelineLayout> {
+        if layers.iter().all(|layer| layer.ycbcr.is_none()) {
+            return Ok(self.layout_for(image));
+        }
+        let conversion = |image: &Image| {
+            image
+                .ycbcr
+                .map_or(vk::Sampler::null(), |ycbcr| ycbcr.sampler)
+        };
+        let samplers: [vk::Sampler; 1 + LAYERS] = std::array::from_fn(|slot| match slot {
+            0 => conversion(image),
+            _ => conversion(&layers[slot - 1]),
+        });
+        let mut made = lock(&self.layered_layouts);
+        if let Some(own) = made.iter().find(|own| own.samplers == samplers) {
+            return Ok(own.layout);
+        }
+        // One binding's samplers are all immutable or none: its RGB layers
+        // take the linear one, which reads a texel's centre as the nearest.
+        let further: [vk::Sampler; LAYERS] = std::array::from_fn(|layer| {
+            match samplers[1 + layer] {
+                sampler if sampler == vk::Sampler::null() => self.samplers[1],
+                sampler => sampler,
+            }
+        });
+        // SAFETY: the samplers live as long as the device.
+        let (image_layout, layout) = unsafe {
+            self.create_image_pipeline_layout(ImmutableSamplers {
+                image: image.ycbcr.is_some().then_some(&samplers[..1]),
+                layers: Some(&further),
+            })
+        }
+        .map_err(|error| vk_error("layered YCbCr layout", error))?;
+        made.push(LayeredLayout {
+            samplers,
+            image_layout,
+            layout,
+        });
+        Ok(layout)
     }
 
     fn pipeline_in(
@@ -2429,7 +3066,11 @@ impl GpuInner {
                 ycbcr.sampler =
                     d.create_sampler(&sampler_info(key.filter).push_next(&mut info), None)?;
                 let samplers = [ycbcr.sampler];
-                let (image_layout, layout) = self.create_image_pipeline_layout(Some(&samplers))?;
+                let (image_layout, layout) =
+                    self.create_image_pipeline_layout(ImmutableSamplers {
+                        image: Some(&samplers),
+                        layers: None,
+                    })?;
                 ycbcr.image_layout = image_layout;
                 ycbcr.layout = layout;
                 Ok(())
@@ -2445,10 +3086,8 @@ impl GpuInner {
             }
             return Err(vk_error("YCbCr conversion", error));
         }
-        tracing::info!(
-            ?key,
-            "Stagecraft samples YCbCr clients through a conversion"
-        );
+        tracing::info!(?key, "Stagecraft made a YCbCr conversion for its clients");
+        self.pipelines.note_conversion(ycbcr.layout, key);
         made.push((key, ycbcr));
         Ok(ycbcr)
     }
@@ -2605,6 +3244,10 @@ pub struct Image {
     pub(super) opaque: bool,
     /// The conversion a YCbCr image is sampled through.
     pub(super) ycbcr: Option<Ycbcr>,
+    /// This image is a YCbCr buffer's luma alone, for a GPU without a
+    /// conversion for the buffer: a layered draw samples its chroma beside
+    /// it and converts them itself.
+    pub(super) chroma: Option<Chroma>,
     /// Present when this image is borrowed zero-copy from Impeller's Vulkan
     /// context on the same device.
     borrowed_release: Option<BorrowedRelease>,
@@ -2614,6 +3257,15 @@ pub struct Image {
     /// Latest graphics timeline semaphore value referencing this image so the
     /// async upload queue waits for prior fragment reads before overwriting it.
     last_graphics_timeline: AtomicU64,
+}
+
+/// The chroma of a buffer sampled as its two planes (`Gpu::import_planes`).
+#[derive(Clone)]
+pub(super) struct Chroma {
+    pub(super) image: Arc<Image>,
+    /// The buffer's matrix and range, as window.glsl's `planesToRgb` reads
+    /// them.
+    pub(super) matrix: u32,
 }
 
 impl Image {
@@ -2638,6 +3290,7 @@ impl Image {
             copyable: false,
             opaque: false,
             ycbcr: None,
+            chroma: None,
             borrowed_release: None,
             last_shm_revision: AtomicU64::new(0),
             last_graphics_timeline: AtomicU64::new(0),
@@ -2697,6 +3350,13 @@ impl Drop for Image {
 }
 
 impl Gpu {
+    #[cfg(test)]
+    pub(super) fn set_tbdr_for_test(&self, tbdr: bool) {
+        self.0
+            .tbdr_override
+            .store(tbdr, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// Wraps an existing Vulkan image/view owned by Impeller on the same
     /// Vulkan device without copying. `release(ctx)` is invoked once every
     /// Stagecraft submission that sampled the image has completed.
@@ -2764,9 +3424,101 @@ impl Gpu {
         usage: Usage,
         matrix: Option<(u32, u32)>,
     ) -> Result<Arc<Image>> {
+        self.import_as(dmabuf, usage, matrix, vulkan_format(dmabuf.format().code))
+            .map(Arc::new)
+    }
+
+    /// Whether this GPU samples `dmabuf` only as its two planes: a linear
+    /// P010 buffer, which it has no YCbCr conversion for (Turnip).
+    pub(super) fn samples_planes(&self, dmabuf: &Dmabuf) -> bool {
+        let format = dmabuf.format();
+        if format.code != Fourcc::P010
+            || format.modifier != Modifier::Linear
+            || dmabuf.num_planes() != 2
+        {
+            return false;
+        }
+        let gpu = &self.0;
+        let modifier = u64::from(format.modifier);
+        let sampled = |format, planes, needed| {
+            gpu.modifier_support(format, modifier)
+                .is_some_and(|(own, features)| own == planes && features.contains(needed))
+        };
+        #[cfg(test)]
+        let forced = gpu.force_planes.load(Ordering::Relaxed);
+        #[cfg(not(test))]
+        let forced = false;
+        let converts = !forced
+            && gpu.ycbcr_conversion
+            && ycbcr_format(format.code)
+                .is_some_and(|format| sampled(format, 2, vk::FormatFeatureFlags::SAMPLED_IMAGE));
+        !converts
+            && PLANE_FORMATS
+                .iter()
+                .all(|&format| sampled(format, 1, Usage::Sampled.features()))
+    }
+
+    /// Imports a buffer `samples_planes` accepts: its luma, with its chroma
+    /// beside it. `matrix` as for `import`.
+    pub(super) fn import_planes(
+        &self,
+        dmabuf: &Dmabuf,
+        matrix: Option<(u32, u32)>,
+    ) -> Result<Arc<Image>> {
+        use smithay::backend::allocator::dmabuf::DmabufFlags;
+        let (width, height) = (dmabuf.width(), dmabuf.height());
+        let mut planes = dmabuf.handles().zip(dmabuf.offsets()).zip(dmabuf.strides());
+        let mut plane = |size: (u32, u32), format: vk::Format| {
+            let ((handle, offset), stride) = planes.next().ok_or("Stagecraft misses a plane")?;
+            let handle = handle
+                .try_clone_to_owned()
+                .map_err(|error| format!("plane descriptor: {error}"))?;
+            // `format` says how it is read; its fourcc only names one plane.
+            let mut one = Dmabuf::builder(
+                (size.0 as i32, size.1 as i32),
+                Fourcc::R16,
+                Modifier::Linear,
+                DmabufFlags::empty(),
+            );
+            one.add_plane(handle, offset, stride);
+            let one = one.build().ok_or("Stagecraft could not split a buffer")?;
+            self.import_as(&one, Usage::Sampled, None, Some((format, false)))
+        };
+        let mut luma = plane((width, height), PLANE_FORMATS[0])?;
+        let chroma = plane((width.div_ceil(2), height.div_ceil(2)), PLANE_FORMATS[1])?;
+        let ycbcr = crate::plane_candidates::Ycbcr::of((width, height), matrix);
+        let encoding = match ycbcr.encoding {
+            crate::plane_candidates::Encoding::Bt601 => 0,
+            crate::plane_candidates::Encoding::Bt709 => 1,
+            crate::plane_candidates::Encoding::Bt2020 => 2,
+        };
+        luma.opaque = true;
+        luma.chroma = Some(Chroma {
+            image: Arc::new(chroma),
+            matrix: encoding * 2 + u32::from(ycbcr.full_range),
+        });
+        static NOTED: std::sync::Once = std::sync::Once::new();
+        NOTED.call_once(|| {
+            tracing::info!(
+                format = ?dmabuf.format(),
+                "Stagecraft samples the planes of client buffers it has no conversion for"
+            );
+        });
+        Ok(Arc::new(luma))
+    }
+
+    /// `import`, reading the buffer as `rgb`, a format and whether it has no
+    /// alpha, or as its own YCbCr format when None.
+    fn import_as(
+        &self,
+        dmabuf: &Dmabuf,
+        usage: Usage,
+        matrix: Option<(u32, u32)>,
+        rgb: Option<(vk::Format, bool)>,
+    ) -> Result<Image> {
         let gpu = &self.0;
         let format = dmabuf.format();
-        let yuv = match vulkan_format(format.code) {
+        let yuv = match rgb {
             Some(rgb) => Err(rgb),
             None if usage == Usage::Sampled && gpu.ycbcr_conversion => {
                 Ok(ycbcr_format(format.code)
@@ -3054,7 +3806,7 @@ impl Gpu {
         // SAFETY: a view of the bound image (with conversion when YCbCr).
         imported.view =
             unsafe { d.create_image_view(&view, None) }.map_err(|e| vk_error("image view", e))?;
-        Ok(Arc::new(imported))
+        Ok(imported)
     }
 
     /// A device-local `FROST_FORMAT` image with `levels` mip levels; its view
@@ -3726,6 +4478,14 @@ pub(super) struct DirectFrostSource {
     pub(super) strip: Option<([f32; 4], [f32; 2])>,
     /// Force output alpha to 1.0 (opaque client surface in an alpha format).
     pub(super) force_opaque: bool,
+    /// True when the source mapping swaps target axes (quarter-turn rotated
+    /// display or buffer): `u = origin[0] + ty * scale[0]`,
+    /// `v = origin[1] + tx * scale[1]`.
+    pub(super) swap_axes: bool,
+    /// True when `resolve_frosts` pre-planned this direct source (for example
+    /// a whole-output wallpaper frost reused across moving desktop windows),
+    /// so `plan_direct_source_frosts_with` must keep it intact.
+    pub(super) preplanned: bool,
 }
 
 /// A material: its frost (made first when `fresh`), then its glass record.
@@ -3809,9 +4569,9 @@ struct FormatPipelines<'a> {
     gpu: &'a GpuInner,
     format: vk::Format,
     cache: [vk::Pipeline; Program::ALL.len()],
-    /// Program, feature set and what draws them in this submission: the
-    /// specialized pipeline, or the unspecialized one while it compiles.
-    sets: [(Program, u32, vk::Pipeline); SUBMISSION_SETS],
+    /// Program, layout, feature set and what draws them in this submission:
+    /// the specialized pipeline, or the unspecialized one while it compiles.
+    sets: [(Program, vk::PipelineLayout, u32, vk::Pipeline); SUBMISSION_SETS],
     set_count: usize,
 }
 
@@ -3821,32 +4581,47 @@ impl<'a> FormatPipelines<'a> {
             gpu,
             format,
             cache: [vk::Pipeline::null(); Program::ALL.len()],
-            sets: [(Program::Compose, 0, vk::Pipeline::null()); SUBMISSION_SETS],
+            sets: [(
+                Program::Compose,
+                vk::PipelineLayout::null(),
+                0,
+                vk::Pipeline::null(),
+            ); SUBMISSION_SETS],
             set_count: 0,
         }
     }
 
-    /// `program` for draws that need `features`: its specialized pipeline
-    /// when built, else the unspecialized one. Never waits for a
+    /// `program` on `layout` for draws that need `features`: its specialized
+    /// pipeline when built, else the unspecialized one. Never waits for a
     /// specialized compile.
-    fn get_for(&mut self, program: Program, features: u32) -> Result<vk::Pipeline> {
+    fn get_for(
+        &mut self,
+        program: Program,
+        layout: vk::PipelineLayout,
+        features: u32,
+    ) -> Result<vk::Pipeline> {
         let features = program.feature_set(features);
-        if features == FEATURES_ALL {
+        let shared = layout == self.gpu.program_layout(program);
+        if shared && features == FEATURES_ALL {
             return self.get(program);
         }
         let known = &self.sets[..self.set_count];
-        if let Some(&(_, _, pipeline)) = known
+        if let Some(&(_, _, _, pipeline)) = known
             .iter()
-            .find(|&&(p, f, _)| p == program && f == features)
+            .find(|&&(p, l, f, _)| p == program && l == layout && f == features)
         {
             return Ok(pipeline);
         }
-        let pipeline = match self.gpu.specialized(program, self.format, features) {
+        let specialized = self
+            .gpu
+            .specialized(program, self.format, layout, features);
+        let pipeline = match specialized {
             Some(pipeline) => pipeline,
-            None => self.get(program)?,
+            None if shared => self.get(program)?,
+            None => self.gpu.pipeline_in(program, self.format, layout)?,
         };
         if self.set_count < SUBMISSION_SETS {
-            self.sets[self.set_count] = (program, features, pipeline);
+            self.sets[self.set_count] = (program, layout, features, pipeline);
             self.set_count += 1;
         }
         Ok(pipeline)
@@ -3985,7 +4760,7 @@ unsafe fn record_merges(
     merges: &[Merge],
     pipeline: vk::Pipeline,
     barriers: &mut Vec<vk::ImageMemoryBarrier2<'static>>,
-) {
+) -> Result<()> {
     let d = &gpu.device;
     let fill_barriers = |barriers: &mut Vec<vk::ImageMemoryBarrier2<'static>>, to_draw: bool| {
         barriers.clear();
@@ -4025,7 +4800,7 @@ unsafe fn record_merges(
     unsafe {
         fill_barriers(barriers, true);
         image_barriers(d, command, barriers.as_slice());
-        d.cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, pipeline);
+        let mut bound = vk::Pipeline::null();
         for merge in merges {
             let (width, height) = merge.image.size;
             // The clear and the draws stay within the render area.
@@ -4050,6 +4825,16 @@ unsafe fn record_merges(
                 [0.0; 4],
             );
             for batch in &merge.batches {
+                let wanted = match batch.image.ycbcr {
+                    Some(ycbcr) => {
+                        gpu.pipeline_in(Program::Compose, merge.image.format, ycbcr.layout)?
+                    }
+                    None => pipeline,
+                };
+                if bound != wanted {
+                    d.cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, wanted);
+                    bound = wanted;
+                }
                 push_images(gpu, command, &batch.image, batch.nearest, Some(&batch.look), None);
                 d.cmd_draw(command, 4, batch.count, 0, batch.first);
             }
@@ -4058,6 +4843,7 @@ unsafe fn record_merges(
         fill_barriers(barriers, false);
         image_barriers(d, command, barriers.as_slice());
     }
+    Ok(())
 }
 
 /// What a composition records, in paint order.
@@ -4341,7 +5127,6 @@ struct RecordScratch {
     bindless_table: BindlessTable,
     bindless_infos: Vec<vk::DescriptorImageInfo>,
     frost_done: Vec<bool>,
-    written: Vec<[i32; 4]>,
     batch_materials: Vec<usize>,
     chained_materials: Vec<usize>,
     material_barriers: Vec<vk::ImageMemoryBarrier2<'static>>,
@@ -4372,7 +5157,7 @@ pub(super) struct Frame {
     /// sync file could not be exported or copied.
     fence: vk::Fence,
     /// A submission was made and has not been seen complete.
-    in_flight: bool,
+    pub(super) in_flight: bool,
     /// `signal` was signalled with nothing to wait for it (its export
     /// failed): it is replaced before the next submission.
     signal_spent: bool,
@@ -4811,6 +5596,7 @@ impl Frame {
                     vk_error("frame fence", vk::Result::ERROR_DEVICE_LOST);
                     self.in_flight = false;
                     self.pending = None;
+                    self.sampling.clear();
                     return;
                 }
                 // Out of memory for the wait itself: the fence may still say
@@ -4826,6 +5612,7 @@ impl Frame {
                             vk_error("frame fence", vk::Result::ERROR_DEVICE_LOST);
                             self.in_flight = false;
                             self.pending = None;
+                            self.sampling.clear();
                             return;
                         }
                         _ => std::thread::sleep(std::time::Duration::from_millis(1)),
@@ -4890,6 +5677,11 @@ impl Frame {
     /// Request ids whose samples the pending submission writes.
     pub(super) fn sampling_ids(&self) -> impl Iterator<Item = u32> + '_ {
         self.sampling.iter().map(|&(id, ..)| id)
+    }
+
+    /// Whether this frame has an in-flight submission writing backdrop samples.
+    pub(super) fn has_pending_samples(&self) -> bool {
+        self.in_flight && !self.sampling.is_empty()
     }
 
     /// Makes room for a frame's backdrop samples.
@@ -5129,7 +5921,7 @@ impl Frame {
             area,
             None,
             from,
-            cover_strip,
+            cover_strip.map(|(cover, rect)| (cover, rect, false)),
             None,
             backdrop,
             repair,
@@ -5161,7 +5953,7 @@ impl Frame {
         area: [i32; 4],
         extra_area: Option<[i32; 4]>,
         from: u32,
-        cover_strip: Option<(u32, [i32; 4])>,
+        cover_strip: Option<(u32, [i32; 4], bool)>,
         underlay: Option<UnderlayPass<'_>>,
         backdrop: Option<(&Arc<Image>, [i32; 4])>,
         repair: Option<Repair<'_>>,
@@ -5386,31 +6178,59 @@ impl Frame {
         self.tex_slots
             .resize(scene.tex_quads.len() + scene.draws.len(), BINDLESS_NONE);
         if use_bindless {
+            // Register consecutive `Step::TexQuads` runs (>= 2 steps) so
+            // multi-texture runs (e.g. icon grids, emoji + text) collapse into
+            // one instanced bindless draw while single-texture steps (full-screen
+            // wallpapers, single glyph-atlas text runs) keep direct push
+            // descriptors without `nonuniformEXT` waterfall loops or sampler
+            // branching.
+            let is_bindless_tex_step = |idx: usize| -> bool {
+                if idx < skip_steps_below {
+                    return false;
+                }
+                matches!(
+                    steps.get(idx),
+                    Some(Step::TexQuads { image, count, .. }) if *count > 0 && image.ycbcr.is_none()
+                )
+            };
             for (step_idx, step) in steps.iter().enumerate() {
-                if step_idx < skip_steps_below {
+                if !is_bindless_tex_step(step_idx) {
                     continue;
                 }
-                if let Step::TexQuads {
+                let Step::TexQuads {
                     image,
                     nearest,
                     first,
                     count,
                     ..
                 } = step
+                else {
+                    unreachable!();
+                };
+                let prev_contiguous = step_idx > 0
+                    && is_bindless_tex_step(step_idx - 1)
+                    && matches!(
+                        &steps[step_idx - 1],
+                        Step::TexQuads { first: pf, count: pc, .. } if pf + pc == *first
+                    );
+                let next_contiguous = step_idx + 1 < steps.len()
+                    && is_bindless_tex_step(step_idx + 1)
+                    && matches!(
+                        &steps[step_idx + 1],
+                        Step::TexQuads { first: nf, .. } if first + count == *nf
+                    );
+                if !prev_contiguous && !next_contiguous {
+                    continue;
+                }
+                if let Some(slot) = self
+                    .scratch
+                    .bindless_table
+                    .register(image.view, image.sampled_layout)
                 {
-                    if *count == 0 || image.ycbcr.is_some() {
-                        continue;
-                    }
-                    if let Some(slot) = self
-                        .scratch
-                        .bindless_table
-                        .register(image.view, image.sampled_layout)
-                    {
-                        let packed = BindlessTable::pack_slot(slot, *nearest);
-                        let start = *first as usize;
-                        let end = start + *count as usize;
-                        self.tex_slots[start..end].fill(packed);
-                    }
+                    let packed = BindlessTable::pack_slot(slot, *nearest);
+                    let start = *first as usize;
+                    let end = start + *count as usize;
+                    self.tex_slots[start..end].fill(packed);
                 }
             }
             // Register consecutive simple-slice `Step::Draws` runs (>= 2 steps)
@@ -6015,7 +6835,7 @@ impl Frame {
                     merges,
                     merge_pipeline,
                     &mut self.scratch.merge_barriers,
-                );
+                )?;
             }
             stamps.stamp(Some(gpu_timing::MERGES));
             stamps.stamp(Some(gpu_timing::CLEAR));
@@ -7181,6 +8001,12 @@ struct PassRecorder<'a> {
     /// Shapes from this one on are not drawn: a backdrop sample's redraw
     /// stops below the surface that asked (`SampleJob`).
     shapes_end: Option<u32>,
+    /// Optional target-space clip box for sub-rect passes without fresh frosts
+    /// (such as backdrop samples and partial damage redraws), skipping steps
+    /// and direct records completely outside the pass's render area.
+    cull_area: Option<[i32; 4]>,
+    /// Opt-in per-pass program breakdown when `DENIAL_STAGECRAFT_FRAME_LOG=1`.
+    log_progs: Option<(vk::Rect2D, vk::AttachmentLoadOp, [u32; Program::COUNT])>,
     #[cfg(test)]
     draw_calls: u32,
     #[cfg(test)]
@@ -7262,6 +8088,8 @@ impl<'a> PassRecorder<'a> {
             current_scissor: vk::Rect2D::default(),
             skip_shapes_before: None,
             shapes_end: None,
+            cull_area: None,
+            log_progs: None,
             #[cfg(test)]
             draw_calls: 0,
             #[cfg(test)]
@@ -7292,11 +8120,21 @@ impl<'a> PassRecorder<'a> {
         if r0[1] != 0.0 || r1[0] != 0.0 {
             return false;
         }
-        let (pl, pt) = self.scene_to_target(l, t);
-        let (pr, pb) = self.scene_to_target(r, b);
-        [pl, pt, pr, pb]
-            .into_iter()
-            .all(|v| (v - v.round()).abs() <= 1e-3)
+        let (x0, y0) = self.scene_to_target(l, t);
+        let (x1, y1) = self.scene_to_target(r, b);
+        let pl = x0.min(x1);
+        let pr = x0.max(x1);
+        let pt = y0.min(y1);
+        let pb = y0.max(y1);
+        let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+        let aligned = |v: f32| (v - v.round()).abs() <= 1e-3;
+        // Edges at or beyond the target viewport bounds are clipped cleanly by
+        // the rasterizer with exact 1.0 coverage on every viewport pixel, so
+        // zoomed full-screen wallpapers and scrims stay on the fast path.
+        (pl <= 0.0 || aligned(pl))
+            && (pt <= 0.0 || aligned(pt))
+            && (pr >= w || aligned(pr))
+            && (pb >= h || aligned(pb))
     }
 
     fn direct_target_bounds(&self, quad: [f32; 4]) -> [i32; 4] {
@@ -7367,10 +8205,17 @@ impl<'a> PassRecorder<'a> {
         out
     }
 
-    /// Whether the very first step overwrites every pixel of `area_rect` with
-    /// blending disabled, letting the initial render pass use `DONT_CARE`.
-    fn first_overwrites(&self, steps: &[Step], area_rect: [i32; 4]) -> bool {
-        if self.from != 0 || self.from_step != 0 {
+    /// Whether the first visible step overwrites every pixel of `area_rect`
+    /// with blending disabled (or with holes punched strictly by later opaque
+    /// occluders in the same single render pass), letting the initial render
+    /// pass use `DONT_CARE`.
+    fn first_overwrites(
+        &self,
+        steps: &[Step],
+        area_rect: [i32; 4],
+        has_target_frost: bool,
+    ) -> bool {
+        if self.from != 0 || self.from_step >= steps.len() {
             return false;
         }
         let scene = self.scene;
@@ -7379,9 +8224,30 @@ impl<'a> PassRecorder<'a> {
                 || m.frozen.is_some()
                 || (self.frosts && (m.direct_source.is_some() || m.chain_from.is_some()))
         };
-        match steps.first() {
+        let first_visible = steps[self.from_step..].iter().find(|step| match step {
+            Step::Material(m) => !scene.glasses[m.record as usize].is_anchor(),
+            Step::Draws(b) => {
+                (b.first..b.first + b.count).any(|i| !scene.draws[i as usize].hidden())
+            }
+            Step::Shapes { first, count } => {
+                (*first..*first + *count).any(|i| scene.shapes[i as usize].quad != [0.0; 4])
+            }
+            Step::TexQuads { first, count, .. } => {
+                (*first..*first + *count).any(|i| scene.tex_quads[i as usize].quad != [0.0; 4])
+            }
+        });
+        let unorm_target = self.into.format != vk::Format::R16G16B16A16_SFLOAT;
+        // `cull_after_frosts` only populates `m.visible` by subtracting opaque
+        // occluders that follow in paint order. When no mid-pass target frost
+        // splits this render pass and the target is UNORM (where src_a == 1
+        // multiplies dst by exact 0 without NaN), every punched-out pixel is
+        // still overwritten in this same render pass.
+        let holes_covered_in_pass = !has_target_frost && self.shapes_end.is_none() && unorm_target;
+        match first_visible {
             Some(Step::Material(m))
-                if prebuilt(m) && m.visible.is_empty() && m.window.is_some() =>
+                if prebuilt(m)
+                    && (m.visible.is_empty() || holes_covered_in_pass)
+                    && m.window.is_some() =>
             {
                 let window = m.window.as_ref().unwrap();
                 window.layers.is_none()
@@ -7397,10 +8263,18 @@ impl<'a> PassRecorder<'a> {
                         .any(|c| super::record::pixels_contain(c, area_rect))
             }
             Some(Step::Material(m))
-                if prebuilt(m) && m.visible.is_empty() && m.window.is_none() =>
+                if prebuilt(m)
+                    && (m.visible.is_empty() || holes_covered_in_pass)
+                    && m.window.is_none() =>
             {
                 self.opaque_flat_interior(m.record)
                     .is_some_and(|c| super::record::pixels_contain(c, area_rect))
+                    || (unorm_target
+                        && scene.glasses[m.record as usize]
+                            .opaque_inscribed_rects(scene.clips, scene.edges, self.size)
+                            .into_iter()
+                            .flatten()
+                            .any(|c| super::record::pixels_contain(c, area_rect)))
             }
             Some(Step::Draws(batch))
                 if batch.layers.is_none()
@@ -7425,7 +8299,18 @@ impl<'a> PassRecorder<'a> {
                             .is_some_and(|(interior, pass)| {
                                 is_full_opacity(pass.opacity)
                                     && super::record::pixels_contain(interior, area_rect)
-                            }))
+                            })
+                        || (unorm_target
+                            && d0.opaque_window_covers(batch.image.opaque, self.size, area_rect)))
+            }
+            Some(Step::TexQuads { first, count, .. }) if *count >= 1 => {
+                let tq = &scene.tex_quads[*first as usize];
+                tq.is_opaque_image()
+                    && self.is_pixel_aligned_rect(tq.quad)
+                    && super::record::pixels_contain(
+                        self.direct_target_bounds(tq.quad),
+                        area_rect,
+                    )
             }
             _ => false,
         }
@@ -7496,47 +8381,73 @@ impl<'a> PassRecorder<'a> {
         folded_any.then_some((folded_end, rgba))
     }
 
-    fn push_step_bounds(&self, step: &Step, written: &mut Vec<[i32; 4]>) {
+    /// Returns whether `step` writes any pixel inside `other`'s frost read
+    /// region, skipping exterior rounded-corner shadow spandrels that lie
+    /// strictly outside `other`'s rounded window frame.
+    fn step_writes_into_material_region(
+        &self,
+        step: &Step,
+        other: &MaterialStep,
+        other_corners: Option<[[i32; 4]; 4]>,
+    ) -> bool {
+        let region = other.plan.region;
         let scene = self.scene;
         match step {
             Step::Draws(batch) => {
                 let first = batch.first.max(self.from);
-                for index in first..batch.first + batch.count {
+                (first..batch.first + batch.count).any(|index| {
                     let draw = &scene.draws[index as usize];
-                    if !draw.hidden() {
-                        written.push(draw.bounds(self.size));
-                    }
-                }
+                    !draw.hidden() && super::record::pixels_overlap(draw.bounds(self.size), region)
+                })
             }
             Step::Shapes { first, count } => {
-                for index in *first..*first + *count {
+                let target = [0, 0, self.size.0 as i32, self.size.1 as i32];
+                let sft = scene.glasses[other.record as usize].scene_from_target();
+                (*first..*first + *count).any(|index| {
                     if self.shape_skipped(index) {
-                        continue;
+                        return false;
                     }
-                    let quad = scene.shapes[index as usize].quad;
-                    if quad != [0.0; 4] {
-                        written.push(self.direct_target_bounds(quad));
+                    let sh = &scene.shapes[index as usize];
+                    if sh.quad == [0.0; 4] {
+                        return false;
                     }
-                }
+                    let b = super::record::pixels_intersect(
+                        self.direct_target_bounds(sh.quad),
+                        target,
+                    );
+                    if !super::record::pixels_overlap(b, region) {
+                        return false;
+                    }
+                    if let Some(boxes) = other_corners {
+                        let c = sh.exterior_corner_spandrel(b, sft, scene.clips, scene.edges)
+                            as usize;
+                        if (1..=4).contains(&c) && super::record::pixels_contain(boxes[c - 1], b) {
+                            return false;
+                        }
+                    }
+                    true
+                })
             }
-            Step::TexQuads { first, count, .. } => {
-                for index in *first..*first + *count {
-                    let quad = scene.tex_quads[index as usize].quad;
-                    if quad != [0.0; 4] {
-                        written.push(self.direct_target_bounds(quad));
-                    }
-                }
-            }
+            Step::TexQuads { first, count, .. } => (*first..*first + *count).any(|index| {
+                let quad = scene.tex_quads[index as usize].quad;
+                quad != [0.0; 4]
+                    && super::record::pixels_overlap(self.direct_target_bounds(quad), region)
+            }),
             Step::Material(m) => {
                 if scene.glasses[m.record as usize].is_anchor() {
-                    return;
+                    return false;
                 }
                 if !m.visible.is_empty() {
-                    written.extend(m.visible.iter().copied());
+                    m.visible
+                        .iter()
+                        .any(|&v| super::record::pixels_overlap(v, region))
                 } else if let Some(w) = &m.window {
-                    written.push(scene.draws[w.draw as usize].bounds(self.size));
+                    super::record::pixels_overlap(scene.draws[w.draw as usize].bounds(self.size), region)
                 } else {
-                    written.push(scene.glasses[m.record as usize].output_bounds(self.size));
+                    super::record::pixels_overlap(
+                        scene.glasses[m.record as usize].output_bounds(self.size),
+                        region,
+                    )
                 }
             }
         }
@@ -7718,6 +8629,22 @@ impl<'a> PassRecorder<'a> {
             {
                 Program::ShapeSimpleClipped
             }
+            (super::record::SHAPE_KIND_RRECT, 0, true)
+                if s.flags[2] == 2 && s.params0[2] < 0.5 =>
+            {
+                Program::ShapeLinear
+            }
+            (super::record::SHAPE_KIND_RRECT, 1, true)
+                if s.flags[2] == 2
+                    && s.params0[2] < 0.5
+                    && self
+                        .scene
+                        .clips
+                        .get(s.aux[0] as usize)
+                        .is_some_and(super::record::ClipRecord::is_axis_aligned_rrect) =>
+            {
+                Program::ShapeLinearClipped
+            }
             (super::record::SHAPE_KIND_PATH, 0, _) => Program::ShapePath,
             (super::record::SHAPE_KIND_PATH, _, _) => Program::ShapePathClipped,
             _ => Program::Shape,
@@ -7725,20 +8652,32 @@ impl<'a> PassRecorder<'a> {
     }
 
     fn tex_program(&self, tq: &TexQuad) -> Program {
-        match (tq.flags[0], tq.flags[1] > 0) {
+        match (tq.mode(), tq.flags[1] > 0) {
             (3, false) => Program::DirectTexBlur,
             (3, true) => Program::DirectTexBlurClipped,
-            (0, false) if self.is_pixel_aligned_rect(tq.quad) => Program::DirectTexImage,
+            (0, false) if self.is_pixel_aligned_rect(tq.quad) => {
+                if tq.is_opaque_image() {
+                    Program::DirectTexImageOpaque
+                } else {
+                    Program::DirectTexImage
+                }
+            }
             (1 | 2, false) => Program::DirectTexGlyph,
             _ => Program::DirectTex,
         }
     }
 
     fn tex_program_bindless(&self, tq: &TexQuad) -> Program {
-        match (tq.flags[0], tq.flags[1] > 0) {
+        match (tq.mode(), tq.flags[1] > 0) {
             (3, false) => Program::DirectTexBlurBindless,
             (3, true) => Program::DirectTexBlurClippedBindless,
-            (0, false) if self.is_pixel_aligned_rect(tq.quad) => Program::DirectTexImageBindless,
+            (0, false) if self.is_pixel_aligned_rect(tq.quad) => {
+                if tq.is_opaque_image() {
+                    Program::DirectTexImageBindlessOpaque
+                } else {
+                    Program::DirectTexImageBindless
+                }
+            }
             (1 | 2, false) => Program::DirectTexGlyphBindless,
             _ => Program::DirectTexBindless,
         }
@@ -7767,7 +8706,14 @@ impl<'a> PassRecorder<'a> {
         load_area: vk::Rect2D,
         _later_steps: &[Step],
     ) -> Option<vk::Rect2D> {
-        if !self.gpu.tbdr {
+        #[cfg(test)]
+        let tbdr = self
+            .gpu
+            .tbdr_override
+            .load(std::sync::atomic::Ordering::Relaxed);
+        #[cfg(not(test))]
+        let tbdr = self.gpu.tbdr;
+        if !tbdr {
             return None;
         }
         let interior = flat_interior?;
@@ -7805,6 +8751,149 @@ impl<'a> PassRecorder<'a> {
         let inner_px = inner_vk.extent.width as u64 * inner_vk.extent.height as u64;
         let load_px = load_area.extent.width as u64 * load_area.extent.height as u64;
         (inner_px >= 128 * 128 && inner_px * 2 >= load_px).then_some(inner_vk)
+    }
+
+    /// On TBDR GPUs, when a frost-split `LOAD` resume spans distant top and
+    /// bottom draws (e.g., an early sliding shade at `y=0..168` plus the home
+    /// gesture pill at `y=2680..2694`), splits `load_area` into two disjoint
+    /// memory-space bands around the largest empty horizontal gap so untouched
+    /// middle tiles are neither loaded from nor written back to RAM.
+    fn disjoint_resume_bands(
+        &self,
+        steps: &[Step],
+        start: usize,
+        end: usize,
+        load_area: vk::Rect2D,
+    ) -> Option<[vk::Rect2D; 2]> {
+        #[cfg(test)]
+        let tbdr = self
+            .gpu
+            .tbdr_override
+            .load(std::sync::atomic::Ordering::Relaxed);
+        #[cfg(not(test))]
+        let tbdr = self.gpu.tbdr;
+        if !tbdr {
+            return None;
+        }
+        let scene = self.scene;
+        let mut rects = InlineRects::<64>::new();
+        let mut push_target = |b: [i32; 4]| -> bool {
+            let r = intersect_rect(self.vk_rect(b), load_area);
+            if is_empty_rect(r) {
+                return true;
+            }
+            if rects.len >= 64 {
+                return false;
+            }
+            rects.push(r);
+            true
+        };
+        for s in &steps[start..end] {
+            match s {
+                Step::Draws(batch) => {
+                    if batch.first + batch.count <= self.from {
+                        continue;
+                    }
+                    let first = batch.first.max(self.from);
+                    for index in first..batch.first + batch.count {
+                        let draw = &scene.draws[index as usize];
+                        if !draw.hidden() && !push_target(pad_bounds(draw.bounds(self.size))) {
+                            return None;
+                        }
+                    }
+                }
+                Step::Shapes { first, count } => {
+                    for index in *first..*first + *count {
+                        if self.shape_skipped(index) {
+                            continue;
+                        }
+                        let quad = scene.shapes[index as usize].quad;
+                        if quad != [0.0; 4]
+                            && !push_target(pad_bounds(self.direct_target_bounds(quad)))
+                        {
+                            return None;
+                        }
+                    }
+                }
+                Step::TexQuads { first, count, .. } => {
+                    for index in *first..*first + *count {
+                        let quad = scene.tex_quads[index as usize].quad;
+                        if quad != [0.0; 4]
+                            && !push_target(pad_bounds(self.direct_target_bounds(quad)))
+                        {
+                            return None;
+                        }
+                    }
+                }
+                Step::Material(m) => {
+                    if scene.glasses[m.record as usize].is_anchor() {
+                        continue;
+                    }
+                    if !m.visible.is_empty() {
+                        for &vis in &m.visible {
+                            if !push_target(vis) {
+                                return None;
+                            }
+                        }
+                    } else {
+                        if !push_target(scene.glasses[m.record as usize].output_bounds(self.size)) {
+                            return None;
+                        }
+                        if let Some(w) = &m.window
+                            && !push_target(pad_bounds(
+                                scene.draws[w.draw as usize].bounds(self.size),
+                            ))
+                        {
+                            return None;
+                        }
+                    }
+                }
+            }
+        }
+        let slice = rects.as_slice();
+        if slice.len() < 2 {
+            return None;
+        }
+        // Sort by top memory row and find the widest vertical gap separating
+        // all earlier rectangles from all later rectangles.
+        let mut order = [0usize; 64];
+        let n = slice.len();
+        for (i, slot) in order.iter_mut().take(n).enumerate() {
+            *slot = i;
+        }
+        order[..n].sort_unstable_by_key(|&i| slice[i].offset.y);
+        let mut max_y1 = slice[order[0]].offset.y + slice[order[0]].extent.height as i32;
+        let mut best_gap = 0i32;
+        let mut best_split = 0usize;
+        for split in 1..n {
+            let r = slice[order[split]];
+            let gap = r.offset.y - max_y1;
+            if gap > best_gap {
+                best_gap = gap;
+                best_split = split;
+            }
+            max_y1 = max_y1.max(r.offset.y + r.extent.height as i32);
+        }
+        if best_gap < 32 || best_split == 0 {
+            return None;
+        }
+        let union_of = |indices: &[usize]| -> vk::Rect2D {
+            let mut e = rect_edges(slice[indices[0]]);
+            for &idx in &indices[1..] {
+                let re = rect_edges(slice[idx]);
+                e = [e[0].min(re[0]), e[1].min(re[1]), e[2].max(re[2]), e[3].max(re[3])];
+            }
+            rect_from_edges(e)
+        };
+        let band_a = union_of(&order[..best_split]);
+        let band_b = union_of(&order[best_split..n]);
+        let load_px = u64::from(load_area.extent.width) * u64::from(load_area.extent.height);
+        let bands_px = u64::from(band_a.extent.width) * u64::from(band_a.extent.height)
+            + u64::from(band_b.extent.width) * u64::from(band_b.extent.height);
+        // Require at least 40% tile savings (and >= 8192 px saved) so two
+        // small LOAD passes beat one tall LOAD pass cleanly.
+        (bands_px * 5 <= load_px * 3 && load_px.saturating_sub(bands_px) >= 8192)
+            .then_some([band_a, band_b])
     }
 
     /// Whether shape `index` is left out of this pass.
@@ -7877,13 +8966,32 @@ impl<'a> PassRecorder<'a> {
         nearest: bool,
         look: Option<&Image>,
         frost: Option<&Image>,
-        layers: Option<&Layers>,
     ) {
         let layout = self.gpu.layout_for(image);
+        // SAFETY: upheld by caller.
+        unsafe { self.ensure_images_in(layout, image, nearest, look, frost, None) }
+    }
+
+    /// `ensure_images` with a layered draw's further layers, in the `layout`
+    /// `layered_layout` gives for them.
+    unsafe fn ensure_images_in(
+        &mut self,
+        layout: vk::PipelineLayout,
+        image: &Image,
+        nearest: bool,
+        look: Option<&Image>,
+        frost: Option<&Image>,
+        layers: Option<&Layers>,
+    ) {
         if self.bound_layout != layout {
             self.invalidate_descriptors();
             self.bound_layout = layout;
         }
+        // Chroma has half the luma's texels: it always filters, as a
+        // conversion does. A texel's centre reads the same either way.
+        let nearest = nearest
+            && image.chroma.is_none()
+            && layers.is_none_or(|layers| layers.iter().all(|layer| layer.chroma.is_none()));
         let b0_key = (image.view, nearest, layout);
         let need_b0 = self.bound_binding0 != Some(b0_key);
         let need_frost = frost.is_some_and(|f| self.bound_frost != Some(f.view));
@@ -7968,7 +9076,6 @@ impl<'a> PassRecorder<'a> {
                 batch.nearest,
                 need_look.then_some(&batch.look),
                 None,
-                batch.layers.as_ref(),
             );
         }
     }
@@ -8000,30 +9107,51 @@ impl<'a> PassRecorder<'a> {
     /// (`record::FEATURE_*`): the pipeline specialized for them once built.
     unsafe fn use_program_with(&mut self, program: Program, features: u32) -> Result<()> {
         let layout = self.gpu.program_layout(program);
-        let wanted = self.pipelines.get_for(program, features)?;
+        // SAFETY: upheld by caller.
+        unsafe { self.use_program_in(program, layout, features) }
+    }
+
+    /// `use_program_with` on the `layout` that samples the draw's images,
+    /// which carries the conversions of its YCbCr ones.
+    unsafe fn use_program_in(
+        &mut self,
+        program: Program,
+        layout: vk::PipelineLayout,
+        features: u32,
+    ) -> Result<()> {
+        if let Some((_, _, counts)) = &mut self.log_progs {
+            counts[program as usize] += 1;
+        }
+        let wanted = self.pipelines.get_for(program, layout, features)?;
         // SAFETY: upheld by caller.
         unsafe { self.use_pipeline(wanted, layout) };
         Ok(())
     }
 
-    /// `use_program_with` sampling `image` at binding 0. A YCbCr image's
-    /// pipelines are not specialized: they are rare, and their layout is
-    /// its conversion's.
-    unsafe fn use_program_for(
-        &mut self,
-        program: Program,
-        image: &Image,
-        features: u32,
-    ) -> Result<()> {
-        let layout = self.gpu.layout_for(image);
-        let wanted = if image.ycbcr.is_some() {
-            self.gpu.pipeline_for(program, self.into.format, image)?
-        } else {
-            self.pipelines.get_for(program, features)?
+    fn flush_pass_log(&mut self) {
+        let Some((area, load, counts)) = self.log_progs.take() else {
+            return;
         };
-        // SAFETY: upheld by caller.
-        unsafe { self.use_pipeline(wanted, layout) };
-        Ok(())
+        let load_str = match load {
+            vk::AttachmentLoadOp::DONT_CARE => "dont_care",
+            vk::AttachmentLoadOp::CLEAR => "clear",
+            vk::AttachmentLoadOp::LOAD => "load",
+            _ => "other",
+        };
+        let mut parts = Vec::new();
+        for prog in Program::ALL {
+            let n = counts[prog as usize];
+            if n > 0 {
+                parts.push(format!("{}:{n}", prog.name()));
+            }
+        }
+        tracing::info!(
+            fmt = ?self.into.format,
+            area = format!("{}x{}", area.extent.width, area.extent.height),
+            load = load_str,
+            progs = parts.join(","),
+            "stagecraft_pass"
+        );
     }
 
     unsafe fn begin_rendering(
@@ -8032,6 +9160,10 @@ impl<'a> PassRecorder<'a> {
         load: vk::AttachmentLoadOp,
         clear_rgba: [f32; 4],
     ) {
+        if super::frame_log_enabled() {
+            self.flush_pass_log();
+            self.log_progs = Some((area, load, [0; Program::COUNT]));
+        }
         // SAFETY: recording; `self.into` is COLOR_ATTACHMENT_OPTIMAL.
         unsafe {
             begin_color_pass(
@@ -8134,7 +9266,7 @@ impl<'a> PassRecorder<'a> {
         let command = self.command;
         // SAFETY: recording inside an active render pass; handles are retained.
         unsafe {
-            self.ensure_images(image, false, None, None, None);
+            self.ensure_images(image, false, None, None);
             if !flat_rects.is_empty() {
                 self.use_program(flat_program)?;
                 self.push(flat_pass.as_ref().unwrap());
@@ -8182,9 +9314,20 @@ impl<'a> PassRecorder<'a> {
         });
         // SAFETY: recording inside an active render pass; handles are retained.
         unsafe {
-            if batch.layers.is_some() {
-                self.use_program_with(Program::ComposeLayered, features)?;
-                self.ensure_bound_image(batch, true);
+            if let Some(layers) = &batch.layers {
+                let features = (first..first + count).fold(0, |features, i| {
+                    features | scene.draws[i as usize].layered_features(scene.draws, scene.clips)
+                });
+                let layout = gpu.layered_layout(&batch.image, layers)?;
+                self.use_program_in(Program::ComposeLayered, layout, features)?;
+                self.ensure_images_in(
+                    layout,
+                    &batch.image,
+                    batch.nearest,
+                    Some(&batch.look),
+                    None,
+                    Some(layers),
+                );
                 for draw_index in first..first + count {
                     self.push(&draw_index);
                     d.cmd_draw(command, 4, 1, 0, draw_index);
@@ -8200,8 +9343,8 @@ impl<'a> PassRecorder<'a> {
                 if count == 1 {
                     let d0 = &scene.draws[first as usize];
                     match batch.image.ycbcr {
-                        Some(_) => {
-                            self.use_program_for(Program::ComposeSingle, &batch.image, features)?;
+                        Some(ycbcr) => {
+                            self.use_program_in(Program::ComposeSingle, ycbcr.layout, features)?;
                             self.push(&first);
                         }
                         None if d0.is_simple_slice() => {
@@ -8262,8 +9405,8 @@ impl<'a> PassRecorder<'a> {
                             self.push(&first);
                         }
                     }
-                } else if batch.image.ycbcr.is_some() {
-                    self.use_program_for(Program::Compose, &batch.image, features)?;
+                } else if let Some(ycbcr) = batch.image.ycbcr {
+                    self.use_program_in(Program::Compose, ycbcr.layout, features)?;
                 } else if (first..first + count)
                     .all(|i| scene.draws[i as usize].is_simple_slice())
                 {
@@ -8436,6 +9579,7 @@ impl<'a> PassRecorder<'a> {
     }
 
     unsafe fn draw_shapes_step(&mut self, first: u32, count: u32) -> Result<()> {
+        let cull = self.cull_area;
         // SAFETY: upheld by caller.
         unsafe {
             self.draw_direct_runs(
@@ -8443,7 +9587,10 @@ impl<'a> PassRecorder<'a> {
                 count,
                 |this, idx| {
                     let s = &this.scene.shapes[idx as usize];
-                    if this.shape_skipped(idx) || s.quad == [0.0; 4] {
+                    if this.shape_skipped(idx)
+                        || s.quad == [0.0; 4]
+                        || cull.is_some_and(|r| !this.quad_overlaps_padded(s.quad, r))
+                    {
                         None
                     } else {
                         Some(this.shape_program(s))
@@ -8464,6 +9611,7 @@ impl<'a> PassRecorder<'a> {
         if count == 0 {
             return Ok(());
         }
+        let cull = self.cull_area;
         // SAFETY: upheld by caller.
         unsafe {
             self.draw_direct_runs(
@@ -8471,7 +9619,9 @@ impl<'a> PassRecorder<'a> {
                 count,
                 |this, idx| {
                     let tq = &this.scene.tex_quads[idx as usize];
-                    if tq.quad == [0.0; 4] {
+                    if tq.quad == [0.0; 4]
+                        || cull.is_some_and(|r| !this.quad_overlaps_padded(tq.quad, r))
+                    {
                         None
                     } else {
                         Some(this.tex_program(tq))
@@ -8482,7 +9632,7 @@ impl<'a> PassRecorder<'a> {
                     // sample the glyph atlas with linear filtering there.
                     let run_nearest = nearest
                         && !matches!(prog, Program::DirectTexBlur | Program::DirectTexBlurClipped);
-                    this.ensure_images(image, run_nearest, None, None, None);
+                    this.ensure_images(image, run_nearest, None, None);
                 },
             )
         }
@@ -8495,6 +9645,7 @@ impl<'a> PassRecorder<'a> {
         if count == 0 {
             return Ok(());
         }
+        let cull = self.cull_area;
         // SAFETY: upheld by caller.
         unsafe {
             self.draw_direct_runs(
@@ -8502,7 +9653,9 @@ impl<'a> PassRecorder<'a> {
                 count,
                 |this, idx| {
                     let tq = &this.scene.tex_quads[idx as usize];
-                    if tq.quad == [0.0; 4] {
+                    if tq.quad == [0.0; 4]
+                        || cull.is_some_and(|r| !this.quad_overlaps_padded(tq.quad, r))
+                    {
                         None
                     } else {
                         Some(this.tex_program_bindless(tq))
@@ -8531,7 +9684,7 @@ impl<'a> PassRecorder<'a> {
                     image,
                     vis_areas.as_slice(),
                     pass_area,
-                    false,
+                    self.from == 0,
                 )?;
             }
             return Ok(());
@@ -8686,14 +9839,7 @@ impl<'a> PassRecorder<'a> {
                         count,
                         ..
                     } => {
-                        if *count > 0
-                            && self.bindless_set != vk::DescriptorSet::null()
-                            && self.tex_slot(*first) != BINDLESS_NONE
-                        {
-                            self.draw_tex_quads_bindless(*first, *count)?;
-                        } else {
-                            self.draw_tex_quads_step(image, *nearest, *first, *count)?;
-                        }
+                        self.draw_tex_quads_step(image, *nearest, *first, *count)?;
                     }
                     Step::Material(m) => self.draw_material_step(m, cur_area)?,
                 }
@@ -8717,24 +9863,55 @@ impl<'a> PassRecorder<'a> {
         // SAFETY: recording outside any active render pass; handles are retained.
         unsafe {
             self.begin_rendering(inner_vk, vk::AttachmentLoadOp::DONT_CARE, [0.0; 4]);
-            self.ensure_images(&frost.tile, false, None, None, None);
-            let flat_pass = self.glass_flat_pass(material.record);
-            self.push(&flat_pass);
-            self.use_program(Program::GlassFlatOpaque)?;
-            d.cmd_draw(command, 4, 1, 0, material.record);
-            self.stamps.stamp(Some(gpu_timing::GLASS));
+            if let Some(window) = &material.window {
+                let d_win = &self.scene.draws[window.draw as usize];
+                let glass = &self.scene.glasses[material.record as usize];
+                let layout = gpu.layout_for(&window.image);
+                self.ensure_images_in(
+                    layout,
+                    &window.image,
+                    window.nearest,
+                    Some(&window.look),
+                    Some(&frost.tile),
+                    None,
+                );
+                if let Some(surf) = window.opaque_surface
+                    && d_win.opaque_surface_covers(surf, inner_target, self.size)
+                {
+                    let simple_pass = d_win.slice_simple_pass();
+                    self.push(&simple_pass);
+                    self.use_program(slice_simple_program(true, simple_pass.opacity))?;
+                } else {
+                    let flat_pass = d_win.window_glass_flat_pass(glass, self.size);
+                    self.push(&flat_pass);
+                    self.use_program(Program::WindowGlassFlatOpaque)?;
+                }
+                d.cmd_draw(command, 4, 1, 0, window.draw);
+                self.stamps.stamp(Some(gpu_timing::WINDOW_GLASS));
+            } else {
+                self.ensure_images(&frost.tile, false, None, None);
+                let flat_pass = self.glass_flat_pass(material.record);
+                self.push(&flat_pass);
+                self.use_program(Program::GlassFlatOpaque)?;
+                d.cmd_draw(command, 4, 1, 0, material.record);
+                self.stamps.stamp(Some(gpu_timing::GLASS));
+            }
             self.replay_overlapping_steps(later_steps, inner_vk, inner_target)?;
             d.cmd_end_rendering(command);
             for border_vk in subtract_rect_strips(load_area, inner_vk) {
                 let border_target = self.target_rect(border_vk);
                 self.begin_rendering(border_vk, vk::AttachmentLoadOp::LOAD, [0.0; 4]);
-                self.draw_standalone_glass(
-                    material.record,
-                    &frost.tile,
-                    &[border_vk],
-                    border_vk,
-                    true,
-                )?;
+                if let Some(window) = &material.window {
+                    self.draw_window_material(material, window, frost, &[border_vk], border_vk)?;
+                } else {
+                    self.draw_standalone_glass(
+                        material.record,
+                        &frost.tile,
+                        &[border_vk],
+                        border_vk,
+                        true,
+                    )?;
+                }
                 self.replay_overlapping_steps(later_steps, border_vk, border_target)?;
                 d.cmd_end_rendering(command);
             }
@@ -8790,9 +9967,14 @@ impl<'a> PassRecorder<'a> {
         };
         let win_bounds = self.vk_rect(d_win.bounds(size));
         let win_push = [material.record, window.draw];
+        let layout = match &window.layers {
+            Some(layers) => gpu.layered_layout(&window.image, layers)?,
+            None => gpu.layout_for(&window.image),
+        };
         // SAFETY: recording inside an active render pass; handles are retained.
         unsafe {
-            self.ensure_images(
+            self.ensure_images_in(
+                layout,
                 &window.image,
                 window.nearest,
                 Some(&window.look),
@@ -8801,11 +9983,13 @@ impl<'a> PassRecorder<'a> {
             );
             if window.layers.is_some() || window.image.ycbcr.is_some() {
                 self.push(&win_push);
-                if window.layers.is_some() {
-                    self.use_program_with(Program::WindowGlassLayered, features)?;
+                let (program, features) = if window.layers.is_some() {
+                    let layered = d_win.layered_features(scene.draws, scene.clips);
+                    (Program::WindowGlassLayered, features | layered)
                 } else {
-                    self.use_program_for(Program::WindowGlass, &window.image, features)?;
-                }
+                    (Program::WindowGlass, features)
+                };
+                self.use_program_in(program, layout, features)?;
                 for &mat_area in vis_areas {
                     self.set_scissor(mat_area);
                     d.cmd_draw(command, 4, 1, 0, window.draw);
@@ -8875,7 +10059,7 @@ impl<'a> PassRecorder<'a> {
         into: &'a Image,
         from: u32,
         from_step: usize,
-        cover_strip: Option<(u32, [i32; 4])>,
+        cover_strip: Option<(u32, [i32; 4], bool)>,
         frosts: bool,
         preserve_existing: bool,
         area: vk::Rect2D,
@@ -8893,27 +10077,16 @@ impl<'a> PassRecorder<'a> {
         self.bound_layout = vk::PipelineLayout::null();
         self.invalidate_descriptors();
         self.skip_shapes_before = None;
+        let full_target = area.offset.x == 0
+            && area.offset.y == 0
+            && area.extent.width == self.size.0
+            && area.extent.height == self.size.1;
+        let area_rect = self.target_rect(area);
+        self.cull_area = (!frosts && !full_target).then_some(area_rect);
 
         let gpu = self.gpu;
         let d = &gpu.device;
         let command = self.command;
-        let area_rect = self.target_rect(area);
-        let first_overwrites = !preserve_existing && self.first_overwrites(steps, area_rect);
-        let clear_fold =
-            if !preserve_existing && self.from == 0 && self.from_step == 0 && !first_overwrites {
-                self.fold_leading_clear(steps, area_rect)
-            } else {
-                None
-            };
-        let (load, clear_rgba) = if preserve_existing {
-            (vk::AttachmentLoadOp::LOAD, [0.0; 4])
-        } else {
-            match clear_fold {
-                Some((_, rgba)) => (vk::AttachmentLoadOp::CLEAR, rgba),
-                None if first_overwrites => (vk::AttachmentLoadOp::DONT_CARE, [0.0; 4]),
-                None => (vk::AttachmentLoadOp::CLEAR, [0.0; 4]),
-            }
-        };
         if scratch.frost_done.len() < steps.len() {
             scratch.frost_done.resize(steps.len(), false);
         }
@@ -8956,6 +10129,23 @@ impl<'a> PassRecorder<'a> {
         if !draw_after_last_frost && last_target_frost.is_none() {
             return Ok(());
         }
+        let first_overwrites = !preserve_existing
+            && self.first_overwrites(steps, area_rect, last_target_frost.is_some());
+        let clear_fold =
+            if !preserve_existing && self.from == 0 && self.from_step == 0 && !first_overwrites {
+                self.fold_leading_clear(steps, area_rect)
+            } else {
+                None
+            };
+        let (load, clear_rgba) = if preserve_existing {
+            (vk::AttachmentLoadOp::LOAD, [0.0; 4])
+        } else {
+            match clear_fold {
+                Some((_, rgba)) => (vk::AttachmentLoadOp::CLEAR, rgba),
+                None if first_overwrites => (vk::AttachmentLoadOp::DONT_CARE, [0.0; 4]),
+                None => (vk::AttachmentLoadOp::CLEAR, [0.0; 4]),
+            }
+        };
         // SAFETY: recording into a command buffer with live resources retained by Frame::keep.
         unsafe {
             self.begin_rendering(area, load, clear_rgba);
@@ -8963,12 +10153,51 @@ impl<'a> PassRecorder<'a> {
             let mut pass_area = area;
             let mut rendering = true;
             // For a transparent overlay over an inset direct-scanout client,
-            // paint only the cover's backing strip scissored to its strip rect
-            // so the primary client body stays alpha=0 underneath.
-            if let Some((cover_idx, strip_rect)) = cover_strip {
+            // paint only the cover's backing strip (or steps 0..=cover when
+            // the cover's top bar draws over a backdrop material) scissored to
+            // its strip rect so the primary client body stays alpha=0 underneath.
+            if let Some((cover_idx, strip_rect, over_material)) = cover_strip {
                 let strip_scissor = intersect_rect(self.vk_rect(strip_rect), pass_area);
-                if !is_empty_rect(strip_scissor)
-                    && let Some(batch) = steps.iter().find_map(|step| match step {
+                if !is_empty_rect(strip_scissor) {
+                    if over_material {
+                        if let Some(cover_step) = steps.iter().position(|step| {
+                            matches!(
+                                step,
+                                Step::Material(m)
+                                    if m.window.as_ref().is_some_and(|w| w.draw == cover_idx)
+                            )
+                        }) {
+                            self.set_scissor(strip_scissor);
+                            for step in &steps[..=cover_step] {
+                                match step {
+                                    Step::Draws(batch) => {
+                                        self.draw_batch_range(
+                                            batch,
+                                            batch.first,
+                                            batch.count,
+                                            strip_scissor,
+                                        )?;
+                                    }
+                                    Step::Shapes { first, count } => {
+                                        self.draw_shapes_step(*first, *count)?;
+                                    }
+                                    Step::TexQuads {
+                                        image,
+                                        nearest,
+                                        first,
+                                        count,
+                                        ..
+                                    } => {
+                                        self.draw_tex_quads_step(image, *nearest, *first, *count)?;
+                                    }
+                                    Step::Material(material) => {
+                                        self.draw_material_step(material, strip_scissor)?;
+                                    }
+                                }
+                            }
+                            self.set_scissor(pass_area);
+                        }
+                    } else if let Some(batch) = steps.iter().find_map(|step| match step {
                         Step::Draws(batch)
                             if batch.first <= cover_idx
                                 && cover_idx < batch.first + batch.count =>
@@ -8976,27 +10205,36 @@ impl<'a> PassRecorder<'a> {
                             Some(batch)
                         }
                         _ => None,
-                    })
-                {
-                    self.set_scissor(strip_scissor);
-                    self.draw_batch_range(batch, cover_idx, 1, strip_scissor)?;
-                    self.set_scissor(pass_area);
+                    }) {
+                        self.set_scissor(strip_scissor);
+                        self.draw_batch_range(batch, cover_idx, 1, strip_scissor)?;
+                        self.set_scissor(pass_area);
+                    }
                 }
             }
             // A transparent overlay draws from draw `from` / step `from_step`
             // up: whatever lies below, materials included, shows on another
-            // plane. Materials count from the cover's batch on.
+            // plane. Materials count from the cover's batch (or window draw) on.
             let mut reached = self.from == 0;
             let mut skip_until = self.from_step;
             for (step_index, step) in steps.iter().enumerate() {
-                if let Step::Draws(batch) = step {
-                    reached |= batch.first + batch.count >= self.from;
+                match step {
+                    Step::Draws(batch) => reached |= batch.first + batch.count >= self.from,
+                    Step::Material(m) => {
+                        if m.window.as_ref().is_some_and(|w| w.draw + 1 >= self.from) {
+                            reached = true;
+                        }
+                    }
+                    _ => {}
                 }
                 if step_index < skip_until {
                     continue;
                 }
                 match step {
                     Step::Draws(batch) if batch.first + batch.count <= self.from => continue,
+                    Step::Material(m) if m.window.as_ref().is_some_and(|w| w.draw < self.from) => {
+                        continue;
+                    }
                     Step::Material(_) | Step::Shapes { .. } | Step::TexQuads { .. }
                         if !reached =>
                     {
@@ -9013,6 +10251,11 @@ impl<'a> PassRecorder<'a> {
                                 && self.frosts
                                 && !scratch.frost_done[step_index]
                     )
+                {
+                    continue;
+                }
+                if let Some(cull) = self.cull_area
+                    && !self.step_overlaps(step, cull)
                 {
                     continue;
                 }
@@ -9041,6 +10284,7 @@ impl<'a> PassRecorder<'a> {
                             let run_first = *first;
                             let mut run_end = *first + *count;
                             let mut next_step = step_index + 1;
+                            let mut merged_steps = 1usize;
                             while let Some(Step::TexQuads {
                                 first: nf,
                                 count: nc,
@@ -9054,12 +10298,17 @@ impl<'a> PassRecorder<'a> {
                                 if *nf == run_end && self.tex_slot(*nf) != BINDLESS_NONE {
                                     run_end += *nc;
                                     next_step += 1;
+                                    merged_steps += 1;
                                 } else {
                                     break;
                                 }
                             }
-                            skip_until = next_step;
-                            self.draw_tex_quads_bindless(run_first, run_end - run_first)?;
+                            if merged_steps >= 2 {
+                                skip_until = next_step;
+                                self.draw_tex_quads_bindless(run_first, run_end - run_first)?;
+                            } else {
+                                self.draw_tex_quads_step(image, *nearest, *first, *count)?;
+                            }
                         } else {
                             self.draw_tex_quads_step(image, *nearest, *first, *count)?;
                         }
@@ -9084,8 +10333,6 @@ impl<'a> PassRecorder<'a> {
                             // or materials, sharing one target transition and
                             // merged barriers.
                             if last_target_frost != Some(step_index) {
-                                scratch.written.clear();
-                                self.push_step_bounds(step, &mut scratch.written);
                                 for (later_index, later) in
                                     steps.iter().enumerate().skip(step_index + 1)
                                 {
@@ -9095,17 +10342,27 @@ impl<'a> PassRecorder<'a> {
                                         && other.chain_from.is_none()
                                         && other.direct_source.is_none()
                                         && !scratch.frost_done[later_index]
-                                        && !scratch.written.iter().any(|&w| {
-                                            super::record::pixels_overlap(w, other.plan.region)
-                                        })
                                     {
-                                        scratch.batch_materials.push(later_index);
-                                        scratch.frost_done[later_index] = true;
+                                        let other_corners = other.window.as_ref().and_then(|w| {
+                                            self.scene.draws[w.draw as usize]
+                                                .rounded_corner_boxes(self.size)
+                                        });
+                                        let conflict =
+                                            steps[step_index..later_index].iter().any(|prev| {
+                                                self.step_writes_into_material_region(
+                                                    prev,
+                                                    other,
+                                                    other_corners,
+                                                )
+                                            });
+                                        if !conflict {
+                                            scratch.batch_materials.push(later_index);
+                                            scratch.frost_done[later_index] = true;
+                                        }
                                     }
                                     if last_target_frost == Some(later_index) {
                                         break;
                                     }
-                                    self.push_step_bounds(later, &mut scratch.written);
                                 }
                             }
                             let has_later_target_frost = steps
@@ -9174,14 +10431,65 @@ impl<'a> PassRecorder<'a> {
                             if !is_empty_rect(load_area) {
                                 let load_rect = self.target_rect(load_area);
                                 let seg_end = next_frost.unwrap_or(steps.len());
-                                let flat_interior = (self.from == 0
-                                    && material.window.is_none()
-                                    && material.visible.is_empty())
-                                    .then(|| self.opaque_flat_interior(material.record))
-                                    .flatten();
+                                let flat_interior = if self.from == 0 && material.visible.is_empty() {
+                                    if let Some(window) = &material.window {
+                                        if window.layers.is_none() && window.image.ycbcr.is_none() {
+                                            let d_win = &self.scene.draws[window.draw as usize];
+                                            let glass =
+                                                &self.scene.glasses[material.record as usize];
+                                            let covers = d_win.window_glass_opaque_covers(
+                                                glass,
+                                                window.opaque_surface,
+                                                self.size,
+                                            );
+                                            d_win
+                                                .window_glass_flat_interior(
+                                                    glass,
+                                                    self.scene.clips,
+                                                    self.size,
+                                                )
+                                                .and_then(|fi| {
+                                                    covers
+                                                        .into_iter()
+                                                        .flatten()
+                                                        .map(|c| {
+                                                            super::record::pixels_intersect(fi, c)
+                                                        })
+                                                        .filter(|&r| {
+                                                            !super::record::pixels_empty(r)
+                                                        })
+                                                        .max_by_key(|r| {
+                                                            i64::from(r[2] - r[0])
+                                                                * i64::from(r[3] - r[1])
+                                                        })
+                                                })
+                                        } else {
+                                            None
+                                        }
+                                    } else {
+                                        self.opaque_flat_interior(material.record)
+                                    }
+                                } else {
+                                    None
+                                };
                                 let opaque_cover = flat_interior.is_some_and(|i| {
                                     super::record::pixels_contain(i, load_rect)
-                                });
+                                }) || (self.from == 0
+                                    && material.visible.is_empty()
+                                    && self.into.format != vk::Format::R16G16B16A16_SFLOAT
+                                    && material.window.as_ref().is_some_and(|w| {
+                                        w.layers.is_none()
+                                            && w.image.ycbcr.is_none()
+                                            && self.scene.draws[w.draw as usize]
+                                                .window_glass_opaque_covers(
+                                                    &self.scene.glasses[material.record as usize],
+                                                    w.opaque_surface,
+                                                    self.size,
+                                                )
+                                                .into_iter()
+                                                .flatten()
+                                                .any(|c| super::record::pixels_contain(c, load_rect))
+                                    }));
                                 let later_steps = &steps[step_index + 1..seg_end];
                                 let tiled_inner = if !opaque_cover {
                                     self.tiled_resume_inner(flat_interior, load_area, later_steps)
@@ -9196,6 +10504,32 @@ impl<'a> PassRecorder<'a> {
                                         inner_vk,
                                         later_steps,
                                     )?;
+                                    skip_until = seg_end;
+                                    rendering = false;
+                                    continue;
+                                }
+                                if !opaque_cover
+                                    && let Some([band_a, band_b]) = self.disjoint_resume_bands(
+                                        steps,
+                                        step_index,
+                                        seg_end,
+                                        load_area,
+                                    )
+                                {
+                                    for band_vk in [band_a, band_b] {
+                                        let band_target = self.target_rect(band_vk);
+                                        self.begin_rendering(
+                                            band_vk,
+                                            vk::AttachmentLoadOp::LOAD,
+                                            [0.0; 4],
+                                        );
+                                        self.replay_overlapping_steps(
+                                            &steps[step_index..seg_end],
+                                            band_vk,
+                                            band_target,
+                                        )?;
+                                        d.cmd_end_rendering(command);
+                                    }
                                     skip_until = seg_end;
                                     rendering = false;
                                     continue;
@@ -9219,6 +10553,9 @@ impl<'a> PassRecorder<'a> {
             }
             if rendering {
                 d.cmd_end_rendering(command);
+            }
+            if self.log_progs.is_some() {
+                self.flush_pass_log();
             }
         }
         Ok(())
@@ -9838,6 +11175,80 @@ mod ycbcr_tests {
     }
 
     #[test]
+    fn bindless_table_zero_capacity_mru_wraparound_and_differential() {
+        use ash::vk::Handle;
+
+        // Capacity 0 always returns None and survives clear().
+        let mut empty = BindlessTable::new(0);
+        let v0 = vk::ImageView::from_raw(1);
+        let ro = vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL;
+        let general = vk::ImageLayout::GENERAL;
+        assert_eq!(empty.register(v0, ro), None);
+        assert!(empty.is_empty());
+        empty.clear();
+        assert_eq!(empty.register(v0, ro), None);
+
+        // MRU hit path and clear invalidation across 70,000 clear() cycles
+        // (exercising full u16::MAX -> 0 -> 1 generation wraparound).
+        let mut wrap = BindlessTable::new(16);
+        let va = vk::ImageView::from_raw(0x7f00_0000_0040);
+        let vb = vk::ImageView::from_raw(0x7f00_0000_0080);
+        for frame in 0u32..70_000 {
+            let first = vk::ImageView::from_raw(0x1000 + u64::from(frame & 31) * 64);
+            let s0 = wrap.register(first, ro);
+            assert_eq!(s0, Some(0), "frame {frame} first insert");
+            // Immediate repeat exercises the MRU cache hit.
+            assert_eq!(wrap.register(first, ro), Some(0), "frame {frame} MRU hit");
+            if frame % 997 == 0 {
+                assert_eq!(wrap.register(va, general), Some(1));
+                assert_eq!(wrap.register(vb, ro), Some(2));
+                assert_eq!(wrap.register(va, general), Some(1));
+            }
+            wrap.clear();
+            assert!(wrap.is_empty());
+        }
+        // After wraparound, stale entries from earlier generations must not hit.
+        assert_eq!(wrap.register(va, general), Some(0));
+        assert_eq!(wrap.register(vb, ro), Some(1));
+
+        // Differential test against a naive Vec::position reference at default
+        // capacity (256) and non-default larger capacity (300).
+        for capacity in [16usize, 256, 300] {
+            let mut fast = BindlessTable::new(capacity);
+            let mut reference: Vec<(vk::ImageView, vk::ImageLayout)> = Vec::new();
+            let mut rng = 0x1234_5678_9abc_def0_u64;
+            let mut next_u64 = || {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                rng
+            };
+            for _frame in 0..8 {
+                fast.clear();
+                reference.clear();
+                for _draw in 0..(capacity * 4) {
+                    let id = (next_u64() % (capacity as u64 + 32)) + 1;
+                    let view = vk::ImageView::from_raw(0x7f80_0000_0000 + id * 64);
+                    let layout = if (next_u64() & 3) == 0 { general } else { ro };
+                    let expected = if let Some(pos) =
+                        reference.iter().position(|&(v, l)| v == view && l == layout)
+                    {
+                        Some(pos as u32)
+                    } else if reference.len() >= capacity {
+                        None
+                    } else {
+                        let slot = reference.len() as u32;
+                        reference.push((view, layout));
+                        Some(slot)
+                    };
+                    assert_eq!(fast.register(view, layout), expected);
+                }
+                assert_eq!(fast.entries(), reference.as_slice());
+            }
+        }
+    }
+
+    #[test]
     fn timeline_counter_is_strictly_monotonic() {
         let counter = TimelineCounter::new();
         let mut prev = 0u64;
@@ -9910,6 +11321,188 @@ mod ycbcr_tests {
         // Single graphics queue only (e.g. mobile Turnip): stays inline.
         let single = [family(gfx, 1, fine)];
         assert_eq!(select_upload_queue_family(0, &single, true), None);
+    }
+
+    #[test]
+    fn probe_global_priority_prefers_khr_and_tracks_query_support() {
+        let make_ext = |name: &CStr| {
+            let mut props = vk::ExtensionProperties::default();
+            let bytes = name.to_bytes_with_nul();
+            for (dst, &src) in props.extension_name.iter_mut().zip(bytes) {
+                *dst = src as std::ffi::c_char;
+            }
+            props
+        };
+
+        // Neither priority extension present (even if query ext alone were advertised).
+        assert_eq!(
+            probe_global_priority_support(&[make_ext(ash::ext::global_priority_query::NAME)]),
+            None
+        );
+
+        // Both KHR and EXT present: KHR wins and carries query support natively.
+        assert_eq!(
+            probe_global_priority_support(&[
+                make_ext(ash::ext::global_priority::NAME),
+                make_ext(ash::khr::global_priority::NAME),
+            ]),
+            Some(GlobalPrioritySupport {
+                extension: ash::khr::global_priority::NAME,
+                query_extension: true,
+            })
+        );
+
+        // EXT alone without query extension.
+        assert_eq!(
+            probe_global_priority_support(&[make_ext(ash::ext::global_priority::NAME)]),
+            Some(GlobalPrioritySupport {
+                extension: ash::ext::global_priority::NAME,
+                query_extension: false,
+            })
+        );
+
+        // EXT paired with EXT_global_priority_query enables priority probing.
+        assert_eq!(
+            probe_global_priority_support(&[
+                make_ext(ash::ext::global_priority::NAME),
+                make_ext(ash::ext::global_priority_query::NAME),
+            ]),
+            Some(GlobalPrioritySupport {
+                extension: ash::ext::global_priority::NAME,
+                query_extension: true,
+            })
+        );
+    }
+
+    #[test]
+    fn should_request_high_global_priority_respects_queried_priorities() {
+        // Query unavailable: attempt HIGH and rely on ERROR_NOT_PERMITTED fallback.
+        assert!(should_request_high_global_priority(None));
+
+        // Queue family explicitly advertises HIGH (with or without REALTIME).
+        assert!(should_request_high_global_priority(Some(&[
+            vk::QueueGlobalPriorityKHR::LOW,
+            vk::QueueGlobalPriorityKHR::MEDIUM,
+            vk::QueueGlobalPriorityKHR::HIGH,
+        ])));
+        assert!(should_request_high_global_priority(Some(&[
+            vk::QueueGlobalPriorityKHR::LOW,
+            vk::QueueGlobalPriorityKHR::MEDIUM,
+            vk::QueueGlobalPriorityKHR::HIGH,
+            vk::QueueGlobalPriorityKHR::REALTIME,
+        ])));
+
+        // Queue family only supports LOW/MEDIUM or returned empty list.
+        assert!(!should_request_high_global_priority(Some(&[
+            vk::QueueGlobalPriorityKHR::LOW,
+            vk::QueueGlobalPriorityKHR::MEDIUM,
+        ])));
+        assert!(!should_request_high_global_priority(Some(&[])));
+    }
+
+    #[test]
+    fn create_device_global_priority_fallback_handles_granted_denied_and_errors() {
+        // No HIGH priority requested -> single default attempt.
+        let mut calls = Vec::new();
+        let (dev, outcome) = create_device_with_global_priority_fallback(None, |ext| {
+            calls.push(ext);
+            Ok("medium-dev")
+        })
+        .expect("default medium succeeds");
+        assert_eq!(dev, "medium-dev");
+        assert_eq!(outcome, GlobalPriorityOutcome::DefaultMedium);
+        assert_eq!(outcome.label(), "medium");
+        assert_eq!(calls, vec![None]);
+
+        // HIGH granted on first attempt.
+        calls.clear();
+        let (dev, outcome) = create_device_with_global_priority_fallback(
+            Some(ash::khr::global_priority::NAME),
+            |ext| {
+                calls.push(ext);
+                Ok("high-dev")
+            },
+        )
+        .expect("high succeeds");
+        assert_eq!(dev, "high-dev");
+        assert_eq!(
+            outcome,
+            GlobalPriorityOutcome::HighGranted(ash::khr::global_priority::NAME)
+        );
+        assert_eq!(outcome.label(), "high");
+        assert_eq!(calls, vec![Some(ash::khr::global_priority::NAME)]);
+
+        // HIGH rejected with ERROR_NOT_PERMITTED_KHR -> retries without global priority.
+        calls.clear();
+        let (dev, outcome) = create_device_with_global_priority_fallback(
+            Some(ash::khr::global_priority::NAME),
+            |ext| {
+                calls.push(ext);
+                if ext.is_some() {
+                    Err(vk::Result::ERROR_NOT_PERMITTED_KHR)
+                } else {
+                    Ok("fallback-dev")
+                }
+            },
+        )
+        .expect("fallback succeeds");
+        assert_eq!(dev, "fallback-dev");
+        assert_eq!(
+            outcome,
+            GlobalPriorityOutcome::FallbackNotPermitted(ash::khr::global_priority::NAME)
+        );
+        assert_eq!(outcome.label(), "medium");
+        assert_eq!(calls, vec![Some(ash::khr::global_priority::NAME), None]);
+
+        // EXT rejected with ERROR_NOT_PERMITTED_EXT -> same fallback path.
+        calls.clear();
+        let (_, outcome) = create_device_with_global_priority_fallback(
+            Some(ash::ext::global_priority::NAME),
+            |ext| {
+                calls.push(ext);
+                if ext.is_some() {
+                    Err(vk::Result::ERROR_NOT_PERMITTED_EXT)
+                } else {
+                    Ok("fallback-ext-dev")
+                }
+            },
+        )
+        .expect("ext fallback succeeds");
+        assert_eq!(
+            outcome,
+            GlobalPriorityOutcome::FallbackNotPermitted(ash::ext::global_priority::NAME)
+        );
+        assert_eq!(calls, vec![Some(ash::ext::global_priority::NAME), None]);
+
+        // Unrelated vkCreateDevice error is NOT retried.
+        calls.clear();
+        let err = create_device_with_global_priority_fallback::<&str>(
+            Some(ash::khr::global_priority::NAME),
+            |ext| {
+                calls.push(ext);
+                Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY)
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err, vk::Result::ERROR_OUT_OF_HOST_MEMORY);
+        assert_eq!(calls, vec![Some(ash::khr::global_priority::NAME)]);
+
+        // Fallback retry failure propagates cleanly.
+        calls.clear();
+        let err = create_device_with_global_priority_fallback::<&str>(
+            Some(ash::khr::global_priority::NAME),
+            |ext| {
+                calls.push(ext);
+                if ext.is_some() {
+                    Err(vk::Result::ERROR_NOT_PERMITTED_KHR)
+                } else {
+                    Err(vk::Result::ERROR_INITIALIZATION_FAILED)
+                }
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err, vk::Result::ERROR_INITIALIZATION_FAILED);
+        assert_eq!(calls, vec![Some(ash::khr::global_priority::NAME), None]);
     }
 
     #[test]

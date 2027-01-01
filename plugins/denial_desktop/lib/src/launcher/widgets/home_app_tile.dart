@@ -14,13 +14,17 @@ class HomeAppTile extends StatelessWidget {
   const HomeAppTile({
     super.key,
     required this.item,
+    required this.iconSize,
     required this.labelSize,
     this.merging = false,
-    this.iconHidden = false,
+    this.inFlight = false,
     this.allowMerge = true,
   });
 
   final HomeGridItem item;
+
+  /// The size of its icon, centered in [HomeTileMetrics.iconBox].
+  final double iconSize;
 
   /// The text size of its name.
   final double labelSize;
@@ -28,8 +32,8 @@ class HomeAppTile extends StatelessWidget {
   /// A dragged app rests on this one: a folder plate grows behind it.
   final bool merging;
 
-  /// A window transition draws the icon in its place; the name stays.
-  final bool iconHidden;
+  /// A window transition draws its icon and name in its place.
+  final bool inFlight;
 
   /// Whether this tile can receive a dragged app to form a folder.
   final bool allowMerge;
@@ -69,10 +73,11 @@ class HomeAppTile extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (allowMerge && item.isApp) _MergePlate(visible: merging),
-                if (!iconHidden)
+                if (allowMerge && item.isApp)
+                  _MergePlate(visible: merging, iconSize: iconSize),
+                if (!inFlight)
                   SizedBox.square(
-                    dimension: HomeTileMetrics.icon,
+                    dimension: iconSize,
                     child: allowMerge && item.isFolder
                         ? AnimatedScale(
                             // A folder about to take an app swells to receive it.
@@ -89,20 +94,9 @@ class HomeAppTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: HomeTileMetrics.labelGap),
-          // Larger names reach into the gap below; the grid stays.
           SizedBox(
             height: HomeTileMetrics.label,
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              maxHeight: double.infinity,
-              child: Text(
-                name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: labelStyle.copyWith(fontSize: labelSize),
-              ),
-            ),
+            child: inFlight ? null : HomeTileName(name, size: labelSize),
           ),
         ],
       ),
@@ -110,11 +104,41 @@ class HomeAppTile extends StatelessWidget {
   }
 }
 
+/// A tile's name, in [HomeTileMetrics.labelRectIn] of its cell.
+class HomeTileName extends StatelessWidget {
+  const HomeTileName(this.name, {super.key, required this.size});
+
+  final String name;
+  final double size;
+
+  /// The height of a name on two lines, the most it gets.
+  static double heightAt(double size) =>
+      size * HomeAppTile.labelStyle.height! * 2;
+
+  @override
+  Widget build(BuildContext context) {
+    // Larger names reach into the gap below; the grid stays.
+    return OverflowBox(
+      alignment: Alignment.topCenter,
+      minWidth: 0,
+      maxHeight: double.infinity,
+      child: Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: HomeAppTile.labelStyle.copyWith(fontSize: size),
+      ),
+    );
+  }
+}
+
 /// The folder plate that grows behind an app a dragged app rests on.
 class _MergePlate extends StatelessWidget {
-  const _MergePlate({required this.visible});
+  const _MergePlate({required this.visible, required this.iconSize});
 
   final bool visible;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -125,9 +149,9 @@ class _MergePlate extends StatelessWidget {
         scale: visible ? 1 : 0.86,
         duration: Motion.scaled(const Duration(milliseconds: 200)),
         curve: Curves.easeOutBack,
-        child: const SizedBox.square(
-          dimension: HomeTileMetrics.icon * 1.18,
-          child: HomeFolderPlate(),
+        child: SizedBox.square(
+          dimension: iconSize * 1.18,
+          child: const HomeFolderPlate(),
         ),
       ),
     );

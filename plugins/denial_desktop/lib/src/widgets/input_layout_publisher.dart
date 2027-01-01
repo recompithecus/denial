@@ -9,9 +9,10 @@ import 'package:denial_flutter_sdk/applications.dart'
     show homeWidgetRegionsProvider;
 import 'package:denial_flutter_sdk/input.dart';
 
-import '../state/osk_split.dart';
+import '../state/osk_shape.dart';
 import '../state/over_lock_window.dart';
 import '../state/phone_desk.dart';
+import '../state/status_bar_height.dart';
 
 class InputLayoutPublisher extends ConsumerStatefulWidget {
   const InputLayoutPublisher({super.key, required this.child});
@@ -78,11 +79,12 @@ class _InputLayoutPublisherState extends ConsumerState<InputLayoutPublisher> {
         ),
       ),
     );
-    ref.watch(oskSplitProvider);
+    ref.watch(oskShapeProvider);
     ref.watch(shellInteractionRegistryProvider);
-    ref.watch(overLockWindowProvider);
+    ref.watch(lockFrontWindowProvider);
     ref.watch(homeWidgetRegionsProvider);
     ref.watch(mobilePresentationTopInsetProvider);
+    ref.watch(statusBarHeightProvider);
     // Beside a desk the phone's regions move into the scene.
     ref.watch(phoneDeskProvider);
     _viewSize = MediaQuery.sizeOf(context);
