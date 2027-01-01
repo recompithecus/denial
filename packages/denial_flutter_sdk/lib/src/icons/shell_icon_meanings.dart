@@ -370,6 +370,7 @@ abstract final class ShellIconMeanings {
     (Icons.settings_outlined, 'settings', false),
     (Icons.settings_rounded, 'settings', false),
     (Icons.share_rounded, 'share', false),
+    (Icons.signal_cellular_4_bar_rounded, 'mobile-data', false),
     (Icons.signal_cellular_off_rounded, 'mobile-data-off', false),
     (Icons.signal_wifi_0_bar_rounded, 'wifi-none', false),
     (Icons.sim_card_rounded, 'sim', false),
