@@ -1,6 +1,7 @@
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/notification_replies.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -39,6 +40,7 @@ import 'burn_in_shift.dart';
 import 'mobile_ui_metrics.dart';
 import 'notification_media.dart';
 import 'notification_open.dart';
+import 'notification_opening.dart';
 import 'shell_closing.dart';
 
 export 'notification_open.dart'
@@ -53,7 +55,13 @@ import 'screenshot_preview/screenshot_preview_controller.dart';
 import 'screenshot_preview/screenshot_preview_slot.dart';
 import 'shade/shade_reference_geometry.dart';
 import 'shade/status_bar.dart'
-    show StatusBarReach, statusBarLine, statusBarReachProvider, statusBarRoom;
+    show
+        StatusBarReach,
+        statusBarLine,
+        statusBarReachProvider,
+        statusBarRoom,
+        statusBarRow,
+        statusBarTakenProvider;
 import '../state/phone_desk.dart';
 
 part 'notification_card.dart';

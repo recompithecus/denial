@@ -133,7 +133,10 @@ class DesktopNotification {
   final int answered;
 
   /// Ongoing notifications belong in history, without a heads-up banner.
-  bool get historyOnly => resident || expireTimeoutMs == 0;
+  /// Critical notifications with a zero (no-expiry) timeout still alert.
+  bool get historyOnly =>
+      resident ||
+      (expireTimeoutMs == 0 && urgency != DesktopNotificationUrgency.critical);
 
   /// A call ringing here: the notification spec's `call.incoming` category.
   /// Its banner shows its actions, such as Answer and Decline, at once.
@@ -144,6 +147,9 @@ class DesktopNotification {
 
   /// An alarm or timer actively ringing: `alarm.ringing`.
   bool get ringingAlarm => category == 'alarm.ringing';
+
+  /// Rings now and waits for an answer: a call or an alarm.
+  bool get ringing => incomingCall || ringingAlarm;
 
   /// A tap opens something: the default action, else the desktop entry's app.
   bool get opensApp =>

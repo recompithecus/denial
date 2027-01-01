@@ -24,7 +24,6 @@ List<(SurfaceScene, Size)> everyFloating(Color ground) => [
       'home-hold',
       'drawer-hold',
       'folder',
-      'editor',
     }.contains(scene.name))
       (scene, _phone),
   (pinScene(password: true, wallpaper: ground), _phone),

@@ -6,6 +6,8 @@ import 'package:denial_desktop/src/features/mobile/mobile_selection_overlay_laye
 import 'package:denial_desktop/src/launcher/home_grid_geometry.dart';
 import 'package:denial_desktop/src/launcher/home_interactions.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_resize_frame.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_menu.dart';
+import 'package:denial_desktop/src/launcher/widgets/home_sheet.dart';
 import 'package:denial_desktop/src/launcher/widgets/home_widget_picker.dart';
 import 'package:denial_desktop/src/state/system_level_hud.dart';
 import 'package:denial_desktop/src/widgets/connectivity/bluetooth_detail_surface.dart';
@@ -229,6 +231,15 @@ HomeGridGeometry _geometry(Size size) => HomeGridGeometry.forViewport(
   inset: 22,
 );
 
+/// Home's sheet with [child] on it, risen.
+Widget _homeSheet(HomeSheetPage page, Widget child) => HomeSheet(
+  page: page,
+  active: true,
+  builder: (_, _) => child,
+  aboveMenu: (_) => const SizedBox.shrink(),
+  onClose: () {},
+);
+
 Future<void> _shown(WidgetTester tester, Size size, SurfaceProps props) async {
   for (var i = 0; i < 4; i++) {
     await tester.pump(const Duration(milliseconds: 250));
@@ -289,10 +300,37 @@ final List<({SurfaceScene scene, Size size})> floatingScenes = [
     scene: (
       name: 'widget-picker',
       overrides: () => [widgetCatalogProvider.overrideWith(_Catalog.new)],
-      build: (size, props) => HomeWidgetPicker(
-        geometry: _geometry(size),
-        onSelect: (_) {},
-        onClose: () {},
+      build: (size, props) => _homeSheet(
+        HomeSheetPage.widgets,
+        HomeWidgetPicker(
+          geometry: _geometry(size),
+          onSelect: (_) {},
+          onSelectClock: (_) {},
+        ),
+      ),
+      then: _shown,
+    ),
+  ),
+  (
+    size: _phone,
+    scene: (
+      name: 'home-menu',
+      overrides: _asked,
+      build: (size, props) => _homeSheet(
+        HomeSheetPage.menu,
+        HomeMenu(
+          drawer: true,
+          newAppsOnHome: false,
+          keyboardOnOpen: false,
+          showLabels: true,
+          sharedBottomRow: false,
+          onDrawer: (_) {},
+          onNewAppsOnHome: (_) {},
+          onKeyboardOnOpen: (_) {},
+          onShowLabels: (_) {},
+          onSharedBottomRow: (_) {},
+          onOpenWidgets: () {},
+        ),
       ),
       then: _shown,
     ),

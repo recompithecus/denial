@@ -1,5 +1,6 @@
 import 'package:denial_flutter_sdk/shell_icons.dart';
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
+import 'package:denial_desktop/src/state/status_bar_height.dart';
 import 'package:denial_desktop/src/widgets/back_gesture_layer.dart';
 
 import 'dart:async';
@@ -23,7 +24,6 @@ import 'wallpaper_span_controls.dart';
 import 'wallpaper_target_selector.dart';
 import '../../features/mobile/mobile_wallpaper_client.dart';
 import '../../state/phone_desk.dart';
-import '../../widgets/mobile_ui_metrics.dart';
 
 enum _MobileWallpaperMode { browse, position, preview }
 
@@ -603,7 +603,7 @@ class _PositionSurfaceState extends ConsumerState<_PositionSurface> {
   }
 }
 
-class _MobileWallpaperTopBar extends StatelessWidget {
+class _MobileWallpaperTopBar extends ConsumerWidget {
   const _MobileWallpaperTopBar({
     required this.title,
     required this.leadingIcon,
@@ -619,10 +619,13 @@ class _MobileWallpaperTopBar extends StatelessWidget {
   final VoidCallback onPreview;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Below the status bar strip: at 18 px the close button could not be
     // tapped on the 12R.
-    final top = MobileUiMetrics.belowStatusBar(context) + 8;
+    final top =
+        MediaQuery.viewPaddingOf(context).top +
+        statusBarHeightOf(context, ref) +
+        8;
     return Positioned(
       top: top,
       left: 18,

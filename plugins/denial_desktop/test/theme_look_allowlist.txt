@@ -25,6 +25,7 @@ lib/src/launcher/home_drawer_reflow.dart curve 3
 lib/src/launcher/photos/home_drawer_photo_preview.dart curve 2
 lib/src/launcher/photos/home_drawer_photo_tiles.dart colour 1
 lib/src/launcher/widgets/app_menu_panel.dart colour 2
+lib/src/launcher/widgets/home_app_drawer.dart fixed 1
 lib/src/launcher/widgets/home_app_menu_layer.dart curve 2
 lib/src/launcher/widgets/home_app_tile.dart curve 1
 lib/src/launcher/widgets/home_app_tile.dart fixed 1
@@ -37,10 +38,15 @@ lib/src/launcher/widgets/home_empty_state.dart fixed 1
 lib/src/launcher/widgets/home_folder_panel.dart curve 2
 lib/src/launcher/widgets/home_folder_panel.dart fixed 3
 lib/src/launcher/widgets/home_item_icon.dart colour 2
-lib/src/launcher/widgets/home_page_editor.dart fixed 7
+lib/src/launcher/widgets/home_page_editor.dart fixed 8
+lib/src/launcher/widgets/home_remove_pill.dart shadow 1
 lib/src/launcher/widgets/home_resize_frame.dart curve 2
 lib/src/launcher/widgets/home_resize_frame.dart fixed 4
 lib/src/launcher/widgets/home_resize_frame.dart shadow 2
+lib/src/launcher/widgets/home_sheet.dart colour 2
+lib/src/launcher/widgets/home_sheet.dart curve 2
+lib/src/launcher/widgets/home_sheet.dart fixed 3
+lib/src/launcher/widgets/home_undo_pill.dart shadow 1
 lib/src/launcher/widgets/home_widget_picker.dart fixed 1
 lib/src/launcher/widgets/home_widget_tile.dart line 1
 lib/src/launcher/widgets/page_dots.dart fixed 2
@@ -60,6 +66,7 @@ lib/src/widgets/lock/encrypted_home_unlock.dart weight 1
 lib/src/widgets/lock/lock_ambient_picture.dart colour 1
 lib/src/widgets/lock/lock_camera_layer.dart curve 1
 lib/src/widgets/lock/lock_card_edges.dart curve 1
+lib/src/widgets/lock/lock_depth_foreground.dart fixed 2
 lib/src/widgets/lock/lock_notifications.dart colour 3
 lib/src/widgets/lock/lock_notifications.dart curve 2
 lib/src/widgets/lock/lock_pin_dots.dart curve 1
@@ -67,13 +74,15 @@ lib/src/widgets/lock/lock_pin_frame.dart fixed 3
 lib/src/widgets/lock/lock_pin_keys.dart curve 1
 lib/src/widgets/lock/lock_pin_pad.dart fixed 2
 lib/src/widgets/lock/lock_pin_stage.dart fixed 7
-lib/src/widgets/lock/lock_screen_background.dart fixed 8
+lib/src/widgets/lock/lock_screen_background.dart fixed 10
 lib/src/widgets/lock/lock_screen_background.dart line 1
 lib/src/widgets/lock/lock_screen_editor.dart fixed 8
 lib/src/widgets/lock/lock_screen_layer.dart colour 2
+lib/src/widgets/lock/lock_screen_layer.dart fixed 1
 lib/src/widgets/lock/lock_shortcuts.dart curve 1
 lib/src/widgets/lock/lock_shortcuts.dart fixed 2
 lib/src/widgets/lock/lock_shortcuts.dart line 1
+lib/src/widgets/lock/over_lock_layer.dart curve 1
 lib/src/widgets/lock/user_verification_sheet.dart fixed 4
 lib/src/widgets/mobile_screenshot_flash.dart colour 1
 lib/src/widgets/mobile_screenshot_flash.dart curve 2
@@ -112,6 +121,7 @@ lib/src/widgets/screenshot_selection_layer.dart fixed 1
 lib/src/widgets/session/mobile_power_menu.dart colour 1
 lib/src/widgets/session/session_ending_screen.dart colour 1
 lib/src/widgets/shade/liquid_range_bar_painter.dart colour 1
+lib/src/widgets/shade/notification_shade_list.dart curve 1
 lib/src/widgets/shade/quick_settings_media_tile.dart colour 11
 lib/src/widgets/shade/quick_settings_media_tile.dart shadow 2
 lib/src/widgets/shade/recording_pill.dart colour 1
@@ -120,7 +130,7 @@ lib/src/widgets/shade/recording_pill.dart fixed 1
 lib/src/widgets/shade/shade_backdrop_scene.dart colour 1
 lib/src/widgets/shade/shade_buttons.dart curve 1
 lib/src/widgets/shade/shade_dialog_motion.dart curve 2
-lib/src/widgets/shade/status_bar.dart curve 2
+lib/src/widgets/shade/status_bar.dart curve 3
 lib/src/widgets/shade/status_bar.dart fixed 3
 lib/src/widgets/shade/status_glyphs.dart fixed 2
 lib/src/widgets/system_level_hud.dart curve 1

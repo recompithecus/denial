@@ -315,10 +315,15 @@ class _AppGroupRow extends StatelessWidget {
           _NotificationBody(
             notification: notification,
             summary: summary,
-            body: body,
+            bodyOf: (_) => body,
+            rewrites: false,
+            part: (_, of, _) => of(NotificationLook.card)!,
             fullPreview: full,
             compact: false,
             mobile: true,
+            meta: tokens.meta == ShellNotificationMeta.afterBody && full
+                ? _NotificationMetaLine(notification: notification)
+                : null,
           ),
           if (actions.isNotEmpty) ...[
             SizedBox(height: visual(tokens.sectionSpacing)),
@@ -478,6 +483,7 @@ class _NotificationWordActions extends StatelessWidget {
       children: [
         for (final action in actions)
           Semantics(
+            container: true,
             button: true,
             label: action.label,
             excludeSemantics: true,

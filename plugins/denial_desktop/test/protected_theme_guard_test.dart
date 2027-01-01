@@ -48,7 +48,6 @@ const _files = [
   'widgets/connectivity/wifi_network_list.dart',
   'widgets/shade/shade_buttons.dart',
   'features/setup/first_user_setup_layer.dart',
-  'features/setup/setup_recovery_key.dart',
   'launcher/widgets/home_app_menu_layer.dart',
   'desktop/desktop_app_menu_extras.dart',
 ];

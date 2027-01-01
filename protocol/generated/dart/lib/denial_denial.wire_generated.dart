@@ -436,8 +436,10 @@ enum ShellActionKind {
   FocusDown(17),
   ScreenshotCaptured(18),
   LockScreenEditor(19),
-  ScreenshotPending(20),
-  ScreenshotSaved(21);
+  OpenOverview(20),
+  CloseOverview(21),
+  ScreenshotPending(22),
+  ScreenshotSaved(23);
 
   final int value;
   const ShellActionKind(this.value);
@@ -464,8 +466,10 @@ enum ShellActionKind {
       case 17: return ShellActionKind.FocusDown;
       case 18: return ShellActionKind.ScreenshotCaptured;
       case 19: return ShellActionKind.LockScreenEditor;
-      case 20: return ShellActionKind.ScreenshotPending;
-      case 21: return ShellActionKind.ScreenshotSaved;
+      case 20: return ShellActionKind.OpenOverview;
+      case 21: return ShellActionKind.CloseOverview;
+      case 22: return ShellActionKind.ScreenshotPending;
+      case 23: return ShellActionKind.ScreenshotSaved;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -474,7 +478,7 @@ enum ShellActionKind {
       value == null ? null : ShellActionKind.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 21;
+  static const int maxValue = 23;
   static const fb.Reader<ShellActionKind> reader = _ShellActionKindReader();
 }
 
@@ -638,7 +642,7 @@ class _SettingsResponseKindReader extends fb.Reader<SettingsResponseKind> {
 enum ShortcutActionKind {
   Shutdown(0),
   OpenApplications(1),
-  OpenOverview(2),
+  ToggleOverview(2),
   ToggleVerticalMaximize(3),
   WindowSwitcher(4),
   OpenClipboard(5),
@@ -700,7 +704,9 @@ enum ShortcutActionKind {
   FocusNextMonitor(61),
   FocusPreviousMonitor(62),
   ScrollLayoutUp(63),
-  ScrollLayoutDown(64);
+  ScrollLayoutDown(64),
+  OpenOverview(65),
+  CloseOverview(66);
 
   final int value;
   const ShortcutActionKind(this.value);
@@ -709,7 +715,7 @@ enum ShortcutActionKind {
     switch (value) {
       case 0: return ShortcutActionKind.Shutdown;
       case 1: return ShortcutActionKind.OpenApplications;
-      case 2: return ShortcutActionKind.OpenOverview;
+      case 2: return ShortcutActionKind.ToggleOverview;
       case 3: return ShortcutActionKind.ToggleVerticalMaximize;
       case 4: return ShortcutActionKind.WindowSwitcher;
       case 5: return ShortcutActionKind.OpenClipboard;
@@ -772,6 +778,8 @@ enum ShortcutActionKind {
       case 62: return ShortcutActionKind.FocusPreviousMonitor;
       case 63: return ShortcutActionKind.ScrollLayoutUp;
       case 64: return ShortcutActionKind.ScrollLayoutDown;
+      case 65: return ShortcutActionKind.OpenOverview;
+      case 66: return ShortcutActionKind.CloseOverview;
       default: throw StateError('Invalid value $value for bit flag enum');
     }
   }
@@ -780,7 +788,7 @@ enum ShortcutActionKind {
       value == null ? null : ShortcutActionKind.fromValue(value);
 
   static const int minValue = 0;
-  static const int maxValue = 64;
+  static const int maxValue = 66;
   static const fb.Reader<ShortcutActionKind> reader = _ShortcutActionKindReader();
 }
 

@@ -430,7 +430,11 @@ class _FaceText {
   });
 
   /// The theme's for [look]: its `lockDate` role when [look] reads it.
-  factory _FaceText.of(BuildContext context, ShellLockTokens look) {
+  factory _FaceText.of(
+    BuildContext context,
+    ShellLockTokens look,
+    StatusRowPlace statusRow,
+  ) {
     final inherited = DefaultTextStyle.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
     final date = look.dateFromRole ? context.shellTheme.text.lockDate : null;
@@ -457,7 +461,7 @@ class _FaceText {
         inherited: inherited,
         textScaler: scaler,
       ),
-      statusBottom: _LockGlyph.statusRowBottom(context, look),
+      statusBottom: _LockGlyph.statusRowBottom(context, look, statusRow),
     );
   }
 
