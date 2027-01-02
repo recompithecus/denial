@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.denial-files
+Exec=/usr/bin/denial-portal --denial-files
+SystemdService=denial-files-portal.service
