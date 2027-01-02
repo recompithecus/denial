@@ -15,6 +15,7 @@ import 'package:denial_flutter_sdk/system_services.dart'
 import '../liquid/liquid.dart';
 import '../liquid/water_reveal.dart' show LiquidRevealScope;
 import 'liquid_bar_detent.dart';
+import 'liquid_bar_steps.dart';
 import 'shade_reference_geometry.dart';
 
 export 'liquid_bar_detent.dart' show LiquidBarDetent;
@@ -51,6 +52,7 @@ class LiquidRangeBar extends StatefulWidget {
     this.least = 0,
     this.valueText,
     this.readout,
+    this.steps,
     this.detent,
   });
 
@@ -72,6 +74,8 @@ class LiquidRangeBar extends StatefulWidget {
   /// The number the bar shows under the finger; the percentage without it.
   final String Function(double value)? readout;
 
+  /// Stops for a discrete slider, instead of a continuous drag.
+  final LiquidBarSteps? steps;
   final LiquidBarDetent? detent;
 
   @override
@@ -80,7 +84,10 @@ class LiquidRangeBar extends StatefulWidget {
 
 class _LiquidRangeBarState extends State<LiquidRangeBar>
     with SingleTickerProviderStateMixin {
-  static const double _step = 0.05;
+  double get _step => widget.steps?.increment ?? 0.05;
+
+  double _level(double raw) =>
+      widget.steps?.snap(raw) ?? raw.clamp(widget.least, 1.0).toDouble();
 
   /// A drag starts after this much travel; the travel before it counts.
   static const double _touchSlop = 4;
@@ -158,8 +165,15 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
     if (drag == null) {
       _dragTravel += details.delta.dy;
       final raw = _dragStart - _dragTravel / math.max(1.0, height);
-      _motion.follow(raw, height, _reach, widget.least);
-      widget.onChanged(raw.clamp(widget.least, 1.0).toDouble());
+      final value = _level(raw);
+      if (widget.steps != null && value == _motion.target) return;
+      _motion.follow(
+        widget.steps == null ? raw : value,
+        height,
+        _reach,
+        widget.least,
+      );
+      widget.onChanged(value);
       return;
     }
     final crossing = drag.move(details.delta.dy, height);
@@ -208,9 +222,8 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
 
   void _tapped(TapUpDetails details, double height) {
     if (height <= 0) return;
-    final value = (1 - details.localPosition.dy / height)
-        .clamp(widget.least, 1.0)
-        .toDouble();
+    final value = _level(1 - details.localPosition.dy / height);
+    if (widget.steps != null && value == _motion.target) return;
     widget.onChangeStart?.call();
     _crossed(_motion.target, value);
     _motion.pour(value, tug: true);
@@ -219,7 +232,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
   }
 
   void _adjust(double delta) {
-    var next = (_motion.target + delta).clamp(widget.least, 1.0).toDouble();
+    var next = _level(_motion.target + delta);
     final at = widget.detent?.at;
     // The stop: one step down lands on it, the next goes past.
     if (at != null && delta < 0 && _motion.target > at + 1e-4 && next < at) {
@@ -302,6 +315,7 @@ class _LiquidRangeBarState extends State<LiquidRangeBar>
                             icon: widget.icon,
                             belowIcon: widget.detent?.belowIcon,
                             readout: widget.readout,
+                            steps: widget.steps,
                             iconSize: 24 * widget.iconScale,
                             textDirection: Directionality.of(context),
                           ),
