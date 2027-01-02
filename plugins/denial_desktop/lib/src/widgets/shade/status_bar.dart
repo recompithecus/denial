@@ -21,6 +21,7 @@ import 'package:denial_flutter_sdk/tokens.dart';
 
 import '../burn_in_shift.dart';
 import '../sampled_ink.dart';
+import 'recording_pill.dart';
 import 'shade_expansion_motion.dart';
 import 'shade_live_scope.dart';
 import 'plugin_status_marks.dart';
@@ -653,14 +654,38 @@ class _SampledStatusRow extends StatelessWidget {
           ),
           LayoutId(
             id: _StatusRowPart.clock,
+            // The clock, or the pill in its place: whichever reaches further
+            // ends the room between them and the marks.
             child: _WidthReporter(
               onWidth: (width) =>
                   reach.value = (clock: width, marks: reach.value.marks),
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: sampled.clock ?? fallback),
-                duration: Motion.scaled(const Duration(milliseconds: 220)),
-                curve: Curves.easeOut,
-                builder: (context, ink, _) => _StatusClock(color: ink!),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: math.max(
+                        0,
+                        geometry.clockStartTop - geometry.topPadding,
+                      ),
+                    ),
+                    child: RecordingPillClock(
+                      child: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(end: sampled.clock ?? fallback),
+                        duration: Motion.scaled(
+                          const Duration(milliseconds: 220),
+                        ),
+                        curve: Curves.easeOut,
+                        builder: (context, ink, _) => _StatusClock(color: ink!),
+                      ),
+                    ),
+                  ),
+                  // While the screen is recorded the pill has the clock's
+                  // place.
+                  RecordingPillSlot(
+                    centerY: geometry.row.centerY - geometry.topPadding,
+                  ),
+                ],
               ),
             ),
           ),
@@ -720,7 +745,8 @@ class _StatusRowLayout extends MultiChildLayoutDelegate {
     );
     final clock = layoutChild(_StatusRowPart.clock, const BoxConstraints());
     final start = geometry.row.start(direction);
-    place(_StatusRowPart.clock, start, geometry.clockStartTop, clock.width);
+    // From the strip's top: the pill's target fills the strip.
+    place(_StatusRowPart.clock, start, geometry.topPadding, clock.width);
     final room = geometry.appsRoom(
       size.width,
       direction,

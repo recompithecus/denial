@@ -16,10 +16,12 @@ const int _deleteCommand = 4;
 const int _clearCommand = 5;
 const int _setPausedCommand = 6;
 const int _startDragCommand = 7;
+const int _replaceImageCommand = 8;
 
 const int _ackResponse = 0;
 const int _snapshotResponse = 1;
 const int _dataResponse = 2;
+const int _replacedResponse = 3;
 const int _errorResponse = 0xff;
 
 const int _snapshotPaused = 1 << 0;
@@ -30,6 +32,7 @@ const int _entryActive = 1 << 1;
 const int _maxRequestBytes = 4096;
 const int _maxQueryBytes = 256;
 const int _maxMimeBytes = 256;
+const int _maxPathBytes = 2048;
 const int _maxHistoryItems = 100;
 const int _maxRepresentations = 4;
 const int _maxPreviewBytes = 1024;
@@ -73,6 +76,23 @@ abstract final class ClipboardHistoryProtocol {
       _itemRequest(_startDragCommand, itemId);
   static ByteData clearRequest() => _request(_clearCommand, 8);
 
+  /// Replaces image item [itemId] with the PNG at the absolute [path]; the
+  /// old item leaves the history (docs/protocol/CHANNEL_INVENTORY.md).
+  static ByteData replaceImageRequest(int itemId, String path) {
+    _validateItemId(itemId);
+    final encoded = utf8.encode(path);
+    if (!path.startsWith('/') ||
+        encoded.length > _maxPathBytes ||
+        encoded.contains(0)) {
+      throw const ClipboardHistoryException(
+        1,
+        'Clipboard image path is invalid',
+      );
+    }
+    return _stringRequest(_replaceImageCommand, 16, encoded)
+      ..setUint64(8, itemId, Endian.little);
+  }
+
   static ByteData setPinnedRequest(int itemId, {required bool pinned}) =>
       _itemRequest(_setPinnedCommand, itemId, length: 17)
         ..setUint8(16, pinned ? 1 : 0);
@@ -111,6 +131,15 @@ abstract final class ClipboardHistoryProtocol {
     final revision = reader.uint64();
     reader.expectEnd();
     return revision;
+  }
+
+  /// The revision and the new item's ID after a replace.
+  static ({int revision, int itemId}) decodeReplaced(ByteData packet) {
+    final reader = _response(packet, _replacedResponse);
+    final revision = reader.uint64();
+    final itemId = reader.nonzeroUint64();
+    reader.expectEnd();
+    return (revision: revision, itemId: itemId);
   }
 
   static ClipboardHistoryData decodeData(ByteData packet) {
