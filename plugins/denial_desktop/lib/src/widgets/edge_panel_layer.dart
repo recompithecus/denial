@@ -1,5 +1,6 @@
 import 'package:denial_desktop/src/state/reference_shell_controller.dart';
 import 'package:denial_desktop/src/state/reference_shell_metrics.dart';
+import 'package:denial_desktop/src/state/osk_strip_halves.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
@@ -131,12 +132,14 @@ class _MobileKeyboardViewportState
       referenceShellProvider.select((state) => state.oskShortcuts),
     );
     final shape = ref.watch(oskShapeProvider);
+    final stripOverHalves = ref.watch(oskStripOverHalvesProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
         _panelHeight = ReferenceShellMetrics.edgePanelHeight(
           constraints.biggest,
           shortcuts: shortcuts,
           shape: shape,
+          stripOverHalves: stripOverHalves,
         );
         _syncTranslation();
         return CompositedTranslation(
@@ -274,6 +277,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       MediaQuery.sizeOf(context),
       shortcuts: state.oskShortcuts,
       shape: ref.read(oskShapeProvider),
+      stripOverHalves: ref.read(oskStripOverHalvesProvider),
     );
     _updateTranslation();
     _reportMotion(state.edgePanelVisible);
@@ -366,6 +370,7 @@ class _EdgePanelLayerState extends ConsumerState<EdgePanelLayer>
       (_, _) => _measure(),
     );
     ref.listen(oskShapeProvider, (_, _) => _measure());
+    ref.listen(oskStripOverHalvesProvider, (_, _) => _measure());
 
     return SizedBox.expand(
       child: Stack(
@@ -615,6 +620,7 @@ class _EdgePanelScrollStrip extends ConsumerWidget {
       size,
       shortcuts: shortcuts,
       shape: ref.watch(oskShapeProvider),
+      stripOverHalves: ref.watch(oskStripOverHalvesProvider),
     );
 
     return Positioned(
@@ -788,6 +794,7 @@ class _EdgePanelSheet extends ConsumerWidget {
       size,
       shortcuts: shortcuts,
       shape: shape,
+      stripOverHalves: ref.watch(oskStripOverHalvesProvider),
     );
 
     return Align(

@@ -13,6 +13,7 @@ import '../state/desktop_window_switcher.dart';
 import '../state/desktop_visibility.dart';
 import '../state/input_deck.dart';
 import '../state/osk_shape.dart';
+import '../state/osk_strip_halves.dart';
 import '../state/reference_shell_metrics.dart';
 
 import 'package:denial_flutter_sdk/state.dart';
@@ -97,6 +98,7 @@ class _DesktopInputLayoutPublisherState
       ),
     );
     ref.watch(oskShapeProvider);
+    ref.watch(oskStripOverHalvesProvider);
     ref.watch(deskKeyboardSwipeProvider);
     ref.watch(desktopLauncherProvider);
     ref.watch(desktopWindowFrameProvider);
@@ -213,6 +215,7 @@ class _DesktopInputLayoutPublisherState
               : ref.read(referenceShellProvider.notifier).edgePanelProgress,
           shortcuts: shell.oskShortcuts,
           shape: ref.read(oskShapeProvider),
+          stripOverHalves: ref.read(oskStripOverHalvesProvider),
           bar: ref.read(deskKeyboardSwipeProvider).bar,
         ),
         panelSwipes: panelSwipes,
@@ -248,6 +251,7 @@ class _DesktopInputLayoutPublisherState
             scrollStripVisible: source.softwareKeyboard.visible,
             shortcuts: source.softwareKeyboard.shortcuts,
             shape: source.softwareKeyboard.shape,
+            stripOverHalves: source.softwareKeyboard.stripOverHalves,
             bar: source.softwareKeyboard.bar,
           )
         : const <Rect>[];
@@ -823,6 +827,7 @@ class _DesktopInputLayoutSource {
     double progress,
     bool shortcuts,
     OskShape shape,
+    bool stripOverHalves,
     double bar,
   })
   softwareKeyboard;
