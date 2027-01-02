@@ -106,10 +106,11 @@ class HomeLayoutSlot {
   final String? widgetKind;
 
   /// Saved from an item both orientations hold ([HomeGridItem.resizable]).
-  bool get inBothOrientations =>
-      instanceId != null ||
-      id == HomeGridItem.clockId ||
-      id.startsWith(HomeGridItem.clockIdPrefix);
+  bool get inBothOrientations => instanceId != null || isClock;
+
+  /// Saved from a clock, of a face this shell has or not.
+  bool get isClock =>
+      id == HomeGridItem.clockId || id.startsWith(HomeGridItem.clockIdPrefix);
 }
 
 class HomeGridItem {

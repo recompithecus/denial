@@ -20,6 +20,8 @@ dependencies:
   material_ui: ^1.14.0
   motor: ^1.1.0
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   test: ^1.31.1
   flutter_lints: ^6.0.0
 denial_plugin:

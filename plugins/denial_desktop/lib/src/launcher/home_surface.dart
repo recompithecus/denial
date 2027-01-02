@@ -26,12 +26,14 @@ import '../widgets/shade/shade_progress.dart' show homeDrawerProgressProvider;
 import 'home_arrival.dart';
 import 'home_drag_controller.dart';
 import 'home_grid_geometry.dart';
+import 'app_menu_actions.dart';
 import 'home_icon_locator.dart';
 import 'home_interactions.dart';
 import 'home_launch.dart';
 import 'home_pager.dart';
 import 'home_resize_controller.dart';
 import 'home_undo.dart';
+import 'widgets/app_undo_bar.dart';
 import 'widgets/home_app_drawer.dart';
 import 'widgets/home_app_menu_layer.dart';
 import 'widgets/home_app_tile.dart' show HomeTileName;
@@ -1451,6 +1453,7 @@ class _HomeSurfaceState extends ConsumerState<HomeSurface>
             const Positioned.fill(child: HomeAppMenuLayer()),
             const Positioned.fill(child: HomeRemovePill()),
             const Positioned.fill(child: HomeDragLayer()),
+            Positioned.fill(child: AppUndoBar(undo: ref.read(appUndoProvider))),
           ],
         ),
       );
