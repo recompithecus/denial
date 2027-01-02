@@ -81,6 +81,7 @@ class PluginQuickTile extends StatelessWidget {
           active: state.active,
           enabled: state.enabled,
           busy: state.busy,
+          tint: state.tint,
           onTap: onTap,
           onLongPress: onLongPress,
           semanticLabel: status == null
