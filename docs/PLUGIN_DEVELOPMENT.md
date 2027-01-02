@@ -766,6 +766,58 @@ vertical scroll view of its own. Without `ShellQuickTilePanel` a long press on
 the tile does nothing. The shade, and the panel with it, also opens over the
 lock screen.
 
+A tile with more than on and off can leave the drawing to the shell: it mixes
+in `ShellQuickTileDetail` (`quick_tile_detail.dart`), which is a
+`ShellQuickTilePanel` already. Its panel looks as Wi-Fi's does: the title, a
+switch that does what a tap does, and the rows `watchDetail` returns. Choosing
+a row calls `activateDetailRow` with its id. A panel that names a
+`ShellSettingsPage` in `settingsPageId` ends with More settings, which closes
+quick settings and opens that page in Settings:
+
+```dart
+@Provides(ShellQuickTile)
+final class VpnTile with ShellQuickTileDetail implements ShellQuickTile {
+  // id, watch, activate and panelTitle as above.
+
+  @override
+  QuickTileDetail watchDetail(BuildContext context, WidgetRef ref) =>
+      QuickTileDetail(
+        settingsPageId: 'vpn.settings',
+        sections: [
+          QuickTileDetailSection(
+            title: 'Servers',
+            rows: [
+              for (final server in ref.watch(serversProvider))
+                QuickTileDetailRow(
+                  id: server.id,
+                  icon: Icons.dns_rounded,
+                  title: server.name,
+                  selected: server.inUse,
+                ),
+            ],
+          ),
+        ],
+      );
+
+  @override
+  void activateDetailRow(WidgetRef ref, String row) =>
+      ref.read(serversProvider.notifier).use(row);
+}
+```
+
+A tile that is a way into its page, and not a switch, calls
+`openPluginSettingsPage` (`settings_pages.dart`) with the page's id in
+`activate`. Quick settings closes and Settings opens at the page, also when it
+runs already:
+
+```dart
+@override
+void activate(WidgetRef ref) => openPluginSettingsPage(ref, 'vpn.settings');
+```
+
+A shell of its own overrides `settingsPageOpenerProvider` to put its surfaces
+away first, and to open nothing under its lock screen: the default does neither.
+
 ## Offer options in Settings
 
 Declare each option once, list it on a `ShellSettingsPage`, and watch it where it
