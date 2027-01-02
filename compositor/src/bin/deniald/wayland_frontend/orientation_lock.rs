@@ -261,15 +261,21 @@ mod tests {
         let user_locked = Some(OutputTransform::Rotate90);
         let sensor = OutputTransform::Rotate270;
         let surface_locked = LockedOrientation::Natural.output_transform();
+        let free = crate::orientation_sensor::LockScreenRotation::Free;
 
         assert_eq!(
-            crate::orientation_sensor::select_rotation(sensor, surface_locked.or(user_locked)),
+            crate::orientation_sensor::select_rotation(
+                sensor,
+                surface_locked.or(user_locked),
+                free,
+            ),
             OutputTransform::Normal
         );
         assert_eq!(
             crate::orientation_sensor::select_rotation(
                 sensor,
                 LockedOrientation::Any.output_transform().or(user_locked),
+                free,
             ),
             OutputTransform::Rotate90
         );
@@ -277,6 +283,7 @@ mod tests {
             crate::orientation_sensor::select_rotation(
                 sensor,
                 LockedOrientation::Any.output_transform().or(None),
+                free,
             ),
             OutputTransform::Rotate270
         );
