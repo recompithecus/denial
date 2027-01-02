@@ -38,6 +38,9 @@ class _StatusGeometry {
         topPadding: MediaQuery.paddingOf(context).top,
         barHeight: statusBarHeightOf(context, ref),
         size: MediaQuery.sizeOf(context),
+        endInset: Directionality.of(context) == TextDirection.ltr
+            ? MediaQuery.paddingOf(context).right
+            : MediaQuery.paddingOf(context).left,
         row: statusBarRow(context, ref),
       );
 
@@ -45,10 +48,13 @@ class _StatusGeometry {
     required this.topPadding,
     required this.barHeight,
     required Size size,
+    required double endInset,
     required this.row,
   }) : referenceScale = colorOsShadeScaleForViewport(size),
        headerRoom = ShadeHeaderClock.roomFor(
-         size.width,
+         // The buttons stand clear of a cutout on their side. In columns they
+         // are not in the clock's one.
+         size.width - (shadeHasColumns(size) ? 0 : endInset),
          scale: colorOsShadeScaleForViewport(size),
          columns: shadeHasColumns(size),
        );
